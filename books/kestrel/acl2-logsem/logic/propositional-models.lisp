@@ -525,9 +525,9 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(define theoremp-proof-expansion-list-as-thm ((axioms form-setp)
-                                              (form formp)
-                                              (forms form-listp))
+(define theoremp-proof-or-list-from-member-as-thm ((axioms form-setp)
+                                                   (form formp)
+                                                   (forms form-listp))
   :guard (member-equal form forms)
   :returns (proof theoremp-proofp)
   :short "Proof tree for the implication from a formula
@@ -556,7 +556,8 @@
         ;; form ==> (form \/ disj), by expansion on the right as an implication:
         (theoremp-proof-expansion-right-as-thm axioms form disj))
        ;; form ==> disj, by recursion:
-       (proof1 (theoremp-proof-expansion-list-as-thm axioms form (cdr forms)))
+       (proof1 (theoremp-proof-or-list-from-member-as-thm
+                axioms form (cdr forms)))
        ;; disj ==> (form1 \/ disj), by expansion as an implication:
        (proof2 (theoremp-proof-expansion-as-thm axioms form1 disj)))
     ;; form ==> (form1 \/ disj), by transitivity of implication:
@@ -566,18 +567,19 @@
 
   ///
 
-  (defruledl theoremp-proof-validp-of-theoremp-proof-expansion-list-as-thm-lemma
+  (defruledl
+    theoremp-proof-validp-of-theoremp-proof-or-list-from-member-as-thm-lemma
     (implies (and (form-setp axioms)
                   (form-listp forms)
                   (member-equal form forms))
              (theoremp-proof-validp
-              (theoremp-proof-expansion-list-as-thm axioms form forms)
+              (theoremp-proof-or-list-from-member-as-thm axioms form forms)
               axioms
               (form-imp form (form-or-list forms))))
     :induct t
     :enable form-or-list)
 
-  (defret theoremp-proof-validp-of-theoremp-proof-expansion-list-as-thm
+  (defret theoremp-proof-validp-of-theoremp-proof-or-list-from-member-as-thm
     (implies (and (form-setp axioms)
                   (form-listp forms)
                   (member-equal form forms))
@@ -586,12 +588,12 @@
                            (form-imp form (form-or-list forms)))))
     :hints
     (("Goal"
-      :expand (form-or-list forms)
       :in-theory
       (enable
-       theoremp-proof-validp-of-theoremp-proof-expansion-list-as-thm-lemma))))
+       theoremp-proof-validp-of-theoremp-proof-or-list-from-member-as-thm-lemma)
+      :expand (form-or-list forms))))
 
-  (defret theoremp-proof-propp-of-theoremp-proof-expansion-list-as-thm
+  (defret theoremp-proof-propp-of-theoremp-proof-or-list-from-member-as-thm
     (theoremp-proof-propp proof)
     :hints
     (("Goal"
@@ -600,9 +602,9 @@
 
 ;;;;;;;;;;;;;;;;;;;;
 
-(define theoremp-proof-or-list-subset-as-thm ((axioms form-setp)
-                                              (forms1 form-listp)
-                                              (forms2 form-listp))
+(define theoremp-proof-or-list-from-subset-as-thm ((axioms form-setp)
+                                                   (forms1 form-listp)
+                                                   (forms2 form-listp))
   :guard (and (consp forms1) (subsetp-equal forms1 forms2))
   :returns (proof theoremp-proofp)
   :short "Proof tree for the implication from a disjunction of formulas
@@ -613,7 +615,7 @@
     "The two disjunctions are @(tsee form-or-list) of two lists of formulas.")
    (xdoc::p
     "The first formula of the first list implies the second disjunction,
-     via @(tsee theoremp-proof-expansion-list-as-thm).
+     via @(tsee theoremp-proof-or-list-from-member-as-thm).
      If the first list consists of just that formula, that is the result.
      Otherwise, the disjunction of the rest of the first list
      implies the second disjunction,
@@ -621,12 +623,12 @@
      and @(tsee theoremp-or-imp-intro) applies."))
   (b* ((form (car forms1))
        (disj2 (form-or-list forms2))
-       ;; form ==> disj2, by expansion to a list as an implication:
-       (proof1 (theoremp-proof-expansion-list-as-thm axioms form forms2))
+       ;; form ==> disj2, by disjunction from a member as an implication:
+       (proof1 (theoremp-proof-or-list-from-member-as-thm axioms form forms2))
        ((when (or (not (mbt (consp forms1))) (endp (cdr forms1)))) proof1)
        (disj1 (form-or-list (cdr forms1)))
        ;; disj1 ==> disj2, by recursion:
-       (proof2 (theoremp-proof-or-list-subset-as-thm
+       (proof2 (theoremp-proof-or-list-from-subset-as-thm
                 axioms (cdr forms1) forms2)))
     ;; (form \/ disj1) ==> disj2,
     ;; by introduction of implication from a disjunction:
@@ -635,19 +637,20 @@
 
   ///
 
-  (defruledl theoremp-proof-validp-of-theoremp-proof-or-list-subset-as-thm-lemma
+  (defruledl
+    theoremp-proof-validp-of-theoremp-proof-or-list-from-subset-as-thm-lemma
     (implies (and (form-setp axioms)
                   (form-listp forms2)
                   (consp forms1)
                   (subsetp-equal forms1 forms2))
              (theoremp-proof-validp
-              (theoremp-proof-or-list-subset-as-thm axioms forms1 forms2)
+              (theoremp-proof-or-list-from-subset-as-thm axioms forms1 forms2)
               axioms
               (form-imp (form-or-list forms1) (form-or-list forms2))))
     :induct t
     :enable form-or-list)
 
-  (defret theoremp-proof-validp-of-theoremp-proof-or-list-subset-as-thm
+  (defret theoremp-proof-validp-of-theoremp-proof-or-list-from-subset-as-thm
     (implies (and (form-setp axioms)
                   (form-listp forms2)
                   (consp forms1)
@@ -658,12 +661,12 @@
                                      (form-or-list forms2)))))
     :hints
     (("Goal"
-      :expand (form-or-list forms1)
       :in-theory
       (enable
-       theoremp-proof-validp-of-theoremp-proof-or-list-subset-as-thm-lemma))))
+       theoremp-proof-validp-of-theoremp-proof-or-list-from-subset-as-thm-lemma)
+      :expand (form-or-list forms1))))
 
-  (defret theoremp-proof-propp-of-theoremp-proof-or-list-subset-as-thm
+  (defret theoremp-proof-propp-of-theoremp-proof-or-list-from-subset-as-thm
     (theoremp-proof-propp proof)
     :hints
     (("Goal"
@@ -820,7 +823,7 @@
      A literal is moved to @('lits'),
      and the proof tree for the resulting disjunction
      is turned into one for the initial disjunction
-     via @(tsee theoremp-proof-or-list-subset-as-thm)
+     via @(tsee theoremp-proof-or-list-from-subset-as-thm)
      and @(tsee theoremp-modus-ponens).
      A disjunction is replaced with its two disjuncts,
      and the proof tree for the resulting disjunction
@@ -852,7 +855,7 @@
     "When no formulas are left in @('forms'),
      if @('lits') contains an atomic formula and its negation,
      each of the two implies the disjunction,
-     via @(tsee theoremp-proof-expansion-list-as-thm),
+     via @(tsee theoremp-proof-or-list-from-member-as-thm),
      and the disjunction follows via @(tsee theoremp-cases).
      Otherwise, the interpretation that makes true exactly
      the atomic formulas whose negations are in @('lits')
@@ -870,10 +873,11 @@
                   (prop-interp (form-list-negated-atoms lits))))
              (form (car clashes))
              (disj (form-or-list lits))
-             ;; form ==> disj, by expansion to a list as an implication:
-             (proof1 (theoremp-proof-expansion-list-as-thm axioms form lits))
-             ;; ~form ==> disj, by expansion to a list as an implication:
-             (proof2 (theoremp-proof-expansion-list-as-thm
+             ;; form ==> disj, by disjunction from a member as an implication:
+             (proof1 (theoremp-proof-or-list-from-member-as-thm
+                      axioms form lits))
+             ;; ~form ==> disj, by disjunction from a member as an implication:
+             (proof2 (theoremp-proof-or-list-from-member-as-thm
                       axioms (form-not form) lits)))
           ;; disj, by cases:
           (mv t
@@ -891,8 +895,8 @@
              (disj1 (form-or-list forms1))
              (forms2 (cons form others))
              (disj2 (form-or-list forms2))
-             ;; disj1 ==> disj2, by inclusion of disjuncts as an implication:
-             (proof1 (theoremp-proof-or-list-subset-as-thm
+             ;; disj1 ==> disj2, by disjunction from a subset as an implication:
+             (proof1 (theoremp-proof-or-list-from-subset-as-thm
                       axioms forms1 forms2)))
           ;; disj2, by modus ponens:
           (mv t
