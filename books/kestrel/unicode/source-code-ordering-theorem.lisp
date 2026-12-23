@@ -119,6 +119,13 @@
      for both atom orders, for the three directions of the paragraph
      of the line with the isolates, and in each supported version.")
    (xdoc::p
+    "A line no atom of which has
+     an explicit directional formatting character
+     or a paragraph separator
+     meets the first two conditions:
+     for such a line only the third condition is left
+     (see @(tsee isolate-insertion-unformatted-theorems)).")
+   (xdoc::p
     "The two lines of code that [UTS #55] gives as examples
      meet the conditions, and so do a line
      with U+200D ZERO WIDTH JOINER in an identifier
@@ -508,6 +515,156 @@
                        (isolate-insertion-conditions-p
                         atoms order direction ver)))
              :in-theory (enable isolate-insertion-conditions-p)))))
+
+;;;;;;;;;;;;;;;;;;;;
+
+(define isolate-insertion-reset-condition-p ((atoms source-atom-listp)
+                                             (order atom-order-p)
+                                             (direction paragraph-direction-p)
+                                             (ver versionp))
+  :returns (yes/no booleanp)
+  :short "The third condition of the theorems
+          about the equivalent isolate insertion,
+          on each atom of a line, in a version of Unicode."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "This is the third condition of @(tsee isolate-insertion-conditions-p)
+     by itself, with the same arguments:
+     if rule L1 gives the paragraph embedding level of the line
+     to a character of an atom
+     (see @(tsee bidi-reset-by-rule-l1-p)),
+     then that level
+     (see @(tsee isolate-insertion-paragraph-level))
+     is the paragraph embedding level of the atom displayed alone
+     (see @(tsee source-atom-paragraph-level)),
+     and it is the level of the atom order
+     (see @(tsee atom-order-level)).
+     The three conditions are this one
+     and @(tsee isolate-insertion-closed-atoms-p)
+     (see @(tsee isolate-insertion-unformatted-theorems))."))
+  (b* (((when (endp atoms)) t)
+       (cps (source-atom->code-points (car atoms)))
+       (after (bidi-white-to-separator-p
+               (source-atom-list-code-points (cdr atoms))
+               t
+               ver))
+       (level (isolate-insertion-paragraph-level direction))
+       (atom-level (source-atom-paragraph-level (car atoms) order ver)))
+    (and (or (not (bidi-reset-by-rule-l1-p cps after ver))
+             (and (equal atom-level level)
+                  (equal (atom-order-level order) level)))
+         (isolate-insertion-reset-condition-p (cdr atoms)
+                                              order
+                                              direction
+                                              ver)))
+  :hooks nil ; done below
+
+  ///
+
+  (fty::deffixequiv isolate-insertion-reset-condition-p
+    :hints (("Goal"
+             :induct (isolate-insertion-reset-condition-p atoms
+                                                          order
+                                                          direction
+                                                          ver)
+             :expand ((:free (order direction ver)
+                       (isolate-insertion-reset-condition-p
+                        (source-atom-list-fix atoms)
+                        order direction ver))
+                      (:free (order direction ver)
+                       (isolate-insertion-reset-condition-p
+                        atoms order direction ver)))
+             :in-theory (enable isolate-insertion-reset-condition-p)))))
+
+;;;;;;;;;;;;;;;;;;;;
+
+(define bidi-unformatted-code-points-p ((cps code-point-listp)
+                                        (ver versionp))
+  :returns (yes/no booleanp)
+  :short "Check that a list of code points has
+          no explicit directional formatting character
+          and no paragraph separator,
+          in a version of Unicode."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "The explicit directional formatting characters
+     are the nine that start or end
+     an embedding, an override or an isolate:
+     U+202A to U+202E and U+2066 to U+2069
+     (see @(tsee bidi-explicit-formatting-p)).
+     A paragraph separator is a character
+     of the bidirectional class @('B'):
+     U+000A, U+000D, U+001C to U+001E, U+0085 and U+2029,
+     in each supported version
+     (see @(tsee isolate-insertion-unformatted-theorems)).
+     A list that passes the check may have characters
+     of the class @('BN') (Boundary Neutral),
+     such as U+200D ZERO WIDTH JOINER,
+     and the marks U+061C, U+200E and U+200F,
+     which have strong classes."))
+  (or (endp cps)
+      (and (not (bidi-explicit-formatting-p (car cps) ver))
+           (not (equal (bidi-class-kind (code-point-bidi-class (car cps) ver))
+                       :paragraph-separator))
+           (bidi-unformatted-code-points-p (cdr cps) ver)))
+  :hooks nil ; done below
+
+  ///
+
+  (fty::deffixequiv bidi-unformatted-code-points-p
+    :hints (("Goal"
+             :induct (bidi-unformatted-code-points-p cps ver)
+             :expand ((:free (ver)
+                       (bidi-unformatted-code-points-p
+                        (code-point-list-fix cps)
+                        ver))
+                      (:free (ver)
+                       (bidi-unformatted-code-points-p cps ver)))
+             :in-theory (enable bidi-unformatted-code-points-p)))))
+
+;;;;;;;;;;;;;;;;;;;;
+
+(define isolate-insertion-unformatted-atoms-p ((atoms source-atom-listp)
+                                               (ver versionp))
+  :returns (yes/no booleanp)
+  :short "Check that no atom of a line has
+          an explicit directional formatting character
+          or a paragraph separator,
+          in a version of Unicode."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "See @(tsee bidi-unformatted-code-points-p).
+     The atoms of such a line meet the first two conditions
+     of the theorems about the equivalent isolate insertion,
+     in either atom order
+     (see @(tsee isolate-insertion-unformatted-theorems)).")
+   (xdoc::p
+    "A line that ends at each newline character
+     (see @(tsee newline-character-p))
+     has no paragraph separator when it has none
+     of U+001C, U+001D and U+001E."))
+  (or (endp atoms)
+      (and (bidi-unformatted-code-points-p
+            (source-atom->code-points (car atoms))
+            ver)
+           (isolate-insertion-unformatted-atoms-p (cdr atoms) ver)))
+  :hooks nil ; done below
+
+  ///
+
+  (fty::deffixequiv isolate-insertion-unformatted-atoms-p
+    :hints (("Goal"
+             :induct (isolate-insertion-unformatted-atoms-p atoms ver)
+             :expand ((:free (ver)
+                       (isolate-insertion-unformatted-atoms-p
+                        (source-atom-list-fix atoms)
+                        ver))
+                      (:free (ver)
+                       (isolate-insertion-unformatted-atoms-p atoms ver)))
+             :in-theory (enable isolate-insertion-unformatted-atoms-p)))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -1014,6 +1171,266 @@
                      direction)
                     (isolate-insertion-paragraph-level direction)))
     :use bidi-paragraph-embedding-level-of-line-when-closed))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+;;;;;;;;;;;;;;;;;;;; a line without explicit formatting characters
+
+; A text whose classes are not those of the explicit directional
+; formatting characters and not B leaves the state of rules X2 to X8
+; as it is: the text is closed, and every character has the level
+; of the state, which is the paragraph embedding level.
+
+(local
+ (define unformatted-classes-p ((classes bidi-class-listp))
+   :returns (yes/no booleanp)
+   (or (endp classes)
+       (and (not (bidi-class-explicit-formatting-p (car classes)))
+            (not (equal (bidi-class-kind (car classes))
+                        :paragraph-separator))
+            (unformatted-classes-p (cdr classes))))
+   :hooks nil))
+
+(defrulel bidi-explicit-step-when-unformatted
+  (implies (and (not (bidi-class-explicit-formatting-p class))
+                (not (equal (bidi-class-kind class) :paragraph-separator)))
+           (and (equal (mv-nth 0 (bidi-explicit-step class
+                                                     rest
+                                                     st
+                                                     paragraph-level))
+                       (directional-status->level (explicit-state->top st)))
+                (equal (mv-nth 2 (bidi-explicit-step class
+                                                     rest
+                                                     st
+                                                     paragraph-level))
+                       (explicit-state-fix st))))
+  :enable (bidi-explicit-step bidi-class-explicit-formatting-p))
+
+(defrulel bidi-explicit-closed-p-when-unformatted
+  (implies (unformatted-classes-p classes)
+           (equal (bidi-explicit-closed-p classes st)
+                  (equal (explicit-state->valid-isolates st) 0)))
+  :induct (len classes)
+  :enable (len
+           bidi-explicit-closed-p
+           unformatted-classes-p
+           bidi-class-initiator-p
+           bidi-class-explicit-formatting-p))
+
+(defrulel bidi-white-end-at-level-p-when-unformatted
+  (implies (and (unformatted-classes-p classes)
+                (equal (directional-status->level (explicit-state->top st))
+                       (nfix level)))
+           (bidi-white-end-at-level-p
+            classes
+            (mv-nth 0 (bidi-explicit-levels-from classes st paragraph-level))
+            level))
+  :induct (len classes)
+  :enable (len
+           bidi-explicit-levels-from
+           bidi-white-end-at-level-p
+           unformatted-classes-p))
+
+(defrulel unformatted-classes-p-when-bidi-unformatted-code-points-p
+  (implies (bidi-unformatted-code-points-p cps ver)
+           (unformatted-classes-p
+            (bidi-char-list-classes (code-points-to-bidi-chars cps ver))))
+  :induct (len cps)
+  :enable (len
+           bidi-unformatted-code-points-p
+           unformatted-classes-p
+           bidi-char-list-classes
+           code-points-to-bidi-chars
+           code-point-bidi-char
+           bidi-explicit-formatting-p-in-terms-of-bidi-class))
+
+(defrulel bidi-closed-code-points-p-when-unformatted
+  (implies (bidi-unformatted-code-points-p cps ver)
+           (bidi-closed-code-points-p cps level ver))
+  :enable (bidi-closed-code-points-p bidi-closed-classes-p))
+
+(defrulel bidi-white-end-at-paragraph-level-p-when-unformatted
+  (implies (bidi-unformatted-code-points-p cps ver)
+           (bidi-white-end-at-paragraph-level-p cps level ver))
+  :enable (bidi-white-end-at-paragraph-level-p bidi-explicit-levels))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(defsection isolate-insertion-unformatted-theorems
+  :short "A line without explicit directional formatting characters
+          and without paragraph separators
+          meets the first two conditions of the theorems
+          about the equivalent isolate insertion."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "The first theorem says that the three conditions
+     (see @(tsee isolate-insertion-conditions-p))
+     are the first two
+     (see @(tsee isolate-insertion-closed-atoms-p))
+     and the third
+     (see @(tsee isolate-insertion-reset-condition-p)).
+     It is disabled: it replaces a function by two others.")
+   (xdoc::p
+    "The second theorem is about a line no atom of which has
+     an explicit directional formatting character
+     or a paragraph separator
+     (see @(tsee isolate-insertion-unformatted-atoms-p)).
+     Such a line has no embedding, override or isolate,
+     so every character of an atom displayed alone
+     has the paragraph embedding level as its explicit level:
+     the atoms meet the first two conditions, in either atom order.")
+   (xdoc::p
+    "The third and fourth theorems are the two theorems
+     of @(see isolate-insertion-conditions-theorems) for such a line.
+     Only the third condition is left:
+     the line with the isolates is displayed in the basic ordering,
+     each character in the same direction,
+     if the line meets the condition on rule L1.")
+   (xdoc::p
+    "The fifth theorem says which code points have
+     the bidirectional class @('B') (Paragraph Separator),
+     in each supported version:
+     U+000A, U+000D, U+001C to U+001E, U+0085 and U+2029.
+     It is disabled: its left side has no function of this book.
+     The sixth says that a code point that is not a newline character
+     (see @(tsee newline-character-p))
+     and not one of U+001C, U+001D and U+001E
+     does not have that class.")
+   (xdoc::p
+    "The last theorem says that the two lines of code
+     that [UTS #55, Sections 4.1.1 and 4.1.2] gives as examples
+     (see @(tsee basic-ordering-first-example-atoms)
+     and @(tsee basic-ordering-second-example-atoms))
+     have no such character, in each supported version,
+     and that a comment with U+202B RIGHT-TO-LEFT EMBEDDING has one."))
+
+  (defruled isolate-insertion-conditions-p-in-terms-of-reset-condition
+    (equal (isolate-insertion-conditions-p atoms order direction ver)
+           (and (isolate-insertion-closed-atoms-p atoms order ver)
+                (isolate-insertion-reset-condition-p atoms
+                                                     order
+                                                     direction
+                                                     ver)))
+    :induct (len atoms)
+    :enable (len
+             isolate-insertion-conditions-p
+             isolate-insertion-reset-condition-p))
+
+  (defrule isolate-insertion-closed-atoms-p-when-unformatted
+    (implies (isolate-insertion-unformatted-atoms-p atoms ver)
+             (isolate-insertion-closed-atoms-p atoms order ver))
+    :induct (len atoms)
+    :enable (len isolate-insertion-unformatted-atoms-p))
+
+  (defrule basic-ordering-with-isolates-order-when-unformatted
+    (implies (and (isolate-insertion-unformatted-atoms-p atoms ver)
+                  (isolate-insertion-reset-condition-p atoms
+                                                       order
+                                                       direction
+                                                       ver))
+             (equal (basic-ordering-with-isolates-order atoms
+                                                        order
+                                                        direction
+                                                        ver)
+                    (basic-ordering-order atoms order ver)))
+    :enable isolate-insertion-conditions-p-in-terms-of-reset-condition
+    :disable isolate-insertion-closed-atoms-p)
+
+  (defrule basic-ordering-with-isolates-levels-when-unformatted
+    (implies (and (isolate-insertion-unformatted-atoms-p atoms ver)
+                  (isolate-insertion-reset-condition-p atoms
+                                                       order
+                                                       direction
+                                                       ver))
+             (source-levels-same-directions-p
+              (basic-ordering-with-isolates-levels atoms order direction ver)
+              (basic-ordering-levels atoms order ver)))
+    :enable isolate-insertion-conditions-p-in-terms-of-reset-condition
+    :disable (isolate-insertion-closed-atoms-p
+              basic-ordering-levels-of-atoms))
+
+  (defrulel bidi-class-ranges-of-paragraph-separator-at-version-fix
+    (b* ((ver (version-fix ver)))
+      (equal (bidi-class-ranges (bidi-class-paragraph-separator) ver)
+             (list (range #x000A #x000A)
+                   (range #x000D #x000D)
+                   (range #x001C #x001E)
+                   (range #x0085 #x0085)
+                   (range #x2029 #x2029))))
+    :rule-classes nil
+    :enable version-fix-in-terms-of-version-case)
+
+  (defrulel bidi-class-ranges-of-paragraph-separator
+    (equal (bidi-class-ranges (bidi-class-paragraph-separator) ver)
+           (list (range #x000A #x000A)
+                 (range #x000D #x000D)
+                 (range #x001C #x001E)
+                 (range #x0085 #x0085)
+                 (range #x2029 #x2029)))
+    :use bidi-class-ranges-of-paragraph-separator-at-version-fix)
+
+  (defrulel bidi-class-kind-is-paragraph-separator
+    (implies (bidi-class-p class)
+             (equal (equal (bidi-class-kind class) :paragraph-separator)
+                    (equal class (bidi-class-paragraph-separator))))
+    :enable equal-of-bidi-class-paragraph-separator
+    :disable ((:e bidi-class-paragraph-separator)))
+
+  (defruled bidi-class-is-paragraph-separator
+    (equal (equal (bidi-class-kind (code-point-bidi-class cp ver))
+                  :paragraph-separator)
+           (b* ((cp (code-point-fix cp)))
+             (or (equal cp #x000A)
+                 (equal cp #x000D)
+                 (and (<= #x001C cp)
+                      (<= cp #x001E))
+                 (equal cp #x0085)
+                 (equal cp #x2029))))
+    :enable (equal-of-code-point-bidi-class
+             code-point-in-ranges-p
+             code-point-in-range-p)
+    :disable ((:e bidi-class-paragraph-separator)))
+
+  (defrule not-paragraph-separator-when-not-newline-character-p
+    (implies (and (not (newline-character-p cp))
+                  (not (and (<= #x001C (code-point-fix cp))
+                            (<= (code-point-fix cp) #x001E))))
+             (not (equal (bidi-class-kind (code-point-bidi-class cp ver))
+                         :paragraph-separator)))
+    :enable (bidi-class-is-paragraph-separator
+             newline-character-p))
+
+  (defrulel isolate-insertion-unformatted-examples-at-version-fix
+    (b* ((ver (version-fix ver)))
+      (and (isolate-insertion-unformatted-atoms-p
+            (basic-ordering-first-example-atoms)
+            ver)
+           (isolate-insertion-unformatted-atoms-p
+            (basic-ordering-second-example-atoms)
+            ver)
+           (not (isolate-insertion-unformatted-atoms-p
+                 (list (source-atom
+                        '(#x0061 #x202B #x05D0 #x05D1 #x202C #x0062)
+                        (source-atom-kind-comment-content)))
+                 ver))))
+    :rule-classes nil
+    :enable version-fix-in-terms-of-version-case)
+
+  (defrule isolate-insertion-unformatted-examples
+    (and (isolate-insertion-unformatted-atoms-p
+          (basic-ordering-first-example-atoms)
+          ver)
+         (isolate-insertion-unformatted-atoms-p
+          (basic-ordering-second-example-atoms)
+          ver)
+         (not (isolate-insertion-unformatted-atoms-p
+               (list (source-atom
+                      '(#x0061 #x202B #x05D0 #x05D1 #x202C #x0062)
+                      (source-atom-kind-comment-content)))
+               ver)))
+    :rule-classes nil
+    :use isolate-insertion-unformatted-examples-at-version-fix))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 

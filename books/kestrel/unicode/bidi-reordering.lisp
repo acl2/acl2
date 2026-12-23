@@ -42,7 +42,8 @@
      and each paragraph is treated by itself.
      Here each paragraph is taken to be displayed on one line:
      breaking a paragraph into lines depends on the width of the display,
-     which is outside the algorithm.")
+     which is outside the algorithm.
+     See @(see bidi-lines) for a paragraph on several lines.")
    (xdoc::p
     "The functions @(tsee bidi-levels) and @(tsee bidi-display-order)
      are the algorithm for a list of code points
