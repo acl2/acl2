@@ -111,6 +111,18 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
+(std::deflist prop-form-list-falsep (x interp)
+  :guard (and (form-listp x) (prop-interpp interp))
+  :short "Check if all the formulas in a list are false
+          under a propositional interpretation."
+  (prop-form-truth x interp)
+  :negatedp t
+  ///
+  (fty::deffixequiv prop-form-list-falsep
+    :args ((x form-listp) (interp prop-interpp))))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
 (define prop-form-modelp ((model prop-interpp) (form formp))
   :returns (yes/no booleanp)
   :short "Check if a propositional interpretation is a model of a formula."
@@ -659,18 +671,6 @@
       :in-theory (enable* propositional-proof-propp-ruleset)))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-
-(std::deflist prop-form-list-falsep (x interp)
-  :guard (and (form-listp x) (prop-interpp interp))
-  :short "Check if all the formulas in a list are false
-          under a propositional interpretation."
-  (prop-form-truth x interp)
-  :negatedp t
-  ///
-  (fty::deffixequiv prop-form-list-falsep
-    :args ((x form-listp) (interp prop-interpp))))
-
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 (define form-list-clashes ((forms1 form-listp) (forms2 form-listp))
   :returns (clashes form-listp)
