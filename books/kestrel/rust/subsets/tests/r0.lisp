@@ -129,6 +129,16 @@
          :version (rust::version-1.100.0)
          :expected ("a let in a match guard"))
 
+; rustc puts X.. and x @ X.. as elements of slice patterns behind a feature
+; (E0658), but not (X..), x @ (X..), or X.. | Y.
+
+(test-r0 "fn f(x: [u8; 2]) {
+            match x { [a @ 3.., _] => {} [3.., _] => {} [(3..), _] => {}
+                      [b @ (3..), _] => {} [3.. | 0, _] => {} _ => {} }
+          }"
+         :expected ("a range X.. as an element of a slice pattern"
+                    "a range X.. as an element of a slice pattern"))
+
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 ; Attributes (see r0-attributes).
