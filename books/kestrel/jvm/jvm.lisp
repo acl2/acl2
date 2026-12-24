@@ -6761,14 +6761,20 @@
 
 (local (include-book "kestrel/bv/logext" :dir :system))
 
+;; use polarities?
 (local
  (defthm <-of-logext-and-max
-   (implies (and (integerp x))
-            (equal (< (acl2::logext 32 x) 2147483647)
-                   (not (equal (bvchop 32 x) 2147483647))))
+   (equal (< (acl2::logext 32 x) 2147483647)
+          (not (equal (bvchop 32 x) 2147483647)))
    :hints (("Goal" :use (:instance acl2::bvchop-32-split-hack (x x))
                    :in-theory (e/d (acl2::logext-cases)
                                    (acl2::bvcat-of-getbit-and-x-adjacent))))))
+
+(local
+ (defthm sbvlt-of-max-arg3
+   (equal (acl2::sbvlt 32 x 2147483647)
+          (not (equal (bvchop 32 x) 2147483647)))
+   :hints (("Goal" :in-theory (enable acl2::sbvlt)))))
 
 (local
  (defthmd logext-of-bvplus-of-1
@@ -6780,43 +6786,41 @@
 
 ;; In general, low, high, and offsets will be contants but index will be symbolic.
 ;; This unrolls to an IF nest of states where the tests compare INDEX to successive values LOW, LOW+1, etc.
+;; We base the recursion on OFFSETS, which will be a constant during symbolic execution, so that the unrolling
+;; always terminates even if nothing is known about INDEX.
 (defund resolve-tableswitch2 (th s index low high offsets)
-  (declare (xargs :guard (and (unsigned-byte-p 32 index)
+  (declare (xargs :guard (and (thread-designatorp th)
+                              (jvm-statep s)
+                              (bound-in-alistp th (thread-table s))
+                              ;; todo: more guards on th and s
+                              (unsigned-byte-p 32 index)
                               (unsigned-byte-p 32 low)
                               (unsigned-byte-p 32 high)
+                              ;; we know index is between low and high
                               (acl2::sbvle 32 low index)
                               (acl2::sbvle 32 index high)
-                              (tableswitch-offsetsp offsets))
+                              (true-listp offsets)
+                              (all-pcp offsets) ; (tableswitch-offsetsp offsets)
+                              (equal (len offsets) (+ 1 (bvminus 32 high low))))
                   :verify-guards nil ; todo
-                  :measure (nfix (+ 1 (- (decode-signed high) (decode-signed low))))
-                  :hints (("Goal" :in-theory (enable acl2::sbvlt acl2::logext-of-plus logext-of-bvplus-of-1)))
+                  :measure (len offsets) ; (nfix (+ 1 (- (decode-signed high) (decode-signed low))))
+;                  :hints (("Goal" :in-theory (enable acl2::sbvlt acl2::logext-of-plus logext-of-bvplus-of-1)))
                   :guard-hints (("Goal" :in-theory (enable tableswitch-offsetsp)))))
-  (if (or (not (mbt (and (unsigned-byte-p 32 index)
-                         (unsigned-byte-p 32 low)
-                         (unsigned-byte-p 32 high)
-                         (acl2::sbvle 32 low index)
-                         (acl2::sbvle 32 index high)
-                         ;(<= (decode-signed low) (decode-signed high))
-                         )))
+  (if (or (endp (rest offsets)) ;; if only one offset left, index must equal low
           (equal index low))
       (modify th s :pc (first offsets))
     ;; bvplus here allows going from -1 (represented as maxint) to 0:
     (resolve-tableswitch2 th s index (bvplus 32 1 low) high (rest offsets))))
 
+;; Unrolling should terminate because eventually we run out of offsets.
 (defthmd resolve-tableswitch2-opener
-  (implies (and (syntaxp (and (quotep low)
-                              (quotep high)
-                              (quotep offsets))))
+  (implies (syntaxp (quotep offsets))
            (equal (resolve-tableswitch2 th s index low high offsets)
-                  (if (or (equal index low)
-                          ;; these should not happen:
-                          (not (acl2::sbvle 32 low index))
-                          (not (acl2::sbvle 32 index high))
-                          (not (unsigned-byte-p 32 index))
-                          (not (unsigned-byte-p 32 low))
-                          (not (unsigned-byte-p 32 high)))
-                      (modify th s :pc (first offsets))
-                    (resolve-tableswitch2 th s index (bvplus 32 1 low) high (rest offsets)))))
+                  (if (consp (rest offsets)) ; gets resolved
+                      (if (equal index low)
+                          (modify th s :pc (first offsets))
+                        (resolve-tableswitch2 th s index (bvplus 32 1 low) high (rest offsets)))
+                    (modify th s :pc (first offsets)))))
   :hints (("Goal" :in-theory (enable resolve-tableswitch2))))
 
 (local (include-book "kestrel/bv/bvminus" :dir :system))
@@ -6832,6 +6836,58 @@
                    (equal x y)))
    :hints (("Goal" :in-theory (enable acl2::equal-of-logext)))))
 
+(local (include-book "kestrel/bv/sbvlt" :dir :system))
+
+(local (include-book "kestrel/arithmetic-light/plus-and-minus" :dir :system))
+
+(local
+ (defthmd sbvlt-intro1
+   (equal (< 0 (+ (- (acl2::logext 32 x)) (acl2::logext 32 y)))
+          (acl2::sbvlt 32 x y))
+   :hints (("Goal" :in-theory (enable acl2::sbvlt)))))
+
+(local
+ (defthmd sbvlt-intro2
+   (equal (< 0 (+ (acl2::logext 32 y) (- (acl2::logext 32 x))))
+          (acl2::sbvlt 32 x y))
+   :hints (("Goal" :in-theory (enable acl2::sbvlt)))))
+
+(local
+ (defthm sbvlt-of-bvplus-of-1-when-sbvle
+   (implies (acl2::sbvle 32 y x) ; y <= x
+            (equal (acl2::sbvlt 32 x (bvplus 32 1 y))
+                   (if (equal (bvchop 32 y) 2147483647)
+                       nil
+                     (equal (bvchop 32 x) (bvchop 32 y)))))
+   :hints (("Goal" :in-theory (e/d (acl2::sbvlt bvplus acl2::logext-of-plus acl2::logext-cases acl2::bvcat)
+                                   (acl2::bvcat-of-getbit-and-x-adjacent acl2::bvcat-equal-rewrite-alt acl2::bvcat-equal-rewrite))
+                   :use ((:instance acl2::bvchop-32-split-hack (x x))
+                         (:instance acl2::bvchop-32-split-hack (x y)))))))
+
+(local
+ (defthm bvminus-of-bvplus-of-1-when-sbvle
+   (implies (acl2::sbvle 32 y x) ; y <= x
+            (equal (bvminus 32 x (bvplus 32 1 y))
+                   (if (equal (bvchop 32 x) (bvchop 32 y))
+                       (+ -1 (expt 2 32))
+                     (+ -1 (bvminus 32 x y)))))
+   :hints (("Goal" :in-theory (e/d (bvminus
+                                    acl2::bvchop-of-sum-cases
+                                    acl2::sbvlt bvplus acl2::logext-of-plus acl2::logext-cases acl2::bvcat)
+                                   (acl2::bvcat-of-getbit-and-x-adjacent acl2::bvcat-equal-rewrite-alt acl2::bvcat-equal-rewrite))
+                   :cases ((= (bvchop 32 y) (bvchop 32 x)))
+                   :use ((:instance acl2::bvchop-32-split-hack (x x))
+                         (:instance acl2::bvchop-32-split-hack (x y)))))))
+
+(local
+ (defthmd sbvlt-trichotomy
+   (implies (and (not (acl2::sbvlt 32 x y))
+                 (not (equal x y))
+                 (unsigned-byte-p 32 x)
+                 (unsigned-byte-p 32 y))
+            (acl2::sbvlt 32 y x))
+   :hints (("Goal" :in-theory (enable acl2::sbvlt)))))
+
 (local
  (defthmd resolve-tableswitch2-becomes-modify-of-resolve-tableswitch
    (implies  (and (unsigned-byte-p 32 index)
@@ -6839,18 +6895,16 @@
                   (unsigned-byte-p 32 high)
                   (acl2::sbvle 32 low index)
                   (acl2::sbvle 32 index high)
-;                  (<= (decode-signed low) (decode-signed high))
-                  ;;(tableswitch-offsetsp offsets)
-                  )
+                  (equal (len offsets) (+ 1 (bvminus 32 high low))))
              (equal (resolve-tableswitch2 th s index low high offsets)
                     (modify th s :pc (resolve-tableswitch (- (decode-signed index) (decode-signed low)) offsets))))
-   :hints (("Goal" :expand ((acl2::sbvlt 32 index 4294967295)
-                            (acl2::sbvlt 32 index low))
+   :hints (("Goal" :expand ((:free (n) (resolve-tableswitch n offsets)))
                    :in-theory (enable resolve-tableswitch2 resolve-tableswitch tableswitch-offsetsp
-                                      bvminus
-                                      acl2::logext-of-plus ; todo logext-of-+--of-1 rule instead?
+                                      ;acl2::logext-of-plus ; todo logext-of-+--of-1 rule instead?
                                       logext-of-bvplus-of-1
-                                      )))))
+                                      sbvlt-intro1
+                                      sbvlt-intro2
+                                      sbvlt-trichotomy)))))
 
 ;; Supports the rule +-of-resolve-tableswitch
 (defund add-pc-to-tableswitch-offsets (pc offsets)
@@ -6862,6 +6916,12 @@
     (let ((offset (first offsets)))
       (cons (+ pc offset)
             (add-pc-to-tableswitch-offsets pc (rest offsets))))))
+
+(local
+ (defthm len-of-add-pc-to-tableswitch-offsets
+   (equal (len (add-pc-to-tableswitch-offsets pc offsets))
+          (len offsets))
+   :hints (("Goal" :in-theory (enable add-pc-to-tableswitch-offsets)))))
 
 (local
  (defthmd +-of-resolve-tableswitch
@@ -6936,13 +6996,10 @@
                         (:instance +-of-resolve-tableswitch
                                    (offsets (car (cddddr inst)))
                                    (n  (+ (- (acl2::logext 32 (caddr inst)))
-                                                                                     (acl2::logext 32
-                                                                                                   (top-operand (stack (top-frame (binding th (thread-table s))))))))
+                                          (acl2::logext 32
+                                                        (top-operand (stack (top-frame (binding th (thread-table s))))))))
                                    (pc (pc (top-frame (binding th (thread-table s)))))))
-
-                  :in-theory (enable execute-TABLESWITCH
-                                     bvminus-when-sbvle
-                                     acl2::sbvlt))))
+                  :in-theory (enable execute-TABLESWITCH bvminus-when-sbvle acl2::sbvlt))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
