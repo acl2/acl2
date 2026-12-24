@@ -195,6 +195,45 @@
    (invalid str::string-list))
   :pred inhabited-adtsp)
 
+(fty::deftagsum split-ctor
+  :short "Fixtype of the constructors by which a matrix is specialized."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "These are rustc's split constructors
+     (@('split_column_ctors') in @('usefulness.rs')):
+     those of the type of the first column of a matrix
+     that a pattern there has,
+     as the patterns there split them,
+     and those that no pattern there has, at once
+     (rustc's @('Missing')), with the witness of one of them
+     (see @(tsee column-split)).
+     A boolean; an integer that represents a range of integers
+     (see @(tsee type-split-points));
+     the constructor of a tuple or a struct, with the types of its fields;
+     a variant, with the types of its fields;
+     the constructor of a reference, with the type it refers to;
+     and the constructor of an array viewed through
+     its first and its last elements (see @(tsee rows-array-view))."))
+  (:bool ((value bool)))
+  (:point ((value acl2::int)))
+  (:tuple ((types type-list)))
+  (:variant ((name string)
+             (types type-list)))
+  (:ref ((type type)))
+  (:array ((element type)
+           (prefix nat)
+           (suffix nat)))
+  (:missing ((witness pattern-witness)))
+  :pred split-ctorp)
+
+(fty::deflist split-ctor-list
+  :short "Fixtype of lists of split constructors."
+  :elt-type split-ctor
+  :true-listp t
+  :elementp-of-nil nil
+  :pred split-ctor-listp)
+
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 (acl2::controlled-configuration)
@@ -1492,26 +1531,301 @@
     (cons (make-column :type type :valid valid)
           (column-repeat (1- n) type valid))))
 
-(define enum-variant-list-first-inhabited ((variants enum-variant-listp)
-                                           (rows dpat-list-listp)
-                                           (valid booleanp)
-                                           (inh inhabited-adtsp))
-  :returns (mv (found booleanp) (variant enum-variantp))
-  :short "The first of some variants that no pattern
-          in the first column of a matrix has,
+(define variant-types ((enum stringp) (variant stringp) (sigs signaturesp))
+  :returns (types type-listp)
+  :short "The types of the fields of a variant of an enumeration, in order,
+          or none if there is no such variant
+          (see @(tsee variant-field-types))."
+  (b* (((mv & types) (variant-field-types enum variant sigs)))
+    types))
+
+(define enum-variant-list-names ((variants enum-variant-listp))
+  :returns (names string-listp)
+  :short "The names of some variants, in order."
+  (if (endp variants)
+      nil
+    (cons (enum-variant->name (car variants))
+          (enum-variant-list-names (cdr variants)))))
+
+(define variant-names-first-missing ((names string-listp)
+                                     (enum stringp)
+                                     (rows dpat-list-listp)
+                                     (valid booleanp)
+                                     (inh inhabited-adtsp)
+                                     (sigs signaturesp))
+  :returns (mv (found booleanp) (name stringp))
+  :short "The first of some variants of an enumeration, by name,
+          that no pattern in the first column of a matrix has,
           and that has values at a place, if there is one."
-  (b* (((when (endp variants)) (mv nil (make-enum-variant :name ""
-                                                          :fields
-                                                          (fields-unit))))
-       (variant (enum-variant-fix (car variants)))
-       ((when (and (not (rows-have-variant-p rows
-                                             (enum-variant->name variant)))
-                   (type-list-inhabited-p
-                    (fields-types (enum-variant->fields variant))
-                    valid
-                    inh)))
-        (mv t variant)))
-    (enum-variant-list-first-inhabited (cdr variants) rows valid inh)))
+  (b* (((when (endp names)) (mv nil ""))
+       (name (acl2::str-fix (car names)))
+       ((when (and (not (rows-have-variant-p rows name))
+                   (type-list-inhabited-p (variant-types enum name sigs)
+                                          valid
+                                          inh)))
+        (mv t name)))
+    (variant-names-first-missing (cdr names) enum rows valid inh sigs)))
+
+(define split-ctor-columns ((ctor split-ctorp)
+                            (valid booleanp)
+                            (rest column-listp))
+  :returns (columns column-listp)
+  :hooks nil
+  :short "The columns of a matrix specialized by a split constructor:
+          those of the fields of the constructor,
+          at places as valid as that of the column but behind a reference,
+          before the other columns."
+  (split-ctor-case
+   ctor
+   :tuple (append (fields-columns ctor.types valid) (column-list-fix rest))
+   :variant (append (fields-columns ctor.types valid) (column-list-fix rest))
+   :ref (cons (make-column :type ctor.type :valid nil) (column-list-fix rest))
+   :array (append (column-repeat (+ ctor.prefix ctor.suffix)
+                                 ctor.element
+                                 valid)
+                  (column-list-fix rest))
+   :otherwise (column-list-fix rest)))
+
+(define rows-specialize ((ctor split-ctorp) (rows dpat-list-listp))
+  :returns (new-rows dpat-list-listp)
+  :hooks nil
+  :short "Specialize a matrix by a split constructor."
+  (split-ctor-case
+   ctor
+   :bool (rows-specialize-bool rows ctor.value)
+   :point (rows-specialize-point rows ctor.value)
+   :tuple (rows-specialize-tuple rows (len ctor.types))
+   :variant (rows-specialize-variant rows ctor.name (len ctor.types))
+   :ref (rows-specialize-ref rows)
+   :array (rows-specialize-array rows (+ ctor.prefix ctor.suffix))
+   :missing (rows-wild-tails rows))
+  ///
+  (defret rows-size-of-rows-specialize
+    (<= (rows-size new-rows) (rows-size rows))
+    :rule-classes :linear))
+
+(define rows-have-split-ctor-p ((ctor split-ctorp) (rows dpat-list-listp))
+  :returns (yes/no booleanp)
+  :short "Check if a pattern in the first column of a matrix
+          has a split constructor;
+          the constructors that no pattern there has count as had."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "Specializing a matrix by a constructor that a pattern has
+     removes a constructor from the matrix,
+     and specializing it by those that no pattern has
+     removes its first column without adding constructors:
+     either way, the algorithm progresses
+     (see @(tsee matrix-witness))."))
+  (split-ctor-case
+   ctor
+   :bool (rows-have-bool-p rows ctor.value)
+   :point (rows-cover-point-p rows ctor.value)
+   :tuple (rows-have-tuple-p rows)
+   :variant (rows-have-variant-p rows ctor.name)
+   :ref (rows-have-ref-p rows)
+   :array (rows-have-array-p rows)
+   :missing t)
+  ///
+  (defruled rows-size-of-rows-specialize-when-had
+    (implies (and (rows-have-split-ctor-p ctor rows)
+                  (not (split-ctor-case ctor :missing)))
+             (< (rows-size (rows-specialize ctor rows))
+                (rows-size rows)))
+    :rule-classes :linear
+    :enable (rows-have-split-ctor-p
+             rows-specialize
+             rows-size-of-rows-specialize-point-when-covered
+             rows-size-of-rows-specialize-bool-when-present
+             rows-size-of-rows-specialize-tuple-when-present
+             rows-size-of-rows-specialize-variant-when-present
+             rows-size-of-rows-specialize-ref-when-present
+             rows-size-of-rows-specialize-array-when-present))
+
+  (defruled rows-size-of-rows-specialize-when-missing
+    (implies (split-ctor-case ctor :missing)
+             (<= (rows-size (rows-specialize ctor rows))
+                 (rows-size rows)))
+    :rule-classes :linear
+    :enable rows-specialize))
+
+(define split-ctor-apply ((ctor split-ctorp) (ws pattern-witness-listp))
+  :returns (new-ws pattern-witness-listp)
+  :hooks nil
+  :short "The witnesses of the columns of a matrix,
+          from those of the matrix specialized by a split constructor."
+  (split-ctor-case
+   ctor
+   :bool (cons (pattern-witness-bool ctor.value)
+               (pattern-witness-list-fix ws))
+   :point (cons (pattern-witness-integer ctor.value)
+                (pattern-witness-list-fix ws))
+   :tuple (b* (((mv fields ws)
+                (pattern-witness-list-split (len ctor.types) ws)))
+            (cons (pattern-witness-tuple fields) ws))
+   :variant (b* (((mv fields ws)
+                  (pattern-witness-list-split (len ctor.types) ws)))
+              (cons (pattern-witness-variant ctor.name fields) ws))
+   :ref (cons (pattern-witness-reference (pattern-witness-list-first ws))
+              (pattern-witness-list-fix (if (consp ws) (cdr ws) nil)))
+   :array (b* (((mv prefix ws) (pattern-witness-list-split ctor.prefix ws))
+               ((mv suffix ws) (pattern-witness-list-split ctor.suffix ws)))
+            (cons (pattern-witness-array prefix suffix) ws))
+   :missing (cons ctor.witness (pattern-witness-list-fix ws))))
+
+(define bool-split ((rows dpat-list-listp))
+  :returns (ctors split-ctor-listp)
+  :short "The split constructors of a column of type @('bool'):
+          @('false') and @('true') if a pattern there has them,
+          and the missing ones, if any."
+  (b* ((false (rows-have-bool-p rows nil))
+       (true (rows-have-bool-p rows t)))
+    (append (and false (list (split-ctor-bool nil)))
+            (and true (list (split-ctor-bool t)))
+            (and (not (and false true))
+                 (list (split-ctor-missing
+                        (cond (false (pattern-witness-bool t))
+                              (true (pattern-witness-bool nil))
+                              (t (pattern-witness-any)))))))))
+
+(define integer-list-point-ctors ((points integer-listp))
+  :returns (ctors split-ctor-listp)
+  :short "The split constructors of some integers
+          that represent ranges of integers."
+  (if (endp points)
+      nil
+    (cons (split-ctor-point (car points))
+          (integer-list-point-ctors (cdr points)))))
+
+(define integer-split ((rows dpat-list-listp) (type typep))
+  :returns (ctors split-ctor-listp)
+  :short "The split constructors of a column
+          of an integer type or of @('char'):
+          the ranges into which the ranges of the column split the type
+          (see @(tsee type-split-points)),
+          those that a range there has, each by an integer of it,
+          and the others, if any."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "The witness of the others is the least integer of the first one,
+     or @(':any') if no range of the column has any,
+     as rustc reports @('_') for a column without ranges."))
+  (b* (((mv covered uncovered)
+        (rows-points-covered (type-split-points rows type) rows)))
+    (append (integer-list-point-ctors covered)
+            (and (consp uncovered)
+                 (list (split-ctor-missing
+                        (if (consp covered)
+                            (pattern-witness-integer (car uncovered))
+                          (pattern-witness-any))))))))
+
+(define variant-names-present-ctors ((names string-listp)
+                                     (enum stringp)
+                                     (rows dpat-list-listp)
+                                     (sigs signaturesp))
+  :returns (ctors split-ctor-listp)
+  :short "The split constructors of the variants of an enumeration,
+          among some, by name,
+          that a pattern in the first column of a matrix has, in order."
+  (b* (((when (endp names)) nil)
+       (name (acl2::str-fix (car names)))
+       (rest (variant-names-present-ctors (cdr names) enum rows sigs)))
+    (if (rows-have-variant-p rows name)
+        (cons (split-ctor-variant name (variant-types enum name sigs))
+              rest)
+      rest)))
+
+(define enum-split ((rows dpat-list-listp)
+                    (enum stringp)
+                    (valid booleanp)
+                    (inh inhabited-adtsp)
+                    (sigs signaturesp))
+  :returns (ctors split-ctor-listp)
+  :short "The split constructors of a column of an enumeration
+          with some variants:
+          those of the variants that a pattern there has,
+          and the others, if one of them has values at the place."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "A variant is looked up by its name, as for its values
+     (see @(tsee value-of-type-p))."))
+  (b* ((names (enum-variant-list-names (enum-variants enum sigs)))
+       (present (variant-names-present-ctors names enum rows sigs))
+       ((mv found name)
+        (variant-names-first-missing names enum rows valid inh sigs)))
+    (append present
+            (and found
+                 (list (split-ctor-missing
+                        (pattern-witness-variant
+                         name
+                         (pattern-witness-list-anys
+                          (len (variant-types enum name sigs))))))))))
+
+(define column-split ((rows dpat-list-listp)
+                      (column columnp)
+                      (inh inhabited-adtsp)
+                      (sigs signaturesp))
+  :returns (ctors split-ctor-listp)
+  :short "The split constructors of the first column of a matrix,
+          as rustc's @('split_column_ctors') computes them."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "A type with one constructor, a tuple, a struct, a reference,
+     or an array, has it if a pattern of the column has it,
+     and otherwise the missing ones, if the type has values at the place.
+     A type without constructors has none at a valid place,
+     and the invalid value at another,
+     which only wildcards match (see @(tsee value-of-type-p)).
+     The constructors that have no values at the place,
+     which rustc calls empty, are not among the missing ones:
+     no value needs a pattern there."))
+  (b* ((type (column->type column))
+       (valid (column->valid column)))
+    (type-case
+     type
+     :bool (bool-split rows)
+     :integer (integer-split rows type)
+     :char (integer-split rows type)
+     :tuple
+     (cond ((rows-have-tuple-p rows) (list (split-ctor-tuple type.elements)))
+           ((type-inhabited-p type valid inh)
+            (list (split-ctor-missing
+                   (pattern-witness-tuple
+                    (pattern-witness-list-anys (len type.elements))))))
+           (t nil))
+     :struct
+     (b* (((mv & types) (struct-field-types type.name sigs)))
+       (cond ((rows-have-tuple-p rows) (list (split-ctor-tuple types)))
+             ((type-inhabited-p type valid inh)
+              (list (split-ctor-missing
+                     (pattern-witness-tuple
+                      (pattern-witness-list-anys (len types))))))
+             (t nil)))
+     :array
+     (cond ((rows-have-array-p rows)
+            (b* (((mv prefix suffix) (rows-array-view rows type.length)))
+              (list (split-ctor-array type.type prefix suffix))))
+           ((type-inhabited-p type valid inh)
+            (list (split-ctor-missing (pattern-witness-array nil nil))))
+           (t nil))
+     :reference
+     (cond ((rows-have-ref-p rows) (list (split-ctor-ref type.type)))
+           ((type-inhabited-p type valid inh)
+            (list (split-ctor-missing
+                   (pattern-witness-reference (pattern-witness-any)))))
+           (t nil))
+     :enum
+     (cond ((consp (enum-variants type.name sigs))
+            (enum-split rows type.name valid inh sigs))
+           (valid nil)
+           (t (list (split-ctor-missing (pattern-witness-invalid)))))
+     :never (if valid
+                nil
+              (list (split-ctor-missing (pattern-witness-invalid)))))))
 
 (defines matrix-witness
   :short "rustc's usefulness algorithm,
@@ -1526,18 +1840,19 @@
      It returns whether it finds some, and their witnesses.
      A matrix without columns has one value, the empty tuple,
      which a row matches if there is one.
-     Otherwise, the first column decides:
-     for each constructor of its type that a pattern there has,
-     the algorithm specializes the matrix by it,
+     Otherwise, as rustc does,
+     the algorithm splits the constructors of the type of the first column
+     (see @(tsee column-split)),
+     and for each split constructor, in order,
+     specializes the matrix by it (see @(tsee rows-specialize))
      and looks for values in the specialized matrix,
-     whose first columns are the fields of the constructor,
-     at places as valid as the column, but behind a reference;
-     for the constructors that no pattern there has,
-     it looks for values in the rows whose pattern there is a wildcard,
-     without the column,
-     if one of the constructors has values at the place of the column.
-     A type without constructors has no values at a valid place,
-     and the invalid value at another (see @(tsee value-of-type-p)).")
+     whose first columns are the fields of the constructor
+     (see @(tsee split-ctor-columns));
+     for the constructors that no pattern of the column has,
+     the specialized matrix has the rows
+     whose pattern there is a wildcard, without the column.
+     The witnesses of the matrix are made from
+     those of the specialized one (see @(tsee split-ctor-apply)).")
    (xdoc::p
     "Each step removes a constructor from the matrix,
      or removes its first column with no more constructors,
@@ -1559,234 +1874,49 @@
                                            0))
     (b* (((when (endp columns))
           (if (consp rows) (mv nil nil) (mv t nil)))
-         (column (car columns))
-         (type (column->type column))
-         (valid (column->valid column))
-         (rest (cdr columns))
-         (wild-rows (rows-wild-tails rows)))
-      (type-case
-       type
-       :bool
-       (b* (((mv found ws)
-             (if (rows-have-bool-p rows nil)
-                 (matrix-witness (rows-specialize-bool rows nil) rest inh sigs)
-               (mv nil nil)))
-            ((when found) (mv t (cons (pattern-witness-bool nil) ws)))
-            ((mv found ws)
-             (if (rows-have-bool-p rows t)
-                 (matrix-witness (rows-specialize-bool rows t) rest inh sigs)
-               (mv nil nil)))
-            ((when found) (mv t (cons (pattern-witness-bool t) ws)))
-            (false (rows-have-bool-p rows nil))
-            (true (rows-have-bool-p rows t))
-            ((when (and false true)) (mv nil nil))
-            ((mv found ws) (matrix-witness wild-rows rest inh sigs))
-            ((unless found) (mv nil nil))
-            (witness (cond (false (pattern-witness-bool t))
-                           (true (pattern-witness-bool nil))
-                           (t (pattern-witness-any)))))
-         (mv t (cons witness ws)))
-       :integer (integer-witness rows type rest inh sigs)
-       :char (integer-witness rows type rest inh sigs)
-       :tuple
-       (tuple-witness rows type.elements valid rest inh sigs)
-       :struct
-       (b* (((mv & types) (struct-field-types type.name sigs)))
-         (tuple-witness rows types valid rest inh sigs))
-       :array
-       (b* (((when (rows-have-array-p rows))
-             (b* (((mv prefix suffix)
-                   (rows-array-view rows type.length))
-                  (arity (+ prefix suffix))
-                  ((mv found ws)
-                   (matrix-witness (rows-specialize-array rows arity)
-                                   (append (column-repeat arity
-                                                          type.type
-                                                          valid)
-                                           rest)
-                                   inh
-                                   sigs))
-                  ((unless found) (mv nil nil))
-                  ((mv prefix-ws ws) (pattern-witness-list-split prefix ws))
-                  ((mv suffix-ws ws) (pattern-witness-list-split suffix ws)))
-               (mv t (cons (pattern-witness-array prefix-ws suffix-ws) ws))))
-            ((unless (type-inhabited-p type valid inh)) (mv nil nil))
-            ((mv found ws) (matrix-witness wild-rows rest inh sigs)))
-         (if found
-             (mv t (cons (pattern-witness-array nil nil) ws))
-           (mv nil nil)))
-       :reference
-       (b* (((when (rows-have-ref-p rows))
-             (b* (((mv found ws)
-                   (matrix-witness (rows-specialize-ref rows)
-                                   (cons (make-column :type type.type
-                                                      :valid nil)
-                                         rest)
-                                   inh
-                                   sigs))
-                  ((unless found) (mv nil nil)))
-               (mv t (cons (pattern-witness-reference
-                            (pattern-witness-list-first ws))
-                           (if (consp ws) (cdr ws) nil)))))
-            ((unless (type-inhabited-p type valid inh)) (mv nil nil))
-            ((mv found ws) (matrix-witness wild-rows rest inh sigs)))
-         (if found
-             (mv t (cons (pattern-witness-reference (pattern-witness-any))
-                         ws))
-           (mv nil nil)))
-       :enum
-       (b* ((variants (enum-variants type.name sigs))
-            ((when (and (not (consp variants)) valid)) (mv nil nil))
-            ((when (not (consp variants)))
-             (b* (((mv found ws) (matrix-witness wild-rows rest inh sigs)))
-               (if found
-                   (mv t (cons (pattern-witness-invalid) ws))
-                 (mv nil nil))))
-            ((mv found ws)
-             (variant-list-witness variants valid rows rest inh sigs))
-            ((when found) (mv t ws))
-            ((mv found variant)
-             (enum-variant-list-first-inhabited variants rows valid inh))
-            ((unless found) (mv nil nil))
-            ((mv found ws) (matrix-witness wild-rows rest inh sigs))
-            ((unless found) (mv nil nil))
-            (arity (len (fields-types (enum-variant->fields variant)))))
-         (mv t (cons (pattern-witness-variant
-                      (enum-variant->name variant)
-                      (pattern-witness-list-anys arity))
-                     ws)))
-       :never
-       (b* (((when valid) (mv nil nil))
-            ((mv found ws) (matrix-witness wild-rows rest inh sigs)))
-         (if found
-             (mv t (cons (pattern-witness-invalid) ws))
-           (mv nil nil))))))
+         (column (car columns)))
+      (split-ctors-witness (column-split rows column inh sigs)
+                           rows
+                           (column->valid column)
+                           (cdr columns)
+                           inh
+                           sigs)))
 
-  (define tuple-witness ((rows dpat-list-listp)
-                         (types type-listp)
-                         (valid booleanp)
-                         (rest column-listp)
-                         (inh inhabited-adtsp)
-                         (sigs signaturesp))
-    :returns (mv (found booleanp)
-                 (witnesses pattern-witness-listp))
-    :measure (acl2::nat-list-measure (list (rows-size rows)
-                                           (1+ (len rest))
-                                           1
-                                           0))
-    :short "The step of @(tsee matrix-witness)
-            for a column of a tuple or a struct type,
-            whose fields have some types."
-    (b* (((when (rows-have-tuple-p rows))
-          (b* ((arity (len types))
-               ((mv found ws)
-                (matrix-witness (rows-specialize-tuple rows arity)
-                                (append (fields-columns types valid) rest)
-                                inh
-                                sigs))
-               ((unless found) (mv nil nil))
-               ((mv field-ws ws) (pattern-witness-list-split arity ws)))
-            (mv t (cons (pattern-witness-tuple field-ws) ws))))
-         ((unless (type-list-inhabited-p types valid inh)) (mv nil nil))
-         ((mv found ws) (matrix-witness (rows-wild-tails rows) rest inh sigs)))
-      (if found
-          (mv t (cons (pattern-witness-tuple
-                       (pattern-witness-list-anys (len types)))
-                      ws))
-        (mv nil nil))))
-
-  (define integer-witness ((rows dpat-list-listp)
-                           (type typep)
-                           (rest column-listp)
-                           (inh inhabited-adtsp)
-                           (sigs signaturesp))
-    :returns (mv (found booleanp)
-                 (witnesses pattern-witness-listp))
-    :measure (acl2::nat-list-measure (list (rows-size rows)
-                                           (1+ (len rest))
-                                           1
-                                           0))
-    :short "The step of @(tsee matrix-witness)
-            for a column of an integer type or of @('char')."
-    (b* (((mv covered uncovered)
-          (rows-points-covered (type-split-points rows type) rows))
-         ((mv found ws) (point-list-witness covered rows rest inh sigs))
-         ((when found) (mv t ws))
-         ((unless (consp uncovered)) (mv nil nil))
-         ((mv found ws) (matrix-witness (rows-wild-tails rows) rest inh sigs)))
-      (if found
-          (mv t (cons (if (consp covered)
-                          (pattern-witness-integer (car uncovered))
-                        (pattern-witness-any))
-                      ws))
-        (mv nil nil))))
-
-  (define point-list-witness ((points integer-listp)
-                              (rows dpat-list-listp)
-                              (rest column-listp)
-                              (inh inhabited-adtsp)
-                              (sigs signaturesp))
+  (define split-ctors-witness ((ctors split-ctor-listp)
+                               (rows dpat-list-listp)
+                               (valid booleanp)
+                               (rest column-listp)
+                               (inh inhabited-adtsp)
+                               (sigs signaturesp))
     :returns (mv (found booleanp)
                  (witnesses pattern-witness-listp))
     :measure (acl2::nat-list-measure (list (rows-size rows)
                                            (1+ (len rest))
                                            0
-                                           (len points)))
-    :short "Specialize a matrix by each of some integers
-            that a range in its first column has,
+                                           (len ctors)))
+    :short "Specialize a matrix by each of some split constructors
+            of its first column, whose place is known to be valid or not,
             until a witness is found."
-    (b* (((when (endp points)) (mv nil nil))
-         (point (lifix (car points)))
+    (b* (((when (endp ctors)) (mv nil nil))
+         (ctor (split-ctor-fix (car ctors)))
          ((mv found ws)
-          (if (rows-cover-point-p rows point)
-              (matrix-witness (rows-specialize-point rows point) rest inh sigs)
-            (mv nil nil)))
-         ((when found) (mv t (cons (pattern-witness-integer point) ws))))
-      (point-list-witness (cdr points) rows rest inh sigs)))
-
-  (define variant-list-witness ((variants enum-variant-listp)
-                                (valid booleanp)
-                                (rows dpat-list-listp)
-                                (rest column-listp)
-                                (inh inhabited-adtsp)
-                                (sigs signaturesp))
-    :returns (mv (found booleanp)
-                 (witnesses pattern-witness-listp))
-    :measure (acl2::nat-list-measure (list (rows-size rows)
-                                           (1+ (len rest))
-                                           0
-                                           (len variants)))
-    :short "Specialize a matrix by each of some variants
-            that a pattern in its first column has,
-            until a witness is found."
-    (b* (((when (endp variants)) (mv nil nil))
-         (variant (enum-variant-fix (car variants)))
-         (name (enum-variant->name variant))
-         (types (fields-types (enum-variant->fields variant)))
-         (arity (len types))
-         ((mv found ws)
-          (if (rows-have-variant-p rows name)
-              (matrix-witness (rows-specialize-variant rows name arity)
-                              (append (fields-columns types valid) rest)
+          (if (rows-have-split-ctor-p ctor rows)
+              (matrix-witness (rows-specialize ctor rows)
+                              (split-ctor-columns ctor valid rest)
                               inh
                               sigs)
             (mv nil nil)))
-         ((when found)
-          (b* (((mv field-ws ws) (pattern-witness-list-split arity ws)))
-            (mv t (cons (pattern-witness-variant name field-ws) ws)))))
-      (variant-list-witness (cdr variants) valid rows rest inh sigs)))
+         ((when found) (mv t (split-ctor-apply ctor ws))))
+      (split-ctors-witness (cdr ctors) rows valid rest inh sigs)))
 
   :hints (("Goal" :in-theory (enable
                               acl2::o<-of-nat-list-measure
                               acl2::o-p-of-nat-list-measure
                               len
                               nfix
-                              rows-size-of-rows-specialize-point-when-covered
-                              rows-size-of-rows-specialize-bool-when-present
-                              rows-size-of-rows-specialize-tuple-when-present
-                              rows-size-of-rows-specialize-variant-when-present
-                              rows-size-of-rows-specialize-ref-when-present
-                              rows-size-of-rows-specialize-array-when-present)))
+                              split-ctor-columns
+                              rows-size-of-rows-specialize-when-had
+                              rows-size-of-rows-specialize-when-missing)))
 
   :verify-guards :after-returns)
 

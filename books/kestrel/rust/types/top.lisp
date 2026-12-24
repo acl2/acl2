@@ -18,6 +18,7 @@
 (include-book "inference")
 (include-book "patterns")
 (include-book "pattern-checker")
+(include-book "pattern-checker-correctness")
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -61,4 +62,6 @@
      with range patterns that have values:
      the judgment of @(see exhaustiveness),
      which the @(see pattern-checker) decides
-     with rustc's usefulness algorithm.")))
+     with rustc's usefulness algorithm.
+     @(see pattern-checker-correctness) proves the algorithm
+     sound and complete for matrices of patterns.")))
