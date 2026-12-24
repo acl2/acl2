@@ -14,7 +14,7 @@ not from the specifications" in `../README.md`):
 - Definitions of the Unicode specifications.  They are the target of
   the verification of an implementation that follows the
   specifications.
-- Definitions of nonstandard behaviors: what implementations do where
+- Definitions of nonconforming behaviors: what implementations do where
   that is not what a specification asks for.
 - Definitions of unspecified behaviors: what implementations do where
   the specifications do not address the matter.
@@ -35,7 +35,7 @@ implementation, because it depends on how that implementation works
   on their definitions.  The book `top` of the library does not include
   them, and no topic of the library depends on them.
 - Each definition says which version of the implementation it
-  describes; whether the behavior is nonstandard or unspecified, and
+  describes; whether the behavior is nonconforming or unspecified, and
   what the specification says; which definition of the library it
   stands in for, if any; and where the evidence is: the documentation
   of the implementation, or a comparison in `../validation`.

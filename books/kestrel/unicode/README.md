@@ -254,12 +254,16 @@ An implementation does not always follow them, and they do not address
 everything.  The library has a few definitions of what implementations
 do otherwise, and keeps them apart, in two categories:
 
-- **Nonstandard behavior**: a behavior that is not what a specification
-  asks for.  Documentation topic `nonstandard-behavior`.
+- **Nonconforming behavior**: a behavior that is not what a specification
+  asks for.  Documentation topic `nonconforming-behavior`.
 - **Unspecified behavior**: a behavior that the specifications do not
   address, so that implementations have to choose, and two
   implementations that both follow the specifications can differ.
   Documentation topic `unspecified-behavior`.
+
+The two terms are the ones that standards use: an implementation
+conforms to a specification or does not, and what a specification
+leaves open is unspecified.
 
 Each such definition says which of the two it is, and what the
 specification says or does not say.  An implementation that has such a
@@ -271,8 +275,8 @@ implementation.
 
 | Category | Topic | Book | What it defines |
 |----------|-------|------|-----------------|
-| Nonstandard | `regular-expression-line-variants` | `regular-expression-line-variants` | The line boundaries of regular expression engines that have fewer line terminators than UTS #18, Section 1.6, asks for. |
-| Nonstandard | `case-folding-by-case-mappings` | `case-folding-by-case-mappings` | The comparison of strings by the simple uppercase mapping followed by the simple lowercase mapping, where the Unicode Standard defines the comparison without regard to case by the case folding. |
+| Nonconforming | `regular-expression-line-variants` | `regular-expression-line-variants` | The line boundaries of regular expression engines that have fewer line terminators than UTS #18, Section 1.6, asks for. |
+| Nonconforming | `case-folding-by-case-mappings` | `case-folding-by-case-mappings` | The comparison of strings by the simple uppercase mapping followed by the simple lowercase mapping, where the Unicode Standard defines the comparison without regard to case by the case folding. |
 | Unspecified | `regular-expression-match-order` | `regular-expressions` | The order in which a matcher tries the matches of a regular expression, and with it the match that a search finds, the lazy repetitions and the way the repetitions with numbers are built.  UTS #18 does not say which match an engine finds. |
 | Unspecified | `regular-expression-captures` | `regular-expression-captures` | The stretches that the groups of a regular expression match.  UTS #18 says nothing about groups. |
 | Unspecified | `display-width`, `display-width-of-strings` | `display-width`, `string-display-width` | The number of columns of a character and of a string, by the rules of the Rust crate `unicode-width`.  Unicode does not define this number. |
@@ -293,7 +297,7 @@ topic says that the specifications do not define it, and names an
 implementation that has it or points to the topic `unicode-coverage`
 for one.  The first subdirectory,
 `implementations/rust-regex/`, is for the Rust crate `regex`, which has
-a nonstandard behavior (its line boundaries) and unspecified ones (its
+a nonconforming behavior (its line boundaries) and unspecified ones (its
 order of matches and its captures).  The definitions of the library for
 these agree with the crate on part of the regular expressions and not
 on all: the section "Validation" says how far, and
@@ -494,11 +498,11 @@ the crate has to add.
 | `compatibility-properties` | The compatibility properties of regular expressions (UTS #18, Annex C): the thirteen classes `alpha`, `lower`, `upper`, `punct`, `digit`, `xdigit`, `alnum`, `space`, `blank`, `cntrl`, `graph`, `print` and `word`, in the Standard and in the POSIX Compatible variants, as a predicate (`has-compatibility-property-p`) and as ranges (`compatibility-property-ranges`), with the proof that the two agree.  The relations that POSIX requires among its classes (`compatibility-properties-exclusive-p`, `compatibility-property-included-p`), proved of both variants; the ASCII characters of each property (`compatibility-property-ascii-ranges`), which in the POSIX Compatible variant are the classes of the POSIX locale; the longer formulation of `blank`; and the class of the word characters of the simple word boundaries (UTS #18, RL1.4: `simple-word-character-p`). |
 | `simple-loose-matches` | The simple loose matches of UTS #18, RL1.5: the code points that match a code point without regard to case (`simple-case-equivalent-p`, `simple-case-equivalents`), at most four in the supported versions; the strings that match (`simple-loose-match-p`); the closure of a set of code points under case (`ranges-simple-case-closure`, `simple-case-closed-p`); and the proofs that eleven of the thirteen compatibility properties are closed in both variants, that `lower` and `upper` are not, and that the example of UTS #18, Section 1.5, a set of 133 code points whose closure has 140, holds in the supported versions. |
 | `line-boundaries` | The newline sequences and the logical lines of UTS #18, Section 1.6: the seven code points that are a newline sequence by themselves (`newline-character-p`), the newline sequence at the start of a text, in which a carriage return followed by a line feed is one sequence (`newline-sequence-length`), their number in a text (`newline-sequence-count`) and the lines between them (`logical-lines`).  It loads no table. |
-| `property-classes` | The sets of code points that a character class of a regular expression gives by the name of a property (UTS #18, Section 1.2.4 and RL1.2): a value of `General_Category` or one of its groups (`general-category-value-ranges`), a value of `Script` or of `Script_Extensions` (`script-value-ranges`), the binary properties `Alphabetic`, `Uppercase`, `Lowercase`, `White_Space`, `Noncharacter_Code_Point` and `Default_Ignorable_Code_Point`, and `Any`, `ASCII` and `Assigned` (`binary-property-ranges`); `\p{name}` (`property-name-ranges`) and `\p{name=value}` (`property-value-ranges`).  The names match loosely, by the aliases of `property-aliases`. |
+| `property-classes` | The sets of code points that a character class of a regular expression gives by the name of a property (UTS #18, Section 1.2.4 and RL1.2): a value of `General_Category` or one of its groups (`general-category-value-ranges`), a value of `Script` or of `Script_Extensions` (`script-value-ranges`), the 67 binary properties of `PropertyAliases.txt` that the library has, and `Any`, `ASCII` and `Assigned` (`binary-property-ranges`), a value of `Age`, which stands for the code points of that version or of an older one (UTS #18, Section 1.2.7; `age-value-ranges`), and a value of `Grapheme_Cluster_Break`, `Word_Break` or `Sentence_Break` (`grapheme-cluster-break-value-ranges`, `word-break-value-ranges`, `sentence-break-value-ranges`, which one macro defines); `\p{name}` (`property-name-ranges`) and `\p{name=value}` (`property-value-ranges`).  The names match loosely, by the aliases of `property-aliases`.  Theorems: the binary properties of the file are those 67 and six that the library does not have (`binary-properties-of-the-file`); the name of a version gives the code points of `age-at-most-p`; the name of a value of one of the three properties gives the code points that have the value, and the four values of the file that no code point has give the empty set; no alias of a property, of a value of `General_Category` or of a value of `Script` can be read in two ways when it is alone (`no-ambiguous-property-names`).  The other enumerated properties, such as `Line_Break`, and `Block` have no names in classes yet. |
 | `character-classes` | The character classes of regular expressions (UTS #18, Sections 0.1.1, 1.2.4 and 1.3): an abstract syntax (`character-class`) with lists of ranges, properties by name, the compatibility properties of UTS #18, Annex C, in their two variants, the complement, the union, the intersection, the difference, the symmetric difference and the closure under case; the set of a class as ranges in normal form (`character-class-ranges`) and as a predicate (`character-class-contains-p`), with one theorem for each kind of class; and whether the names in a class are known (`character-class-valid-p`). |
 | `regular-expressions` | Regular expressions over code points (UTS #18): an abstract syntax (`regular-expression`) with character classes, concatenation, choice, repetition one or more times, greedy or lazy, the start and the end of the text, and tests of the code point before a position and at a position; the stretches of a text that a regular expression matches (`regular-expression-match-p`); the ends of the matches that start at a position, in the order in which a backtracking matcher finds them (`regular-expression-match-ends`), with the proof that the two agree (`member-equal-of-regular-expression-match-ends`); `X*`, `X?`, the repetitions with numbers `X{n}`, `X{n,}` and `X{n,m}`, and the lazy form of each, as regular expressions made of `X+`, of the choice and of the concatenation (`regular-expression-star`, `regular-expression-optional`, `regular-expression-repeat-exactly`, `regular-expression-repeat-at-least`, `regular-expression-repeat-between`, `regular-expression-lazy-star`, `regular-expression-lazy-optional`), with the proofs that `X+?`, `X*?` and `X??` match the stretches that `X+`, `X*` and `X?` match; literals (`regular-expression-literal`), with the proof that a literal matches the stretches that are its string; the boundaries of a class, which are the simple word boundaries when the class is that of the word characters (`regular-expression-class-boundary`), the positions where the code points of a class start and where they end (`regular-expression-class-start`, `regular-expression-class-end`), and the start and the end of a line of UTS #18, Section 1.6 (`regular-expression-start-of-line`, `regular-expression-end-of-line`), with the proofs of the positions at which each matches; groups, which are regular expressions with a number and match what the regular expression in them matches; and the search for the first match (`regular-expression-search`), with the proofs that it finds a match and that no match starts before it. |
 | `case-insensitive-matching` | Matching of regular expressions without regard to case (UTS #18, RL1.5): the regular expression in which each list of ranges and each property of each class is under a closure under case (`regular-expression-case-insensitive`, `character-class-case-insensitive`); the proofs that such a class does not tell apart two code points that have the same simple case folding (`character-class-contains-p-when-case-closed-and-equivalent`), that such a regular expression matches the same stretches of two texts that have the same simple case folding (`regular-expression-match-p-when-case-closed-and-loose-match`), and that a literal matched without regard to case matches the stretches that have the same simple case folding as its string (`regular-expression-match-p-of-case-insensitive-literal`). |
-| `regular-expression-line-variants` | A nonstandard behavior (see "Definitions that are not from the specifications").  The line boundaries of regular expression engines that have fewer line terminators than UTS #18, Section 1.6: lines that end with U+000A only (`regular-expression-start-of-lf-line`, `regular-expression-end-of-lf-line`), and lines that end with U+000D U+000A, U+000D or U+000A (`regular-expression-start-of-crlf-line`, `regular-expression-end-of-crlf-line`), with the proofs of the positions at which each matches. |
+| `regular-expression-line-variants` | A nonconforming behavior (see "Definitions that are not from the specifications").  The line boundaries of regular expression engines that have fewer line terminators than UTS #18, Section 1.6: lines that end with U+000A only (`regular-expression-start-of-lf-line`, `regular-expression-end-of-lf-line`), and lines that end with U+000D U+000A, U+000D or U+000A (`regular-expression-start-of-crlf-line`, `regular-expression-end-of-crlf-line`), with the proofs of the positions at which each matches. |
 | `regular-expression-captures` | An unspecified behavior (see "Definitions that are not from the specifications").  The stretches that the groups of a regular expression match: the matches that start at a position, each with its end and the captures of the groups, in the order of `regular-expression-match-ends` (`regular-expression-capture-matches`), with the proof that their ends are the ends that that function lists, in the same order; the first match of a search with its captures (`regular-expression-search-captures`), with the proof that it is the match of `regular-expression-search`; and the capture of a group in a list of captures (`group-capture-with-index`). |
 | `quick-check` | The `NF*_Quick_Check` properties (the normalization functions do not use them). |
 | `quick-check-theorems` | The proof that the quick check is exact for NFD and NFKD, and that the code points that NFC and NFKC change are those whose quick check value is No. |
@@ -2907,7 +2911,7 @@ supported version, and nothing else of this library.
 | `has-compatibility-property-p`, `compatibility-property-ranges`, `compatibility-property-ascii-ranges`, `simple-word-character-p`; the types `compatibility-property` and `compatibility-variant` | `compatibility-properties` | `alphabetic`, `lowercase`, `uppercase`, `white-space`, `hex-digits`, `join-controls`, `general-category`, `range-operations`, and the books that those load | the tables of those books |
 | `simple-case-equivalent-p`, `simple-case-equivalents`, `simple-loose-match-p`, `ranges-simple-case-closure`, `simple-case-closed-p` | `simple-loose-matches` | `case-folding`, `compatibility-properties`, `blocks`, and the books that those load | the tables of those books |
 | `newline-character-p`, `newline-sequence-length`, `newline-sequence-count`, `logical-lines` | `line-boundaries` | `code-points` | none |
-| `property-name-ranges`, `property-value-ranges`, `general-category-value-ranges`, `script-value-ranges`, `binary-property-ranges` | `property-classes` | `property-aliases`, `scripts`, `alphabetic`, `white-space`, `noncharacters`, `default-ignorable`, `range-operations`, and the books that those load | the tables of those books |
+| `property-name-ranges`, `property-value-ranges`, `general-category-value-ranges`, `script-value-ranges`, `binary-property-ranges`, `age-value-ranges`, `grapheme-cluster-break-value-ranges`, `word-break-value-ranges`, `sentence-break-value-ranges` | `property-classes` | `property-aliases`, `scripts`, `age`, `grapheme-cluster-break`, `word-break`, `sentence-break`, `range-operations`, the 34 books of the binary properties (from `alphabetic` to `variation-selectors`), and the books that those load | the tables of those books |
 | `character-class-ranges`, `character-class-contains-p`, `character-class-valid-p`, `character-class-of-code-point`; the type `character-class` | `character-classes` | `property-classes`, `simple-loose-matches`, and the books that those load | the tables of those books |
 | `regular-expression-match-p`, `regular-expression-match-ends`, `regular-expression-search`, `regular-expression-search-p`, `regular-expression-literal`, `regular-expression-star`, `regular-expression-optional`, `regular-expression-lazy-star`, `regular-expression-lazy-optional`, `regular-expression-repeat-exactly`, `regular-expression-repeat-at-least`, `regular-expression-repeat-at-most`, `regular-expression-repeat-between`, `regular-expression-class-boundary`, `regular-expression-not-class-boundary`, `regular-expression-class-start`, `regular-expression-class-end`, `regular-expression-start-of-line`, `regular-expression-end-of-line`; the type `regular-expression` | `regular-expressions` | `character-classes`, `line-boundaries`, and the books that those load | the tables of those books |
 | `regular-expression-case-insensitive`, `regular-expression-case-closed-p`, `character-class-case-insensitive`, `character-class-case-closed-p` | `case-insensitive-matching` | `regular-expressions`, and the books that it loads | the tables of those books |
@@ -4209,8 +4213,13 @@ takes time quadratic in the length of the text.
   in their own closures and are their own simple titlecase mappings.
 - `regular-expression-matching`: examples of the character classes and of
   the matching of regular expressions.  Properties by name, with names
-  that match loosely, and names that are not known; the operations on
-  classes; `a(b|c)*d` on a text and the search for it; the order of the
+  that match loosely, and names that are not known; fifteen binary
+  properties by long and short names, and two that have no names;
+  `\p{Age=...}` for three code points, by three forms of a name, with
+  the difference of two ages, and the names that are not versions;
+  values of the three break properties, with a value that no code point
+  has; the operations on classes; `a(b|c)*d` on a text and the search
+  for it; the order of the
   ends for a choice, a repetition and an optional part, with repetitions
   of a part that matches the empty stretch, where `X+` and `X X*` differ;
   the lazy repetitions and the repetitions with numbers on a text of three
@@ -6119,6 +6128,61 @@ and then, in ACL2:
 (compare-regex-matches (version-v16.0.0) "/tmp/regex-matches.lsp" state)
 ```
 
+The code points that the names of properties stand for in a character
+class were compared on 2026-12-23 with the same crate, by the program
+`regex-properties` of `validation/rust-regex` and the book
+`validation/compare-regex-properties`.  The book writes 5,151 names for
+Unicode 16.0.0: every alias of every property of `PropertyAliases.txt`;
+every alias of every value of `General_Category` and of `Script`, which
+can be written without the name of the property; and, for every
+property with values in `PropertyValueAliases.txt` and for
+`Script_Extensions`, the short name of the property with every alias of
+every value, and its long name with the long name of every value.  The
+program writes, for each name, whether the crate accepts it in `\p{...}`
+and the scalar values that it matches there.  The crate accepts 1,907 of
+the names, and each of them stands for the same code points in the
+library, without the surrogates, which a text of the crate cannot have.
+No name that the crate accepts is unknown to the library.  The library
+accepts 731 names that the crate does not.  Of these, 670 are a binary
+property with a value, such as `\p{Alphabetic=Yes}`: the crate accepts
+no binary property with a value.  The 61 others are: the general
+category `Cs` and the script `Hrkt`, which no scalar value has; the four
+values of `Grapheme_Cluster_Break` and of `Word_Break` that are in the
+file and that no code point has; the value `Other` of the three break
+properties; the script `Unknown`; the binary properties
+`Composition_Exclusion`, `Full_Composition_Exclusion` and
+`Changes_When_NFKC_Casefolded`; and `\p{isc}`, which the library reads
+as the group `C` of `General_Category` after an initial `is`.  Neither
+accepts the other 2,513 names.  With the tables of 17.0.0 in place of
+those of 16.0.0, 283 of the 1,907 names have different code points.  To
+repeat the comparison:
+
+```
+cert.pl validation/compare-regex-properties
+```
+
+then, in ACL2:
+
+```
+(include-book "validation/compare-regex-properties")
+(in-package "UNICODE")
+(write-regex-property-names (version-v16.0.0) "/tmp/regex-names.txt" state)
+```
+
+then:
+
+```
+(cd validation/rust-regex && \
+ cargo run --release --bin regex-properties -- 16.0.0) \
+  < /tmp/regex-names.txt > /tmp/regex-properties.lsp
+```
+
+and then, in ACL2:
+
+```
+(compare-regex-properties (version-v16.0.0) "/tmp/regex-properties.lsp" state)
+```
+
 The RGI emoji sets were compared on 2026-12-02 with those of ICU 76.1
 (Unicode 16.0.0), 78.3 (17.0.0) and 79.1 (18.0.0), built as above, by the
 script `validation/icu-emoji.py` and the book
@@ -7574,6 +7638,22 @@ the Python Language Reference documents the language Python.
   crate are related: number 497, of 2018, asks for a document on the
   differences with other engines, and number 1432, of 2026-12-11, is
   about the captures of a nested lazy repetition.
+- `regex` and the properties that its documentation lists.  The file
+  `UNICODE.md` of the crate `regex` 1.13.2 has a list that it calls the
+  list of all the properties that the crate supports.  The crate also
+  accepts sixteen binary properties that are not in the list:
+  `Bidi_Mirrored`, `Grapheme_Link`, `Hyphen`, `Ideographic`,
+  `IDS_Unary_Operator`, `ID_Compat_Math_Start`,
+  `ID_Compat_Math_Continue`, `Modifier_Combining_Mark`, and the eight
+  contributory properties from `Other_Alphabetic` to `Other_Uppercase`.
+  The same file says that the syntax of properties is fully supported;
+  the crate does not accept a binary property with a value, such as
+  `\p{Alphabetic=Yes}`, which the syntax of UTS #18, Section 1.2.4,
+  allows, nor the value `Other` of `Grapheme_Cluster_Break`,
+  `Word_Break` and `Sentence_Break`, nor the script `Unknown`.  This is
+  about the documentation: the code points of every name that the crate
+  accepts are those of the library (see "Comparison with independent
+  implementations").
 - `unicode-segmentation` and rule WB3c.  The function
   `split_word_bounds` of the Rust crate `unicode-segmentation`, versions
   1.12.0 and 1.13.3, departs from the rules of UAX #29 after a zero width
@@ -7749,7 +7829,7 @@ and `grapheme-boundary-rule`, with 14 values and 48 topics each;
 and the ones with fewer values) are under the line and keep the generated
 topics.
 
-With this, the library has about 4,653 topics.  The books of the
+With this, the library has about 4,672 topics.  The books of the
 bidirectional algorithm have some 422 of them: their functions, and
 twenty-seven small types whose generated topics, about fifteen at most for
 one type, are under the line.  The book of the Bidi Rule has 29, the
@@ -7801,7 +7881,7 @@ books of the identifier syntax of UAX #31, of its profiles and of the
 comparison of identifiers 136, of which 66 are for five small types,
 the three books of the regular expressions of UTS #18 93, of which 57
 are for two small types, the six books of the character classes and
-of the regular expressions over code points 215, of which 72 are for
+of the regular expressions over code points 234, of which 72 are for
 two types whose constructors
 have fields, the four books of the composition
 exclusions, of the binary order and of the two diagnostics of UTS #55
@@ -7934,10 +8014,10 @@ The tables of the later versions that are written as changes (see "The
 data") are computed when their books are included: computing the 135
 constants of 17.0.0 and 18.0.0 that are written that way takes 0.09
 seconds and allocates 61 MB.  Including `top` takes about 10 seconds, of
-which about 4 go to the data books, and the certificates of the 464 books
+which about 4 go to the data books, and the certificates of the 465 books
 of the library, the tests included, take about 74 MB.
 
-Certifying all the 464 books from scratch, the tests and the generated
+Certifying all the 465 books from scratch, the tests and the generated
 tables included, takes about seventeen minutes with two jobs
 (`cert.pl -j 2`, SBCL).  The slowest books, apart from the tests, take
 about fifteen to thirty seconds each: `nfkc-case-folding` (which checks

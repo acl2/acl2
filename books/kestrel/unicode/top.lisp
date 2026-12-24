@@ -1696,9 +1696,9 @@
      of an implementation that follows those specifications.
      A few say what implementations do otherwise, and are kept apart
      in two categories.
-     A nonstandard behavior is one that is not
+     A nonconforming behavior is one that is not
      what a specification asks for:
-     see @(see nonstandard-behavior).
+     see @(see nonconforming-behavior).
      An unspecified behavior is one that the specifications
      do not address, so that implementations have to choose:
      see @(see unspecified-behavior).
@@ -2017,13 +2017,13 @@
                     case-sensitive
                     emoji-sequences
                     variation-sequences
-                    nonstandard-behavior
+                    nonconforming-behavior
                     unspecified-behavior
                     tables))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(defxdoc nonstandard-behavior
+(defxdoc nonconforming-behavior
   :parents (unicode)
   :short "The definitions of this library for behaviors
           that are not what a specification asks for."
@@ -2043,11 +2043,12 @@
     "An implementation does not always follow the specifications.
      Where a specification asks for a behavior
      and an implementation has another,
-     the behavior of the implementation is nonstandard,
+     the implementation does not conform to the specification there:
+     its behavior is nonconforming,
      and the implementation cannot be verified
      against the definitions of the first kind alone:
      there must also be a definition of what it does.
-     The definitions of nonstandard behaviors are under this topic.
+     The definitions of nonconforming behaviors are under this topic.
      Each says that it is one,
      and what the specification asks for.
      They are stated with the Unicode data
@@ -2058,7 +2059,7 @@
      See also @(see unspecified-behavior),
      for what the specifications do not address.")
    (xdoc::p
-    "The definitions of nonstandard behaviors are these.")
+    "The definitions of nonconforming behaviors are these.")
    (xdoc::ul
     (xdoc::li
      "The line boundaries of regular expression engines
@@ -2104,7 +2105,7 @@
      with the way one implementation works
      is not in the books of this library:
      its place is the directory @('implementations') of the library.
-     See also @(see nonstandard-behavior),
+     See also @(see nonconforming-behavior),
      for what is not what a specification asks for.")
    (xdoc::p
     "The definitions of unspecified behaviors are these.")

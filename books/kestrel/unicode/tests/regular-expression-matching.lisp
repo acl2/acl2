@@ -91,6 +91,124 @@
       (in-class-p (character-class-property "Assigned") #x61 ver)
       (not (in-class-p (character-class-property "Assigned") #x378 ver))))
 
+; Other binary properties [UTS #18, Sections 2.7 and 2.8],
+; by their long and short names, and with a value.
+; U+FF21 FULLWIDTH LATIN CAPITAL LETTER A is a hexadecimal digit
+; that is not an ASCII one.
+; Expands_On_NFC and kEH_NoMirror are binary properties without names here.
+
+(assert-in-all-versions
+ (and (in-class-p (character-class-property "Emoji") #x1F600 ver)
+      (not (in-class-p (character-class-property "Emoji") #x61 ver))
+      (in-class-p (character-class-property-value "Emoji" "No") #x61 ver)
+      (in-class-p (character-class-property "ExtPict") #x1F600 ver)
+      (in-class-p (character-class-property "Ideographic") #x4E00 ver)
+      (in-class-p (character-class-property "Bidi_M") #x28 ver)
+      (in-class-p (character-class-property "Math") #x2B ver)
+      (in-class-p (character-class-property "Dash") #x2D ver)
+      (in-class-p (character-class-property "Hex_Digit") #xFF21 ver)
+      (not (in-class-p (character-class-property "AHex") #xFF21 ver))
+      (in-class-p (character-class-property "ASCII_Hex_Digit") #x66 ver)
+      (in-class-p (character-class-property "Cased") #x61 ver)
+      (in-class-p (character-class-property "CWU") #x61 ver)
+      (not (in-class-p (character-class-property "Changes_When_Uppercased")
+                       #x41
+                       ver))
+      (in-class-p (character-class-property "XID_Start") #x61 ver)
+      (in-class-p (character-class-property "XIDC") #x30 ver)
+      (not (in-class-p (character-class-property "XIDS") #x30 ver))
+      (in-class-p (character-class-property "Join_C") #x200D ver)
+      (in-class-p (character-class-property "variation selector")
+                  #xFE0F
+                  ver)
+      (in-class-p (character-class-property "RI") #x1F1E6 ver)
+      (not (character-class-valid-p (character-class-property "XO_NFC")
+                                    ver))
+      (not (character-class-valid-p
+            (character-class-property "kEH_NoMirror")
+            ver))))
+
+; Age [UTS #18, Section 1.2.7]: \p{Age=3.0} is the code points
+; that were assigned in Unicode 3.0 or before it.
+; U+0061 has the age 1.1, U+20AC EURO SIGN the age 2.1,
+; and U+1F600 GRINNING FACE the age 6.1.
+; [\p{Age=6.1}--\p{Age=6.0}] is the code points whose age is 6.1.
+; The value Unassigned is not a version, and the property needs a value.
+
+(assert-in-all-versions
+ (b* ((new-in-6.1 (character-class-difference
+                   (character-class-property-value "Age" "6.1")
+                   (character-class-property-value "Age" "6.0"))))
+   (and (in-class-p (character-class-property-value "Age" "1.1") #x61 ver)
+        (in-class-p (character-class-property-value "age" "V1_1") #x61 ver)
+        (in-class-p (character-class-property-value "age" "v11") #x61 ver)
+        (in-class-p (character-class-property-value "Age" "3.0") #x61 ver)
+        (not (in-class-p (character-class-property-value "Age" "2.0")
+                         #x20AC
+                         ver))
+        (in-class-p (character-class-property-value "Age" "2.1") #x20AC ver)
+        (in-class-p (character-class-property-value "Age" "16.0")
+                    #x20AC
+                    ver)
+        (in-class-p new-in-6.1 #x1F600 ver)
+        (not (in-class-p new-in-6.1 #x61 ver))
+        (not (character-class-valid-p
+              (character-class-property-value "Age" "Unassigned")
+              ver))
+        (not (character-class-valid-p
+              (character-class-property-value "Age" "NA")
+              ver))
+        (not (character-class-valid-p
+              (character-class-property-value "Age" "99.0")
+              ver))
+        (not (character-class-valid-p (character-class-property "Age")
+                                      ver)))))
+
+; The names of the values of Age are those of the version:
+; 18.0 is a name in 18.0.0 and not in 16.0.0.
+
+(assert-event
+ (b* ((class (character-class-property-value "Age" "18.0")))
+   (and (not (character-class-valid-p class (version-v16.0.0)))
+        (not (character-class-valid-p class (version-v17.0.0)))
+        (character-class-valid-p class (version-v18.0.0)))))
+
+; Grapheme_Cluster_Break, Word_Break and Sentence_Break
+; [UTS #18, Section 2.7], by the short and long names of their values.
+; The value E_Base of Grapheme_Cluster_Break is in PropertyValueAliases.txt
+; and no code point has it; a value needs the name of its property.
+
+(assert-in-all-versions
+ (and (in-class-p (character-class-property-value "GCB" "Extend") #x301 ver)
+      (in-class-p (character-class-property-value "Grapheme_Cluster_Break"
+                                                  "EX")
+                  #x301
+                  ver)
+      (in-class-p (character-class-property-value "GCB" "ZWJ") #x200D ver)
+      (in-class-p (character-class-property-value "gcb" "other") #x61 ver)
+      (in-class-p (character-class-property-value "WB" "ALetter") #x61 ver)
+      (in-class-p (character-class-property-value "WB" "LE") #x61 ver)
+      (in-class-p (character-class-property-value "Word_Break" "Numeric")
+                  #x31
+                  ver)
+      (in-class-p (character-class-property-value "SB" "Sp") #x20 ver)
+      (in-class-p (character-class-property-value "SB" "Upper") #x41 ver)
+      (in-class-p (character-class-property-value "Sentence_Break" "ATerm")
+                  #x2E
+                  ver)
+      (character-class-valid-p
+       (character-class-property-value "GCB" "E_Base")
+       ver)
+      (equal (character-class-ranges
+              (character-class-property-value "GCB" "E_Base")
+              ver)
+             nil)
+      (not (character-class-valid-p
+            (character-class-property-value "SB" "Nonesuch")
+            ver))
+      (not (character-class-valid-p (character-class-property "Extend")
+                                    ver))))
+
 ; A name that is not known gives the empty set, and the class is not valid.
 
 (assert-in-all-versions
