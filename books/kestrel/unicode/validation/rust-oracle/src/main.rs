@@ -90,6 +90,41 @@
 //! characters that rule X9 removes, and the positions are the order of
 //! display of the other characters, which reorder_visual (rule L2) gives
 //! from their levels.
+//!
+//! The seventh form, which needs unicode-bidi, does the same for a line
+//! of each string, for comparison with the functions BIDI-LEVELS-OF-LINE
+//! and BIDI-DISPLAY-ORDER-OF-LINE of the ACL2 library by
+//! ../compare-bidi-levels.lisp:
+//!
+//!     oracle VERSION bidi-line-cases SEED COUNT MAX-LENGTH [kept] > FILE
+//!
+//! The strings are those of the sixth form.  The line of a string is
+//! drawn at random: it starts at a position START and ends before a
+//! position END, with START at most END, and END at most the length of
+//! the string.  The output is one Lisp object, a list of cases
+//!
+//!     (DIRECTION (CODE-POINT ...) START END (LEVEL ...) (POSITION ...))
+//!
+//! where the levels are those of the characters of the line, which
+//! reordered_levels_per_char gives for the line, with nil for the
+//! characters that rule X9 removes, and the positions are the order of
+//! display of the other characters of the line, as positions in the
+//! string.
+//!
+//! The eighth form, which needs regex-syntax, writes the sets of code
+//! points of the classes \p{Age=V} of that crate, for comparison with the
+//! function AGE-AT-MOST-RANGES of the ACL2 library by
+//! ../compare-ages.lisp:
+//!
+//!     oracle VERSION ages > FILE
+//!
+//! The output is one Lisp object, a list with an element
+//!
+//!     ("V" ((FIRST LAST) ...))
+//!
+//! for each version V of Unicode from 1.1 to that of the crate: the name
+//! of the version, as in the file DerivedAge.txt, and the ranges of the
+//! code points of the class.
 
 use std::io::{self, BufRead, BufWriter, Write};
 use unicode_normalization::char::{canonical_combining_class, compose};
@@ -103,7 +138,10 @@ const USAGE: &str = "usage: oracle VERSION code-points \
                      | oracle VERSION stream-safe FILE \
                      | oracle VERSION quick-check FILE \
                      | oracle VERSION display-order \
-                     | oracle VERSION bidi-cases SEED COUNT MAX-LENGTH [kept]";
+                     | oracle VERSION bidi-cases SEED COUNT MAX-LENGTH [kept] \
+                     | oracle VERSION bidi-line-cases SEED COUNT MAX-LENGTH \
+                       [kept] \
+                     | oracle VERSION ages";
 
 fn die(message: &str) -> ! {
     eprintln!("oracle: error: {message}");
@@ -899,6 +937,123 @@ fn bidi_cases(
     writeln!(out, ")")
 }
 
+/// Write how unicode-bidi resolves a line of each of some random strings.
+#[cfg(feature = "have-unicode-bidi")]
+fn bidi_line_cases(
+    out: &mut impl Write,
+    seed: u64,
+    count: u64,
+    max_length: usize,
+    kept: bool,
+) -> io::Result<()> {
+    use unicode_bidi::BidiClass::*;
+    use unicode_bidi::{Level, ParagraphBidiInfo};
+    // The characters that rule X9 removes.
+    let removed = |c: char| {
+        matches!(
+            unicode_bidi::bidi_class(c),
+            RLE | LRE | RLO | LRO | PDF | BN
+        )
+    };
+    let alphabet: Vec<char> = BIDI_CASES_ALPHABET
+        .iter()
+        .copied()
+        .filter(|&c| !(kept && removed(c)))
+        .collect();
+    let directions = [
+        (Some(Level::ltr()), ":ltr"),
+        (Some(Level::rtl()), ":rtl"),
+        (None, ":fs"),
+    ];
+    let mut random = SplitMix64(seed);
+    writeln!(out, "(")?;
+    for _ in 0..count {
+        let length = 1 + random.below(max_length);
+        let chars: Vec<char> = (0..length)
+            .map(|_| alphabet[random.below(alphabet.len())])
+            .collect();
+        let (level, direction) = directions[random.below(directions.len())];
+        let start = random.below(length + 1);
+        let end = start + random.below(length + 1 - start);
+        let text: String = chars.iter().collect();
+        // The offset in bytes of each character, and the length in bytes.
+        let mut offsets: Vec<usize> =
+            text.char_indices().map(|(offset, _)| offset).collect();
+        offsets.push(text.len());
+        let info = ParagraphBidiInfo::new(&text, level);
+        let levels =
+            info.reordered_levels_per_char(offsets[start]..offsets[end]);
+        let positions: Vec<usize> =
+            (start..end).filter(|&i| !removed(chars[i])).collect();
+        let kept_levels: Vec<Level> =
+            positions.iter().map(|&i| levels[i]).collect();
+        let order: Vec<usize> = ParagraphBidiInfo::reorder_visual(&kept_levels)
+            .into_iter()
+            .map(|k| positions[k])
+            .collect();
+        let show_levels: Vec<String> = (start..end)
+            .map(|i| {
+                if removed(chars[i]) {
+                    "nil".to_string()
+                } else {
+                    levels[i].number().to_string()
+                }
+            })
+            .collect();
+        writeln!(
+            out,
+            "({direction} ({}) {start} {end} ({}) ({}))",
+            join(chars.iter().copied()),
+            show_levels.join(" "),
+            order
+                .iter()
+                .map(|p| p.to_string())
+                .collect::<Vec<_>>()
+                .join(" ")
+        )?;
+    }
+    writeln!(out, ")")
+}
+
+/// The versions of Unicode in which code points were assigned, as the file
+/// DerivedAge.txt names them.
+#[cfg(feature = "have-regex-syntax")]
+const AGES: &[&str] = &[
+    "1.1", "2.0", "2.1", "3.0", "3.1", "3.2", "4.0", "4.1", "5.0", "5.1",
+    "5.2", "6.0", "6.1", "6.2", "6.3", "7.0", "8.0", "9.0", "10.0", "11.0",
+    "12.0", "12.1", "13.0", "14.0", "15.0", "15.1", "16.0", "17.0", "18.0",
+];
+
+/// Write the sets of the classes \p{Age=V} of regex-syntax, for the
+/// versions V up to that of the crate.
+#[cfg(feature = "have-regex-syntax")]
+fn ages(out: &mut impl Write, version: (u64, u64, u64)) -> io::Result<()> {
+    writeln!(out, "(")?;
+    for age in AGES {
+        let parts: Vec<u64> =
+            age.split('.').map(|p| p.parse().unwrap()).collect();
+        if (parts[0], parts[1]) > (version.0, version.1) {
+            break;
+        }
+        let set = regex_syntax_set(&format!("Age={age}"));
+        write!(out, "(\"{age}\" (")?;
+        let mut first: Option<usize> = None;
+        for cp in 0..=0x110000 {
+            let yes = cp < 0x110000 && set[cp];
+            match (yes, first) {
+                (true, None) => first = Some(cp),
+                (false, Some(start)) => {
+                    write!(out, "({} {})", start, cp - 1)?;
+                    first = None;
+                }
+                _ => {}
+            }
+        }
+        writeln!(out, "))")?;
+    }
+    writeln!(out, ")")
+}
+
 fn main() -> io::Result<()> {
     let args: Vec<String> = std::env::args().collect();
     if args.len() < 3 {
@@ -1001,6 +1156,37 @@ fn main() -> io::Result<()> {
                 max_length,
                 kept,
             )?;
+            out.flush()
+        }
+        #[cfg(feature = "have-unicode-bidi")]
+        ("bidi-line-cases", 6) | ("bidi-line-cases", 7) => {
+            let number =
+                |s: &str| -> u64 { s.parse().unwrap_or_else(|_| die(USAGE)) };
+            let kept = match args.get(6).map(String::as_str) {
+                None => false,
+                Some("kept") => true,
+                Some(_) => die(USAGE),
+            };
+            let max_length = number(&args[5]) as usize;
+            if max_length == 0 {
+                die(USAGE);
+            }
+            let stdout = io::stdout();
+            let mut out = BufWriter::new(stdout.lock());
+            bidi_line_cases(
+                &mut out,
+                number(&args[3]),
+                number(&args[4]),
+                max_length,
+                kept,
+            )?;
+            out.flush()
+        }
+        #[cfg(feature = "have-regex-syntax")]
+        ("ages", 3) => {
+            let stdout = io::stdout();
+            let mut out = BufWriter::new(stdout.lock());
+            ages(&mut out, version)?;
             out.flush()
         }
         _ => die(USAGE),

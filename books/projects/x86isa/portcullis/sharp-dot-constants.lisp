@@ -292,7 +292,7 @@
 (defconst *fp-ue*   4) ;; Underflow Flag
 (defconst *fp-pe*   5) ;; Precision Flag
 (defconst *fp-sf*   6) ;; Stack Fault
-(defconst *fp-es*   7) ;; Error Summary Status
+(defconst *fp-es*   7) ;; Exception Summary Status
 (defconst *fp-c0*   8) ;; Condition Code
 (defconst *fp-c1*   9) ;; Condition Code
 (defconst *fp-c2*  10) ;; Condition Code

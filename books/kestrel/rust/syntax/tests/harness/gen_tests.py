@@ -9,12 +9,27 @@
 
 """Generate the short inputs of the lexer differential tests.
 
-usage: gen_tests.py OUTDIR
+usage: gen_tests.py OUTDIR [LEXEYWAN]
+       gen_tests.py --identcheck OUTDIR [PREFIX]
 
 Writes OUTDIR/<category>.json, each a list of {"id": "<category>:<i>",
 "text": str}.  Most categories enumerate all the strings up to some
 length over a small alphabet chosen to exercise one area of the lexical
 grammar; the others combine hand-picked pieces.
+
+With --identcheck, writes only the category identcheck, in a directory
+of its own: every Unicode scalar value, alone and after the letter a
+(2,224,128 inputs), as lexeywan's command identcheck checks them.  With
+PREFIX, each text starts with it: lexeywan's comparison with rustc
+takes each input as a whole file, and a prefix of a semicolon and a line
+feed keeps it from the start of the file, as in our probe of rustc.
+
+LEXEYWAN, if given, is the directory of a clone of lexeywan
+(https://github.com/mattheww/lexeywan, at the commit f118ae1), a
+description of rustc's lexer with a reimplementation of it; the category
+lexeywan then has the strings with which lexeywan compares its
+reimplementation with rustc, read from its file
+src/framework/testcases.rs (they are not copied into this repository).
 
 The ids index the cached rustc results, so changing a category
 invalidates its results: prefer adding a new category.
@@ -252,7 +267,79 @@ cats['radix-continue'] = [n + c + t
                           for c in [COMBINING, ZWJ, MIDDLE_DOT, MATH_ZERO, E_ACUTE]
                           for t in ['', 'a', ' ', '1']]
 
-out = sys.argv[1]
+SIMPLE_ESCAPES = {'n': '\n', 'r': '\r', 't': '\t', '\\': '\\', '0': '\0', "'": "'", '"': '"'}
+
+
+def rust_string_literal(src, i):
+    """The value of the Rust string literal at src[i:], raw or not,
+    and the index after it."""
+    if src[i] == 'r':
+        j = i + 1
+        while src[j] == '#':
+            j += 1
+        assert src[j] == '"'
+        end = src.index('"' + '#' * (j - i - 1), j + 1)
+        return src[j + 1:end], end + (j - i)
+    assert src[i] == '"'
+    i += 1
+    chars = []
+    while src[i] != '"':
+        if src[i] != '\\':
+            chars.append(src[i])
+            i += 1
+        elif src[i + 1] in SIMPLE_ESCAPES:
+            chars.append(SIMPLE_ESCAPES[src[i + 1]])
+            i += 2
+        elif src[i + 1] == 'x':
+            chars.append(chr(int(src[i + 2:i + 4], 16)))
+            i += 4
+        elif src[i + 1] == 'u':
+            end = src.index('}', i)
+            chars.append(chr(int(src[i + 3:end].replace('_', ''), 16)))
+            i = end + 1
+        elif src[i + 1] == '\n':
+            i += 2
+            while src[i] in ' \t\r\n':
+                i += 1
+        else:
+            raise ValueError(f'unknown escape at offset {i}')
+    return ''.join(chars), i + 1
+
+
+def rust_string_lists(path, names):
+    """The strings of the lists NAMES in the Rust file PATH, each written
+    as NAME: &[&str] = [ ... ] with string literals and line comments."""
+    src = open(path, encoding='utf-8').read()
+    texts = []
+    for name in names:
+        head = name + ': &[&str] = ['
+        i = src.index(head) + len(head)
+        while True:
+            while src[i] in ' \t\r\n,':
+                i += 1
+            if src.startswith('//', i):
+                i = src.index('\n', i)
+            elif src[i] == ']':
+                break
+            else:
+                text, i = rust_string_literal(src, i)
+                texts.append(text)
+    return texts
+
+
+args = sys.argv[1:]
+if args[0] == '--identcheck':
+    prefix = args[2] if len(args) > 2 else ''
+    cats = {'identcheck': [prefix + t
+                           for cp in range(0x110000) if not 0xD800 <= cp <= 0xDFFF
+                           for t in (chr(cp), 'a' + chr(cp))]}
+    out = args[1]
+else:
+    if len(args) > 1:
+        cats['lexeywan'] = rust_string_lists(
+            os.path.join(args[1], 'src', 'framework', 'testcases.rs'),
+            ['LONGLIST', 'SHORTLIST', 'XFAIL'])
+    out = args[0]
 os.makedirs(out, exist_ok=True)
 total = 0
 for name, texts in cats.items():

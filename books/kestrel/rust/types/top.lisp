@@ -1,0 +1,53 @@
+; Rust Library
+;
+; Copyright (C) 2026 Kestrel Institute (http://www.kestrel.edu)
+;
+; License: A 3-clause BSD license. See the LICENSE file distributed with ACL2.
+;
+; Author: Eric McCarthy (bendyarm on GitHub)
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(in-package "RUST")
+
+(include-book "types")
+(include-book "typing")
+(include-book "type-checker")
+(include-book "type-checker-correctness")
+(include-book "inference")
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(defxdoc type-system
+  :parents (rust)
+  :short "The type system of the subsets of Rust."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "The type system is the part of the static semantics
+     of the subsets of Rust (see @(see subsets))
+     that gives types to the expressions and the patterns of a crate.
+     It is defined on the abstract syntax of
+     @(see rust$::syntax-for-tools),
+     for crates whose names are resolved:
+     an item is written as a path from @('crate'),
+     as in @('crate::S'),
+     and a name without a path is a local or a primitive type.")
+   (xdoc::p
+    "Its types are values of their own fixtype (see @(see types)),
+     and the signatures of the items of a crate are its environment.")
+   (xdoc::p
+    "Typing is defined on elaborated crates:
+     resolved crates in which what rustc infers is written.
+     The integer literals of an elaborated crate have suffixes,
+     as in @('1u8'),
+     its @('let') statements have types,
+     and its patterns bind as they are written,
+     with @('&') patterns and @('ref') bindings
+     where rustc's default binding modes would put them.
+     The judgment of @(see typing) relates an elaborated crate
+     to the typings of its items,
+     with a rule for each construct.
+     The @(see type-checker) computes the typings,
+     and @(see type-checker-correctness) proves it sound and complete
+     for the judgment.")))

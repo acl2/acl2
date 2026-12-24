@@ -534,7 +534,9 @@
     "Base values become literal atoms;
      primitive operation values become the variables that denote the operations,
      wrapped in type and ispace applications
-     if the operations are partially or totally instantiated
+     if the operations are partially or totally instantiated,
+     and in term applications
+     if the operations are partially applied to arguments
      (see @(tsee primop-value-to-expr));
      lambda values become lambda abstraction atoms
      (with the parameter and result type values converted to types,
@@ -625,13 +627,16 @@
       "An uninstantiated primitive operation value,
        which includes every monomorphic primitive operation,
        becomes the variable that denotes the operation.
-       A stage that stores just a type value becomes
-       a unary type application of that variable
-       to the type converted from the type value.
+       A stage that stores just type values becomes
+       the nesting of unary type applications of that variable
+       to the types converted from the type values, in order:
+       there is just one type value,
+       except in the @(':fold-t-t2') and @(':trace-t-r') stages,
+       since @('fold') and @('trace') have two type parameters.
        A stage that also stores ispace values becomes
        the nesting of unary ispace applications
        to the dimensions and shapes in the stage, in order,
-       of that type application,
+       of that nesting of type applications,
        or of the variable directly for @('sum') and @('iota'),
        which have no type parameters:
        a left-nested chain of the core unary form (see @(tsee expr)).")

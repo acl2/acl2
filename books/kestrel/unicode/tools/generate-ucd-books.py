@@ -84,11 +84,16 @@ What is read, and how:
   * The properties with many values (General_Category, Bidi_Class,
     Script, Script_Extensions, Block, Identifier_Type,
     Grapheme_Cluster_Break, Word_Break, Hangul_Syllable_Type,
-    Indic_Syllabic_Category) are written as lists of runs that cover
-    every code point, the defaults included.  The data lines of
-    HangulSyllableType.txt give the short names of the values, and its
-    @missing line the long name Not_Applicable of the default, which is
-    written NA like the others.  Indic_Conjunct_Break is written
+    Indic_Syllabic_Category, Indic_Positional_Category, Age) are
+    written as lists of runs that cover every code point, the defaults
+    included.  The data lines of HangulSyllableType.txt give the short
+    names of the values, and its @missing line the long name
+    Not_Applicable of the default, which is written NA like the others.
+    The default of Indic_Positional_Category is written NA too: its
+    @missing line has NA in 16.0.0 and Not_Applicable from 17.0.0 on.
+    The data lines of DerivedAge.txt give the short names of the
+    values, such as 3.2, and its @missing line the long name Unassigned
+    of the default, which is written NA.  Indic_Conjunct_Break is written
     as the lists of ranges of its three values other than None.
     The default of Script_Extensions is written "<script>" in its file:
     it is the set of the one script that the Script property gives.
@@ -299,6 +304,8 @@ UCD_FILES = {
     "CaseFolding.txt": True,
     "HangulSyllableType.txt": True,
     "IndicSyllabicCategory.txt": True,
+    "IndicPositionalCategory.txt": True,
+    "DerivedAge.txt": True,
     "EastAsianWidth.txt": True,
     "LineBreak.txt": True,
     "extracted/DerivedJoiningType.txt": True,
@@ -433,6 +440,32 @@ INDIC_SYLLABIC_CATEGORIES = [
     "Register_Shifter", "Syllable_Modifier", "Consonant_Killer",
     "Non_Joiner", "Joiner", "Number_Joiner", "Number",
     "Brahmi_Joining_Number", "Other"]
+
+# The values of Indic_Positional_Category, in the order of
+# IndicPositionalCategory.txt; NA (Not_Applicable) is the default.
+INDIC_POSITIONAL_CATEGORIES = [
+    "Right", "Left", "Visual_Order_Left", "Left_And_Right", "Top", "Bottom",
+    "Top_And_Bottom", "Top_And_Right", "Top_And_Left",
+    "Top_And_Left_And_Right", "Bottom_And_Right", "Bottom_And_Left",
+    "Top_And_Bottom_And_Right", "Top_And_Bottom_And_Left", "Overstruck",
+    "NA"]
+
+# The values of Age, with the short names that the data lines of
+# DerivedAge.txt use, in the order of the versions; NA (Unassigned) is
+# the default.  A version of Unicode adds its own value.
+AGES = ["1.1", "2.0", "2.1", "3.0", "3.1", "3.2", "4.0", "4.1", "5.0",
+        "5.1", "5.2", "6.0", "6.1", "6.2", "6.3", "7.0", "8.0", "9.0",
+        "10.0", "11.0", "12.0", "12.1", "13.0", "14.0", "15.0", "15.1",
+        "16.0", "17.0", "18.0", "NA"]
+
+
+def age_constructor(value):
+    """The name of the constructor of the ACL2 type age for a value of
+    AGES, without its prefix: v3-2 for 3.2, and unassigned for NA."""
+    if value == "NA":
+        return "unassigned"
+    return "v" + value.replace(".", "-")
+
 
 # The rules of UAX #29, Section 3.1.1, as numbered in the comments of
 # GraphemeBreakTest.txt, for the positions inside a string.
@@ -3372,6 +3405,106 @@ def book_indic_syllabic_category(version, sources):
     return book
 
 
+def book_indic_positional_category(version, sources):
+    source = sources["IndicPositionalCategory.txt"]
+    book = Book(version, "indic-positional-category",
+                "Indic_Positional_Category, from"
+                " IndicPositionalCategory.txt.",
+                [source], ["indic-positional-category-tables"],
+                ["std/util/defconsts"])
+    value = enumerated_property(source, parse_property_file(source))
+    # The @missing line gives the default value by its short name NA in
+    # 16.0.0 and by its long name from 17.0.0 on.
+    value = ["NA" if v == "Not_Applicable" else v for v in value]
+    if not set(value) <= set(INDIC_POSITIONAL_CATEGORIES):
+        die("%s: a value is not one of Indic_Positional_Category"
+            % source.relpath)
+    runs = to_runs(value)
+    count = {v: 0 for v in INDIC_POSITIONAL_CATEGORIES}
+    for lo, hi, v in runs:
+        count[v] += hi - lo + 1
+    book.comment(
+        "The Indic_Positional_Category of every code point, as a list of"
+        " runs:\n"
+        "each run is a first code point, a last code point,\n"
+        "and the value that all the code points from the first to the last"
+        " have.\n"
+        "A run is written as a triple, with the name of the value;\n"
+        "the macro indic-positional-category-run-table makes the list of"
+        " runs from\nthe triples.\n"
+        "The runs are maximal and in order, and cover every code point.\n"
+        "The code points that the file does not list have the value"
+        " NA\n(Not_Applicable), as its @missing line says.\n"
+        "%d runs.  Code points per value:" % len(runs))
+    for v in INDIC_POSITIONAL_CATEGORIES:
+        book.comment("  %-24s %7d" % (v, count[v]))
+    book.blank()
+    const = book.run_table("indic-positional-category",
+                           "indic-positional-category-run-table",
+                           "indic-positional-category-run-list-covers-p",
+                           runs, lambda v: [v])
+    book.comment("The number of code points that have each value.")
+    book.blank()
+    for v in INDIC_POSITIONAL_CATEGORIES:
+        book.assert_range_list_size(
+            ["(indic-positional-category-run-list-ranges",
+             " (indic-positional-category-%s)" % v.lower().replace("_", "-"),
+             " %s)" % const],
+            count[v])
+    return book
+
+
+def book_derived_age(version, sources):
+    source = sources["DerivedAge.txt"]
+    book = Book(version, "derived-age",
+                "Age, from DerivedAge.txt.",
+                [source], ["age-tables"],
+                ["std/util/defconsts"])
+    value = enumerated_property(source, parse_property_file(source))
+    # The @missing line gives the long name of the default value,
+    # and the data lines give short names.
+    value = ["NA" if v == "Unassigned" else v for v in value]
+    if not set(value) <= set(AGES):
+        die("%s: a value is not one of Age" % source.relpath)
+    # No code point is assigned in a version later than this one.
+    newest = ".".join(version.split(".")[:2])
+    if newest not in AGES:
+        die("%s is not a value of Age: add it to AGES" % newest)
+    later = AGES[AGES.index(newest) + 1:-1]
+    if set(value) & set(later):
+        die("%s: a code point has an Age later than %s"
+            % (source.relpath, newest))
+    runs = to_runs(value)
+    count = {v: 0 for v in AGES}
+    for lo, hi, v in runs:
+        count[v] += hi - lo + 1
+    book.comment(
+        "The Age of every code point, as a list of runs:\n"
+        "each run is a first code point, a last code point,\n"
+        "and the value that all the code points from the first to the last"
+        " have.\n"
+        "A run is written as a triple, with the short name of the value;\n"
+        "the macro age-run-table makes the list of runs from the triples.\n"
+        "The runs are maximal and in order, and cover every code point.\n"
+        "The code points that the file does not list have the value"
+        " NA\n(Unassigned), as its @missing line says.\n"
+        "%d runs.  Code points per value:" % len(runs))
+    for v in AGES:
+        book.comment("  %-4s %7d" % (v, count[v]))
+    book.blank()
+    const = book.run_table("age", "age-run-table",
+                           "age-run-list-covers-p", runs, lambda v: [v])
+    book.comment("The number of code points that have each value.")
+    book.blank()
+    for v in AGES:
+        book.assert_range_list_size(
+            ["(age-run-list-ranges",
+             " (age-%s)" % age_constructor(v),
+             " %s)" % const],
+            count[v])
+    return book
+
+
 def book_break_test(version, source, name, title, section, rules_map,
                     breaking, breaking_names, sot_eot):
     """The book of a test file of UAX #29, such as GraphemeBreakTest.txt:
@@ -6194,6 +6327,8 @@ BOOKS = [book_derived_core_properties,
          book_line_break_test,
          book_hangul_syllable_type,
          book_indic_syllabic_category,
+         book_indic_positional_category,
+         book_derived_age,
          book_east_asian_width,
          book_line_break,
          book_joining_type,

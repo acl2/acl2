@@ -4995,7 +4995,7 @@
                          ;;          :status :UNSCHEDULED))
                          (t ;s
 ;I hope this is okay. -Eric
-                          (error-state (list ::unknown-native-method-for-invokeinterface actual-class-name method-name closest-method s) s)
+                          (error-state (list :unknown-native-method-for-invokeinterface actual-class-name method-name closest-method s) s)
                           )))
                       ((method-synchronizedp closest-method)
                        (mv-let (successp new-monitor-table)

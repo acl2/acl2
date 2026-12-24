@@ -1306,7 +1306,10 @@
    (xdoc::p
     "[UTS #18, RL1.4] also asks that a nonspacing mark
      not be divided from its base character.
-     It gives no algorithm for the boundaries, and we define none.
+     It gives no algorithm for the boundaries.
+     @(tsee regular-expression-class-boundary) is the boundary
+     between a code point of a class and one that is not in it,
+     without that requirement.
      The default word boundaries of [UAX #29],
      which [UTS #18, RL2.3] asks for,
      are in @(see word-boundaries)."))

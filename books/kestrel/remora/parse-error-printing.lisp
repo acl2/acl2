@@ -15,11 +15,12 @@
 (include-book "std/basic/controlled-configuration" :dir :system)
 (include-book "std/basic/defs" :dir :system)
 (include-book "centaur/fty/baselists" :dir :system)
-(include-book "std/typed-lists/nat-listp" :dir :system)
 (include-book "std/util/define" :dir :system)
 (include-book "xdoc/defxdoc-plus" :dir :system)
 
 (include-book "portcullis")
+
+(local (include-book "std/typed-lists/nat-listp" :dir :system))
 
 (acl2::controlled-configuration :no-function nil)
 
@@ -92,4 +93,3 @@
   :short "Print a parse error readably to the comment window,
           via @(tsee readable-parse-error)."
   (cw "~x0~%" (readable-parse-error x :max max)))
-

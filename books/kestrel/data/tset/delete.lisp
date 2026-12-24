@@ -35,6 +35,8 @@
 (local (include-book "kestrel/alists-light/assoc-equal" :dir :system))
 (local (include-book "kestrel/alists-light/symbol-alistp" :dir :system))
 
+(local (include-book "kestrel/lists-light/remove-equal" :dir :system))
+
 (local (include-book "kestrel/utilities/arith-fix-and-equiv" :dir :system))
 (local (include-book "kestrel/utilities/ordinals" :dir :system))
 (local (include-book "kestrel/utilities/equal-of-booleans" :dir :system))
@@ -390,6 +392,13 @@
   :enable (to-oset-theory
            oset-emptyp-of-oset-delete)
   :disable from-oset-theory)
+
+;;;;;;;;;;;;;;;;;;;;
+
+(defrule from-list-of-remove-equal
+  (equal (from-list (remove-equal x list))
+         (delete x (from-list list)))
+  :enable extensionality)
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 

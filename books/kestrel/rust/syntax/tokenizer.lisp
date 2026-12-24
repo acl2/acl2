@@ -432,13 +432,29 @@
   :long
   (xdoc::topstring
    (xdoc::p
-    "rustc 1.100.0 normalizes the names of lifetimes and labels to NFC,
-     as it does the names of identifiers:
+    "rustc normalizes the names of lifetimes and labels to NFC,
+     as it does the names of identifiers,
+     since its version 1.94.0 ["
+    (xdoc::ahref "https://github.com/rust-lang/rust/pull/149192"
+                 "rust-lang/rust#149192")
+    "]. So in rustc 1.100.0
      a lifetime declared as @(''e') followed by U+0301
      can be used as @(''') followed by U+00E9.
-     rustc 1.87.0 does not:
+     rustc 1.87.0 does not normalize them:
      there two lifetimes whose spellings differ only in that way
-     are different lifetimes."))
+     are different lifetimes.")
+   (xdoc::p
+    "Some programs mean different things in the two versions.
+     Take a loop labeled with one of the two spellings,
+     inside a loop labeled with the other,
+     and in it a @('break') with the outer loop's spelling.
+     In rustc 1.87.0 the @('break') leaves the outer loop.
+     In rustc 1.100.0 the inner label shadows the outer one,
+     with a warning but no error,
+     and the @('break') leaves the inner loop.
+     A function with two lifetime parameters, one in each spelling,
+     is accepted by rustc 1.87.0
+     and rejected by rustc 1.100.0 (error E0403)."))
   (rust::version-case version
                       :1.87.0 nil
                       :1.100.0 t)

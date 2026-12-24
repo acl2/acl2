@@ -15,6 +15,7 @@
 (include-book "lists/defs")
 (include-book "lists/equiv")
 (include-book "lists/reverse")
+(include-book "merge-sort-lexorder")
 (include-book "oset")
 (include-book "total-order/compare")
 (include-book "total-order/max")

@@ -2050,7 +2050,12 @@ THISSCRIPTDIR=\"$( cd \"$( dirname \"$absdir\" )\" && pwd -P )\"
          (eventual-sysout-core
           (unix-full-pathname core-name "core"))
          (sysout-core
-          (unix-full-pathname sysout-name "core")))
+          (unix-full-pathname sysout-name "core"))
+         (control-stack-size
+; SBCL 2.6.11 on an Intel-based Mac failed to build ACL2 with
+; --control-stack-size 64.
+          #-(and darwin x86-64) 64
+          #+(and darwin x86-64) "60MB"))
     (if (probe-file sysout-name)
         (delete-file sysout-name))
     (if (probe-file eventual-sysout-core)
@@ -2125,10 +2130,11 @@ THISSCRIPTDIR=\"$( cd \"$( dirname \"$absdir\" )\" && pwd -P )\"
 ; doubled the tls-limit.
 
          "~s --tls-limit 16384 --dynamic-space-size ~s --control-stack-size ~
-          64 --disable-ldb --core ~s~a ${SBCL_USER_ARGS} ~
+          ~a --disable-ldb --core ~s~a ${SBCL_USER_ARGS} ~
           --end-runtime-options --no-userinit --eval '(acl2::sbcl-restart)'~a ~a~%"
          prog
          *sbcl-dynamic-space-size*
+         control-stack-size
          eventual-sysout-core
          (insert-string host-lisp-args)
          (insert-string toplevel-args)

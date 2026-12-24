@@ -75388,7 +75388,8 @@ Subtopics
             [30m[47m{https://utlists.utexas.edu/sympa/info/acl2 |
             https://utlists.utexas.edu/sympa/info/acl2}[0m[0m
 
-      * [31;1macl2-help list[0m: ACL2 help list, for questions about using ACL2(recommended for new users)
+      * [31;1macl2-help list[0m: ACL2 help list, for questions about using ACL2
+        (recommended for new users)
 
           * To post: [30m[47m{acl2-help@utlists.utexas.edu |
             mailto:acl2-help@utlists.utexas.edu}[0m[0m
@@ -108738,6 +108739,9 @@ Changes at the System Level
   must now be from at least 2016.  Thanks to Grant Jurgensen for
   bringing those issues to our attention.
 
+  (SBCL on Intel-based Macs only) Modified control-stack size for
+  [30m[47msaved_acl2[0m[0m to accommodate SBCL 2.6.11 and possibly other versions.
+
 
 EMACS Support
 
@@ -115412,17 +115416,21 @@ Supporters and corresponding encapsulate
   and hence their inclusion is optional.
 
   The list of supporters is used for generating proof obligations for a
-  [30m[47m:functional-instance[0m[0m [lemma-instance].  Specifically, the
-  supporters serve as the ``ancestors'' of the partial encapsulate's
-  signature functions, in the constraint-generation algorithm
-  described in the documentation for [constraint].  Thus, if
-  supporters are missing that occur in the intended corresponding
-  encapsulate, then functional instantiation may be unsound because
-  some proof obligations fail to be generated.  Note that in the
-  typical application described next, where the implicit constraints
-  all specify evaluation results for calls of signature functions as
-  discussed below, the specified list of supporters can simply be
-  [30m[47mnil[0m[0m.
+  [30m[47m:functional-instance[0m[0m [lemma-instance].  Here we are not talking
+  about instantiating functions introduced by the [30m[47mpartial-encapsulate[0m[0m
+  event, which is illegal as noted above; rather, we are talking
+  about the collection of proof obligations from functional
+  instantiation involving later events that might depend on those
+  functions.  Specifically, the supporters serve as the ``ancestors''
+  of the partial encapsulate's signature functions, in the
+  constraint-generation algorithm described in the documentation for
+  [constraint].  Thus, if supporters are missing that occur in the
+  intended corresponding encapsulate, then functional instantiation
+  may be unsound because some proof obligations fail to be generated.
+  Note that in the typical application described next, where the
+  implicit constraints all specify evaluation results for calls of
+  signature functions as discussed below, the specified list of
+  supporters can simply be [30m[47mnil[0m[0m.
 
 
 Applications
@@ -118750,8 +118758,8 @@ Subtopics
   | http://www.cs.utexas.edu/users/moore/acl2/} to see if there are
   other shortcuts available.
 
-  [31;1mWARNING[0m: Some of these packages might be for old versions of ACL2.  We
-  recommend that you use the latest version of ACL2 (Version 8.7).
+  [31;1mWARNING[0m: Some of these packages might be for old versions of ACL2.
+  We recommend that you use the latest version of ACL2 (Version 8.7).
 
 
 Linux/Mac/Windows Binaries in ACL2s
@@ -136720,14 +136728,21 @@ Further information
    7. Untar the file in a directory of your choice, which will create a
       subdirectory with a name like [30m[47msbcl-2.3.9[0m[0m.
 
-   8. Change to that subdirectory, and compile SBCL via:
+   8. Change to that subdirectory, and compile SBCL as follows (but see
+      just below for exceptions); this prints a lot of stuff on the
+      screen, and should succeed.
 
           sh make.sh --without-immobile-space --without-immobile-code --without-compact-instance-header
 
-      You might also need option [30m[47m--with-sb-thread[0m[0m; this has been necessary
-      on a machine running FreeBSD.  These options prevent certain
-      possible errors.  The compilation process prints a lot of stuff
-      on the screen, and should succeed.
+      Exceptions:
+
+        * You might also need option [30m[47m--with-sb-thread[0m[0m.  This has been necessary
+          on a machine running FreeBSD.
+
+        * On an Intel-based Mac, you will probably need the following variant
+          of the command above.
+
+              (export LINKFLAGS=\"-Wl,-stack_size,0x4000000\" ; sh make.sh --without-immobile-space --without-immobile-code --without-compact-instance-header)
 
    9. The final part of the screen output will suggest to run the tests,
       via:
@@ -136805,13 +136820,20 @@ Further information
 
    4. Change to the new directory and build SBCL with options appropriate
       for ACL2, as follows (again, replacing ``[30m[47m2.2.10[0m[0m'' as
-      appropriate).
+      appropriate).  NOTE: See below for exceptions.
 
           cd sbcl-2.2.10
           sh make.sh --without-immobile-space --without-immobile-code --without-compact-instance-header
 
-      You might also need option [30m[47m--with-sb-thread[0m[0m; this has been necessary
-      on a machine running FreeBSD.
+        EXCEPTIONS:
+
+        * You might also need option [30m[47m--with-sb-thread[0m[0m; this has been necessary
+          on a machine running FreeBSD.
+
+        * On an Intel-based Mac, you will probably need the following variant
+          of the command above.
+
+              (export LINKFLAGS=\"-Wl,-stack_size,0x4000000\" ; sh make.sh --without-immobile-space --without-immobile-code --without-compact-instance-header)
 
    5. Create a script file in a directory that is on your path (or, if you
       are updating your sbcl, just replace your current sbcl script;

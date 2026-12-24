@@ -1,0 +1,570 @@
+; Unicode Library
+;
+; Copyright (C) 2026 Kestrel Institute (http://www.kestrel.edu)
+;
+; License: A 3-clause BSD license. See the LICENSE file distributed with ACL2.
+;
+; Author: Eric McCarthy (bendyarm on GitHub)
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+; Examples of the character classes, of the matching of regular expressions,
+; of the boundaries of words and lines, of the search for the first match,
+; and of matching without regard to case [UTS #18].
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(in-package "UNICODE")
+
+(include-book "../case-insensitive-matching")
+(include-book "../regular-expression-line-variants")
+(include-book "../regular-expression-captures")
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+; An example that holds in every supported version.
+
+(defmacro assert-in-all-versions (form)
+  `(progn (assert-event (let ((ver (version-v16.0.0))) ,form))
+          (assert-event (let ((ver (version-v17.0.0))) ,form))
+          (assert-event (let ((ver (version-v18.0.0))) ,form))))
+
+(defun in-class-p (class cp ver)
+  (declare (xargs :guard (and (character-class-p class)
+                              (code-point-p cp)
+                              (versionp ver))))
+  (character-class-contains-p class cp ver))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+; Properties by name [UTS #18, Section 1.2.4 and RL1.2].
+; The names match loosely: the case, spaces, hyphens and underscores
+; do not matter [UAX #44, Section 5.9.3].
+
+; \p{L} and \p{Letter} and \p{gc=L}: U+0061 and U+03B1 are letters,
+; U+0031 is not.
+
+(assert-in-all-versions
+ (and (in-class-p (character-class-property "L") #x61 ver)
+      (in-class-p (character-class-property "Letter") #x3B1 ver)
+      (in-class-p (character-class-property "letter") #x3B1 ver)
+      (in-class-p (character-class-property-value "gc" "L") #x61 ver)
+      (in-class-p (character-class-property-value "General_Category"
+                                                  "Uppercase_Letter")
+                  #x41
+                  ver)
+      (not (in-class-p (character-class-property "L") #x31 ver))
+      (in-class-p (character-class-property "Nd") #x31 ver)))
+
+; \p{Greek}, \p{sc=Grek}, \p{Script=Greek}: U+03B1 is Greek, U+0061 is not.
+; \p{scx=Hira}: U+30FC KATAKANA-HIRAGANA PROLONGED SOUND MARK
+; has the script Common and has Hiragana in its Script_Extensions.
+
+(assert-in-all-versions
+ (and (in-class-p (character-class-property "Greek") #x3B1 ver)
+      (in-class-p (character-class-property-value "sc" "Grek") #x3B1 ver)
+      (in-class-p (character-class-property-value "Script" "greek") #x3B1 ver)
+      (not (in-class-p (character-class-property "Greek") #x61 ver))
+      (in-class-p (character-class-property-value "scx" "Hira") #x30FC ver)
+      (not (in-class-p (character-class-property-value "sc" "Hira")
+                       #x30FC
+                       ver))))
+
+; The binary properties, and Any, ASCII and Assigned.
+
+(assert-in-all-versions
+ (and (in-class-p (character-class-property "White_Space") #x20 ver)
+      (in-class-p (character-class-property "white space") #x2028 ver)
+      (in-class-p (character-class-property "WSpace") #x09 ver)
+      (not (in-class-p (character-class-property "White_Space") #x61 ver))
+      (in-class-p (character-class-property-value "Alphabetic" "Yes")
+                  #x61
+                  ver)
+      (in-class-p (character-class-property-value "Alpha" "N") #x31 ver)
+      (in-class-p (character-class-property "Uppercase") #x41 ver)
+      (in-class-p (character-class-property "Lowercase") #x61 ver)
+      (in-class-p (character-class-property "NChar") #xFFFE ver)
+      (in-class-p (character-class-property "DI") #xAD ver)
+      (in-class-p (character-class-property "Any") #x10FFFF ver)
+      (in-class-p (character-class-property "ASCII") #x7F ver)
+      (not (in-class-p (character-class-property "ASCII") #x80 ver))
+      (in-class-p (character-class-property "Assigned") #x61 ver)
+      (not (in-class-p (character-class-property "Assigned") #x378 ver))))
+
+; A name that is not known gives the empty set, and the class is not valid.
+
+(assert-in-all-versions
+ (and (not (character-class-valid-p (character-class-property "Nonesuch")
+                                    ver))
+      (not (in-class-p (character-class-property "Nonesuch") #x61 ver))
+      (not (character-class-valid-p
+            (character-class-property-value "sc" "Nonesuch")
+            ver))
+      (character-class-valid-p (character-class-property "Greek") ver)))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+; The operations on classes [UTS #18, Section 1.3].
+
+; [\p{Greek}&&\p{Lu}]: U+0391 GREEK CAPITAL LETTER ALPHA is in it,
+; U+03B1 GREEK SMALL LETTER ALPHA and U+0041 are not.
+; [\p{L}--\p{ASCII}]: U+03B1 is in it, U+0061 is not.
+; [^\p{L}]: U+0031 is in it.
+; [[a-z]~~[x-~]]: the letter a and U+007E are in it, the letter x is not.
+
+(assert-in-all-versions
+ (b* ((greek-capitals (character-class-intersection
+                       (character-class-property "Greek")
+                       (character-class-property "Lu")))
+      (letters-not-ascii (character-class-difference
+                          (character-class-property "L")
+                          (character-class-property "ASCII")))
+      (not-letters (character-class-complement
+                    (character-class-property "L")))
+      (one-of-two (character-class-symmetric-difference
+                   (character-class-range-list (list (range #x61 #x7A)))
+                   (character-class-range-list (list (range #x78 #x7E))))))
+   (and (in-class-p greek-capitals #x391 ver)
+        (not (in-class-p greek-capitals #x3B1 ver))
+        (not (in-class-p greek-capitals #x41 ver))
+        (in-class-p letters-not-ascii #x3B1 ver)
+        (not (in-class-p letters-not-ascii #x61 ver))
+        (in-class-p not-letters #x31 ver)
+        (not (in-class-p not-letters #x61 ver))
+        (in-class-p one-of-two #x61 ver)
+        (in-class-p one-of-two #x7E ver)
+        (not (in-class-p one-of-two #x78 ver)))))
+
+; Two classes with the same code points have the same ranges.
+
+(assert-in-all-versions
+ (equal (character-class-ranges
+         (character-class-union
+          (character-class-range-list (list (range #x61 #x6D)))
+          (character-class-range-list (list (range #x6E #x7A))))
+         ver)
+        (list (range #x61 #x7A))))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+; Matching.
+
+; a(b|c)*d matches all of abcbd and not its first four code points;
+; in xabcbdx its first match is from 1 to 6.
+
+(defconst *a-bc-star-d*
+  (regular-expression-concat*
+   (regular-expression-literal '(#x61))
+   (regular-expression-star
+    (regular-expression-alt (regular-expression-literal '(#x62))
+                            (regular-expression-literal '(#x63))))
+   (regular-expression-literal '(#x64))))
+
+(assert-in-all-versions
+ (and (regular-expression-match-p *a-bc-star-d*
+                                  '(#x61 #x62 #x63 #x62 #x64)
+                                  0 5 ver)
+      (not (regular-expression-match-p *a-bc-star-d*
+                                       '(#x61 #x62 #x63 #x62 #x64)
+                                       0 4 ver))
+      (regular-expression-match-p *a-bc-star-d* '(#x61 #x64) 0 2 ver)
+      (mv-let (found start end)
+          (regular-expression-search
+           *a-bc-star-d*
+           '(#x78 #x61 #x62 #x63 #x62 #x64 #x78)
+           ver)
+        (and found
+             (equal start 1)
+             (equal end 6)))
+      (not (regular-expression-search-p *a-bc-star-d*
+                                        '(#x61 #x62 #x63)
+                                        ver))))
+
+; The order of the ends: the first alternative first,
+; and one more repetition before none.
+; So a|ab finds the match from 0 to 1 in ab, and ab|a the one from 0 to 2.
+
+(assert-in-all-versions
+ (b* ((a (regular-expression-literal '(#x61)))
+      (ab (regular-expression-literal '(#x61 #x62)))
+      (text '(#x61 #x62)))
+   (and (equal (regular-expression-match-ends (regular-expression-alt a ab)
+                                              text 0 ver)
+               '(1 2))
+        (equal (regular-expression-match-ends (regular-expression-alt ab a)
+                                              text 0 ver)
+               '(2 1))
+        (equal (regular-expression-match-ends (regular-expression-star a)
+                                              '(#x61 #x61 #x61)
+                                              0 ver)
+               '(3 2 1 0))
+        (equal (regular-expression-match-ends (regular-expression-plus a t)
+                                              '(#x61 #x61 #x61)
+                                              0 ver)
+               '(3 2 1))
+        (equal (regular-expression-match-ends
+                (regular-expression-optional a)
+                '(#x61 #x61 #x61)
+                0 ver)
+               '(1 0))
+        (mv-let (found start end)
+            (regular-expression-search (regular-expression-alt a ab) text ver)
+          (and found (equal start 0) (equal end 1)))
+        (mv-let (found start end)
+            (regular-expression-search (regular-expression-alt ab a) text ver)
+          (and found (equal start 0) (equal end 2))))))
+
+; A repetition of a regular expression that matches the empty stretch:
+; an empty match of what is repeated ends the repetition if it is the first,
+; and is passed over if it is a later one.
+; So (a|)* prefers the longest match and (|a)* the empty one.
+
+(assert-in-all-versions
+ (b* ((a (regular-expression-literal '(#x61)))
+      (a-or-empty (regular-expression-alt a (regular-expression-empty)))
+      (empty-or-a (regular-expression-alt (regular-expression-empty) a)))
+   (and (equal (regular-expression-match-ends
+                (regular-expression-star a-or-empty)
+                '(#x61 #x61)
+                0 ver)
+               '(2 1 0 0))
+        (equal (regular-expression-match-ends
+                (regular-expression-star empty-or-a)
+                '(#x61)
+                0 ver)
+               '(0 1 0))
+        (mv-let (found start end)
+            (regular-expression-search (regular-expression-star empty-or-a)
+                                       '(#x61)
+                                       ver)
+          (and found (equal start 0) (equal end 0)))
+        (mv-let (found start end)
+            (regular-expression-search (regular-expression-plus empty-or-a t)
+                                       '(#x61)
+                                       ver)
+          (and found (equal start 0) (equal end 0))))))
+
+; X+ and X X* do not have the same order.
+; Here X is the choice between the empty stretch after the letter a
+; and the letter a, and the text is aa.
+; In X+ the empty stretch at 1 is a later match of X, which is passed over,
+; so the first end is 2; in X X* it is the first match of X in X*,
+; which ends the repetition, so the first end is 1.
+
+(assert-in-all-versions
+ (b* ((a (character-class-of-code-point #x61))
+      (x (regular-expression-alt (regular-expression-preceded-by a)
+                                 (regular-expression-class a)))
+      (text '(#x61 #x61)))
+   (and (equal (regular-expression-match-ends (regular-expression-plus x t)
+                                              text 0 ver)
+               '(2 1))
+        (equal (regular-expression-match-ends
+                (regular-expression-concat x (regular-expression-star x))
+                text 0 ver)
+               '(1 2 1)))))
+
+; The lazy repetitions have the same ends in another order:
+; fewer repetitions first.  The first match of a+? in aaa is from 0 to 1.
+
+(assert-in-all-versions
+ (b* ((a (regular-expression-literal '(#x61)))
+      (text '(#x61 #x61 #x61)))
+   (and (equal (regular-expression-match-ends (regular-expression-plus a nil)
+                                              text 0 ver)
+               '(1 2 3))
+        (equal (regular-expression-match-ends
+                (regular-expression-lazy-star a)
+                text 0 ver)
+               '(0 1 2 3))
+        (equal (regular-expression-match-ends
+                (regular-expression-lazy-optional a)
+                text 0 ver)
+               '(0 1))
+        (mv-let (found start end)
+            (regular-expression-search (regular-expression-plus a nil)
+                                       text
+                                       ver)
+          (and found (equal start 0) (equal end 1))))))
+
+; The repetitions with numbers: a{2}, a{2,}, a{2,}?, a{1,3}, a{1,3}?,
+; a{0} and a{0,2} in aaa.
+
+(assert-in-all-versions
+ (b* ((a (regular-expression-literal '(#x61)))
+      (text '(#x61 #x61 #x61)))
+   (and (equal (regular-expression-match-ends
+                (regular-expression-repeat-exactly a 2)
+                text 0 ver)
+               '(2))
+        (equal (regular-expression-match-ends
+                (regular-expression-repeat-at-least a 2 t)
+                text 0 ver)
+               '(3 2))
+        (equal (regular-expression-match-ends
+                (regular-expression-repeat-at-least a 2 nil)
+                text 0 ver)
+               '(2 3))
+        (equal (regular-expression-match-ends
+                (regular-expression-repeat-between a 1 3 t)
+                text 0 ver)
+               '(3 2 1))
+        (equal (regular-expression-match-ends
+                (regular-expression-repeat-between a 1 3 nil)
+                text 0 ver)
+               '(1 2 3))
+        (equal (regular-expression-match-ends
+                (regular-expression-repeat-exactly a 0)
+                text 0 ver)
+               '(0))
+        (equal (regular-expression-match-ends
+                (regular-expression-repeat-between a 0 2 t)
+                text 0 ver)
+               '(2 1 0))
+        (not (regular-expression-match-p
+              (regular-expression-repeat-exactly a 2)
+              text 0 3 ver)))))
+
+; (a*b??)+ in ab: after a*b?? has matched a, it is tried again from 1,
+; where it matches b, before the end at 1 is taken.
+; So the first match is from 0 to 2.
+; (The Rust crate regex, version 1.13.2, finds the match from 0 to 1:
+; see the section "Validation" of ../README.md.)
+
+(assert-in-all-versions
+ (b* ((a (regular-expression-literal '(#x61)))
+      (b (regular-expression-literal '(#x62)))
+      (regex (regular-expression-plus
+              (regular-expression-concat
+               (regular-expression-star a)
+               (regular-expression-lazy-optional b))
+              t)))
+   (and (equal (regular-expression-match-ends regex '(#x61 #x62) 0 ver)
+               '(2 1 2 0))
+        (not (regular-expression-repetitions-nonempty-p regex))
+        (regular-expression-repetitions-nonempty-p
+         (regular-expression-plus (regular-expression-concat a b) t)))))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+; Boundaries.
+
+; The boundaries of \p{Alphabetic} in "ab cd" are at 0, 2, 3 and 5.
+
+(assert-in-all-versions
+ (b* ((class (character-class-property "Alphabetic"))
+      (boundary (regular-expression-class-boundary class))
+      (not-boundary (regular-expression-not-class-boundary class))
+      (text '(#x61 #x62 #x20 #x63 #x64)))
+   (and (regular-expression-match-p boundary text 0 0 ver)
+        (not (regular-expression-match-p boundary text 1 1 ver))
+        (regular-expression-match-p boundary text 2 2 ver)
+        (regular-expression-match-p boundary text 3 3 ver)
+        (not (regular-expression-match-p boundary text 4 4 ver))
+        (regular-expression-match-p boundary text 5 5 ver)
+        (regular-expression-match-p not-boundary text 1 1 ver)
+        (not (regular-expression-match-p not-boundary text 2 2 ver)))))
+
+; ^$ matches before and after U+000D U+000A, and not between the two;
+; it matches between the two of U+000A U+000D [UTS #18, Section 1.6].
+
+(assert-in-all-versions
+ (b* ((empty-line (regular-expression-concat
+                   (regular-expression-start-of-line)
+                   (regular-expression-end-of-line))))
+   (and (regular-expression-match-p empty-line '(#x0D #x0A) 0 0 ver)
+        (not (regular-expression-match-p empty-line '(#x0D #x0A) 1 1 ver))
+        (regular-expression-match-p empty-line '(#x0D #x0A) 2 2 ver)
+        (regular-expression-match-p empty-line '(#x0A #x0D) 1 1 ver)
+        (not (regular-expression-match-p empty-line '(#x61 #x0A) 0 0 ver)))))
+
+; ^b$ is found on the second line of a, U+2028, b, U+0085, c.
+
+(assert-in-all-versions
+ (mv-let (found start end)
+     (regular-expression-search
+      (regular-expression-concat* (regular-expression-start-of-line)
+                                  (regular-expression-literal '(#x62))
+                                  (regular-expression-end-of-line))
+      '(#x61 #x2028 #x62 #x85 #x63)
+      ver)
+   (and found (equal start 2) (equal end 3))))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+; Matching without regard to case [UTS #18, Section 1.5].
+
+; The literal k matches U+004B and U+212A KELVIN SIGN;
+; the literal U+03C3 matches U+03C2 and U+03A3.
+
+(assert-in-all-versions
+ (b* ((k (regular-expression-case-insensitive
+          (regular-expression-literal '(#x6B))))
+      (sigma (regular-expression-case-insensitive
+              (regular-expression-literal '(#x3C3)))))
+   (and (regular-expression-match-p k '(#x6B) 0 1 ver)
+        (regular-expression-match-p k '(#x4B) 0 1 ver)
+        (regular-expression-match-p k '(#x212A) 0 1 ver)
+        (not (regular-expression-match-p k '(#x6A) 0 1 ver))
+        (regular-expression-match-p sigma '(#x3C2) 0 1 ver)
+        (regular-expression-match-p sigma '(#x3A3) 0 1 ver))))
+
+; [^k] has none of the three; without regard to case it is [^kK] and U+212A.
+
+(assert-in-all-versions
+ (b* ((not-k (character-class-complement
+              (character-class-of-code-point #x6B)))
+      (class (character-class-case-insensitive not-k)))
+   (and (in-class-p not-k #x4B ver)
+        (not (in-class-p class #x6B ver))
+        (not (in-class-p class #x4B ver))
+        (not (in-class-p class #x212A ver))
+        (in-class-p class #x6A ver))))
+
+; \p{Lu} without regard to case has the small letter a;
+; U+01C5, a titlecase letter that matches U+01C4, which is in Lu;
+; and U+00DF, which matches U+1E9E, which is in Lu.
+; It does not have U+0131 LATIN SMALL LETTER DOTLESS I,
+; which matches only itself.
+
+(assert-in-all-versions
+ (b* ((class (character-class-case-insensitive
+              (character-class-property "Lu"))))
+   (and (not (in-class-p (character-class-property "Lu") #x61 ver))
+        (in-class-p class #x61 ver)
+        (in-class-p class #x1C5 ver)
+        (in-class-p class #xDF ver)
+        (not (in-class-p class #x131 ver))
+        (not (in-class-p class #x31 ver)))))
+
+; The simple case folding does not change the length:
+; the literal ss does not match U+00DF.
+
+(assert-in-all-versions
+ (b* ((ss (regular-expression-case-insensitive
+           (regular-expression-literal '(#x73 #x73)))))
+   (and (regular-expression-match-p ss '(#x53 #x73) 0 2 ver)
+        (not (regular-expression-search-p ss '(#xDF) ver)))))
+
+; (?i)a(b|c)*d matches ABcBD.
+
+(assert-in-all-versions
+ (regular-expression-match-p
+  (regular-expression-case-insensitive *a-bc-star-d*)
+  '(#x41 #x42 #x63 #x42 #x44)
+  0 5 ver))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+; The line boundaries with fewer line terminators.
+; When only U+000A ends a line, a line starts after U+000A
+; and not after U+000D.  When U+000D U+000A, U+000D and U+000A end a line,
+; a line starts after U+000D if U+000A does not follow.
+
+(assert-in-all-versions
+ (b* ((lf (regular-expression-start-of-lf-line))
+      (crlf (regular-expression-start-of-crlf-line))
+      (lf-end (regular-expression-end-of-lf-line))
+      (crlf-end (regular-expression-end-of-crlf-line)))
+   (and (regular-expression-match-p lf '(#x0D #x0A) 0 0 ver)
+        (not (regular-expression-match-p lf '(#x0D #x0A) 1 1 ver))
+        (regular-expression-match-p lf '(#x0D #x0A) 2 2 ver)
+        (not (regular-expression-match-p lf '(#x0D #x61) 1 1 ver))
+        (not (regular-expression-match-p crlf '(#x0D #x0A) 1 1 ver))
+        (regular-expression-match-p crlf '(#x0D #x0A) 2 2 ver)
+        (regular-expression-match-p crlf '(#x0D #x61) 1 1 ver)
+        (not (regular-expression-match-p lf '(#x85 #x61) 1 1 ver))
+        (regular-expression-match-p (regular-expression-start-of-line)
+                                    '(#x85 #x61) 1 1 ver)
+        (regular-expression-match-p lf-end '(#x61 #x0A) 1 1 ver)
+        (not (regular-expression-match-p lf-end '(#x61 #x0D) 1 1 ver))
+        (regular-expression-match-p crlf-end '(#x61 #x0D #x0A) 1 1 ver)
+        (not (regular-expression-match-p crlf-end '(#x61 #x0D #x0A)
+                                         2 2 ver)))))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+; Captures.
+
+(defun capture-of (index captures)
+  (declare (xargs :guard (and (natp index)
+                              (group-capture-listp captures))))
+  (b* ((capture? (group-capture-with-index index captures)))
+    (and capture?
+         (list (group-capture->start capture?)
+               (group-capture->end capture?)))))
+
+; (a)(b)? in ab and in a: the second group has no capture in a.
+; In xab the match starts at 1.
+
+(assert-in-all-versions
+ (b* ((a (regular-expression-literal '(#x61)))
+      (b (regular-expression-literal '(#x62)))
+      (regex (regular-expression-concat
+              (regular-expression-group 1 a)
+              (regular-expression-optional (regular-expression-group 2 b)))))
+   (and (mv-let (found start end captures)
+            (regular-expression-search-captures regex '(#x61 #x62) ver)
+          (and found
+               (equal start 0)
+               (equal end 2)
+               (equal (capture-of 1 captures) '(0 1))
+               (equal (capture-of 2 captures) '(1 2))))
+        (mv-let (found start end captures)
+            (regular-expression-search-captures regex '(#x61) ver)
+          (and found
+               (equal start 0)
+               (equal end 1)
+               (equal (capture-of 1 captures) '(0 1))
+               (equal (capture-of 2 captures) nil)))
+        (mv-let (found start end captures)
+            (regular-expression-search-captures regex '(#x78 #x61 #x62) ver)
+          (and found
+               (equal start 1)
+               (equal end 3)
+               (equal (capture-of 1 captures) '(1 2))
+               (equal (capture-of 2 captures) '(2 3)))))))
+
+; (a|b)* in ab: the group has its last match.
+; ((a)|b)+ in ab: the outer group has its last match, from 1 to 2,
+; and the inner group the match from 0 to 1 of the first repetition,
+; which stays because the group does not match again.
+
+(assert-in-all-versions
+ (b* ((a (regular-expression-literal '(#x61)))
+      (b (regular-expression-literal '(#x62)))
+      (text '(#x61 #x62)))
+   (and (mv-let (found start end captures)
+            (regular-expression-search-captures
+             (regular-expression-star
+              (regular-expression-group 1 (regular-expression-alt a b)))
+             text
+             ver)
+          (and found
+               (equal start 0)
+               (equal end 2)
+               (equal (capture-of 1 captures) '(1 2))))
+        (mv-let (found start end captures)
+            (regular-expression-search-captures
+             (regular-expression-plus
+              (regular-expression-group
+               1
+               (regular-expression-alt (regular-expression-group 2 a) b))
+              t)
+             text
+             ver)
+          (and found
+               (equal start 0)
+               (equal end 2)
+               (equal (capture-of 1 captures) '(1 2))
+               (equal (capture-of 2 captures) '(0 1)))))))
+
+; The ends of the matches with captures are the ends of the matches.
+
+(assert-in-all-versions
+ (b* ((regex (regular-expression-case-insensitive
+              (regular-expression-group 1 *a-bc-star-d*)))
+      (text '(#x41 #x42 #x63 #x42 #x44)))
+   (equal (capture-match-list-ends
+           (regular-expression-capture-matches regex text 0 nil ver))
+          (regular-expression-match-ends regex text 0 ver))))

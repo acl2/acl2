@@ -21,7 +21,7 @@
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 (defxdoc+ case-folding-by-case-mappings
-  :parents (case-folding)
+  :parents (case-folding nonstandard-behavior)
   :short "Comparing strings without regard to case
           by the simple uppercase mapping
           followed by the simple lowercase mapping,

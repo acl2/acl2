@@ -933,8 +933,7 @@
                                   (var stringp)
                                   (body exprp))
      :returns (expr exprp)
-     :parents nil
-     (cond ((endp ispaces) (expr-fix body))
+      (cond ((endp ispaces) (expr-fix body))
            (t (make-expr-unbox
                :ispace (car ispaces)
                :var var

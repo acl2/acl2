@@ -71674,7 +71674,7 @@ forms allowed for a @('let') form are  @('ignore'), @('ignorable'), and
  </li>
 
  <li><b>acl2-help list</b>: ACL2 help list, for questions about using
-   ACL2 <font color='red'>(recommended for new users)</font>
+   ACL2 <color rgb='#ff0000'>(recommended for new users)</color>
    <ul>
      <li>To post: <tt><a href='mailto:acl2-help@utlists.utexas.edu'>acl2-help@utlists.utexas.edu</a></tt></li>
      <li>To subscribe, unsubscribe, or view archives:
@@ -111838,6 +111838,9 @@ it."
  be from at least 2016.  Thanks to Grant Jurgensen for bringing those issues to
  our attention.</p>
 
+ <p>(SBCL on Intel-based Macs only) Modified control-stack size for
+ @('saved_acl2') to accommodate SBCL 2.6.11 and possibly other versions.</p>
+
  <h3>EMACS Support</h3>
 
  <h3>Experimental Versions</h3>
@@ -117049,7 +117052,11 @@ arithmetic) for libraries of @(see books) for arithmetic reasoning.</p>")
  or not, and hence their inclusion is optional.</p>
 
  <p>The list of supporters is used for generating proof obligations for a
- @(':functional-instance') @(see lemma-instance).  Specifically, the supporters
+ @(':functional-instance') @(see lemma-instance).  Here we are not talking
+ about instantiating functions introduced by the @('partial-encapsulate')
+ event, which is illegal as noted above; rather, we are talking about the
+ collection of proof obligations from functional instantiation involving later
+ events that might depend on those functions.  Specifically, the supporters
  serve as the ``ancestors'' of the partial encapsulate's signature functions,
  in the constraint-generation algorithm described in the documentation for
  @(see constraint).  Thus, if supporters are missing that occur in the intended
@@ -118990,7 +118997,7 @@ arithmetic) for libraries of @(see books) for arithmetic reasoning.</p>")
  href='http://www.cs.utexas.edu/users/moore/acl2/'>ACL2 home page</a> to see if
  there are other shortcuts available.</p>
 
- <p><font color='red'><b>WARNING</b></font>: Some of these packages might
+ <p><color rgb='#ff0000'><b>WARNING</b></color>: Some of these packages might
  be for old versions of ACL2.  We recommend that you use the latest
  version of ACL2 (Version 8.7).</p>
 
@@ -137029,15 +137036,27 @@ work on <tt>(q x)</tt>.</p>
  <li>Untar the file in a directory of your choice,
  which will create a subdirectory with a name like @('sbcl-2.3.9').</li>
 
- <li>Change to that subdirectory, and compile SBCL via:
+ <li>Change to that subdirectory, and compile SBCL as follows (but see just
+ below for exceptions); this prints a lot of stuff on the screen, and should
+ succeed.
 
  @({sh make.sh --without-immobile-space --without-immobile-code --without-compact-instance-header})
 
- You might also need option @('--with-sb-thread'); this has been necessary on a
- machine running FreeBSD.
- These options prevent certain possible errors.
- The compilation process prints a lot of stuff on the screen,
- and should succeed.</li>
+ Exceptions:
+
+ <ul>
+
+ <li>You might also need option @('--with-sb-thread').  This has been necessary
+ on a machine running FreeBSD.</li>
+
+ <li>On an Intel-based Mac, you will probably need the following variant of the
+ command above.
+
+ @({(export LINKFLAGS=\"-Wl,-stack_size,0x4000000\" ; sh make.sh --without-immobile-space --without-immobile-code --without-compact-instance-header)})</li>
+
+ </ul>
+
+ </li>
 
  <li>The final part of the screen output will suggest
  to run the tests, via:
@@ -137196,14 +137215,28 @@ work on <tt>(q x)</tt>.</p>
 
  <li>Change to the new directory and build SBCL with options appropriate for
  ACL2, as follows (again, replacing &ldquo;@('2.2.10')&rdquo; as appropriate).
+ NOTE: See below for exceptions.
 
  @({
  cd sbcl-2.2.10
  sh make.sh --without-immobile-space --without-immobile-code --without-compact-instance-header
  })
 
- You might also need option @('--with-sb-thread'); this has been necessary on a
+ <p>EXCEPTIONS:</p>
+
+ <ul>
+
+ <li>You might also need option @('--with-sb-thread'); this has been necessary on a
  machine running FreeBSD.</li>
+
+ <li>On an Intel-based Mac, you will probably need the following variant of the
+ command above.
+
+ @({(export LINKFLAGS=\"-Wl,-stack_size,0x4000000\" ; sh make.sh --without-immobile-space --without-immobile-code --without-compact-instance-header)})</li>
+
+ </ul>
+
+ </li>
 
  <li>Create a script file in a directory that is on your path (or, if you are
  updating your sbcl, just replace your current sbcl script; you can find its
