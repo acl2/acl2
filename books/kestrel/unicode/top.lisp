@@ -2135,6 +2135,13 @@
       see @(see potential-mixed-script-confusables).
       Unicode does not define these characters.")
     (xdoc::li
+     "Case conversions that a library has
+      and that the Unicode Standard leaves to tailorings:
+      the uppercase for Greek, the titlecase of the Dutch IJ,
+      the Armenian ligature, the titlecase of a segment
+      and the case closure
+      (see @(see icu-case-conversions)).")
+    (xdoc::li
      "Six properties of characters that a library has
       and Unicode does not define:
       the case sensitive code points (see @(see case-sensitive)),

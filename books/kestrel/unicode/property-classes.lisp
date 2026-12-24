@@ -13,9 +13,20 @@
 (include-book "property-aliases")
 (include-book "scripts")
 (include-book "age")
+(include-book "blocks")
+(include-book "bidi-class")
+(include-book "decomposition-type")
+(include-book "east-asian-width")
 (include-book "grapheme-cluster-break")
-(include-book "word-break")
+(include-book "hangul-syllable-type")
+(include-book "indic-positional-category")
+(include-book "indic-syllabic-category")
+(include-book "joining-type")
+(include-book "line-break")
+(include-book "numeric")
 (include-book "sentence-break")
+(include-book "vertical-orientation")
+(include-book "word-break")
 (include-book "alphabetic")
 (include-book "white-space")
 (include-book "noncharacters")
@@ -117,15 +128,29 @@
       see @(see binary-property-table)
       and @(see binary-property-coverage).")
     (xdoc::li
-     "@('Grapheme_Cluster_Break'), @('Word_Break')
-      and @('Sentence_Break'):
+     "@('Block'), where @('\\p{Block=Greek}') is the code points
+      of the block [UTS #18, Section 1.2.8]:
+      see @(tsee block-value-ranges).")
+    (xdoc::li
+     "Thirteen enumerated properties,
+      with the values of @('PropertyValueAliases.txt'):
+      @('Bidi_Class'), @('Decomposition_Type'), @('East_Asian_Width'),
+      @('Grapheme_Cluster_Break'), @('Hangul_Syllable_Type'),
+      @('Indic_Positional_Category'), @('Indic_Syllabic_Category'),
+      @('Joining_Type'), @('Line_Break'), @('Numeric_Type'),
+      @('Sentence_Break'), @('Vertical_Orientation')
+      and @('Word_Break').
+      One macro defines the functions and the theorems of each:
       see @(see property-value-name-macro)."))
    (xdoc::p
-    "The other properties of the library do not have names here yet:
-     the enumerated properties other than these,
-     such as @('Line_Break') and @('Bidi_Class');
-     @('Block'); the properties whose values are numbers or strings;
-     and the properties of strings.")
+    "The other properties do not have names here yet.
+     Of the properties with values in @('PropertyValueAliases.txt'),
+     they are @('Canonical_Combining_Class'),
+     the four properties of the quick checks of normalization,
+     @('Bidi_Paired_Bracket_Type'), @('Indic_Conjunct_Break'),
+     @('Joining_Group') and @('Jamo_Short_Name').
+     The others are the properties whose values are numbers,
+     strings or code points, and the properties of strings.")
    (xdoc::p
     "@(tsee property-name-ranges) is for a name alone,
      and @(tsee property-value-ranges)
@@ -627,6 +652,30 @@
 
 ;;;;;;;;;;;;;;;;;;;;
 
+(define property-value-short-names ((property stringp)
+                                    (lines alias-line-listp))
+  :returns (names string-listp
+                  :hints (("Goal"
+                           :induct (len lines)
+                           :in-theory
+                           (enable len
+                                   string-listp
+                                   property-value-short-names))))
+  :short "The short names of values of a property,
+          from the lists of their aliases."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "See @(tsee property-value-short-name)."))
+  (if (endp lines)
+      nil
+    (cons (property-value-short-name property (car lines))
+          (property-value-short-names property (cdr lines))))
+  :verify-guards :after-returns
+  :hooks (:fix))
+
+;;;;;;;;;;;;;;;;;;;;
+
 (define property-value-long-names ((property stringp)
                                    (lines alias-line-listp))
   :returns (names string-listp
@@ -666,13 +715,20 @@
      which the names of those functions start with.
      The other arguments are the short and the long name of the property
      in @('PropertyAliases.txt');
-     a list with, for each value, its name and its keyword;
-     the keyword of the value that the first function below returns
-     when no value has the name;
-     and the long names of the values of @('PropertyValueAliases.txt')
-     that the type does not have.")
+     the name of the function that gives the name of a value,
+     when it is not the name of the type followed by @('-name');
+     whether that name is the short or the long name of the value
+     in @('PropertyValueAliases.txt');
+     the names of the values of that file,
+     short or long in the same way, that the type does not have;
+     and a hypothesis for the last two theorems below,
+     for a type with a value that is not in the file in every version.")
    (xdoc::p
-    "For the type @('grapheme-cluster-break') the macro defines:")
+    "The macro takes the constructors of the type
+     from the table of the fixtypes,
+     and the name of each value from the function that gives it,
+     so that it has no table of its own.
+     For the type @('grapheme-cluster-break') it defines:")
    (xdoc::ul
     (xdoc::li
      "@(tsee grapheme-cluster-break-with-name),
@@ -694,24 +750,45 @@
       and a third one that a code point is in those ranges
       exactly when it has the value."))
    (xdoc::p
-    "The macro is used for
-     @('Grapheme_Cluster_Break'), @('Word_Break')
-     and @('Sentence_Break')."))
+    "The macro is used for thirteen properties:
+     see @(see property-classes)."))
 
   (defun property-value-name-symbol (strings type)
     (declare (xargs :mode :program))
     (intern-in-package-of-symbol (string-append-lst strings) type))
+
+  (defun property-value-name-constructor (type kind)
+    (declare (xargs :mode :program))
+    (property-value-name-symbol
+     (list (symbol-name type) "-" (symbol-name kind))
+     type))
+
+  (defun property-value-name-kinds (type world)
+    (declare (xargs :mode :program))
+    (b* (((mv & sum)
+          (fty::search-deftypes-table type (fty::get-flextypes world))))
+      (fty::flexprods->kinds (fty::flexsum->prods sum))))
+
+  ;; The form that evaluates to the list of the names and the kinds:
+  ;; the name of a value is that of the function, applied to the value.
+
+  (defun property-value-name-table-form (type name-function kinds)
+    (declare (xargs :mode :program))
+    (if (endp kinds)
+        nil
+      (cons `(list (,name-function
+                    (,(property-value-name-constructor type (car kinds))))
+                   ,(car kinds))
+            (property-value-name-table-form type name-function
+                                            (cdr kinds)))))
 
   (defun property-value-name-clauses (type table)
     (declare (xargs :mode :program))
     (if (endp table)
         nil
       (cons `((equal name ,(first (car table)))
-              (mv t (,(property-value-name-symbol
-                       (list (symbol-name type)
-                             "-"
-                             (symbol-name (second (car table))))
-                       type))))
+              (mv t (,(property-value-name-constructor
+                       type (second (car table))))))
             (property-value-name-clauses type (cdr table)))))
 
   (defun property-value-name-fix-rules (type table)
@@ -725,18 +802,30 @@
              type)
             (property-value-name-fix-rules type (cdr table)))))
 
-  (defmacro def-property-value-names (type &key
-                                           short-name
-                                           long-name
-                                           values
-                                           default
-                                           unused)
+  ;; The events, from the list of the names and the kinds.
+
+  (defun property-value-name-implies (hypothesis conclusion)
+    (declare (xargs :mode :program))
+    (if (eq hypothesis t)
+        conclusion
+      `(implies ,hypothesis ,conclusion)))
+
+  (defun property-value-name-events (type short-name long-name
+                                          name-function alias unused
+                                          hypothesis values)
+    (declare (xargs :mode :program))
     (b* ((type-name (symbol-name type))
-         (type-lower (common-lisp::string-downcase type-name))
+         (function-lower
+          (common-lisp::string-downcase (symbol-name name-function)))
+         (alias-word (if (eq alias :short) "short" "long"))
+         (alias-name (if (eq alias :short)
+                         'property-value-short-name
+                       'property-value-long-name))
+         (alias-names (if (eq alias :short)
+                          'property-value-short-names
+                        'property-value-long-names))
          (type-p (property-value-name-symbol (list type-name "-P") type))
          (type-fix (property-value-name-symbol (list type-name "-FIX") type))
-         (type-name-fn
-          (property-value-name-symbol (list type-name "-NAME") type))
          (type-ranges
           (property-value-name-symbol (list type-name "-RANGES") type))
          (with-name
@@ -749,8 +838,8 @@
           (property-value-name-symbol
            (list "CODE-POINT-IN-" type-name "-RANGES") type))
          (default-call
-           (list (property-value-name-symbol
-                  (list type-name "-" (symbol-name default)) type)))
+           (list (property-value-name-constructor
+                  type (second (car values)))))
          (names (strip-cars values))
          (fix-rules (property-value-name-fix-rules type values))
          (names-at-fix
@@ -764,10 +853,10 @@
            (list type-name "-LINE-OF-NAME") type))
          (with-name-of-name
           (property-value-name-symbol
-           (list type-name "-WITH-NAME-OF-" type-name "-NAME") type))
+           (list type-name "-WITH-NAME-OF-NAME") type))
          (name-when-with-name
           (property-value-name-symbol
-           (list type-name "-NAME-WHEN-" type-name "-WITH-NAME") type))
+           (list type-name "-NAME-WHEN-WITH-NAME") type))
          (normalized
           (property-value-name-symbol
            (list "RANGES-NORMALIZED-P-OF-" type-name "-VALUE-RANGES") type))
@@ -776,11 +865,10 @@
            (list type-name "-NAMES-OF-THE-FILE") type))
          (value-ranges-of-name
           (property-value-name-symbol
-           (list type-name "-VALUE-RANGES-OF-" type-name "-NAME") type))
+           (list type-name "-VALUE-RANGES-OF-NAME") type))
          (in-value-ranges-of-name
           (property-value-name-symbol
-           (list "CODE-POINT-IN-" type-name "-VALUE-RANGES-OF-" type-name
-                 "-NAME")
+           (list "CODE-POINT-IN-" type-name "-VALUE-RANGES-OF-NAME")
            type)))
       `(progn
 
@@ -793,8 +881,8 @@
            (xdoc::topstring
             (xdoc::p
              ,(string-append-lst
-               (list "The name is that of @(tsee " type-lower "-name),
-                which is the long name of the value
+               (list "The name is that of @(tsee " function-lower "),
+                which is the " alias-word " name of the value
                 in @('PropertyValueAliases.txt').
                 The first result is @('nil') if no value has the name.")))
             (xdoc::p
@@ -808,14 +896,14 @@
            ///
 
            (defrule ,with-name-of-name
-             (equal (,with-name (,type-name-fn value))
+             (equal (,with-name (,name-function value))
                     (mv t (,type-fix value)))
-             :enable (,type-name-fn ,@fix-rules))
+             :enable (,name-function ,@fix-rules))
 
            (defruled ,name-when-with-name
              (b* (((mv found value) (,with-name name)))
                (implies found
-                        (equal (,type-name-fn value)
+                        (equal (,name-function value)
                                (acl2::str-fix name))))
              :enable ,with-name))
 
@@ -838,8 +926,7 @@
               with the macro of @(see property-value-name-macro)."))
            (b* ((line (property-value-with-loose-alias ,short-name value ver))
                 ((unless (consp line)) (mv nil nil))
-                ((mv found v)
-                 (,with-name (property-value-long-name ,short-name line)))
+                ((mv found v) (,with-name (,alias-name ,short-name line)))
                 ((unless found) (mv t nil)))
              (mv t (ranges-normalize (,type-ranges v ver))))
            :hooks (:fix)
@@ -853,9 +940,8 @@
            (defrulel ,names-at-fix
              (b* ((ver (version-fix ver)))
                (equal (set-difference-equal
-                       (property-value-long-names
-                        ,short-name
-                        (property-values ,short-name ver))
+                       (,alias-names ,short-name
+                                     (property-values ,short-name ver))
                        ',names)
                       ',unused))
              :rule-classes nil
@@ -863,9 +949,8 @@
 
            (defrule ,names-of-the-file
              (equal (set-difference-equal
-                     (property-value-long-names
-                      ,short-name
-                      (property-values ,short-name ver))
+                     (,alias-names ,short-name
+                                   (property-values ,short-name ver))
                      ',names)
                     ',unused)
              :rule-classes nil
@@ -874,108 +959,324 @@
            (defrulel ,line-at-fix
              (b* ((ver (version-fix ver))
                   (line (property-value-with-loose-alias
-                         ,short-name (,type-name-fn value) ver)))
-               (and (consp line)
-                    (equal (property-value-long-name ,short-name line)
-                           (,type-name-fn value))))
+                         ,short-name (,name-function value) ver)))
+               ,(property-value-name-implies
+                 hypothesis
+                 `(and (consp line)
+                       (equal (,alias-name ,short-name line)
+                              (,name-function value)))))
              :rule-classes nil
              :enable (version-fix-in-terms-of-version-case
-                      ,type-name-fn))
+                      ,name-function))
 
            (defrulel ,line-of-name
-             (and (consp (property-value-with-loose-alias
-                          ,short-name (,type-name-fn value) ver))
-                  (equal (property-value-long-name
-                          ,short-name
-                          (property-value-with-loose-alias
-                           ,short-name (,type-name-fn value) ver))
-                         (,type-name-fn value)))
+             ,(property-value-name-implies
+               hypothesis
+               `(and (consp (property-value-with-loose-alias
+                             ,short-name (,name-function value) ver))
+                     (equal (,alias-name
+                             ,short-name
+                             (property-value-with-loose-alias
+                              ,short-name (,name-function value) ver))
+                            (,name-function value))))
              :use ,line-at-fix)
 
            (defrule ,value-ranges-of-name
-             (equal (,value-ranges (,type-name-fn value) ver)
-                    (mv t (ranges-normalize (,type-ranges value ver))))
+             ,(property-value-name-implies
+               hypothesis
+               `(equal (,value-ranges (,name-function value) ver)
+                       (mv t (ranges-normalize
+                              (,type-ranges value ver)))))
              :enable ,value-ranges)
 
            (defrule ,in-value-ranges-of-name
-             (equal (code-point-in-ranges-p
-                     cp
-                     (mv-nth 1 (,value-ranges (,type-name-fn value) ver)))
-                    (equal (,code-point-value cp ver)
-                           (,type-fix value)))
-             :enable ,in-ranges))))))
+             ,(property-value-name-implies
+               hypothesis
+               `(equal (code-point-in-ranges-p
+                        cp
+                        (mv-nth 1 (,value-ranges (,name-function value)
+                                                 ver)))
+                       (equal (,code-point-value cp ver)
+                              (,type-fix value))))
+             :enable ,in-ranges)))))
+
+  ;; The macro: a first step takes the kinds from the table of the
+  ;; fixtypes, and a second step evaluates the names of the values.
+
+  (defun def-property-value-names-fn (type short-name long-name
+                                           name-function alias unused
+                                           hypothesis world)
+    (declare (xargs :mode :program))
+    (b* ((name-function
+          (or name-function
+              (property-value-name-symbol
+               (list (symbol-name type) "-NAME") type)))
+         (kinds (property-value-name-kinds type world)))
+      `(make-event
+        (property-value-name-events
+         ',type ',short-name ',long-name ',name-function ',alias ',unused
+         ',hypothesis
+         (list ,@(property-value-name-table-form
+                  type name-function kinds))))))
+
+  (defmacro def-property-value-names (type &key
+                                           short-name
+                                           long-name
+                                           name-function
+                                           (alias ':long)
+                                           unused
+                                           (hypothesis 't))
+    `(make-event
+      (def-property-value-names-fn
+        ',type ',short-name ',long-name ',name-function ',alias ',unused
+        ',hypothesis (w state)))))
+
+;;;;;;;;;;;;;;;;;;;;
+
+(def-property-value-names bidi-class
+  :short-name "bc"
+  :long-name "Bidi_Class"
+  :name-function bidi-class-abbreviation
+  :alias :short)
+
+;;;;;;;;;;;;;;;;;;;;
+
+(def-property-value-names decomposition-type
+  :short-name "dt"
+  :long-name "Decomposition_Type")
+
+;;;;;;;;;;;;;;;;;;;;
+
+(def-property-value-names east-asian-width
+  :short-name "ea"
+  :long-name "East_Asian_Width"
+  :alias :short)
 
 ;;;;;;;;;;;;;;;;;;;;
 
 (def-property-value-names grapheme-cluster-break
   :short-name "GCB"
   :long-name "Grapheme_Cluster_Break"
-  :values (("CR" :cr)
-           ("LF" :lf)
-           ("Control" :control)
-           ("Extend" :extend)
-           ("ZWJ" :zwj)
-           ("Regional_Indicator" :regional-indicator)
-           ("Prepend" :prepend)
-           ("SpacingMark" :spacing-mark)
-           ("L" :l)
-           ("V" :v)
-           ("T" :t)
-           ("LV" :lv)
-           ("LVT" :lvt)
-           ("Other" :other))
-  :default :other
   :unused ("E_Base" "E_Base_GAZ" "E_Modifier" "Glue_After_Zwj"))
+
+;;;;;;;;;;;;;;;;;;;;
+
+(def-property-value-names hangul-syllable-type
+  :short-name "hst"
+  :long-name "Hangul_Syllable_Type"
+  :alias :short)
+
+;;;;;;;;;;;;;;;;;;;;
+
+(def-property-value-names indic-positional-category
+  :short-name "InPC"
+  :long-name "Indic_Positional_Category"
+  :alias :short)
+
+;;;;;;;;;;;;;;;;;;;;
+
+(def-property-value-names indic-syllabic-category
+  :short-name "InSC"
+  :long-name "Indic_Syllabic_Category")
+
+;;;;;;;;;;;;;;;;;;;;
+
+(def-property-value-names joining-type
+  :short-name "jt"
+  :long-name "Joining_Type"
+  :alias :short)
+
+;;;;;;;;;;;;;;;;;;;;
+
+(def-property-value-names line-break
+  :short-name "lb"
+  :long-name "Line_Break"
+  :alias :short
+  :hypothesis (not (and (equal (line-break-kind value) :hh)
+                        (equal (version-kind ver) :v16.0.0))))
+
+;;;;;;;;;;;;;;;;;;;;
+
+(def-property-value-names numeric-type
+  :short-name "nt"
+  :long-name "Numeric_Type")
+
+;;;;;;;;;;;;;;;;;;;;
+
+(def-property-value-names sentence-break
+  :short-name "SB"
+  :long-name "Sentence_Break")
+
+;;;;;;;;;;;;;;;;;;;;
+
+(def-property-value-names vertical-orientation
+  :short-name "vo"
+  :long-name "Vertical_Orientation"
+  :alias :short)
 
 ;;;;;;;;;;;;;;;;;;;;
 
 (def-property-value-names word-break
   :short-name "WB"
   :long-name "Word_Break"
-  :values (("CR" :cr)
-           ("LF" :lf)
-           ("Newline" :newline)
-           ("Extend" :extend)
-           ("ZWJ" :zwj)
-           ("Regional_Indicator" :regional-indicator)
-           ("Format" :format)
-           ("Katakana" :katakana)
-           ("Hebrew_Letter" :hebrew-letter)
-           ("ALetter" :aletter)
-           ("Single_Quote" :single-quote)
-           ("Double_Quote" :double-quote)
-           ("MidNumLet" :mid-num-let)
-           ("MidLetter" :mid-letter)
-           ("MidNum" :mid-num)
-           ("Numeric" :numeric)
-           ("ExtendNumLet" :extend-num-let)
-           ("WSegSpace" :wseg-space)
-           ("Other" :other))
-  :default :other
   :unused ("E_Base" "E_Base_GAZ" "E_Modifier" "Glue_After_Zwj"))
 
 ;;;;;;;;;;;;;;;;;;;;
 
-(def-property-value-names sentence-break
-  :short-name "SB"
-  :long-name "Sentence_Break"
-  :values (("CR" :cr)
-           ("LF" :lf)
-           ("Extend" :extend)
-           ("Sep" :sep)
-           ("Format" :format)
-           ("Sp" :sp)
-           ("Lower" :lower)
-           ("Upper" :upper)
-           ("OLetter" :oletter)
-           ("Numeric" :numeric)
-           ("ATerm" :aterm)
-           ("SContinue" :scontinue)
-           ("STerm" :sterm)
-           ("Close" :close)
-           ("Other" :other))
-  :default :other
-  :unused nil)
+(define block-with-key ((key stringp) (names string-listp))
+  :returns (mv (found booleanp) (name stringp))
+  :short "The name of a block, among those of a list,
+          whose key is a given key."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "The key is that of @(tsee symbolic-value-key).
+     The first result is @('nil') if no name of the list has the key."))
+  (cond ((endp names) (mv nil ""))
+        ((equal (symbolic-value-key (car names)) (acl2::str-fix key))
+         (mv t (acl2::str-fix (car names))))
+        (t (block-with-key key (cdr names))))
+  :guard-hints (("Goal" :in-theory (enable string-listp)))
+  :hooks (:fix))
+
+;;;;;;;;;;;;;;;;;;;;
+
+(define block-value-ranges ((value stringp) (ver versionp))
+  :returns (mv (ok booleanp) (ranges range-listp))
+  :short "The ranges of @('\\p{Block=value}'), in a version of Unicode."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "The value is matched loosely
+     with the aliases of the values of @('Block')
+     in @('PropertyValueAliases.txt'), such as @('Greek')
+     and @('Greek_And_Coptic') [UTS #18, Section 1.2.8].
+     The names of the blocks, which are those of @('Blocks.txt'),
+     have spaces and hyphens where the long names of that file
+     have underscores, as in @('Greek and Coptic'):
+     the block is the one whose name has the key of the long name.
+     The value @('No_Block') stands for the code points
+     that are in no block.
+     The first result is @('nil') if no value has the name.")
+   (xdoc::p
+    "See @(see block-names-and-aliases):
+     every value of the file is a block of the version or @('No_Block'),
+     and every block has a value in the file."))
+  (b* ((line (property-value-with-loose-alias "blk" value ver))
+       ((unless (consp line)) (mv nil nil))
+       (key (symbolic-value-key (property-value-long-name "blk" line)))
+       ((mv found name)
+        (block-with-key key (cons "No_Block" (block-names ver))))
+       ((unless found) (mv nil nil)))
+    (mv t (ranges-normalize (block-ranges name ver))))
+  :guard-hints (("Goal" :in-theory (enable string-listp)))
+  :hooks (:fix)
+
+  ///
+
+  (defret ranges-normalized-p-of-block-value-ranges
+    (ranges-normalized-p ranges)
+    :hints (("Goal" :in-theory (enable (:e ranges-normalized-p))))))
+
+;;;;;;;;;;;;;;;;;;;;
+
+(define block-values-without-block ((lines alias-line-listp)
+                                    (names string-listp))
+  :returns (long-names string-listp
+                       :hints (("Goal"
+                                :induct (len lines)
+                                :in-theory
+                                (enable len
+                                        string-listp
+                                        block-values-without-block))))
+  :short "The long names of values of @('Block'),
+          from the lists of their aliases,
+          that are not names of blocks of a list."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "A long name is the name of a block
+     if the two have the same key: see @(tsee block-with-key)."))
+  (b* (((when (endp lines)) nil)
+       (long (property-value-long-name "blk" (car lines)))
+       (rest (block-values-without-block (cdr lines) names))
+       ((mv found &) (block-with-key (symbolic-value-key long) names)))
+    (if found
+        rest
+      (cons long rest)))
+  :verify-guards :after-returns
+  :hooks (:fix))
+
+;;;;;;;;;;;;;;;;;;;;
+
+(define blocks-without-value ((names string-listp) (ver versionp))
+  :returns (found string-listp
+                  :hints (("Goal"
+                           :induct (len names)
+                           :in-theory
+                           (enable len
+                                   string-listp
+                                   blocks-without-value))))
+  :short "The names of blocks, among those of a list,
+          that have no value of @('Block')
+          in @('PropertyValueAliases.txt'), in a version of Unicode."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "A block has a value in the file
+     if an alias of the value has the key of the name of the block:
+     see @(tsee property-value-with-alias-key)."))
+  (b* (((when (endp names)) nil)
+       (name (acl2::str-fix (car names)))
+       (rest (blocks-without-value (cdr names) ver)))
+    (if (consp (property-value-with-alias-key "blk" name ver))
+        rest
+      (cons name rest)))
+  :verify-guards :after-returns
+  :guard-hints (("Goal" :in-theory (enable string-listp)))
+  :hooks (:fix))
+
+;;;;;;;;;;;;;;;;;;;;
+
+(defsection block-names-and-aliases
+  :short "The blocks and the values of @('Block')
+          in @('PropertyValueAliases.txt') are the same."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "In each version, every value of the file
+     is a block of @(tsee block-names) or @('No_Block'),
+     and every block and @('No_Block') have a value in the file,
+     when a name of @('Blocks.txt') and a long name of the file
+     are compared by their keys.
+     So @(tsee block-value-ranges) gives ranges
+     for every alias of the file,
+     and every block has a name in a class.")
+   (xdoc::p
+    "The theorem is proved by evaluation, for each version."))
+
+  (local (comp t)) ; GCL needs compiled recursion for the lists of blocks.
+
+  (defrulel blocks-and-values-at-version-fix
+    (b* ((ver (version-fix ver))
+         (names (cons "No_Block" (block-names ver))))
+      (and (equal (block-values-without-block (property-values "blk" ver)
+                                              names)
+                  nil)
+           (equal (blocks-without-value names ver)
+                  nil)))
+    :rule-classes nil
+    :enable version-fix-in-terms-of-version-case)
+
+  (defrule blocks-and-values
+    (b* ((names (cons "No_Block" (block-names ver))))
+      (and (equal (block-values-without-block (property-values "blk" ver)
+                                              names)
+                  nil)
+           (equal (blocks-without-value names ver)
+                  nil)))
+    :rule-classes nil
+    :use blocks-and-values-at-version-fix))
 
 ;;;;;;;;;;;;;;;;;;;;
 
@@ -1025,10 +1326,26 @@
        ((when (equal short "sc")) (script-value-ranges value nil ver))
        ((when (equal short "scx")) (script-value-ranges value t ver))
        ((when (equal short "age")) (age-value-ranges value ver))
+       ((when (equal short "blk")) (block-value-ranges value ver))
+       ((when (equal short "bc")) (bidi-class-value-ranges value ver))
+       ((when (equal short "dt"))
+        (decomposition-type-value-ranges value ver))
+       ((when (equal short "ea")) (east-asian-width-value-ranges value ver))
        ((when (equal short "GCB"))
         (grapheme-cluster-break-value-ranges value ver))
-       ((when (equal short "WB")) (word-break-value-ranges value ver))
+       ((when (equal short "hst"))
+        (hangul-syllable-type-value-ranges value ver))
+       ((when (equal short "InPC"))
+        (indic-positional-category-value-ranges value ver))
+       ((when (equal short "InSC"))
+        (indic-syllabic-category-value-ranges value ver))
+       ((when (equal short "jt")) (joining-type-value-ranges value ver))
+       ((when (equal short "lb")) (line-break-value-ranges value ver))
+       ((when (equal short "nt")) (numeric-type-value-ranges value ver))
        ((when (equal short "SB")) (sentence-break-value-ranges value ver))
+       ((when (equal short "vo"))
+        (vertical-orientation-value-ranges value ver))
+       ((when (equal short "WB")) (word-break-value-ranges value ver))
        ((mv ok ranges) (binary-property-ranges short ver))
        ((unless ok) (mv nil nil))
        ;; the values of every binary property have the same aliases

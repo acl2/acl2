@@ -43,7 +43,8 @@
 ;   and prints them;
 ; - the names that this library accepts and the crate does not:
 ;   those of a binary property with a value are counted,
-;   and the others are counted and printed;
+;   and the others are counted for each property,
+;   with the names that are alone counted apart;
 ; - the names that neither accepts.
 
 (program)
@@ -152,12 +153,27 @@
          (declare (ignore ranges))
          ok)))
 
+; Add one to the count of a key in a list of keys with their counts.
+
+(defun compare-regex-properties-count (key counts)
+  (cond ((endp counts) (list (cons key 1)))
+        ((equal (car (car counts)) key)
+         (cons (cons key (1+ (cdr (car counts)))) (cdr counts)))
+        (t (cons (car counts)
+                 (compare-regex-properties-count key (cdr counts))))))
+
+; The key under which a name that only this library accepts is counted:
+; the short name of its property, or :alone for a name without a value.
+
+(defun compare-regex-properties-key (name value ver)
+  (if value (property-short-name name ver) :alone))
+
 ; Compare the entries.  The results are the number of names that both
 ; accept with the same ranges and with different ranges, the names that
-; only the crate accepts, the number of binary properties with a value
-; that only this library accepts, the other names that only this library
-; accepts, and the number of names that neither accepts.
-; The lists of names are in the reverse of the order of the entries.
+; only the crate accepts, in the reverse of the order of the entries,
+; the number of binary properties with a value that only this library
+; accepts, the counts of the other names that only this library accepts,
+; and the number of names that neither accepts.
 
 (defun compare-regex-properties-entries (entries ver same different
                                                  theirs binary ours neither)
@@ -180,7 +196,9 @@
        ((when rejected)
         (compare-regex-properties-entries
          (cdr entries) ver same different theirs binary
-         (cons printed ours) neither))
+         (compare-regex-properties-count
+          (compare-regex-properties-key name value ver) ours)
+         neither))
        ((unless ok)
         (compare-regex-properties-entries
          (cdr entries) ver same different (cons printed theirs)
@@ -195,6 +213,14 @@
                    printed (len their-ranges) (len ranges)))))
     (compare-regex-properties-entries
      (cdr entries) ver same (1+ different) theirs binary ours neither)))
+
+; The sum of the counts.
+
+(defun compare-regex-properties-total (counts)
+  (if (endp counts)
+      0
+    (+ (cdr (car counts))
+       (compare-regex-properties-total (cdr counts)))))
 
 ; Compare the entries of a file.  For example:
 ;   (compare-regex-properties (version-v16.0.0) "/tmp/properties.lsp" state)
@@ -213,8 +239,10 @@
               (+ same different) same different))
        (- (cw "~x0 names there are not names here: ~x1.~%"
               (len theirs) (reverse theirs)))
+       (others (compare-regex-properties-total ours))
        (- (cw "~x0 names here are not names there.  ~x1 are a binary ~
-               property with a value.  The ~x2 others: ~x3.~%"
-              (+ binary (len ours)) binary (len ours) (reverse ours)))
+               property with a value.  The ~x2 others, for each property: ~
+               ~x3.~%"
+              (+ binary others) binary others ours))
        (- (cw "~x0 names are names neither here nor there.~%" neither)))
     state))

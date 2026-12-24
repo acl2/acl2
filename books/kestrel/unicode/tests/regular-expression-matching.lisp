@@ -209,6 +209,115 @@
       (not (character-class-valid-p (character-class-property "Extend")
                                     ver))))
 
+; Block [UTS #18, Section 1.2.8], by the short and long names of a block
+; and by its name in Blocks.txt, which the loose matching finds too.
+; U+03B1 GREEK SMALL LETTER ALPHA is in the block Greek and Coptic;
+; U+1F00 is in the block Greek Extended, and its script is Greek.
+; U+0378 is in the block Greek and Coptic and is not assigned.
+; U+2FE0 is in no block.  A block needs the name of the property.
+
+(assert-in-all-versions
+ (and (in-class-p (character-class-property-value "Block" "Greek")
+                  #x3B1
+                  ver)
+      (in-class-p (character-class-property-value "blk" "Greek_And_Coptic")
+                  #x3B1
+                  ver)
+      (in-class-p (character-class-property-value "blk" "greek and coptic")
+                  #x3B1
+                  ver)
+      (in-class-p (character-class-property-value "Block" "Greek") #x378 ver)
+      (not (in-class-p (character-class-property-value "Block" "Greek")
+                       #x1F00
+                       ver))
+      (in-class-p (character-class-property "Greek") #x1F00 ver)
+      (in-class-p (character-class-property-value "Block" "Latin-1 Supplement")
+                  #xE9
+                  ver)
+      (in-class-p (character-class-property-value "Block" "ASCII") #x61 ver)
+      (in-class-p (character-class-property-value "Block" "No_Block")
+                  #x2FE0
+                  ver)
+      (not (in-class-p (character-class-property-value "Block" "NB")
+                       #x61
+                       ver))
+      (not (character-class-valid-p
+            (character-class-property-value "Block" "Nonesuch")
+            ver))
+      (not (character-class-valid-p (character-class-property "Basic_Latin")
+                                    ver))))
+
+; Ten more enumerated properties [UTS #18, Section 2.7],
+; by the short and long names of the properties and of their values.
+
+(assert-in-all-versions
+ (and (in-class-p (character-class-property-value "Bidi_Class" "R")
+                  #x5D0
+                  ver)
+      (in-class-p (character-class-property-value "bc" "Right_To_Left")
+                  #x5D0
+                  ver)
+      (in-class-p (character-class-property-value "bc" "AN") #x660 ver)
+      (in-class-p (character-class-property-value "dt" "Canonical")
+                  #xE9
+                  ver)
+      (in-class-p (character-class-property-value "Decomposition_Type"
+                                                  "can")
+                  #xE9
+                  ver)
+      (in-class-p (character-class-property-value "dt" "None") #x61 ver)
+      (in-class-p (character-class-property-value "ea" "W") #x4E00 ver)
+      (in-class-p (character-class-property-value "East_Asian_Width"
+                                                  "Narrow")
+                  #x61
+                  ver)
+      (in-class-p (character-class-property-value "hst" "LVT") #xAC01 ver)
+      (in-class-p (character-class-property-value "Hangul_Syllable_Type"
+                                                  "Not_Applicable")
+                  #x61
+                  ver)
+      (in-class-p (character-class-property-value "InPC" "Left") #x93F ver)
+      (in-class-p (character-class-property-value "InPC" "NA") #x61 ver)
+      (in-class-p (character-class-property-value "InSC" "Virama")
+                  #x94D
+                  ver)
+      (in-class-p (character-class-property-value "jt" "D") #x628 ver)
+      (in-class-p (character-class-property-value "Joining_Type"
+                                                  "Dual_Joining")
+                  #x628
+                  ver)
+      (in-class-p (character-class-property-value "lb" "AL") #x61 ver)
+      (in-class-p (character-class-property-value "Line_Break"
+                                                  "Alphabetic")
+                  #x61
+                  ver)
+      (in-class-p (character-class-property-value "lb" "SP") #x20 ver)
+      (in-class-p (character-class-property-value "nt" "Decimal") #x39 ver)
+      (in-class-p (character-class-property-value "Numeric_Type" "De")
+                  #x39
+                  ver)
+      (in-class-p (character-class-property-value "nt" "Numeric")
+                  #xBD
+                  ver)
+      (in-class-p (character-class-property-value "vo" "U") #x4E00 ver)
+      (in-class-p (character-class-property-value "Vertical_Orientation"
+                                                  "Rotated")
+                  #x61
+                  ver)
+      (not (character-class-valid-p
+            (character-class-property-value "lb" "Nonesuch")
+            ver))
+      (not (character-class-valid-p (character-class-property "Line_Break")
+                                    ver))))
+
+; The line breaking class HH is a name from Unicode 17.0.0 on.
+
+(assert-event
+ (b* ((class (character-class-property-value "lb" "HH")))
+   (and (not (character-class-valid-p class (version-v16.0.0)))
+        (character-class-valid-p class (version-v17.0.0))
+        (character-class-valid-p class (version-v18.0.0)))))
+
 ; A name that is not known gives the empty set, and the class is not valid.
 
 (assert-in-all-versions

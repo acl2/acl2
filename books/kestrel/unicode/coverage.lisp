@@ -967,9 +967,10 @@
       A class can name the properties of [UTS #18, RL1.2],
       and, of the others of [UTS #18, Section 2.7],
       @('Age') [UTS #18, Section 1.2.7],
+      @('Block') [UTS #18, Section 1.2.8],
       the binary properties,
-      and @('Grapheme_Cluster_Break'), @('Word_Break')
-      and @('Sentence_Break').")
+      and thirteen enumerated properties,
+      such as @('Line_Break') and @('Word_Break').")
     (xdoc::li
      "Regular expressions over code points:
       the concatenation, the choice and the repetition
@@ -1602,12 +1603,12 @@
       and the syntax of properties and of the operations on sets
       [UTS #18, Sections 1.2.4 and 1.3].
       Also not modeled:
-      the names, in character classes, of the properties
-      of [UTS #18, Section 2.7] that are not binary,
-      other than those of [UTS #18, RL1.2], @('Age')
-      and three properties of text segmentation
-      (see @(see property-classes)):
-      for example @('Block') and @('Line_Break');
+      the names, in character classes, of some properties
+      of [UTS #18, Section 2.7]:
+      eight properties with values that have aliases,
+      such as @('Canonical_Combining_Class') and @('Joining_Group'),
+      and the properties whose values are numbers, strings or code points
+      (see @(see property-classes));
       the requirement that a simple word boundary
       not divide a nonspacing mark from its base character
       [UTS #18, RL1.4];
