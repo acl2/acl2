@@ -278,7 +278,7 @@ implementation.
 | Nonconforming | `regular-expression-line-variants` | `regular-expression-line-variants` | The line boundaries of regular expression engines that have fewer line terminators than UTS #18, Section 1.6, asks for. |
 | Nonconforming | `case-folding-by-case-mappings` | `case-folding-by-case-mappings` | The comparison of strings by the simple uppercase mapping followed by the simple lowercase mapping, where the Unicode Standard defines the comparison without regard to case by the case folding. |
 | Unspecified | `regular-expression-match-order` | `regular-expressions` | The order in which a matcher tries the matches of a regular expression, and with it the match that a search finds, the lazy repetitions and the way the repetitions with numbers are built.  UTS #18 does not say which match an engine finds. |
-| Unspecified | `regular-expression-match-orders` | `regular-expression-match-orders` | A second order of the matches, and a name for each of the two: `:passing`, the order of the row above, and `:ending`.  They differ in what a match of the empty stretch by the repeated part does to a repetition. |
+| Unspecified | `regular-expression-match-orders` | `regular-expression-match-orders` | Two more orders of the matches, and a name for each of the three: `:passing`, the order of the row above, `:ending` and `:rejecting`.  They differ in what a match of the empty stretch by the repeated part does to a repetition.  The rule of `:rejecting` for a repetition is that of the specification of JavaScript (ECMA-262); see "Validation" for the engines that have each order. |
 | Unspecified | `regular-expression-captures` | `regular-expression-captures` | The stretches that the groups of a regular expression match.  UTS #18 says nothing about groups. |
 | Unspecified | `display-width`, `display-width-of-strings` | `display-width`, `string-display-width` | The number of columns of a character and of a string, by the rules of the Rust crate `unicode-width`.  Unicode does not define this number. |
 | Unspecified | `escaped-code-points` | `escaped-code-points` | The code points that `char::escape_debug` of Rust writes as escapes. |
@@ -507,11 +507,11 @@ the crate has to add.
 | `line-boundaries` | The newline sequences and the logical lines of UTS #18, Section 1.6: the seven code points that are a newline sequence by themselves (`newline-character-p`), the newline sequence at the start of a text, in which a carriage return followed by a line feed is one sequence (`newline-sequence-length`), their number in a text (`newline-sequence-count`) and the lines between them (`logical-lines`).  It loads no table. |
 | `property-classes` | The sets of code points that a character class of a regular expression gives by the name of a property (UTS #18, Section 1.2.4 and RL1.2): a value of `General_Category` or one of its groups (`general-category-value-ranges`), a value of `Script` or of `Script_Extensions` (`script-value-ranges`), the 67 binary properties of `PropertyAliases.txt` that the library has, and `Any`, `ASCII` and `Assigned` (`binary-property-ranges`), a value of `Age`, which stands for the code points of that version or of an older one (UTS #18, Section 1.2.7; `age-value-ranges`), a value of `Block` (UTS #18, Section 1.2.8; `block-value-ranges`), and a value of one of thirteen enumerated properties: `Bidi_Class`, `Decomposition_Type`, `East_Asian_Width`, `Grapheme_Cluster_Break`, `Hangul_Syllable_Type`, `Indic_Positional_Category`, `Indic_Syllabic_Category`, `Joining_Type`, `Line_Break`, `Numeric_Type`, `Sentence_Break`, `Vertical_Orientation` and `Word_Break` (for example `line-break-value-ranges`; one macro, `def-property-value-names`, defines the functions and the theorems of each from the type of the values, without a table of its own); `\p{name}` (`property-name-ranges`) and `\p{name=value}` (`property-value-ranges`).  The names match loosely, by the aliases of `property-aliases`.  Theorems: the binary properties of the file are those 67 and six that the library does not have (`binary-properties-of-the-file`); the name of a version gives the code points of `age-at-most-p`; the name of a value of one of the thirteen properties gives the code points that have the value (for the line breaking class `HH`, from 17.0.0 on), and the four values of `Grapheme_Cluster_Break` and of `Word_Break` that are in the file and that no code point has give the empty set; the values of `Block` in the file are the blocks of `blocks` and `No_Block` (`blocks-and-values`); no alias of a property, of a value of `General_Category` or of a value of `Script` can be read in two ways when it is alone (`no-ambiguous-property-names`).  Nine properties with values in `PropertyValueAliases.txt` have no names in classes yet: `Canonical_Combining_Class`, the four quick checks of normalization, `Bidi_Paired_Bracket_Type`, `Indic_Conjunct_Break`, `Joining_Group` and `Jamo_Short_Name`. |
 | `character-classes` | The character classes of regular expressions (UTS #18, Sections 0.1.1, 1.2.4 and 1.3): an abstract syntax (`character-class`) with lists of ranges, properties by name, the compatibility properties of UTS #18, Annex C, in their two variants, the complement, the union, the intersection, the difference, the symmetric difference and the closure under case; the set of a class as ranges in normal form (`character-class-ranges`) and as a predicate (`character-class-contains-p`), with one theorem for each kind of class; and whether the names in a class are known (`character-class-valid-p`). |
-| `regular-expressions` | Regular expressions over code points (UTS #18): an abstract syntax (`regular-expression`) with character classes, concatenation, choice, repetition one or more times, greedy or lazy, the start and the end of the text, and tests of the code point before a position and at a position; the stretches of a text that a regular expression matches (`regular-expression-match-p`); the ends of the matches that start at a position, in the order in which a backtracking matcher finds them (`regular-expression-match-ends`), with the proof that the two agree (`member-equal-of-regular-expression-match-ends`); `X*`, `X?`, the repetitions with numbers `X{n}`, `X{n,}` and `X{n,m}`, and the lazy form of each, as regular expressions made of `X+`, of the choice and of the concatenation (`regular-expression-star`, `regular-expression-optional`, `regular-expression-repeat-exactly`, `regular-expression-repeat-at-least`, `regular-expression-repeat-between`, `regular-expression-lazy-star`, `regular-expression-lazy-optional`), with the proofs that `X+?`, `X*?` and `X??` match the stretches that `X+`, `X*` and `X?` match; literals (`regular-expression-literal`), with the proof that a literal matches the stretches that are its string; the boundaries of a class, which are the simple word boundaries when the class is that of the word characters (`regular-expression-class-boundary`), the positions where the code points of a class start and where they end (`regular-expression-class-start`, `regular-expression-class-end`), and the start and the end of a line of UTS #18, Section 1.6 (`regular-expression-start-of-line`, `regular-expression-end-of-line`), with the proofs of the positions at which each matches; groups, which are regular expressions with a number and match what the regular expression in them matches; and the search for the first match (`regular-expression-search`), with the proofs that it finds a match and that no match starts before it. |
+| `regular-expressions` | Regular expressions over code points (UTS #18): an abstract syntax (`regular-expression`) with character classes, concatenation, choice, repetition one or more times, greedy or lazy, repetition with numbers, the start and the end of the text, and tests of the code point before a position and at a position; the stretches of a text that a regular expression matches (`regular-expression-match-p`); the ends of the matches that start at a position, in the order in which a backtracking matcher finds them (`regular-expression-match-ends`), with the proof that the two agree (`member-equal-of-regular-expression-match-ends`); `X*`, `X?`, the repetitions with numbers `X{n}`, `X{n,}` and `X{n,m}`, and the lazy form of each, as regular expressions made of `X+`, of the choice and of the concatenation (`regular-expression-star`, `regular-expression-optional`, `regular-expression-repeat-exactly`, `regular-expression-repeat-at-least`, `regular-expression-repeat-between`, `regular-expression-lazy-star`, `regular-expression-lazy-optional`), with the proofs that `X+?`, `X*?` and `X??` match the stretches that `X+`, `X*` and `X?` match; the regular expression of that kind that a repetition with numbers of the abstract syntax stands for (`regular-expression-repeat-expansion`), which is what it means for the matches, for this order and for the captures; literals (`regular-expression-literal`), with the proof that a literal matches the stretches that are its string; the boundaries of a class, which are the simple word boundaries when the class is that of the word characters (`regular-expression-class-boundary`), the positions where the code points of a class start and where they end (`regular-expression-class-start`, `regular-expression-class-end`), and the start and the end of a line of UTS #18, Section 1.6 (`regular-expression-start-of-line`, `regular-expression-end-of-line`), with the proofs of the positions at which each matches; groups, which are regular expressions with a number and match what the regular expression in them matches; and the search for the first match (`regular-expression-search`), with the proofs that it finds a match and that no match starts before it. |
 | `case-insensitive-matching` | Matching of regular expressions without regard to case (UTS #18, RL1.5): the regular expression in which each list of ranges and each property of each class is under a closure under case (`regular-expression-case-insensitive`, `character-class-case-insensitive`); the proofs that such a class does not tell apart two code points that have the same simple case folding (`character-class-contains-p-when-case-closed-and-equivalent`), that such a regular expression matches the same stretches of two texts that have the same simple case folding (`regular-expression-match-p-when-case-closed-and-loose-match`), and that a literal matched without regard to case matches the stretches that have the same simple case folding as its string (`regular-expression-match-p-of-case-insensitive-literal`). |
 | `regular-expression-line-variants` | A nonconforming behavior (see "Definitions that are not from the specifications").  The line boundaries of regular expression engines that have fewer line terminators than UTS #18, Section 1.6: lines that end with U+000A only (`regular-expression-start-of-lf-line`, `regular-expression-end-of-lf-line`), and lines that end with U+000D U+000A, U+000D or U+000A (`regular-expression-start-of-crlf-line`, `regular-expression-end-of-crlf-line`), with the proofs of the positions at which each matches. |
 | `regular-expression-captures` | An unspecified behavior (see "Definitions that are not from the specifications").  The stretches that the groups of a regular expression match: the matches that start at a position, each with its end and the captures of the groups, in the order of `regular-expression-match-ends` (`regular-expression-capture-matches`), with the proof that their ends are the ends that that function lists, in the same order; the first match of a search with its captures (`regular-expression-search-captures`), with the proof that it is the match of `regular-expression-search`; and the capture of a group in a list of captures (`group-capture-with-index`). |
-| `regular-expression-match-orders` | An unspecified behavior (see "Definitions that are not from the specifications").  Two orders of the matches of a regular expression, each with a name (the type `match-order`): `:passing`, which is the order of `regular-expression-match-ends`, and `:ending`, in which a match of the empty stretch by what a repetition repeats ends the repetition wherever it comes (`regular-expression-ending-match-ends`); the proof that the ends of the second order are the ends of the matches (`member-equal-of-regular-expression-ending-match-ends`), so that the two orders list the same positions; the proof that the two are the same order where what a repetition repeats cannot match the empty stretch (`regular-expression-ending-match-ends-when-repetitions-nonempty`); and the ends and the first match in the order that has a given name (`regular-expression-ordered-match-ends`, `regular-expression-ordered-search`), with the proofs that the search finds a match, that no match starts before it, and that it is `regular-expression-search` for `:passing`. |
+| `regular-expression-match-orders` | An unspecified behavior (see "Definitions that are not from the specifications").  Three orders of the matches of a regular expression, each with a name (the type `match-order`): `:passing`, which is the order of `regular-expression-match-ends`; `:ending`, in which a match of the empty stretch by what a repetition repeats ends the repetition wherever it comes (`regular-expression-ending-match-ends`); and `:rejecting`, in which a repetition with numbers has a count of the repetitions that are still to be made and of those that can still be made, and a match of the empty stretch by what it repeats is taken while some are still to be made and rejected afterwards (`regular-expression-rejecting-match-ends`); the proofs that the ends of the second order and those of the third are the ends of the matches (`member-equal-of-regular-expression-ending-match-ends`, `member-equal-of-regular-expression-rejecting-match-ends`), so that the three orders list the same positions; the proof that the first two are the same order where what a repetition repeats cannot match the empty stretch (`regular-expression-ending-match-ends-when-repetitions-nonempty`); and the ends and the first match in the order that has a given name (`regular-expression-ordered-match-ends`, `regular-expression-ordered-search`), with the proofs that the search finds a match, that no match starts before it, and that it is `regular-expression-search` for `:passing`. |
 | `quick-check` | The `NF*_Quick_Check` properties (the normalization functions do not use them). |
 | `quick-check-theorems` | The proof that the quick check is exact for NFD and NFKD, and that the code points that NFC and NFKC change are those whose quick check value is No. |
 | `quick-check-algorithm` | The quick check of a list of code points, which is the algorithm `quickCheck` of UAX #15, Section 9: it goes through the list once and answers Yes, No or Maybe.  `nfd-quick-check-of-list`, `nfc-quick-check-of-list`, `nfkd-quick-check-of-list`, `nfkc-quick-check-of-list`.  It does not load the normalization functions. |
@@ -1226,6 +1226,13 @@ About the regular expressions of UTS #18:
   `regular-expression-match-p-of-regular-expression-search` and
   `regular-expression-search-when-match-p`: the search gives a match, and
   it finds one, that starts no later, whenever there is a match.
+  `member-equal-of-regular-expression-ending-match-ends` and
+  `member-equal-of-regular-expression-rejecting-match-ends`: the two
+  other named orders of the matches list the ends of the same matches.
+  For the second, which counts the repetitions of a repetition with
+  numbers and rejects those that are not needed and match the empty
+  stretch, the proof shows that the counts and the regular expression
+  that the repetition stands for give the same ends.
 - `character-class-contains-p-when-case-closed-and-equivalent` and
   `regular-expression-match-p-when-case-closed-and-loose-match`: a
   class whose lists of ranges and properties are under closures under
@@ -2925,7 +2932,7 @@ supported version, and nothing else of this library.
 | `regular-expression-case-insensitive`, `regular-expression-case-closed-p`, `character-class-case-insensitive`, `character-class-case-closed-p` | `case-insensitive-matching` | `regular-expressions`, and the books that it loads | the tables of those books |
 | `regular-expression-start-of-lf-line`, `regular-expression-end-of-lf-line`, `regular-expression-start-of-crlf-line`, `regular-expression-end-of-crlf-line` | `regular-expression-line-variants` | `regular-expressions`, and the books that it loads | the tables of those books |
 | `regular-expression-capture-matches`, `regular-expression-search-captures`, `group-capture-with-index`; the types `group-capture` and `capture-match` | `regular-expression-captures` | `regular-expressions`, and the books that it loads | the tables of those books |
-| `regular-expression-ordered-match-ends`, `regular-expression-ordered-search`, `regular-expression-ending-match-ends`; the type `match-order` | `regular-expression-match-orders` | `regular-expressions`, and the books that it loads | the tables of those books |
+| `regular-expression-ordered-match-ends`, `regular-expression-ordered-search`, `regular-expression-ending-match-ends`, `regular-expression-rejecting-match-ends`; the type `match-order` | `regular-expression-match-orders` | `regular-expressions`, and the books that it loads | the tables of those books |
 | `bidi-char-mark-base-p`, `bidi-char-insertable-p`, `insert-after-nth`, `dup-nth`, and the theorems about the levels after a mark is inserted | `bidi-insertion-theorem` | `bidi-insertion`, `bidi-display`, and the books that those load | the tables of those books |
 | The theorems about the bidirectional algorithm on canonically equivalent texts | `bidi-canonical-equivalence` | `bidi-display`, `bidi-insertion`, `normalization`, and the books that those load | the tables of those books |
 | `bidi-canonical-conditions-p`, and the theorems that the bidirectional algorithm displays canonically equivalent texts in canonically equivalent ways | `bidi-canonical-theorem` | `bidi-canonical-equivalence`, and the books that it loads | the tables of those books |
@@ -4239,22 +4246,44 @@ takes time quadratic in the length of the text.
   around and between U+000D and U+000A, and between U+000A and U+000D;
   matching without regard to case: the letter k and U+212A, the three
   sigmas, `[^k]`, `\p{Lu}`, and `ss` against U+00DF; the line boundaries
-  with fewer line terminators; and the captures of `(a)(b)?`, of `(a|b)*`
-  and of `((a)|b)+`, where a group keeps the stretch of its last match.
-- `regular-expression-match-orders`: examples of the two named orders of
-  the matches.  The ends and the first match of `(\B|a)+` and of
+  with fewer line terminators; the captures of `(a)(b)?`, of `(a|b)*`
+  and of `((a)|b)+`, where a group keeps the stretch of its last match;
+  and the repetition with numbers of the abstract syntax: the captures
+  of `((a|b)){2,3}` in `abaa`, which are those of the regular expression
+  that it stands for, and `a{1,2}` without regard to case, which is the
+  repetition with the same numbers and matches `A` and `Aa`.
+- `regular-expression-match-orders`: examples of the three named orders
+  of the matches.  The ends and the first match of `(\B|a)+` and of
   `(\B|a)(\B|a)*` in `aa`, which the `:passing` order tells apart and the
   `:ending` order does not; three more patterns on which the first
-  matches of the two orders differ, `(\B|.)*` in `aaa`, `(a*b??)+` in `ab`
-  and `(.*?)*a` in a space and `aa`; `(|a)+` in `a`, where the first match
-  is the same and the lists of the ends are not; `(|a)?` in `a`, which
-  matches the empty stretch in both orders; a regular expression in
+  matches of those two orders differ, `(\B|.)*` in `aaa`, `(a*b??)+` in
+  `ab` and `(.*?)*a` in a space and `aa`; `(|a)+` in `a`, where their
+  first match is the same and the lists of the ends are not; `(|a)?` in
+  `a`, which matches the empty stretch in both; a regular expression in
   which no repetition repeats a part that can match the empty stretch,
   where the lists are the same; `(a|^){2}b`, `(a|^){2,}b`,
   `(a|^){2,3}b` and `(a|^){1,2}b` in `ab`, which match as two copies do,
   with the start of the text for the first copy; and the empty text,
   where the assertion for a boundary of a class does not hold and its
-  negation does.
+  negation does.  For the `:rejecting` order and the repetition with
+  numbers of the abstract syntax: `(\B|a)+` in `aa`, and
+  `(\B|a)(\B|a)*` with the second part as the repetition with the
+  numbers 0 and none, which has the whole text in the `:rejecting` order
+  and the first letter in the two others; `(|a)?`, `(|a){0,2}`, `(|a)*`
+  and `(|a)+` in `a`, which match the letter in the `:rejecting` order
+  and the empty stretch in the two others, and `(|a){2}`, which matches
+  the empty stretch in the three; the three patterns above with
+  repetitions with numbers, on which the `:rejecting` order has the first
+  match of the `:passing` order; the regular expressions that
+  repetitions with numbers stand for, one of them with a least number
+  above the greatest; `a{2,3}` in the relation of the matches; a
+  repetition with numbers inside another, for the check of the empty
+  stretch and for the depth; `(|a)?` and `(|a)+`, for the check that no
+  `X+` repeats a part that can match the empty stretch, which holds of
+  the first only; `(ab|a){1,2}b*` in `ababb`, whose ends are the same
+  list in the three orders; and the four patterns
+  `(a|^){2}b` to `(a|^){1,2}b` in `ab`, which match the whole text in the
+  three orders as repetitions with numbers too.
 - `regular-expressions`: examples of each function of the books about
   UTS #18.  The number of code points of each of the thirteen
   compatibility properties, in both variants and in each version, which
@@ -6212,11 +6241,11 @@ and then, in ACL2:
 (compare-regex-properties (version-v16.0.0) "/tmp/regex-properties.lsp" state)
 ```
 
-The first match of the two named orders of the library
-(`regular-expression-ordered-search`, with `:passing` and `:ending`) was
-compared on 2026-12-23 with that of eight regular expression engines:
-Perl 5.38.2; PCRE2 10.42, through PHP 8.3.6, without its just-in-time
-compiler; the module `re` of Python 3.13.18;
+The first match of the three named orders of the library
+(`regular-expression-ordered-search`, with `:passing`, `:ending` and
+`:rejecting`) was compared on 2026-12-23 with that of eight regular
+expression engines: Perl 5.38.2; PCRE2 10.42, through PHP 8.3.6, without
+its just-in-time compiler; the module `re` of Python 3.13.18;
 `java.util.regex.Pattern` of OpenJDK 21.0.13; Ruby 3.3.6; JavaScript in
 Node 22.23.5; the package `regexp` of Go 1.24.7; and the Rust crate
 `regex` 1.13.2.  The script `validation/regex-orders/generate.py` makes
@@ -6226,7 +6255,9 @@ them twice: as patterns for the engines, and as trees for the book
 the same directory, and the program `regex-first-matches` of
 `validation/rust-regex` for the crate, write the first match of each
 pattern in each text.  The book turns each tree into a regular
-expression of the library, as `validation/compare-regex-matches` does,
+expression of the library, with a repetition with numbers of the
+abstract syntax for each quantifier (`*` is the one with the numbers 0
+and none, `+` the one with 1 and none, and `?` the one with 0 and 1),
 and counts for each engine the texts on which its first match is that
 of each order.
 
@@ -6242,8 +6273,9 @@ documentation of Python 3.14 says that it does from that version,
 CPython issue 124130), which is not a matter of the order.  The
 functions of the library list the end of every way of matching, so the
 script leaves out a regular expression that has more than 2,000 ways
-from one position of one of its texts, in either order; it counts the
-ways by the definitions of the library, without the lists.
+from one position of one of its texts, in the `:passing` order or in
+the `:ending` order; it counts the ways by the definitions of the
+library, without the lists.
 
 The seed 1 gives 40,000 regular expressions and 320,000 texts, after
 438 were left out.  No engine rejects a pattern.  The book counts three
@@ -6252,62 +6284,72 @@ kinds of regular expressions apart:
 - In 18,444, no quantifier of the pattern (`*`, `+`, `?`, a repetition
   with numbers, or the lazy form of one) is on a part that can match the
   empty stretch (`regular-expression-nullable-p`).  On their 147,552
-  texts the eight engines and the two orders have the same first match.
+  texts the eight engines and the three orders have the same first
+  match.
 - In 4,472, with 35,776 texts, a quantifier is on such a part, and no
-  repetition of the regular expression of the library repeats one
-  (`regular-expression-repetitions-nonempty-p`), because the library
-  makes `X?` a choice and a repetition with numbers copies.  The two
-  orders are the same there, by a theorem.
-- In the other 17,084, with 136,672 texts, a repetition of the library
-  repeats such a part.  The first matches of the two orders differ on
-  548 of those texts.
+  `X+` repeats one in the regular expression that the `:passing` order
+  and the `:ending` order take
+  (`regular-expression-repetitions-nonempty-p`), because for them `X?`
+  is a choice and a repetition with numbers is made of copies.  Those
+  two orders are the same there, by a theorem.  The first match of the
+  `:rejecting` order is another on 1,611 of those texts.
+- In the other 17,084, with 136,672 texts, an `X+` repeats such a part.
+  The first matches of the `:passing` order and of the `:ending` order
+  differ on 548 of those texts, those of the `:passing` order and of
+  the `:rejecting` order on 7,797, and those of the `:ending` order and
+  of the `:rejecting` order on 8,344.
 
 The texts on which the first match of an engine is not that of an
 order, of all the 320,000, are:
 
-| Engine | Not `:ending` | Not `:passing` |
-|--------|---------------|----------------|
-| Perl | 0 | 548 |
-| PCRE2 | 0 | 548 |
-| Python | 0 | 548 |
-| Java | 79 | 627 |
-| Ruby | 66 | 614 |
-| JavaScript | 9,955 | 9,408 |
-| Go | 486 | 78 |
-| The Rust crate | 486 | 78 |
+| Engine | Not `:passing` | Not `:ending` | Not `:rejecting` |
+|--------|----------------|---------------|------------------|
+| Perl | 548 | 0 | 9,955 |
+| PCRE2 | 548 | 0 | 9,955 |
+| Python | 548 | 0 | 9,955 |
+| Java | 627 | 79 | 10,034 |
+| Ruby | 614 | 66 | 10,021 |
+| JavaScript | 9,408 | 9,955 | 0 |
+| Go | 78 | 486 | 9,486 |
+| The Rust crate | 78 | 486 | 9,486 |
 
 So the `:ending` order gives the first match of Perl, of PCRE2 and of
-Python on all the 320,000 texts.  PCRE2 10.47, with and without its
+Python on all the 320,000 texts, and the `:rejecting` order that of
+JavaScript on all of them.  PCRE2 10.47, with and without its
 just-in-time compiler, through version 0.7.1 of the Python package
 `pcre2`, gives the results of Perl on all of them too; it was not run
 through the book.  The file of the results of Go and that of the Rust
 crate are the same.
 
+The rule of the `:rejecting` order for a repetition is that of the
+operation `RepeatMatcher` of the ECMAScript 2026 Language Specification
+(ECMA-262, 17th edition, section 22.2.2.3.1): a repetition has a count
+of the repetitions that are still to be made and of those that can
+still be made, and once none is still to be made, a match of the empty
+stretch by the repeated part is rejected.  So `(?:|a)?` matches `a`
+from 0 to 1 in JavaScript and in that order, and the empty stretch at 0
+in the seven other engines and in the two other orders.  The function
+of the library lists the ends in the order in which that operation
+calls the continuation of the repetition.
+
 The 79 texts of Java are of 40 regular expressions, and the 66 texts of
 Ruby are of 35; 41 of the first and 38 of the second are texts of the
 second kind.  Each of them has a repetition with a least number of 2
-or more of a part that can match the empty stretch.  The library makes
-such a repetition of copies (see `regular-expression-repeat-exactly`),
-so that a copy that matches the empty stretch is followed by the other
-copies, and Perl, PCRE2 and Python do the same.  Java and Ruby do not
-always: `(?:a|^){2}b` finds no match in `ab` in Java, and
-`(?:a|^){2,3}b` finds none in Ruby, where `(?:a|^)(?:a|^)b` matches
-from 0 to 2 in both (see "Issues found in the specifications and in
-other software").  Of the texts of JavaScript, 1,611 are of the second
-kind: JavaScript does not take a match of the empty stretch by an
-optional part, or by a repetition beyond the least number, so that
-`(?:|a)?` matches `a` from 0 to 1 there, and the empty stretch at 0 in
-the seven others and in the library.  An order for
-JavaScript needs the optional part and the repetitions with numbers as
-forms of the abstract syntax of their own; the library does not have
-them.
+or more of a part that can match the empty stretch.  The `:ending`
+order takes such a repetition as copies (see
+`regular-expression-repeat-exactly`), so that a copy that matches the
+empty stretch is followed by the other copies, and Perl, PCRE2 and
+Python do the same.  Java and Ruby do not always: `(?:a|^){2}b` finds
+no match in `ab` in Java, and `(?:a|^){2,3}b` finds none in Ruby, where
+`(?:a|^)(?:a|^)b` matches from 0 to 2 in both (see "Issues found in the
+specifications and in other software").
 
 With its just-in-time compiler, which PHP uses unless it is told not
 to, PCRE2 10.42 differs from Perl on 10 texts of 5 of the regular
 expressions; on 7 of them it finds no match, for example for
 `(?:[^a]|(?:))a*[ab]*b?b` in `b a  a`.  PCRE2 10.47 does not.
 
-To repeat the comparison, which takes about 15 minutes and 4 GB in
+To repeat the comparison, which takes about 16 minutes and 5 GB in
 ACL2:
 
 ```
@@ -6338,9 +6380,10 @@ and then, in ACL2, with as many of the files of results as wanted:
                       state)
 ```
 
-It prints, for each file, the first ten texts on which the first match
-is not that of the order given, and the numbers for both orders and
-for each of the three kinds.
+It prints the numbers of the texts on which two of the orders differ,
+and for each file the first ten texts on which the first match is not
+that of the order given, and the numbers for the three orders and for
+each of the three kinds.
 
 The RGI emoji sets were compared on 2026-12-02 with those of ICU 76.1
 (Unicode 16.0.0), 78.3 (17.0.0) and 79.1 (18.0.0), built as above, by the
@@ -7483,13 +7526,15 @@ UTS #18 is at revision 25, of 2025-01-16, which was the latest one on
   chose a behavior, or if it listed the behaviors that it permits, each
   with a name, and asked an implementation to say which one it has, as
   RL1.2a does for the two variants of the compatibility properties.
-  The library has two orders, as unspecified behaviors, each with a
+  The library has three orders, as unspecified behaviors, each with a
   name (`regular-expression-match-orders`).  The `:ending` order gives
   what Perl, PCRE2 and Python give, on the four lines and on all the
-  texts of the comparison.  The `:passing` order is not that of any of
-  the eight engines on all four lines: it gives 0 to 3, the empty
-  stretch at 0, 0 to 2, and 0 to 3.  The library has no order for
-  JavaScript.
+  texts of the comparison, and the `:rejecting` order what JavaScript
+  gives, on the four lines and on all the texts; its rule for a
+  repetition is that of the specification of JavaScript (ECMA-262).
+  The `:passing` order is not that of any of the eight engines on all
+  four lines: it gives 0 to 3, the empty stretch at 0, 0 to 2, and 0 to
+  3.
 
 ### In RFC 5893, which UTS #46 applies
 
@@ -7898,7 +7943,7 @@ the Python Language Reference documents the language Python.
   5.38.2, PCRE2 10.42, Python 3.13.18, JavaScript in Node 22.23.5, the
   package `regexp` of Go 1.24.7 and the Rust crate `regex` 1.13.2 find
   the match from 0 to 2 for each of these patterns in `ab`, and so does
-  the library in both of its orders (the tests
+  the library in its three orders (the tests
   `regular-expression-match-orders`).  This is not about UTS #18, which
   says nothing of the repetitions with numbers; it was found in the
   comparison of the named orders with eight engines, where all the 79

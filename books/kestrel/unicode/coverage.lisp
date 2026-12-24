@@ -1669,7 +1669,7 @@
    (xdoc::p
     "[UTS #18] does not say which match a regular expression finds
      when it matches several stretches of a text.
-     For this the library has two orders of the matches,
+     For this the library has three orders of the matches,
      each with a name (see @(see regular-expression-match-orders)).
      Their first match was compared with that of eight implementations,
      of languages that are assessed below and of others,
@@ -1682,14 +1682,22 @@
      and that of Ruby 3.3 are that of the @(':ending') order too,
      but for some repetitions with a least number of two or more
      of a part that can match the empty stretch.
-     That of the package @('regexp') of Go 1.24
-     and that of the Rust crate @('regex')
-     are that of the @(':passing') order on more of the texts
-     than that of the @(':ending') order, and on all of them for neither.
-     JavaScript has a third order, which the library does not define:
+     The first match of JavaScript, in Node 22,
+     is that of the @(':rejecting') order on every text of the comparison.
+     The rule of that order for a repetition is from [ECMA-262],
+     the specification of that language:
      once the least number of repetitions is made,
      a repetition that matches the empty stretch is not taken,
-     and this holds of an optional part too.")
+     and this holds of an optional part too.
+     The first match of the package @('regexp') of Go 1.24
+     and that of the Rust crate @('regex')
+     are that of the @(':passing') order on more of the texts
+     than that of either of the two others,
+     and on all of them for none.
+     Where no repetition, with numbers or not, is on a part
+     that can match the empty stretch,
+     the eight implementations and the three orders
+     have the same first match on every text of the comparison.")
 
    (xdoc::h4 "C")
    (xdoc::ul
@@ -2323,10 +2331,10 @@
       a sufficient model of the crate:
       the two agree on most of the texts of the comparison
       and not on all.
-      The other order of the library,
-      which has the name @(':ending')
+      The two other orders of the library,
+      which have the names @(':ending') and @(':rejecting')
       (see @(see regular-expression-match-orders)),
-      agrees with the crate on fewer of those texts.
+      agree with the crate on fewer of those texts.
       In the text @('ab'), the crate finds the match from 0 to 1
       of @('(?:a*b??)+'), and this library the one from 0 to 2.
       A model of the crate for those would follow

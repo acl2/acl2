@@ -86,11 +86,14 @@
     "The abstract syntax has groups whose matches are kept
      (see @(see regular-expression-captures))
      and no references to them.
-     Its repetition is @('X+'), greedy or lazy;
-     @('X*'), @('X?') and the repetitions with numbers,
-     such as @('X{2,5}'), are made of it, of the choice
-     and of the concatenation
-     (see @(see regular-expression-repetitions)).")
+     Its repetitions are @('X+'), greedy or lazy,
+     and the repetition with numbers, such as @('X{2,5}'),
+     which also writes @('X*') and @('X?').
+     A repetition with numbers stands for a regular expression
+     that is made of @('X+'), of the choice and of the concatenation
+     (see @(see regular-expression-repetitions));
+     an order of the matches can have a rule of its own for it
+     (see @(see regular-expression-match-orders)).")
    (xdoc::p
     "The regular expressions of the grapheme clusters
      (see @(see grapheme-cluster-regular-expressions))
@@ -127,6 +130,14 @@
          and a matcher tries more repetitions first for the greedy one
          and fewer first for the lazy one, which is written @('X+?')
          (see @(tsee regular-expression-match-ends)).
+         A repetition with numbers (@(':repeat')),
+         which has a least number of repetitions,
+         a greatest number or none, and is greedy or lazy:
+         @('X{2,5}'), @('X{2,}'), and also @('X*') and @('X?'),
+         whose numbers are 0 and none, and 0 and 1.
+         It matches what the regular expression matches
+         that @(tsee regular-expression-repeat-expansion) makes of it
+         with copies of @('X'), choices and @('X+').
          A group (@(':group')), which is a regular expression
          with a number, and matches what that regular expression matches;
          a matcher can keep the stretch that each group matched
@@ -145,6 +156,10 @@
       (:concat ((left regular-expression) (right regular-expression)))
       (:alt ((left regular-expression) (right regular-expression)))
       (:plus ((sub regular-expression) (greedy bool)))
+      (:repeat ((sub regular-expression)
+                (min nat)
+                (max acl2::maybe-natp)
+                (greedy bool)))
       (:group ((index nat) (sub regular-expression)))
       (:start-of-text ())
       (:end-of-text ())
@@ -165,6 +180,407 @@
   (if (consp more)
       `(regular-expression-alt ,x (regular-expression-alt* ,y ,@more))
     `(regular-expression-alt ,x ,y)))
+
+(defxdoc regular-expression-repetitions
+  :parents (regular-expressions)
+  :short "The repetitions of regular expressions
+          that are made of @('X+'), of the choice and of the concatenation."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "A regular expression engine has @('X*') and @('X?'),
+     the repetitions with numbers @('X{n}'), @('X{n,}') and @('X{n,m}'),
+     and a lazy form of each, which is written with one more @('?').
+     Here each is a regular expression that is made
+     of the repetition @('X+'), greedy or lazy,
+     of the choice with the empty regular expression,
+     and of the concatenation.
+     The order of the two alternatives of a choice
+     and the kind of the @('X+') say which matches a matcher tries first
+     (see @(tsee regular-expression-match-ends)):
+     that order is part of what these definitions say.
+     See @(see unicode-coverage), under the programming languages,
+     for an implementation that builds these repetitions in this way.")
+   (xdoc::p
+    "The abstract syntax also has the repetition with numbers
+     as a form of its own (@(':repeat')),
+     with a least number, a greatest number or none,
+     and the kind, greedy or lazy.
+     @(tsee regular-expression-repeat-expansion) gives
+     the regular expression of this topic that it stands for.
+     That is what it means for @(tsee regular-expression-match-p),
+     for the order of @(tsee regular-expression-match-ends)
+     and for the captures;
+     one of the orders of @(see regular-expression-match-orders)
+     has a rule of its own for it,
+     and the theorem that this order lists the matches
+     says that the rule and the regular expression of this topic agree
+     on the stretches that are matched.")))
+
+;;;;;;;;;;;;;;;;;;;;
+
+(define regular-expression-star ((regex regular-expression-p))
+  :returns (new-regex regular-expression-p)
+  :parents (regular-expression-repetitions)
+  :short "The regular expression @('X*'), which is the choice
+          between the greedy @('X+') and the empty regular expression."
+  (regular-expression-alt (regular-expression-plus regex t)
+                          (regular-expression-empty))
+  :hooks (:fix))
+
+;;;;;;;;;;;;;;;;;;;;
+
+(define regular-expression-lazy-star ((regex regular-expression-p))
+  :returns (new-regex regular-expression-p)
+  :parents (regular-expression-repetitions)
+  :short "The regular expression @('X*?'), which is the choice
+          between the empty regular expression and the lazy @('X+?')."
+  (regular-expression-alt (regular-expression-empty)
+                          (regular-expression-plus regex nil))
+  :hooks (:fix))
+
+;;;;;;;;;;;;;;;;;;;;
+
+(define regular-expression-optional ((regex regular-expression-p))
+  :returns (new-regex regular-expression-p)
+  :parents (regular-expression-repetitions)
+  :short "The regular expression @('X?'),
+          which is the choice between @('X')
+          and the empty regular expression."
+  (regular-expression-alt regex (regular-expression-empty))
+  :hooks (:fix))
+
+;;;;;;;;;;;;;;;;;;;;
+
+(define regular-expression-lazy-optional ((regex regular-expression-p))
+  :returns (new-regex regular-expression-p)
+  :parents (regular-expression-repetitions)
+  :short "The regular expression @('X??'),
+          which is the choice between the empty regular expression
+          and @('X')."
+  (regular-expression-alt (regular-expression-empty) regex)
+  :hooks (:fix))
+
+;;;;;;;;;;;;;;;;;;;;
+
+(define regular-expression-repeat-exactly ((regex regular-expression-p)
+                                           (n natp))
+  :returns (new-regex regular-expression-p
+                      :hints
+                      (("Goal"
+                        :induct (regular-expression-repeat-exactly regex n)
+                        :in-theory
+                        (enable regular-expression-repeat-exactly))))
+  :parents (regular-expression-repetitions)
+  :short "The regular expression @('X{n}'):
+          @('X'), a number of times in a row."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "It is the concatenation of that many @('X')
+     and of the empty regular expression."))
+  (if (zp n)
+      (regular-expression-empty)
+    (regular-expression-concat
+     regex
+     (regular-expression-repeat-exactly regex (- n 1))))
+  :verify-guards :after-returns
+  :hooks nil
+
+  ///
+
+  (fty::deffixequiv regular-expression-repeat-exactly
+    :hints (("Goal"
+             :induct (regular-expression-repeat-exactly regex n)
+             :in-theory (enable regular-expression-repeat-exactly nfix)
+             :expand ((regular-expression-repeat-exactly
+                       (regular-expression-fix regex)
+                       n)
+                      (regular-expression-repeat-exactly regex (nfix n))
+                      (regular-expression-repeat-exactly regex 0))))))
+
+;;;;;;;;;;;;;;;;;;;;
+
+(define regular-expression-repeat-at-least ((regex regular-expression-p)
+                                            (n natp)
+                                            (greedy booleanp))
+  :returns (new-regex regular-expression-p)
+  :parents (regular-expression-repetitions)
+  :short "The regular expression @('X{n,}'), or @('X{n,}?') if lazy:
+          @('X'), a number of times or more in a row."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "For the number 0 it is @('X*'), or @('X*?').
+     For another number it is one fewer @('X') in a row
+     (see @(tsee regular-expression-repeat-exactly))
+     and then @('X+'), or @('X+?')."))
+  (b* ((greedy (and greedy t)))
+    (cond ((zp n) (if greedy
+                      (regular-expression-star regex)
+                    (regular-expression-lazy-star regex)))
+          (t (regular-expression-concat
+              (regular-expression-repeat-exactly regex (- n 1))
+              (regular-expression-plus regex greedy)))))
+  :hooks nil)
+
+;;;;;;;;;;;;;;;;;;;;
+
+(define regular-expression-repeat-at-most ((regex regular-expression-p)
+                                           (n natp)
+                                           (greedy booleanp))
+  :returns (new-regex regular-expression-p
+                      :hints
+                      (("Goal"
+                        :induct
+                        (regular-expression-repeat-at-most regex n greedy)
+                        :in-theory
+                        (enable regular-expression-repeat-at-most))))
+  :parents (regular-expression-repetitions)
+  :short "The regular expression @('X{0,n}'), or @('X{0,n}?') if lazy:
+          @('X'), at most a number of times in a row."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "It is made of optional parts, one inside the other:
+     for the number 3 it is @('(X(X(X)?)?)?'),
+     and with @('??') in place of each @('?') if lazy.
+     For the number 0 it is the empty regular expression."))
+  (b* (((when (zp n)) (regular-expression-empty))
+       (more (regular-expression-concat
+              regex
+              (regular-expression-repeat-at-most regex (- n 1) greedy))))
+    (if greedy
+        (regular-expression-optional more)
+      (regular-expression-lazy-optional more)))
+  :verify-guards :after-returns
+  :hooks nil)
+
+;;;;;;;;;;;;;;;;;;;;
+
+(define regular-expression-repeat-between ((regex regular-expression-p)
+                                           (min natp)
+                                           (max natp)
+                                           (greedy booleanp))
+  :guard (<= min max)
+  :returns (new-regex regular-expression-p)
+  :parents (regular-expression-repetitions)
+  :short "The regular expression @('X{min,max}'),
+          or @('X{min,max}?') if lazy:
+          @('X'), between two numbers of times in a row."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "It is the first number of @('X') in a row
+     (see @(tsee regular-expression-repeat-exactly))
+     and then at most as many more as the difference of the two numbers
+     (see @(tsee regular-expression-repeat-at-most))."))
+  (regular-expression-concat
+   (regular-expression-repeat-exactly regex min)
+   (regular-expression-repeat-at-most regex
+                                      (nfix (- (nfix max) (nfix min)))
+                                      greedy))
+  :guard-hints (("Goal" :in-theory (enable nfix)))
+  :hooks nil)
+
+;;;;;;;;;;;;;;;;;;;;
+
+(define regular-expression-repeat-expansion ((regex regular-expression-p))
+  :guard (regular-expression-case regex :repeat)
+  :returns (new-regex regular-expression-p)
+  :parents (regular-expression-repetitions)
+  :short "The regular expression that a repetition with numbers stands for,
+          which is made of copies, of choices and of @('X+')."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "With a greatest number it is
+     @(tsee regular-expression-repeat-between),
+     and without one it is @(tsee regular-expression-repeat-at-least).
+     A least number above the greatest counts as the greatest.")
+   (xdoc::p
+    "The relation @(tsee regular-expression-match-p),
+     the captures of the groups
+     and the orders of the matches that have no rule of their own
+     for the repetition with numbers
+     take that repetition as this regular expression
+     (see @(see regular-expression-match-orders))."))
+  (b* ((sub (regular-expression-repeat->sub regex))
+       (min (regular-expression-repeat->min regex))
+       (max (regular-expression-repeat->max regex))
+       (greedy (regular-expression-repeat->greedy regex)))
+    (if max
+        (regular-expression-repeat-between sub
+                                           (if (< min max) min max)
+                                           max
+                                           greedy)
+      (regular-expression-repeat-at-least sub min greedy)))
+  :guard-hints (("Goal" :in-theory (enable acl2::maybe-natp natp)))
+  :hooks (:fix))
+
+;;;;;;;;;;;;;;;;;;;;
+
+(define regular-expression-repeat-depth ((regex regular-expression-p))
+  :returns (depth natp :rule-classes (:rewrite :type-prescription))
+  :parents (regular-expression-repetitions)
+  :short "How many repetitions with numbers of a regular expression
+          are one inside the other, at most."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "This is for the measures of the functions
+     that take a repetition with numbers as the regular expression
+     that it stands for (see @(tsee regular-expression-repeat-expansion)):
+     that regular expression has more parts than the repetition,
+     and its repetitions with numbers are less deep."))
+  (regular-expression-case
+   regex
+   :concat (b* ((left (regular-expression-repeat-depth regex.left))
+                (right (regular-expression-repeat-depth regex.right)))
+             (if (< left right) right left))
+   :alt (b* ((left (regular-expression-repeat-depth regex.left))
+             (right (regular-expression-repeat-depth regex.right)))
+          (if (< left right) right left))
+   :plus (regular-expression-repeat-depth regex.sub)
+   :repeat (+ 1 (regular-expression-repeat-depth regex.sub))
+   :group (regular-expression-repeat-depth regex.sub)
+   :otherwise 0)
+  :measure (regular-expression-count regex)
+  :hints (("Goal" :in-theory (enable o-p o-finp o<)))
+  :hooks (:fix))
+
+(defsection regular-expression-repeat-depth-theorems
+  :parents (regular-expression-repeat-depth)
+  :short "The depth of the parts of a regular expression,
+          and of the regular expressions
+          of @(see regular-expression-repetitions)."
+
+  (defrule regular-expression-repeat-depth-of-regular-expression-concat
+    (equal (regular-expression-repeat-depth
+            (regular-expression-concat left right))
+           (if (< (regular-expression-repeat-depth left)
+                  (regular-expression-repeat-depth right))
+               (regular-expression-repeat-depth right)
+             (regular-expression-repeat-depth left)))
+    :expand ((regular-expression-repeat-depth
+              (regular-expression-concat left right))))
+
+  (defrule regular-expression-repeat-depth-of-regular-expression-alt
+    (equal (regular-expression-repeat-depth
+            (regular-expression-alt left right))
+           (if (< (regular-expression-repeat-depth left)
+                  (regular-expression-repeat-depth right))
+               (regular-expression-repeat-depth right)
+             (regular-expression-repeat-depth left)))
+    :expand ((regular-expression-repeat-depth
+              (regular-expression-alt left right))))
+
+  (defrule regular-expression-repeat-depth-of-regular-expression-plus
+    (equal (regular-expression-repeat-depth
+            (regular-expression-plus sub greedy))
+           (regular-expression-repeat-depth sub))
+    :expand ((regular-expression-repeat-depth
+              (regular-expression-plus sub greedy))))
+
+  (defrule regular-expression-repeat-depth-of-regular-expression-empty
+    (equal (regular-expression-repeat-depth (regular-expression-empty))
+           0))
+
+  (defrule regular-expression-repeat-depth-of-concat->left
+    (implies (regular-expression-case regex :concat)
+             (<= (regular-expression-repeat-depth
+                  (regular-expression-concat->left regex))
+                 (regular-expression-repeat-depth regex)))
+    :rule-classes :linear
+    :expand ((regular-expression-repeat-depth regex)))
+
+  (defrule regular-expression-repeat-depth-of-concat->right
+    (implies (regular-expression-case regex :concat)
+             (<= (regular-expression-repeat-depth
+                  (regular-expression-concat->right regex))
+                 (regular-expression-repeat-depth regex)))
+    :rule-classes :linear
+    :expand ((regular-expression-repeat-depth regex)))
+
+  (defrule regular-expression-repeat-depth-of-alt->left
+    (implies (regular-expression-case regex :alt)
+             (<= (regular-expression-repeat-depth
+                  (regular-expression-alt->left regex))
+                 (regular-expression-repeat-depth regex)))
+    :rule-classes :linear
+    :expand ((regular-expression-repeat-depth regex)))
+
+  (defrule regular-expression-repeat-depth-of-alt->right
+    (implies (regular-expression-case regex :alt)
+             (<= (regular-expression-repeat-depth
+                  (regular-expression-alt->right regex))
+                 (regular-expression-repeat-depth regex)))
+    :rule-classes :linear
+    :expand ((regular-expression-repeat-depth regex)))
+
+  (defrule regular-expression-repeat-depth-of-plus->sub
+    (implies (regular-expression-case regex :plus)
+             (equal (regular-expression-repeat-depth
+                     (regular-expression-plus->sub regex))
+                    (regular-expression-repeat-depth regex)))
+    :expand ((regular-expression-repeat-depth regex)))
+
+  (defrule regular-expression-repeat-depth-of-group->sub
+    (implies (regular-expression-case regex :group)
+             (equal (regular-expression-repeat-depth
+                     (regular-expression-group->sub regex))
+                    (regular-expression-repeat-depth regex)))
+    :expand ((regular-expression-repeat-depth regex)))
+
+  (defrule regular-expression-repeat-depth-of-repeat->sub
+    (implies (regular-expression-case regex :repeat)
+             (< (regular-expression-repeat-depth
+                 (regular-expression-repeat->sub regex))
+                (regular-expression-repeat-depth regex)))
+    :rule-classes :linear
+    :expand ((regular-expression-repeat-depth regex)))
+
+  (defrule regular-expression-repeat-depth-of-repeat-exactly
+    (<= (regular-expression-repeat-depth
+         (regular-expression-repeat-exactly regex n))
+        (regular-expression-repeat-depth regex))
+    :rule-classes :linear
+    :induct (regular-expression-repeat-exactly regex n)
+    :enable regular-expression-repeat-exactly)
+
+  (defrule regular-expression-repeat-depth-of-repeat-at-most
+    (<= (regular-expression-repeat-depth
+         (regular-expression-repeat-at-most regex n greedy))
+        (regular-expression-repeat-depth regex))
+    :rule-classes :linear
+    :induct (regular-expression-repeat-at-most regex n greedy)
+    :enable (regular-expression-repeat-at-most
+             regular-expression-optional
+             regular-expression-lazy-optional))
+
+  (defrule regular-expression-repeat-depth-of-repeat-between
+    (<= (regular-expression-repeat-depth
+         (regular-expression-repeat-between regex min max greedy))
+        (regular-expression-repeat-depth regex))
+    :rule-classes :linear
+    :enable regular-expression-repeat-between)
+
+  (defrule regular-expression-repeat-depth-of-repeat-at-least
+    (<= (regular-expression-repeat-depth
+         (regular-expression-repeat-at-least regex n greedy))
+        (regular-expression-repeat-depth regex))
+    :rule-classes :linear
+    :enable (regular-expression-repeat-at-least
+             regular-expression-star
+             regular-expression-lazy-star))
+
+  (defrule regular-expression-repeat-depth-of-repeat-expansion
+    (implies (regular-expression-case regex :repeat)
+             (< (regular-expression-repeat-depth
+                 (regular-expression-repeat-expansion regex))
+                (regular-expression-repeat-depth regex)))
+    :rule-classes :linear
+    :enable regular-expression-repeat-expansion))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -195,6 +611,9 @@
      @('X+') matches what @('X') matches,
      and a stretch of which @('X') matches a first part that is not empty
      and @('X+') matches the rest.
+     A repetition with numbers matches
+     what the regular expression matches that it stands for
+     (see @(tsee regular-expression-repeat-expansion)).
      The start of the text matches the empty stretch at the position 0,
      and the end of the text the one at the length of the text.
      A test of the code point before a position
@@ -231,6 +650,9 @@
        :alt (or (regular-expression-match-p regex.left cps start end ver)
                 (regular-expression-match-p regex.right cps start end ver))
        :plus (regular-expression-match-plus-p regex cps start start end ver)
+       :repeat (regular-expression-match-p
+                (regular-expression-repeat-expansion regex)
+                cps start end ver)
        :group (regular-expression-match-p regex.sub cps start end ver)
        :start-of-text (and (equal start end)
                            (equal start 0))
@@ -249,7 +671,8 @@
                                                       (nth start cps))
                                                      ver))))
     :measure (acl2::nat-list-measure
-              (list (regular-expression-count regex)
+              (list (regular-expression-repeat-depth regex)
+                    (regular-expression-count regex)
                     (nfix (- (nfix end) (nfix start)))
                     1
                     0)))
@@ -284,7 +707,8 @@
                (regular-expression-match-concat-p regex cps start (+ 1 mid)
                                                   end ver))))
     :measure (acl2::nat-list-measure
-              (list (regular-expression-count regex)
+              (list (regular-expression-repeat-depth regex)
+                    (regular-expression-count regex)
                     (nfix (- (nfix end) (nfix start)))
                     0
                     (nfix (- (nfix end) (nfix mid))))))
@@ -320,7 +744,8 @@
                (regular-expression-match-plus-p regex cps start (+ 1 mid)
                                                 end ver))))
     :measure (acl2::nat-list-measure
-              (list (regular-expression-count regex)
+              (list (regular-expression-repeat-depth regex)
+                    (regular-expression-count regex)
                     (nfix (- (nfix end) (nfix start)))
                     0
                     (nfix (- (nfix end) (nfix mid))))))
@@ -385,6 +810,9 @@
      This is the greedy repetition.
      For the lazy one, @('X+?'), each end comes
      before the ends of the further repetitions from it.
+     The ends for a repetition with numbers are those
+     for the regular expression that it stands for
+     (see @(tsee regular-expression-repeat-expansion)).
      An empty match of what is repeated is where matchers differ:
      see @(tsee regular-expression-repetitions-nonempty-p),
      and @(see unicode-coverage), under the programming languages,
@@ -423,6 +851,9 @@
               cps
               start
               ver)
+       :repeat (regular-expression-match-ends
+                (regular-expression-repeat-expansion regex)
+                cps start ver)
        :group (regular-expression-match-ends regex.sub cps start ver)
        :start-of-text (if (equal start 0)
                           (list start)
@@ -445,7 +876,8 @@
                         (list start)
                       nil)))
     :measure (acl2::nat-list-measure
-              (list (regular-expression-count regex)
+              (list (regular-expression-repeat-depth regex)
+                    (regular-expression-count regex)
                     (nfix (- (len cps) (nfix start)))
                     3
                     0)))
@@ -463,7 +895,8 @@
       (append (regular-expression-match-ends regex cps mid ver)
               (regular-expression-match-ends-after (cdr mids) regex cps ver)))
     :measure (acl2::nat-list-measure
-              (list (regular-expression-count regex)
+              (list (regular-expression-repeat-depth regex)
+                    (regular-expression-count regex)
                     (+ 1 (len cps))
                     0
                     (len mids))))
@@ -496,7 +929,8 @@
               (regular-expression-plus-match-ends-after (cdr mids) regex cps
                                                         start ver)))
     :measure (acl2::nat-list-measure
-              (list (regular-expression-count regex)
+              (list (regular-expression-repeat-depth regex)
+                    (regular-expression-count regex)
                     (nfix (- (len cps) (nfix start)))
                     2
                     (len mids))))
@@ -529,7 +963,8 @@
           (append further (list start))
         (cons start further)))
     :measure (acl2::nat-list-measure
-              (list (regular-expression-count regex)
+              (list (regular-expression-repeat-depth regex)
+                    (regular-expression-count regex)
                     (nfix (- (len cps) (nfix start)))
                     1
                     0)))
@@ -557,7 +992,8 @@
               (regular-expression-loop-match-ends-after (cdr mids) regex cps
                                                         start ver)))
     :measure (acl2::nat-list-measure
-              (list (regular-expression-count regex)
+              (list (regular-expression-repeat-depth regex)
+                    (regular-expression-count regex)
                     (nfix (- (len cps) (nfix start)))
                     0
                     (len mids))))
@@ -1218,195 +1654,6 @@
 
 ;;;;;;;;;;;;;;;;;;;;
 
-(defxdoc regular-expression-repetitions
-  :parents (regular-expressions)
-  :short "The repetitions of regular expressions
-          that are made of @('X+'), of the choice and of the concatenation."
-  :long
-  (xdoc::topstring
-   (xdoc::p
-    "A regular expression engine has @('X*') and @('X?'),
-     the repetitions with numbers @('X{n}'), @('X{n,}') and @('X{n,m}'),
-     and a lazy form of each, which is written with one more @('?').
-     Here each is a regular expression that is made
-     of the repetition @('X+'), greedy or lazy,
-     of the choice with the empty regular expression,
-     and of the concatenation.
-     The order of the two alternatives of a choice
-     and the kind of the @('X+') say which matches a matcher tries first
-     (see @(tsee regular-expression-match-ends)):
-     that order is part of what these definitions say.
-     See @(see unicode-coverage), under the programming languages,
-     for an implementation that builds these repetitions in this way.")))
-
-;;;;;;;;;;;;;;;;;;;;
-
-(define regular-expression-star ((regex regular-expression-p))
-  :returns (new-regex regular-expression-p)
-  :parents (regular-expression-repetitions)
-  :short "The regular expression @('X*'), which is the choice
-          between the greedy @('X+') and the empty regular expression."
-  (regular-expression-alt (regular-expression-plus regex t)
-                          (regular-expression-empty))
-  :hooks (:fix))
-
-;;;;;;;;;;;;;;;;;;;;
-
-(define regular-expression-lazy-star ((regex regular-expression-p))
-  :returns (new-regex regular-expression-p)
-  :parents (regular-expression-repetitions)
-  :short "The regular expression @('X*?'), which is the choice
-          between the empty regular expression and the lazy @('X+?')."
-  (regular-expression-alt (regular-expression-empty)
-                          (regular-expression-plus regex nil))
-  :hooks (:fix))
-
-;;;;;;;;;;;;;;;;;;;;
-
-(define regular-expression-optional ((regex regular-expression-p))
-  :returns (new-regex regular-expression-p)
-  :parents (regular-expression-repetitions)
-  :short "The regular expression @('X?'),
-          which is the choice between @('X')
-          and the empty regular expression."
-  (regular-expression-alt regex (regular-expression-empty))
-  :hooks (:fix))
-
-;;;;;;;;;;;;;;;;;;;;
-
-(define regular-expression-lazy-optional ((regex regular-expression-p))
-  :returns (new-regex regular-expression-p)
-  :parents (regular-expression-repetitions)
-  :short "The regular expression @('X??'),
-          which is the choice between the empty regular expression
-          and @('X')."
-  (regular-expression-alt (regular-expression-empty) regex)
-  :hooks (:fix))
-
-;;;;;;;;;;;;;;;;;;;;
-
-(define regular-expression-repeat-exactly ((regex regular-expression-p)
-                                           (n natp))
-  :returns (new-regex regular-expression-p
-                      :hints
-                      (("Goal"
-                        :induct (regular-expression-repeat-exactly regex n)
-                        :in-theory
-                        (enable regular-expression-repeat-exactly))))
-  :parents (regular-expression-repetitions)
-  :short "The regular expression @('X{n}'):
-          @('X'), a number of times in a row."
-  :long
-  (xdoc::topstring
-   (xdoc::p
-    "It is the concatenation of that many @('X')
-     and of the empty regular expression."))
-  (if (zp n)
-      (regular-expression-empty)
-    (regular-expression-concat
-     regex
-     (regular-expression-repeat-exactly regex (- n 1))))
-  :verify-guards :after-returns
-  :hooks nil
-
-  ///
-
-  (fty::deffixequiv regular-expression-repeat-exactly
-    :hints (("Goal"
-             :induct (regular-expression-repeat-exactly regex n)
-             :in-theory (enable regular-expression-repeat-exactly nfix)
-             :expand ((regular-expression-repeat-exactly
-                       (regular-expression-fix regex)
-                       n)
-                      (regular-expression-repeat-exactly regex (nfix n))
-                      (regular-expression-repeat-exactly regex 0))))))
-
-;;;;;;;;;;;;;;;;;;;;
-
-(define regular-expression-repeat-at-least ((regex regular-expression-p)
-                                            (n natp)
-                                            (greedy booleanp))
-  :returns (new-regex regular-expression-p)
-  :parents (regular-expression-repetitions)
-  :short "The regular expression @('X{n,}'), or @('X{n,}?') if lazy:
-          @('X'), a number of times or more in a row."
-  :long
-  (xdoc::topstring
-   (xdoc::p
-    "For the number 0 it is @('X*'), or @('X*?').
-     For another number it is one fewer @('X') in a row
-     (see @(tsee regular-expression-repeat-exactly))
-     and then @('X+'), or @('X+?')."))
-  (b* ((greedy (and greedy t)))
-    (cond ((zp n) (if greedy
-                      (regular-expression-star regex)
-                    (regular-expression-lazy-star regex)))
-          (t (regular-expression-concat
-              (regular-expression-repeat-exactly regex (- n 1))
-              (regular-expression-plus regex greedy)))))
-  :hooks nil)
-
-;;;;;;;;;;;;;;;;;;;;
-
-(define regular-expression-repeat-at-most ((regex regular-expression-p)
-                                           (n natp)
-                                           (greedy booleanp))
-  :returns (new-regex regular-expression-p
-                      :hints
-                      (("Goal"
-                        :induct
-                        (regular-expression-repeat-at-most regex n greedy)
-                        :in-theory
-                        (enable regular-expression-repeat-at-most))))
-  :parents (regular-expression-repetitions)
-  :short "The regular expression @('X{0,n}'), or @('X{0,n}?') if lazy:
-          @('X'), at most a number of times in a row."
-  :long
-  (xdoc::topstring
-   (xdoc::p
-    "It is made of optional parts, one inside the other:
-     for the number 3 it is @('(X(X(X)?)?)?'),
-     and with @('??') in place of each @('?') if lazy.
-     For the number 0 it is the empty regular expression."))
-  (b* (((when (zp n)) (regular-expression-empty))
-       (more (regular-expression-concat
-              regex
-              (regular-expression-repeat-at-most regex (- n 1) greedy))))
-    (if greedy
-        (regular-expression-optional more)
-      (regular-expression-lazy-optional more)))
-  :verify-guards :after-returns
-  :hooks nil)
-
-;;;;;;;;;;;;;;;;;;;;
-
-(define regular-expression-repeat-between ((regex regular-expression-p)
-                                           (min natp)
-                                           (max natp)
-                                           (greedy booleanp))
-  :guard (<= min max)
-  :returns (new-regex regular-expression-p)
-  :parents (regular-expression-repetitions)
-  :short "The regular expression @('X{min,max}'),
-          or @('X{min,max}?') if lazy:
-          @('X'), between two numbers of times in a row."
-  :long
-  (xdoc::topstring
-   (xdoc::p
-    "It is the first number of @('X') in a row
-     (see @(tsee regular-expression-repeat-exactly))
-     and then at most as many more as the difference of the two numbers
-     (see @(tsee regular-expression-repeat-at-most))."))
-  (regular-expression-concat
-   (regular-expression-repeat-exactly regex min)
-   (regular-expression-repeat-at-most regex
-                                      (nfix (- (nfix max) (nfix min)))
-                                      greedy))
-  :guard-hints (("Goal" :in-theory (enable nfix)))
-  :hooks nil)
-
-;;;;;;;;;;;;;;;;;;;;
-
 ; A lazy repetition and the greedy one match the same stretches.
 
 (local
@@ -1611,9 +1858,12 @@
    (xdoc::p
     "This order has the name @(':passing')
      in @(see regular-expression-match-orders),
-     which defines a second order, @(':ending'), with the same matches.
-     The two differ only in the rules for a match of the empty stretch
-     by what a repetition repeats.")
+     which defines two more orders, @(':ending') and @(':rejecting'),
+     with the same matches.
+     The three differ only in the rules for a match of the empty stretch
+     by what a repetition repeats;
+     the third has a rule of its own for a repetition with numbers,
+     and so for @('X*') and @('X?').")
    (xdoc::p
     "See @(see unicode-coverage), under the programming languages,
      for the implementations with which the orders were compared.
@@ -1636,7 +1886,10 @@
      and the tests of the code points around a position can.
      A concatenation can if both its parts can,
      a choice if one of its alternatives can,
-     and a repetition if what it repeats can.
+     and a repetition @('X+') if what it repeats can.
+     A repetition with numbers can
+     if the regular expression that it stands for can
+     (see @(tsee regular-expression-repeat-expansion)).
      A regular expression for which this is false
      matches no empty stretch:
      see the theorem
@@ -1652,13 +1905,17 @@
    :alt (or (regular-expression-nullable-p regex.left)
             (regular-expression-nullable-p regex.right))
    :plus (regular-expression-nullable-p regex.sub)
+   :repeat (regular-expression-nullable-p
+            (regular-expression-repeat-expansion regex))
    :group (regular-expression-nullable-p regex.sub)
    :start-of-text t
    :end-of-text t
    :preceded-by t
    :followed-by t)
-  :measure (regular-expression-count regex)
-  :hints (("Goal" :in-theory (enable o-p o-finp o<)))
+  :measure (acl2::nat-list-measure
+            (list (regular-expression-repeat-depth regex)
+                  (regular-expression-count regex)))
+  :hints (("Goal" :in-theory (enable nfix)))
   :hooks (:fix))
 
 (local
@@ -1740,8 +1997,15 @@
   (xdoc::topstring
    (xdoc::p
     "See @(tsee regular-expression-nullable-p).
+     The repetitions are the @('X+').
+     A repetition with numbers is taken
+     as the regular expression that it stands for
+     (see @(tsee regular-expression-repeat-expansion)),
+     in which an optional part is a choice
+     and a number of repetitions is that number of copies:
+     neither is a repetition for this check.
      In a regular expression of this form,
-     what a repetition repeats matches no empty stretch,
+     what an @('X+') repeats matches no empty stretch,
      so the two rules of @(tsee regular-expression-match-ends)
      for such matches are never used.
      Those rules are where this library and an implementation
@@ -1757,13 +2021,17 @@
              (regular-expression-repetitions-nonempty-p regex.right))
    :plus (and (not (regular-expression-nullable-p regex.sub))
               (regular-expression-repetitions-nonempty-p regex.sub))
+   :repeat (regular-expression-repetitions-nonempty-p
+            (regular-expression-repeat-expansion regex))
    :group (regular-expression-repetitions-nonempty-p regex.sub)
    :start-of-text t
    :end-of-text t
    :preceded-by t
    :followed-by t)
-  :measure (regular-expression-count regex)
-  :hints (("Goal" :in-theory (enable o-p o-finp o<)))
+  :measure (acl2::nat-list-measure
+            (list (regular-expression-repeat-depth regex)
+                  (regular-expression-count regex)))
+  :hints (("Goal" :in-theory (enable nfix)))
   :hooks (:fix))
 
 ;;;;;;;;;;;;;;;;;;;;

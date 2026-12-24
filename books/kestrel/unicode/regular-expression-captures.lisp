@@ -298,6 +298,9 @@
               cps
               start
               ver)
+       :repeat (regular-expression-capture-matches
+                (regular-expression-repeat-expansion regex)
+                cps start captures ver)
        :group (capture-matches-of-group
                (regular-expression-capture-matches regex.sub cps start
                                                    captures ver)
@@ -307,7 +310,8 @@
                    (regular-expression-match-ends regex cps start ver)
                    captures)))
     :measure (acl2::nat-list-measure
-              (list (regular-expression-count regex)
+              (list (regular-expression-repeat-depth regex)
+                    (regular-expression-count regex)
                     (nfix (- (len cps) (nfix start)))
                     3
                     0)))
@@ -328,7 +332,8 @@
               (regular-expression-capture-matches-after (cdr matches) regex
                                                         cps ver)))
     :measure (acl2::nat-list-measure
-              (list (regular-expression-count regex)
+              (list (regular-expression-repeat-depth regex)
+                    (regular-expression-count regex)
                     (+ 1 (len cps))
                     0
                     (len matches))))
@@ -363,7 +368,8 @@
                                                              regex cps start
                                                              ver)))
     :measure (acl2::nat-list-measure
-              (list (regular-expression-count regex)
+              (list (regular-expression-repeat-depth regex)
+                    (regular-expression-count regex)
                     (nfix (- (len cps) (nfix start)))
                     2
                     (len matches))))
@@ -399,7 +405,8 @@
           (append further (list here))
         (cons here further)))
     :measure (acl2::nat-list-measure
-              (list (regular-expression-count regex)
+              (list (regular-expression-repeat-depth regex)
+                    (regular-expression-count regex)
                     (nfix (- (len cps) (nfix start)))
                     1
                     0)))
@@ -429,7 +436,8 @@
                                                              regex cps start
                                                              ver)))
     :measure (acl2::nat-list-measure
-              (list (regular-expression-count regex)
+              (list (regular-expression-repeat-depth regex)
+                    (regular-expression-count regex)
                     (nfix (- (len cps) (nfix start)))
                     0
                     (len matches))))
