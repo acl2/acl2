@@ -756,46 +756,6 @@
 ; JVM INSTRUCTIONS BEGIN HERE
 ; =============================================================================
 
-;; (:tableswitch default-offset low high jump-offsets inst-len)
-(defund execute-TABLESWITCH (inst th s)
-  (let* ((default (farg1 inst))
-         (low (farg2 inst))
-         (high (farg3 inst))
-         (jump-offsets (farg4 inst)) ;there are high-low+1 of these
-         (index (decode-signed (top-operand (stack (thread-top-frame th s)))))
-         (offset (if (or (< index low)
-                         (> index high))
-                     default
-                   (nth (- index low) jump-offsets)))
-         (new-pc (+ offset (pc (thread-top-frame th s)))))
-    (if (not (natp new-pc))
-        (error-state (list "Bad PC after tableswitch." new-pc) s)
-      (if (not (memberp new-pc (strip-cars (method-program (method-info (thread-top-frame th s))))))
-          (error-state (list "Bad PC after tableswitch." new-pc) s)
-        (modify th s
-                :pc new-pc
-                :stack (pop-operand (stack (thread-top-frame th s))))))))
-
-(defthm jvm-statep-of-execute-tableswitch
-  (implies (and (jvm-statep s)
-                (equal inst (current-inst th s))
-                (equal (instruction-opcode inst) :tableswitch)
-                (bound-in-alistp th (thread-table s))
-                (call-stack-non-emptyp th s)
-                (thread-designatorp th))
-           (jvm-statep (execute-TABLESWITCH inst th s)))
-  :hints (("Goal"
-           :in-theory (e/d (execute-TABLESWITCH
-                            method-programp-key-property-2-alt ;method-programp-key-property-2-alt-special
-                            valid-pcp
-                            inst-len)
-                           (method-program ;current-inst
-                            )))))
-
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-
-
-
 (defun execute-ATHROW (th s)
   (let* ((frame (thread-top-frame th s))
          (stack (stack frame))
@@ -6440,23 +6400,23 @@
     :hints (("Goal" :in-theory (enable good-lookupswitch-pairsp resolve-lookupswitch lookupswitch-pairsp pcp all-pcp)))))
 
 ;; Below we recharacterize this for symbolic execution.
-;; (LOOKUPSWITCH <default-value> <match-offset-pairs>)
+;; (LOOKUPSWITCH <default-offset> <match-offset-pairs>)
 (defund execute-LOOKUPSWITCH (inst th s)
-  (let* ((default-value (farg1 inst))
+  (let* ((default-offset (farg1 inst))
          (match-offset-pairs (farg2 inst))
          (current-pc (pc (thread-top-frame th s)))
          (valid-pcs (strip-cars (method-program (method-info (thread-top-frame th s))))))
     ;; These next 2 checks imply that the new-pc will be among the valid-pcs
-    (if (not (member-eq (+ current-pc default-value) valid-pcs)) ; should always be resolvable
+    (if (not (member-eq (+ current-pc default-offset) valid-pcs)) ; should always be resolvable
         (error-state (list "Bad default in lookupswitch." inst) s)
       (if (not (and (lookupswitch-pairsp match-offset-pairs)
                     (good-lookupswitch-pairsp match-offset-pairs current-pc valid-pcs))) ; should always be resolvable
           (error-state (list "Bad pair(s) in lookupswitch." inst) s)
-        (let* ((key (top-operand (stack (thread-top-frame th s)))))
+        (let ((key (top-operand (stack (thread-top-frame th s)))))
           (if (not (unsigned-byte-p 32 key))
               (error-state (list "Bad key in lookupswitch." key) s) ; should never happen
             (let* ((key (decode-signed key))
-                   (offset (resolve-lookupswitch key match-offset-pairs default-value)) ; depends on key, which may be symbolic
+                   (offset (resolve-lookupswitch key match-offset-pairs default-offset)) ; depends on key, which may be symbolic
                    (new-pc (+ offset current-pc)))
               (modify th s
                       :pc new-pc
@@ -6556,7 +6516,7 @@
                                        acl2::signed-byte-listp)))))
 
 ;; Supports the rule +-of-resolve-lookupswitch
-(defund add-pc-to-offsets (pc pairs)
+(defund add-pc-to-lookupswitch-offsets (pc pairs)
   (declare (xargs :guard (and (pcp pc)
                               (lookupswitch-pairsp pairs))
                   :guard-hints (("Goal" :in-theory (enable lookupswitch-pairsp)))))
@@ -6564,21 +6524,21 @@
       nil
     (let ((pair (first pairs)))
       (cons (cons (car pair) (+ pc (cdr pair)))
-            (add-pc-to-offsets pc (rest pairs))))))
+            (add-pc-to-lookupswitch-offsets pc (rest pairs))))))
 
 ;; This deals with the + that adds the current-pc to the result of the lookup,
 ;; so that splitting into cases is nicer.
 (local
   (defthmd +-of-resolve-lookupswitch
     (equal (+ pc (resolve-lookupswitch key pairs default))
-           (resolve-lookupswitch key (add-pc-to-offsets pc pairs) (+ pc default)))
-    :hints (("Goal" :in-theory (enable resolve-lookupswitch add-pc-to-offsets)))))
+           (resolve-lookupswitch key (add-pc-to-lookupswitch-offsets pc pairs) (+ pc default)))
+    :hints (("Goal" :in-theory (enable resolve-lookupswitch add-pc-to-lookupswitch-offsets)))))
 
 (local
-  (defthmd strip-cars-of-add-pc-to-offsets
-    (equal (strip-cars (add-pc-to-offsets pc pairs))
+  (defthmd strip-cars-of-add-pc-to-lookupswitch-offsets
+    (equal (strip-cars (add-pc-to-lookupswitch-offsets pc pairs))
            (strip-cars pairs))
-    :hints (("Goal" :in-theory (enable add-pc-to-offsets)))))
+    :hints (("Goal" :in-theory (enable add-pc-to-lookupswitch-offsets)))))
 
 (local
   (defthm signed-byte-listp-of-strip-cars-when-lookupswitch-pairsp
@@ -6587,10 +6547,10 @@
     :hints (("Goal" :in-theory (enable lookupswitch-pairsp strip-cars acl2::signed-byte-listp)))))
 
 (local
-  (defthm convert-keys-to-unsigned-of-add-pc-to-offsets
-    (equal (convert-keys-to-unsigned (add-pc-to-offsets pc pairs))
-           (add-pc-to-offsets pc (convert-keys-to-unsigned pairs)))
-    :hints (("Goal" :in-theory (enable add-pc-to-offsets convert-keys-to-unsigned)))))
+  (defthm convert-keys-to-unsigned-of-add-pc-to-lookupswitch-offsets
+    (equal (convert-keys-to-unsigned (add-pc-to-lookupswitch-offsets pc pairs))
+           (add-pc-to-lookupswitch-offsets pc (convert-keys-to-unsigned pairs)))
+    :hints (("Goal" :in-theory (enable add-pc-to-lookupswitch-offsets convert-keys-to-unsigned)))))
 
 ;; Instead of writing an if to the pc, this uses resolve-lookupswitch2, which unrolls to an IF nest of states.
 ;; This also adds the current-pc to each offset in the table (and to the default).
@@ -6598,12 +6558,12 @@
 ;; signed, so all the comparisons can be between unsigned values.
 (defthmd execute-LOOKUPSWITCH-opener
   (equal (execute-LOOKUPSWITCH inst th s)
-         (let* ((default-value (farg1 inst))
+         (let* ((default-offset (farg1 inst))
                 (match-offset-pairs (farg2 inst))
                 (current-pc (pc (thread-top-frame th s)))
                 (valid-pcs (strip-cars (method-program (method-info (thread-top-frame th s))))))
            ;; These next 2 checks imply that the new-pc will be among the valid-pcs
-           (if (not (member-eq (+ current-pc default-value) valid-pcs)) ; should always be resolvable
+           (if (not (member-eq (+ current-pc default-offset) valid-pcs)) ; should always be resolvable
                (error-state (list "Bad default in lookupswitch." inst) s)
              (if (not (and (lookupswitch-pairsp match-offset-pairs)
                            (good-lookupswitch-pairsp match-offset-pairs current-pc valid-pcs))) ; should always be resolvable
@@ -6614,13 +6574,432 @@
                    (let ((s (modify th s :stack (pop-operand (stack (thread-top-frame th s))))))
                      ;; depends on key, which may be symbolic:
                      (resolve-lookupswitch2 th s key
-                                            (convert-keys-to-unsigned (add-pc-to-offsets current-pc match-offset-pairs)) ; should be evaluated
-                                            (+ current-pc default-value) ; should be evaluated
+                                            (convert-keys-to-unsigned (add-pc-to-lookupswitch-offsets current-pc match-offset-pairs)) ; should be evaluated
+                                            (+ current-pc default-offset) ; should be evaluated
                                             ))))))))
   :hints (("Goal" :in-theory (enable execute-LOOKUPSWITCH
                                      resolve-lookupswitch2-becomes-modify-of-resolve-lookupswitch
                                      resolve-lookupswitch-of-logext
                                      +-of-resolve-lookupswitch))))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+;; eventually we might be able to know that this always holds in every valid program
+(defund good-tableswitch-offsetsp (offsets current-pc valid-pcs)
+  (declare (xargs :guard (and (tableswitch-offsetsp offsets)
+                              (natp current-pc)
+                              (nat-listp valid-pcs))
+                  :guard-hints (("Goal" :in-theory (enable tableswitch-offsetsp)))))
+  (if (endp offsets)
+      t
+    (and (member (+ current-pc (first offsets)) valid-pcs)
+         (good-tableswitch-offsetsp (rest offsets) current-pc valid-pcs))))
+
+;; Returns the offset to be added to the PC.
+;; Basically just NTH.
+(defund resolve-tableswitch (n offsets)
+  (declare (xargs :guard (and (natp n)
+                              (tableswitch-offsetsp offsets))
+                  :guard-hints (("Goal" :in-theory (enable tableswitch-offsetsp)))))
+  (if (zp n)
+      (first offsets)
+    (resolve-tableswitch (+ -1 n) (rest offsets))))
+
+(local
+ (defthm resolve-tableswitch-return-type
+   (implies (and (natp n)
+                 (< n (len offsets))
+                 ;; (tableswitch-offsetsp offsets)
+                 (good-tableswitch-offsetsp offsets current-pc valid-pcs)
+                 (pcp current-pc)
+                 (all-pcp valid-pcs))
+            (and (pcp (+ current-pc (resolve-tableswitch n offsets)))
+                 (memberp (+ current-pc (resolve-tableswitch n offsets))
+                          valid-pcs)))
+   :hints (("Goal" :in-theory (enable good-tableswitch-offsetsp resolve-tableswitch tableswitch-offsetsp pcp all-pcp)))))
+
+;; (:tableswitch default-offset low high jump-offsets inst-len)
+(defund execute-TABLESWITCH (inst th s)
+  (let* ((default-offset (farg1 inst))
+         (low (farg2 inst))
+         (high (farg3 inst))
+         (jump-offsets (farg4 inst)) ;there are high-low+1 of these
+         (current-pc (pc (thread-top-frame th s)))
+         (valid-pcs (strip-cars (method-program (method-info (thread-top-frame th s))))))
+    ;; These next 2 checks imply that the new-pc will be among the valid-pcs
+    (if (not (member-eq (+ current-pc default-offset) valid-pcs)) ; should always be resolvable
+        (error-state (list "Bad default in tableswitch." inst) s)
+      (if (not (and (tableswitch-offsetsp jump-offsets)
+                    (unsigned-byte-p 32 low) ; represents a signed value
+                    (unsigned-byte-p 32 high) ; represents a signed value
+                    (acl2::sbvle 32 low high)
+                    (equal (len jump-offsets) (+ 1 (bvminus 32 high low)))
+                    (good-tableswitch-offsetsp jump-offsets current-pc valid-pcs))) ; should always be resolvable
+          (error-state (list "Bad value(s) or offset(s) in tableswitch." inst) s)
+        (let ((index (top-operand (stack (thread-top-frame th s))))) ; represents a signed value
+          (if (not (unsigned-byte-p 32 index))
+              (error-state (list "Bad index in tablewitch." index) s) ; should never happen
+            (let* ((offset (if (or (acl2::sbvlt 32 index low)
+                                   (acl2::sbvgt 32 index high))
+                               default-offset
+                             (resolve-tableswitch (bvminus 32 index low) jump-offsets)))
+                   (new-pc (+ offset current-pc)))
+              (modify th s
+                      :pc new-pc
+                      :stack (pop-operand (stack (thread-top-frame th s)))))))))))
+
+(local
+ (defthm natp-of-+-of---arg2
+   (implies (and (integerp x)
+                 (rationalp y))
+            (equal (natp (+ x (- y)))
+                   (and (integerp y)
+                        (<= y x))))))
+
+(local
+ (defthm pcp-when-memberp
+   (implies (and (memberp pc pcs)
+                 (all-pcp pcs))
+            (pcp pc))
+   :hints (("Goal" :in-theory (enable all-pcp)))))
+
+(local
+ (defthm natp-of-pc
+   (implies (framep frame)
+            (natp (pc frame)))
+   :hints (("Goal" :in-theory (enable framep pc)))))
+
+(local
+ (defthm bvminus-of-logext-arg2
+   (equal (bvminus '32 (acl2::logext '32 x) y)
+          (bvminus '32 x y))
+   :hints (("Goal" :in-theory (enable bvminus)))))
+
+(local
+ (defthm sbvlt-of-logext-arg2
+   (equal (acl2::sbvlt '32 (acl2::logext '32 x) y)
+          (acl2::sbvlt '32 x y))
+   :hints (("Goal" :in-theory (enable acl2::sbvlt)))))
+
+(local
+ (defthm sbvlt-of-logext-arg3
+   (equal (acl2::sbvlt '32 x (acl2::logext '32 y))
+          (acl2::sbvlt '32 x y))
+   :hints (("Goal" :in-theory (enable acl2::sbvlt)))))
+
+(local (include-book "kestrel/arithmetic-light/plus" :dir :system))
+(local (include-book "kestrel/arithmetic-light/plus-and-minus" :dir :system))
+(local (include-book "kestrel/arithmetic-light/mod" :dir :system))
+(local (include-book "kestrel/bv/bvcat" :dir :system))
+
+(local
+ (defthmd bvminus-helper
+   (implies (and (acl2::sbvle 32 low index)
+                 (acl2::sbvle 32 index high)
+                 (unsigned-byte-p 32 index)
+                 (unsigned-byte-p 32 low)
+                 (unsigned-byte-p 32 high))
+            (<= (bvminus 32 index low)
+                (bvminus 32 high low)))
+   :hints (("Goal" :in-theory (e/d (acl2::sbvlt
+                                    acl2::logext-cases bvminus acl2::bvchop-of-sum-cases
+                                    acl2::bvcat)
+                                   (acl2::bvcat-of-slice-and-x-adjacent))
+                   :use ((:instance acl2::bvchop-32-split-hack (x index))
+                         (:instance acl2::bvchop-32-split-hack (x high))
+                         (:instance acl2::bvchop-32-split-hack (x low)))))))
+
+(defthm jvm-statep-of-execute-tableswitch
+  (implies (and (jvm-statep s)
+                (equal inst (current-inst th s))
+                (equal (instruction-opcode inst) :tableswitch)
+                (bound-in-alistp th (thread-table s))
+                (call-stack-non-emptyp th s)
+                (thread-designatorp th))
+           (jvm-statep (execute-TABLESWITCH inst th s)))
+  :hints (("Goal"
+           :use ((:instance instructionp-of-lookup-equal-when-method-programp
+                            (pc (pc (top-frame (binding th (thread-table s)))))
+                            (program (method-program (method-info (top-frame (binding th (thread-table s)))))))
+                 (:instance bvminus-helper
+                            (index (top-operand (stack (top-frame (binding th (thread-table s))))))
+                            (low (caddr (lookup-equal (pc (top-frame (binding th (thread-table s))))
+                                                      (method-program (method-info (top-frame (binding th (thread-table s))))))))
+                            (high (cadddr (lookup-equal (pc (top-frame (binding th (thread-table s))))
+                                                        (method-program (method-info (top-frame (binding th (thread-table s))))))))))
+           :in-theory (e/d (execute-TABLESWITCH
+                            method-programp-key-property-2-alt ;method-programp-key-property-2-alt-special
+                            valid-pcp
+                            inst-len
+                            instructionp
+                            instruction-opcode
+                            instruction-argsp)
+                           (method-program ;current-inst
+                            natp
+                            instructionp-of-lookup-equal-when-method-programp
+                            instructionp-of-lookup-equal-of-pc-and-method-program-of-method-info)))))
+
+(local
+ (defthmd bv-helper
+   (implies (and (<= low index)
+                 (signed-byte-p 32 index)
+                 (signed-byte-p 32 low))
+            (equal (bvminus 32 index low)
+                   (+ (- low) index)))
+   :hints (("Goal" :in-theory (enable bvminus acl2::bvchop-of-sum-cases acl2::bvchop-when-signed-byte-p acl2::logext-cases
+                                      signed-byte-p)))))
+
+(local
+ (defthmd bv-helper2
+   (implies (and (<= low (acl2::logext 32 index))
+                 (unsigned-byte-p 32 index)
+                 (signed-byte-p 32 low))
+            (equal (bvminus 32 index low)
+                   (+ (- low) (acl2::logext 32 index))))
+   :hints (("Goal" :use (:instance bv-helper (index (acl2::logext 32 index)))
+                   :in-theory (enable bvminus)))))
+
+(local (include-book "kestrel/bv/logext" :dir :system))
+
+;; use polarities?
+(local
+ (defthm <-of-logext-and-max
+   (equal (< (acl2::logext 32 x) 2147483647)
+          (not (equal (bvchop 32 x) 2147483647)))
+   :hints (("Goal" :use (:instance acl2::bvchop-32-split-hack (x x))
+                   :in-theory (e/d (acl2::logext-cases)
+                                   (acl2::bvcat-of-getbit-and-x-adjacent))))))
+
+(local
+ (defthm sbvlt-of-max-arg3
+   (equal (acl2::sbvlt 32 x 2147483647)
+          (not (equal (bvchop 32 x) 2147483647)))
+   :hints (("Goal" :in-theory (enable acl2::sbvlt)))))
+
+(local
+ (defthmd logext-of-bvplus-of-1
+   (equal (acl2::logext 32 (bvplus 32 1 x))
+          (if (equal (bvchop 32 x) (+ -1 (expt 2 31)))
+              -2147483648
+            (+ 1(acl2::logext 32 x))))
+   :hints (("Goal" :in-theory (enable bvplus acl2::logext-of-plus)))))
+
+;; In general, low, high, and offsets will be contants but index will be symbolic.
+;; This unrolls to an IF nest of states where the tests compare INDEX to successive values LOW, LOW+1, etc.
+;; We base the recursion on OFFSETS, which will be a constant during symbolic execution, so that the unrolling
+;; always terminates even if nothing is known about INDEX.
+(defund resolve-tableswitch2 (th s index low high offsets)
+  (declare (xargs :guard (and (thread-designatorp th)
+                              (jvm-statep s)
+                              (bound-in-alistp th (thread-table s))
+                              ;; todo: more guards on th and s
+                              (unsigned-byte-p 32 index)
+                              (unsigned-byte-p 32 low)
+                              (unsigned-byte-p 32 high)
+                              ;; we know index is between low and high
+                              (acl2::sbvle 32 low index)
+                              (acl2::sbvle 32 index high)
+                              (true-listp offsets)
+                              (all-pcp offsets) ; (tableswitch-offsetsp offsets)
+                              (equal (len offsets) (+ 1 (bvminus 32 high low))))
+                  :verify-guards nil ; todo
+                  :measure (len offsets) ; (nfix (+ 1 (- (decode-signed high) (decode-signed low))))
+;                  :hints (("Goal" :in-theory (enable acl2::sbvlt acl2::logext-of-plus logext-of-bvplus-of-1)))
+                  :guard-hints (("Goal" :in-theory (enable tableswitch-offsetsp)))))
+  (if (or (endp (rest offsets)) ;; if only one offset left, index must equal low
+          (equal index low))
+      (modify th s :pc (first offsets))
+    ;; bvplus here allows going from -1 (represented as maxint) to 0:
+    (resolve-tableswitch2 th s index (bvplus 32 1 low) high (rest offsets))))
+
+;; Unrolling should terminate because eventually we run out of offsets.
+(defthmd resolve-tableswitch2-opener
+  (implies (syntaxp (quotep offsets))
+           (equal (resolve-tableswitch2 th s index low high offsets)
+                  (if (consp (rest offsets)) ; gets resolved
+                      (if (equal index low)
+                          (modify th s :pc (first offsets))
+                        (resolve-tableswitch2 th s index (bvplus 32 1 low) high (rest offsets)))
+                    (modify th s :pc (first offsets)))))
+  :hints (("Goal" :in-theory (enable resolve-tableswitch2))))
+
+(local (include-book "kestrel/bv/bvminus" :dir :system))
+(local (include-book "kestrel/bv/bvplus" :dir :system))
+(local (include-book "kestrel/bv/unsigned-byte-p" :dir :system))
+(local (include-book "kestrel/arithmetic-light/limit-expt" :dir :system))
+
+(local
+ (defthm equal-of-logext-and-logext-when-unsigned-byte-p-and-unsigned-byte-p
+   (implies (and (unsigned-byte-p 32 x)
+                 (unsigned-byte-p 32 y))
+            (equal (equal (acl2::logext 32 x) (acl2::logext 32 y))
+                   (equal x y)))
+   :hints (("Goal" :in-theory (enable acl2::equal-of-logext)))))
+
+(local (include-book "kestrel/bv/sbvlt" :dir :system))
+
+(local (include-book "kestrel/arithmetic-light/plus-and-minus" :dir :system))
+
+(local
+ (defthmd sbvlt-intro1
+   (equal (< 0 (+ (- (acl2::logext 32 x)) (acl2::logext 32 y)))
+          (acl2::sbvlt 32 x y))
+   :hints (("Goal" :in-theory (enable acl2::sbvlt)))))
+
+(local
+ (defthmd sbvlt-intro2
+   (equal (< 0 (+ (acl2::logext 32 y) (- (acl2::logext 32 x))))
+          (acl2::sbvlt 32 x y))
+   :hints (("Goal" :in-theory (enable acl2::sbvlt)))))
+
+(local
+ (defthm sbvlt-of-bvplus-of-1-when-sbvle
+   (implies (acl2::sbvle 32 y x) ; y <= x
+            (equal (acl2::sbvlt 32 x (bvplus 32 1 y))
+                   (if (equal (bvchop 32 y) 2147483647)
+                       nil
+                     (equal (bvchop 32 x) (bvchop 32 y)))))
+   :hints (("Goal" :in-theory (e/d (acl2::sbvlt bvplus acl2::logext-of-plus acl2::logext-cases acl2::bvcat)
+                                   (acl2::bvcat-of-getbit-and-x-adjacent acl2::bvcat-equal-rewrite-alt acl2::bvcat-equal-rewrite))
+                   :use ((:instance acl2::bvchop-32-split-hack (x x))
+                         (:instance acl2::bvchop-32-split-hack (x y)))))))
+
+(local
+ (defthm bvminus-of-bvplus-of-1-when-sbvle
+   (implies (acl2::sbvle 32 y x) ; y <= x
+            (equal (bvminus 32 x (bvplus 32 1 y))
+                   (if (equal (bvchop 32 x) (bvchop 32 y))
+                       (+ -1 (expt 2 32))
+                     (+ -1 (bvminus 32 x y)))))
+   :hints (("Goal" :in-theory (e/d (bvminus
+                                    acl2::bvchop-of-sum-cases
+                                    acl2::sbvlt bvplus acl2::logext-of-plus acl2::logext-cases acl2::bvcat)
+                                   (acl2::bvcat-of-getbit-and-x-adjacent acl2::bvcat-equal-rewrite-alt acl2::bvcat-equal-rewrite))
+                   :cases ((= (bvchop 32 y) (bvchop 32 x)))
+                   :use ((:instance acl2::bvchop-32-split-hack (x x))
+                         (:instance acl2::bvchop-32-split-hack (x y)))))))
+
+(local
+ (defthmd sbvlt-trichotomy
+   (implies (and (not (acl2::sbvlt 32 x y))
+                 (not (equal x y))
+                 (unsigned-byte-p 32 x)
+                 (unsigned-byte-p 32 y))
+            (acl2::sbvlt 32 y x))
+   :hints (("Goal" :in-theory (enable acl2::sbvlt)))))
+
+(local
+ (defthmd resolve-tableswitch2-becomes-modify-of-resolve-tableswitch
+   (implies  (and (unsigned-byte-p 32 index)
+                  (unsigned-byte-p 32 low)
+                  (unsigned-byte-p 32 high)
+                  (acl2::sbvle 32 low index)
+                  (acl2::sbvle 32 index high)
+                  (equal (len offsets) (+ 1 (bvminus 32 high low))))
+             (equal (resolve-tableswitch2 th s index low high offsets)
+                    (modify th s :pc (resolve-tableswitch (- (decode-signed index) (decode-signed low)) offsets))))
+   :hints (("Goal" :expand ((:free (n) (resolve-tableswitch n offsets)))
+                   :in-theory (enable resolve-tableswitch2 resolve-tableswitch tableswitch-offsetsp
+                                      ;acl2::logext-of-plus ; todo logext-of-+--of-1 rule instead?
+                                      logext-of-bvplus-of-1
+                                      sbvlt-intro1
+                                      sbvlt-intro2
+                                      sbvlt-trichotomy)))))
+
+;; Supports the rule +-of-resolve-tableswitch
+(defund add-pc-to-tableswitch-offsets (pc offsets)
+  (declare (xargs :guard (and (pcp pc)
+                              (tableswitch-offsetsp offsets))
+                  :guard-hints (("Goal" :in-theory (enable tableswitch-offsetsp)))))
+  (if (endp offsets)
+      nil
+    (let ((offset (first offsets)))
+      (cons (+ pc offset)
+            (add-pc-to-tableswitch-offsets pc (rest offsets))))))
+
+(local
+ (defthm len-of-add-pc-to-tableswitch-offsets
+   (equal (len (add-pc-to-tableswitch-offsets pc offsets))
+          (len offsets))
+   :hints (("Goal" :in-theory (enable add-pc-to-tableswitch-offsets)))))
+
+(local
+ (defthmd +-of-resolve-tableswitch
+     (implies (and (natp n)
+                   (< n (len offsets)))
+              (equal (+ pc (resolve-tableswitch n offsets))
+                     (resolve-tableswitch n (add-pc-to-tableswitch-offsets pc offsets))))
+     :hints (("Goal" :in-theory (enable resolve-tableswitch add-pc-to-tableswitch-offsets)))))
+
+(local
+ (defthmd bvminus-when-sbvle
+   (implies (acl2::sbvle 32 y x)
+            (equal (bvminus 32 x y)
+                   (- (acl2::logext 32 x) (acl2::logext 32 y))))
+   :hints (("Goal"  :use ((:instance acl2::bvchop-32-split-hack (x x))
+                          (:instance acl2::bvchop-32-split-hack (x y)))
+                    :in-theory (e/d (bvminus acl2::bvchop-of-sum-cases acl2::logext-cases acl2::sbvlt acl2::bvcat)
+                                    (acl2::bvcat-of-getbit-and-x-adjacent acl2::bvcat-equal-rewrite-alt acl2::bvcat-equal-rewrite))))))
+
+;; Nicer characterization for symbolic execution.
+;; Instead of writing an if to the pc, this uses resolve-tableswitch2, which we can unroll into an IF nest of states.
+;; Also, this uses more bv ops (sbvlt, sbvge, bvminus).
+(defthmd execute-TABLESWITCH-opener
+  (equal (execute-TABLESWITCH inst th s)
+         (let* ((default-offset (farg1 inst))
+                (low (farg2 inst))
+                (high (farg3 inst))
+                (jump-offsets (farg4 inst)) ;there are high-low+1 of these
+                (current-pc (pc (thread-top-frame th s)))
+                (valid-pcs (strip-cars (method-program (method-info (thread-top-frame th s))))))
+           ;; These next 2 checks imply that the new-pc will be among the valid-pcs
+           (if (not (member-eq (+ current-pc default-offset) valid-pcs)) ; should always be resolvable
+               (error-state (list "Bad default in tableswitch." inst) s)
+             (if (not (and (tableswitch-offsetsp jump-offsets)
+                           (unsigned-byte-p 32 low)
+                           (unsigned-byte-p 32 high)
+                           (acl2::sbvle 32 low high)
+                           (equal (len jump-offsets) (+ 1 (bvminus 32 high low)))
+                           (good-tableswitch-offsetsp jump-offsets current-pc valid-pcs))) ; should always be resolvable
+                 (error-state (list "Bad value(s) or offset(s) in tableswitch." inst) s)
+               (let ((index (top-operand (stack (thread-top-frame th s)))))
+                 (if (not (unsigned-byte-p 32 index))
+                     (error-state (list "Bad index in tablewitch." index) s) ; should never happen
+                   (let ((s (modify th s :stack (pop-operand (stack (thread-top-frame th s))))))
+                     (if (or (acl2::sbvlt 32 index low)
+                             (acl2::sbvlt 32 high index))
+                         (modify th s :pc (+ default-offset current-pc))
+                       (resolve-tableswitch2 th s index low high (add-pc-to-tableswitch-offsets current-pc jump-offsets))))))))))
+  :hints (("Goal" :do-not '(generalize eliminate-destructors)
+                  :use ((:instance resolve-tableswitch2-becomes-modify-of-resolve-tableswitch
+                                   (s (make-state (bind th
+                                                        (push-frame (make-frame (pc (top-frame (binding th (thread-table s))))
+                                                                                (locals (top-frame (binding th (thread-table s))))
+                                                                                (pop-operand (stack (top-frame (binding th (thread-table s)))))
+                                                                                (locked-object (top-frame (binding th (thread-table s))))
+                                                                                (method-info (top-frame (binding th (thread-table s))))
+                                                                                (method-designator (top-frame (binding th (thread-table s)))))
+                                                                    (pop-frame (binding th (thread-table s))))
+                                                        (thread-table s))
+                                                  (heap s)
+                                                  (class-table s)
+                                                  (heapref-table s)
+                                                  (monitor-table s)
+                                                  (static-field-map s)
+                                                  (initialized-classes s)
+                                                  (intern-table s)))
+                                   (index (top-operand (stack (top-frame (binding th (thread-table s))))))
+                                   (low (caddr inst))
+                                   (high (cadddr inst))
+                                   (offsets (add-pc-to-tableswitch-offsets (pc (top-frame (binding th (thread-table s))))
+                                                                           (car (cddddr inst)))))
+                        (:instance +-of-resolve-tableswitch
+                                   (offsets (car (cddddr inst)))
+                                   (n  (+ (- (acl2::logext 32 (caddr inst)))
+                                          (acl2::logext 32
+                                                        (top-operand (stack (top-frame (binding th (thread-table s))))))))
+                                   (pc (pc (top-frame (binding th (thread-table s)))))))
+                  :in-theory (enable execute-TABLESWITCH bvminus-when-sbvle acl2::sbvlt))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 

@@ -721,13 +721,27 @@
            (equal (equal x (logext n y))
                   (and (equal (bvchop n x)
                               (bvchop n y))
-                       (signed-byte-p n x)
-                       (integerp x))))
+                       (signed-byte-p n x))))
   :hints (("Goal"
            :use (:instance logext-both-sides
                            (x (bvchop n x))
                            (y (bvchop n y)) (size n))
            :in-theory (disable signed-byte-p))))
+
+(defthm equal-of-logext-and-constant
+  (implies (and (syntaxp (and (quotep k)
+                              (quotep n)
+                              (not (quotep x)) ; prevent loops
+                              ))
+                (posp n))
+           (equal (equal k (logext n x))
+                  (and (equal (bvchop n k) ; gets computed
+                              (bvchop n x))
+                       (signed-byte-p n k) ; gets computed
+                       )))
+  :hints (("Goal" :use (:instance equal-of-logext (x k) (y x))
+                  :in-theory (disable equal-of-logext))))
+
 
 ;todo gen
 (defthm signed-byte-p-of-one-less-of-logext
@@ -824,7 +838,8 @@
 ;use polarities?
 (defthm logext-min-value
   (equal (< -2147483648 (logext 32 x))
-         (not (equal -2147483648 (logext 32 x)))))
+         (not (equal -2147483648 (logext 32 x))))
+  :hints (("Goal" :in-theory (disable equal-of-logext-and-constant))))
 
 (defthm logext-of-+-of-bvchop-arg1
   (implies (and (integerp x)

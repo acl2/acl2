@@ -335,3 +335,18 @@
                 (unsigned-byte-p 1 bit))
            (unsigned-byte-p size (+ x y bit)))
   :hints (("Goal" :in-theory (enable unsigned-byte-p))))
+
+(defthmd unsigned-byte-p-of-+-of-1
+  (implies (unsigned-byte-p size x)
+           (equal (unsigned-byte-p size (+ 1 x))
+                  (not (equal x (+ -1 (expt 2 size))))))
+  :hints (("Goal" :in-theory (e/d (unsigned-byte-p) (expt)))))
+
+(defthm unsigned-byte-p-of-+-of-1-safe
+  (implies (and (syntaxp (quotep size))
+                (unsigned-byte-p size x))
+           (equal (unsigned-byte-p size (+ 1 x))
+                  (not (equal x
+                              (+ -1 (expt 2 size)) ; gets evaluated
+                              ))))
+  :hints (("Goal" :use unsigned-byte-p-of-+-of-1)))

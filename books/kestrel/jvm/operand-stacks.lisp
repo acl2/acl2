@@ -128,6 +128,12 @@
          stack)
   :hints (("Goal" :in-theory (enable pop-operand push-operand))))
 
+;; (defthm x-equals-push-operand-pop-operand-x-rewrite
+;;   (equal (equal x (push-operand val (pop-operand x)))
+;;          (and (consp x)
+;;               (equal val (top-operand x))))
+;;   :hints (("Goal" :in-theory (enable push-operand pop-operand top-operand))))
+
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 ;returns a list of the top n items on the stack (topmost element first):
