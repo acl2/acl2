@@ -440,3 +440,15 @@
                                                                             ;; Found a defthm:
                                                                             (cons triple acc)
                                                                           acc)))))))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+;; (defund defconst-value (name wrld)
+;;   (declare (xargs :guard (and (symbolp name)
+;;                               (plist-worldp wrld))))
+;;   (let ((quoted-value (getprop name 'const nil 'current-acl2-world wrld)))
+;;     (if (not quoted-value)
+;;         (er hard? 'defconst-value "No value found for constant ~x0 !" name)
+;;       (if (not (myquotep quoted-value))
+;;           (er hard? 'defconst-value "Value found for constant ~x0 is not quoted !" name)
+;;         (unquote quoted-value)))))
