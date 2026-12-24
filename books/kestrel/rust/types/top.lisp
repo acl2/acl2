@@ -16,6 +16,8 @@
 (include-book "type-checker-correctness")
 (include-book "elaboration")
 (include-book "inference")
+(include-book "patterns")
+(include-book "pattern-checker")
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -51,4 +53,12 @@
      with a rule for each construct.
      The @(see type-checker) computes the typings,
      and @(see type-checker-correctness) proves it sound and complete
-     for the judgment.")))
+     for the judgment.")
+   (xdoc::p
+    "The patterns of a well-typed elaborated crate must also be
+     irrefutable in the @('let')s and the parameters,
+     and exhaustive in the arms of each @('match'),
+     with range patterns that have values:
+     the judgment of @(see exhaustiveness),
+     which the @(see pattern-checker) decides
+     with rustc's usefulness algorithm.")))
