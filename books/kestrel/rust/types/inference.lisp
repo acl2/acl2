@@ -108,7 +108,12 @@
                                            expected
                                            (istate->infer ist)))
             ((unless type?)
-             (reterr (list :invalid span "a literal of no type of R0"))))
+             (reterr
+              (list :invalid
+                    span
+                    (if (literal-too-large-p expr.literal)
+                        "an integer literal too large for every integer type"
+                      "a literal of no type of R0")))))
          (retok (make-ityping type?
                               nil
                               nil
@@ -349,7 +354,12 @@
                 ((unless length?)
                  (reterr (list :outside-r0 span
                                "an array length that is not a literal")))
-                (length (nfix length?))
+                ((when (literal-value-too-large-p length?))
+                 (reterr
+                  (list :invalid
+                        span
+                        "an integer literal too large for every integer type")))
+                (length (array-length-of-value length?))
                 (uty? (repeat-element-expected expected))
                 ((mv elem ist1) (if uty?
                                     (mv uty? (istate-fix ist))

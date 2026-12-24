@@ -483,6 +483,43 @@
          (expression-length-literal-p expr))
     :enable expression-length-literal-p))
 
+(define literal-value-too-large-p ((value natp))
+  :returns (yes/no booleanp)
+  :short "Check if the value of an integer literal is @('2^128') or more."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "rustc 1.87.0 and 1.100.0 reject such a literal wherever it is,
+     even with @('--cap-lints allow') (``integer literal is too large''):
+     in an expression, in a pattern, and as the length of an array.
+     A smaller literal whose type cannot hold its value is a lint
+     (@('overflowing_literals')), and has the value that rustc gives it."))
+  (<= (expt 2 128) (lnfix value)))
+
+(define literal-too-large-p ((literal rust$::literalp))
+  :returns (yes/no booleanp)
+  :short "Check if a literal is an integer literal of @('2^128') or more
+          (see @(tsee literal-value-too-large-p))."
+  (and (rust$::literal-case literal :lit)
+       (rust$::lit-case (rust$::literal-lit->lit literal) :int)
+       (literal-value-too-large-p
+        (rust$::int-lit-value
+         (rust$::lit-int->int (rust$::literal-lit->lit literal))))))
+
+(define array-length-of-value ((value natp))
+  :returns (length natp)
+  :short "The length of an array type or of an array @('[e; n]')
+          whose length is a literal of a value below @('2^128'):
+          the value modulo @('2^64') (see @(tsee denoted-type))."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "rustc 1.87.0 and 1.100.0 reduce the length of an array @('[e; n]')
+     as that of an array type:
+     with @('--cap-lints allow'),
+     @('[0u8; 18446744073709551616]') has the type @('[u8; 0]')."))
+  (mod (lnfix value) (expt 2 (integer-type-bits (integer-type-usize)))))
+
 ;;;;;;;;;;;;;;;;;;;;
 
 (define denoted-type-of-path ((path rust$::type-pathp)
@@ -615,14 +652,13 @@
            (fty::reserrf
             (list :outside-r0 span
                   "an array type whose length is not an integer literal")))
-          ((unless (< value? (expt 2 128)))
+          ((when (literal-value-too-large-p value?))
            (fty::reserrf
             (list :invalid span
                   "an integer literal too large for every integer type")))
-          ((fty::okf type) (denoted-type stype.type structs enums))
-          (usize-bits (integer-type-bits (integer-type-usize))))
+          ((fty::okf type) (denoted-type stype.type structs enums)))
        (make-type-array :type type
-                        :length (mod value? (expt 2 usize-bits))))
+                        :length (array-length-of-value value?)))
      :inferred-type
      (fty::reserrf (list :invalid
                          (rust$::node-info->span stype.info)

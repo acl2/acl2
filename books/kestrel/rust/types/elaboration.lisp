@@ -1016,8 +1016,12 @@
      one without a suffix has the type of its expectation
      if that is an integer type, @('u8') if that is @('char')
      (as in @('65 as char')),
-     and otherwise the type of a new integer variable."))
-  (b* ((suffix (rust$::int-lit->suffix lit))
+     and otherwise the type of a new integer variable.
+     A literal of @('2^128') or more has no type
+     (see @(tsee literal-value-too-large-p))."))
+  (b* (((when (literal-value-too-large-p (rust$::int-lit-value lit)))
+        (mv nil (infer-state-fix ist)))
+       (suffix (rust$::int-lit->suffix lit))
        ((unless (equal suffix ""))
         (b* ((type? (integer-type-from-name suffix)))
           (mv (and type? (ity-integer type?)) (infer-state-fix ist))))
@@ -1917,22 +1921,29 @@
                            (type-to-ity (type-option-some->val field?))))
             :otherwise nil))
 
-(define ity-autoderef-tuple-index ((type ityp) (index natp) (env ienvp))
+(define ity-autoderef-tuple-index ((type ityp)
+                                   (index nat-optionp)
+                                   (env ienvp))
   :returns (field-type? ity-optionp)
   :short "The type of a tuple element or of a positional field,
-          through the references of a resolved type."
+          through the references of a resolved type,
+          given its index, or none for a tuple index that names no field
+          (see @(tsee tuple-index-value))."
   :measure (ity-count type)
-  (ity-case type
-            :reference (ity-autoderef-tuple-index type.type index env)
-            :tuple (and (< (lnfix index) (len type.elements))
-                        (ity-fix (nth (lnfix index) type.elements)))
-            :struct (b* (((mv found fields)
-                          (env-struct type.name (ienv-typing-env env)))
-                         (field? (and found
-                                      (fields-positional-type index fields))))
-                      (and field?
-                           (type-to-ity (type-option-some->val field?))))
-            :otherwise nil))
+  (b* ((index (acl2::nat-option-fix index)))
+    (ity-case type
+              :reference (ity-autoderef-tuple-index type.type index env)
+              :tuple (and (natp index)
+                          (< (lnfix index) (len type.elements))
+                          (ity-fix (nth (lnfix index) type.elements)))
+              :struct (b* (((mv found fields)
+                            (env-struct type.name (ienv-typing-env env)))
+                           (field? (and found
+                                        (fields-positional-type index
+                                                                fields))))
+                        (and field?
+                             (type-to-ity (type-option-some->val field?))))
+              :otherwise nil)))
 
 (define ity-autoderef-array ((type ityp))
   :returns (elem? ity-optionp)
@@ -2994,7 +3005,8 @@
            :repeat
            (b* ((length? (array-length-literal-value elements.length-operand))
                 ((unless length?) nil)
-                (length (nfix length?))
+                ((when (literal-value-too-large-p length?)) nil)
+                (length (array-length-of-value length?))
                 (uty? (repeat-element-expected expected))
                 ((mv elem ist1) (if uty?
                                     (mv uty? (istate-fix ist))

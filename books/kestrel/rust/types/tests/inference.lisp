@@ -393,6 +393,28 @@
   fn f(v: crate::Void) -> u8 { match v {} }
   fn main() { let mut x: u8 = 3u8; while let 1u8..=5u8 = x { x += 1u8; } }")
 
+; Tuple indices that are the decimal numerals of indices name fields;
+; the length of an array [e; n] is that of the type [T; n],
+; modulo 2^64.
+
+(test-elaborates-to
+ "struct S(u8, u16);
+  fn main() {
+    let s = S { 0: 1, 1: 2 };
+    let S { 0: a, 1: b } = s;
+    let c = s.1;
+    let z = [0u8; 18446744073709551616];
+    let y: [u8; 0] = z;
+  }"
+ "struct S(u8, u16);
+  fn main() {
+    let s: crate::S = crate::S { 0: 1u8, 1: 2u16 };
+    let crate::S { 0: a, 1: b }: crate::S = s;
+    let c: u16 = s.1;
+    let z: [u8; 0] = [0u8; 18446744073709551616];
+    let y: [u8; 0] = z;
+  }")
+
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 ; Crates that inference rejects.
@@ -437,3 +459,36 @@
 (test-inference-error
  "fn main() { let x = loop {}; let y: u8 = x; let z: u16 = x; }"
  (:invalid "an initializer of another type"))
+
+; A tuple index that is not the decimal numeral of an index
+; names no field (E0609, E0560, E0026).
+
+(test-inference-error
+ "struct S(u8, u16); fn main() { let s = S(1, 2); let x = s.0x1; }"
+ (:invalid "an index of no field"))
+
+(test-inference-error
+ "struct S(u8, u16); fn main() { let s = S { 0: 1, 0b1: 2 }; }"
+ (:invalid "a field that the struct lacks"))
+
+(test-inference-error
+ "struct S(u8, u16);
+  fn main() { let s = S(1, 2); let S { 0: a, 0x1: b, .. } = s; }"
+ (:invalid "a pattern of another type"))
+
+; An integer literal of 2^128 or more (integer literal is too large),
+; in an expression, a pattern, and the length of an array [e; n].
+
+(test-inference-error
+ "fn main() { let x = 340282366920938463463374607431768211456; }"
+ (:invalid "an integer literal too large for every integer type"))
+
+(test-inference-error
+ "fn main() {
+    match 1 { 340282366920938463463374607431768211456 => {} _ => {} }
+  }"
+ (:invalid "a pattern of a type other than the scrutinee's"))
+
+(test-inference-error
+ "fn main() { let a = [0u8; 340282366920938463463374607431768211456]; }"
+ (:invalid "an integer literal too large for every integer type"))

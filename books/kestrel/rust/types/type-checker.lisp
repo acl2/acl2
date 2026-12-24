@@ -263,8 +263,12 @@
        :literal-expression
        (b* ((type? (literal-type expr.literal))
             ((unless type?)
-             (reterr (list :invalid span
-                           "an integer literal without the suffix of a type"))))
+             (reterr
+              (list :invalid
+                    span
+                    (if (literal-too-large-p expr.literal)
+                        "an integer literal too large for every integer type"
+                      "an integer literal without the suffix of a type")))))
          (retok (make-node-typing :type type?
                                   :diverges nil
                                   :escapes nil
@@ -502,7 +506,13 @@
                   ((unless length?)
                    (reterr (list :invalid span
                                  "a repeat whose length is not a literal")))
-                  (array-length (nfix length?))
+                  ((when (literal-value-too-large-p length?))
+                   (reterr
+                    (list
+                     :invalid
+                     span
+                     "an integer literal too large for every integer type")))
+                  (array-length (array-length-of-value length?))
                   ((erp sub) (check-expression elements.repeat-operand
                                                env
                                                elem-expected))
