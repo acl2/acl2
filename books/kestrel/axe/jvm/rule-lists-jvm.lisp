@@ -275,14 +275,19 @@
     jvm::exception-handler-targets-constant-opener
     jvm::lookupswitch-pairsp-constant-opener
     jvm::good-lookupswitch-pairsp-constant-opener
-    jvm::add-pc-to-offsets-constant-opener
-    jvm::convert-keys-to-unsigned-constant-opener))
+    jvm::add-pc-to-lookupswitch-offsets-constant-opener
+    jvm::convert-keys-to-unsigned-constant-opener
+
+    jvm::tableswitch-offsetsp-constant-opener
+    jvm::good-tableswitch-offsetsp-constant-opener
+    jvm::add-pc-to-tableswitch-offsets-constant-opener
+    jvm::resolve-tableswitch2-constant-opener))
 
 ;; Rules for executing JVM instructions and model methods (but not for
 ;; simplifying JVM expressions/states -- those are separate).
 (defun jvm-semantics-rules ()
   (declare (xargs :guard t))
-  '(jvm::execute-tableswitch
+  '(jvm::execute-tableswitch-opener
     jvm::execute-aaload
     jvm::execute-aastore
     jvm::execute-aconst_null
@@ -767,6 +772,7 @@
             jvm::is-array-typep
             ;;very new:
             jvm::resolve-lookupswitch2-opener
+            jvm::resolve-tableswitch2-opener
 
             ;; all this stuff is new:
             jvm::get-array-element-type-base

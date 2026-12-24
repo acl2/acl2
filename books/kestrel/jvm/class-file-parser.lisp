@@ -1607,8 +1607,10 @@
          ((when erp) (mv erp nil 0))
          ((mv erp low bytes) (read-signed-4-byte-quantity bytes))
          ((when erp) (mv erp nil 0))
+         (low-bv (bvchop 32 low)) ; todo: combine with the above
          ((mv erp high bytes) (read-signed-4-byte-quantity bytes))
          ((when erp) (mv erp nil 0))
+         (high-bv (bvchop 32 high)) ; todo: combine with the above
          ((when (< high low))
           (mv :error-in-tableswitch nil 0))
          ((mv erp jump-offsets &) (read-signed-4-byte-quantities (+ 1 high (- low)) bytes))
@@ -1622,8 +1624,8 @@
       (mv (erp-nil)
           (list opcode-name
                 default-offset ;signed
-                low            ;signed
-                high           ;signed
+                low-bv
+                high-bv
                 jump-offsets   ;all are signed
                 (+ 1 extra-byte-count) ; we store the length, since it is tricky to compute
                 )
