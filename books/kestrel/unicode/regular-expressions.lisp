@@ -1609,9 +1609,15 @@
       @(tsee regular-expression-repetitions-nonempty-p) says
       when those rules are not used."))
    (xdoc::p
+    "This order has the name @(':passing')
+     in @(see regular-expression-match-orders),
+     which defines a second order, @(':ending'), with the same matches.
+     The two differ only in the rules for a match of the empty stretch
+     by what a repetition repeats.")
+   (xdoc::p
     "See @(see unicode-coverage), under the programming languages,
-     for an implementation with which this order was compared.
-     The two agree where no repetition repeats a part
+     for the implementations with which the orders were compared.
+     This order and one of them agree where no repetition repeats a part
      that can match the empty stretch, and not always elsewhere:
      these definitions are not a sufficient model
      of that implementation.")))

@@ -209,6 +209,19 @@
  "#![crate_type = \"lib\"]
   fn f() {}")
 
+; Tuple indices that are the decimal numerals of indices name fields;
+; the length of an array [e; n] is that of the type [T; n],
+; modulo 2^64.
+
+(test-typed
+ "struct S(u8, u16);
+  fn main() {
+    let s: S = S { 0: 1u8, 1: 2u16 };
+    let S { 0: a, 1: b }: S = s;
+    let c: u16 = s.1;
+    let z: [u8; 0] = [0u8; 18446744073709551616];
+  }")
+
 ; A let whose pattern has a ref binding,
 ; with an initializer that is coerced to the type of the let,
 ; which rustc rejects (E0308; see expression-typing).
@@ -398,6 +411,35 @@
 (test-typing-error
  "fn main() { let t: (u8, bool) = (1u8, true); let x: u8 = t.2; }"
  (:invalid "an index of no field"))
+
+; A tuple index that is not the decimal numeral of an index
+; names no field (E0609, E0560, E0026).
+
+(test-typing-error
+ "struct S(u8, u16);
+  fn main() { let s: S = S(1u8, 2u16); let x: u16 = s.0x1; }"
+ (:invalid "an index of no field"))
+
+(test-typing-error
+ "struct S(u8, u16); fn main() { let s: S = S { 0: 1u8, 0b1: 2u16 }; }"
+ (:invalid "a field that is not one"))
+
+(test-typing-error
+ "struct S(u8, u16);
+  fn main() { let s: S = S(1u8, 2u16); let S { 0: a, 0x1: b, .. }: S = s; }"
+ (:invalid "a pattern of another type"))
+
+; An integer literal of 2^128 or more (integer literal is too large).
+
+(test-typing-error
+ "fn main() { let x: u128 = 340282366920938463463374607431768211456u128; }"
+ (:invalid "an integer literal too large for every integer type"))
+
+(test-typing-error
+ "fn main() {
+    let a: [u8; 0] = [0u8; 340282366920938463463374607431768211456];
+  }"
+ (:invalid "an integer literal too large for every integer type"))
 
 (test-typing-error
  "struct S { a: u8 } fn main() { let s: S = S { a: 1u8 }; let x: u8 = s.b; }"

@@ -11,8 +11,11 @@
 (in-package "RUST")
 
 (include-book "../inference")
+(include-book "../../resolve/resolver")
+(include-book "../../syntax/parser-entry-points")
 
-; Tests of the types of inference, their unification, and the fallback.
+; Tests of the types of inference, their unification, and the fallback;
+; then tests of inference and of the judgment of inference on crates.
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -102,3 +105,390 @@
             *ist3*)))
    (equal (ity-resolve (ity-var 1) (infer-state->vars ist))
           (ity-var 1))))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+; Each test of a crate parses it and resolves its names.
+; A test of a crate that inference accepts gives its elaboration as Rust:
+; the elaboration that the typings of inference write in the crate
+; is that crate, without node information,
+; and the judgment of inference relates the crate to the typings.
+; A test of a crate that inference rejects gives
+; the keyword and the description of the error.
+; A test is in the versions 1.87.0 and 1.100.0 and the editions 2021 and 2024,
+; unless it gives some of them.
+; rustc 1.87.0 and 1.100.0 accept the crates that inference accepts,
+; in the same versions and editions,
+; and their elaborations, with the same types of the bindings
+; and of the integer literals,
+; with one exception, noted where it is;
+; and they reject the others.
+
+(defconst *versions-and-editions*
+  (list (list (version-1.87.0) (edition-2021))
+        (list (version-1.87.0) (edition-2024))
+        (list (version-1.100.0) (edition-2021))
+        (list (version-1.100.0) (edition-2024))))
+
+(defun resolved-crate-of-string (string version edition)
+  (b* ((parsed (rust$::parse-utf-8-string string edition version "test"))
+       ((unless (rust$::parsed-unitp parsed)) :parse-error)
+       ((mv erp crate) (resolve-crate (rust$::parsed-unit->crate parsed))))
+    (if erp :resolution-error crate)))
+
+(defun elaborates-to-p (string elaborated version edition)
+  (b* ((crate (resolved-crate-of-string string version edition))
+       ((unless (rust$::cratep crate)) nil)
+       ((mv erp typings) (infer-crate crate version edition))
+       ((when erp) nil)
+       (parsed (rust$::parse-utf-8-string elaborated edition version "test"))
+       ((unless (rust$::parsed-unitp parsed)) nil))
+    (and (crate-inference-p crate version edition typings)
+         (equal (rust$::crate-erase-info (crate-elaborate crate typings))
+                (rust$::crate-erase-info
+                 (rust$::parsed-unit->crate parsed))))))
+
+(defun inference-error (string version edition)
+  (b* ((crate (resolved-crate-of-string string version edition))
+       ((unless (rust$::cratep crate)) crate)
+       ((mv erp &) (infer-crate crate version edition)))
+    (and erp (list (first erp) (third erp)))))
+
+(defun elaborates-to-in-p (string elaborated combos)
+  (or (endp combos)
+      (and (elaborates-to-p string
+                            elaborated
+                            (first (car combos))
+                            (second (car combos)))
+           (elaborates-to-in-p string elaborated (cdr combos)))))
+
+(defun inference-error-in-p (string expected combos)
+  (or (endp combos)
+      (and (equal (inference-error string
+                                   (first (car combos))
+                                   (second (car combos)))
+                  expected)
+           (inference-error-in-p string expected (cdr combos)))))
+
+(defmacro test-elaborates-to (string elaborated
+                              &optional (combos '*versions-and-editions*))
+  `(assert-event (elaborates-to-in-p ,string ,elaborated ,combos)))
+
+(defmacro test-inference-error (string expected
+                                &optional (combos '*versions-and-editions*))
+  `(assert-event (inference-error-in-p ,string ',expected ,combos)))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+; Crates that inference accepts.
+
+; Literals: a literal that nothing fixes falls back to i32.
+; Operators: the operands of an operator unify,
+; except those of a shift, as in its compound assignment.
+; A literal under a cast to char is a u8.
+
+(test-elaborates-to
+ "fn main() {
+    let x = 200;
+    let y = x + 1;
+    let s = 1u8 << 2;
+    let mut z = 1u8;
+    z += 2;
+    z <<= 3;
+    let b = y > 2 && 1 < 2;
+    let c = 65 as char;
+    let n = -x;
+  }"
+ "fn main() {
+    let x: i32 = 200i32;
+    let y: i32 = x + 1i32;
+    let s: u8 = 1u8 << 2i32;
+    let mut z: u8 = 1u8;
+    z += 2u8;
+    z <<= 3i32;
+    let b: bool = y > 2i32 && 1i32 < 2i32;
+    let c: char = 65u8 as char;
+    let n: i32 = -x;
+  }")
+
+; Arrays: the elements are coerced to a common type.
+; Tuples: the elements have the types of an expected tuple type,
+; which a later coercion fixes.
+; An index is a usize.
+
+(test-elaborates-to
+ "fn main() {
+    let a = [1, 2u8, 3];
+    let t = (1, 2);
+    let u: (u8, i64) = t;
+    let r = [0; 3];
+    let i = 1;
+    let v = r[i];
+    let e: [u8; 0] = [];
+  }"
+ "fn main() {
+    let a: [u8; 3] = [1u8, 2u8, 3u8];
+    let t: (u8, i64) = (1u8, 2i64);
+    let u: (u8, i64) = t;
+    let r: [i32; 3] = [0i32; 3];
+    let i: usize = 1usize;
+    let v: i32 = r[i];
+    let e: [u8; 0] = [];
+  }")
+
+; Branches, loops, and labeled blocks:
+; the branches of an if and a match, and the values of the breaks
+; that leave a loop or a labeled block, are coerced to a common type;
+; a while has type ().
+
+(test-elaborates-to
+ "fn main() {
+    let x = if true { 1 } else { 2u32 };
+    let y = match x { 1 | 2 => 10, _ => 20u16 };
+    let z = loop { break 5; };
+    let w: i16 = z;
+    let l = 'a: { if true { break 'a 1; } 2u8 };
+    let mut i = 0;
+    while i < 10 { i += 1; if i < 3 { continue; } }
+    let j: u16 = i;
+    let o = 'outer: loop { loop { break 'outer 7; } };
+    let p: u64 = o;
+  }"
+ "fn main() {
+    let x: u32 = if true { 1u32 } else { 2u32 };
+    let y: u16 = match x { 1u32 | 2u32 => 10u16, _ => 20u16 };
+    let z: i16 = loop { break 5i16; };
+    let w: i16 = z;
+    let l: u8 = 'a: { if true { break 'a 1u8; } 2u8 };
+    let mut i: u16 = 0u16;
+    while i < 10u16 { i += 1u16; if i < 3u16 { continue; } }
+    let j: u16 = i;
+    let o: u64 = 'outer: loop { loop { break 'outer 7u64; } };
+    let p: u64 = o;
+  }")
+
+; The default binding modes, which the elaboration writes
+; as reference patterns and bindings with ref or ref mut:
+; in a let, a match with alternatives, a struct pattern, and an if let.
+
+(test-elaborates-to
+ "fn f(o: &(u8, u8)) -> u8 { let (a, b) = o; *a + *b }
+  fn g(o: &mut (u8, u8)) { let (a, b) = o; *a = *b; }
+  fn h(o: &(u8, u8)) -> u8 { match o { (0, a) | (a, 0) => *a, _ => 1 } }
+  struct S { a: u8 }
+  fn k(s: &S) -> u8 { let S { a } = s; *a }
+  fn m(p: &(u8, u8)) -> u8 { if let (1, b) = p { *b } else { 0 } }
+  fn main() {}"
+ "fn f(o: &(u8, u8)) -> u8 { let &(ref a, ref b): &(u8, u8) = o; *a + *b }
+  fn g(o: &mut (u8, u8)) {
+    let &mut (ref mut a, ref mut b): &mut (u8, u8) = o;
+    *a = *b;
+  }
+  fn h(o: &(u8, u8)) -> u8 {
+    match o { &(0u8, ref a) | &(ref a, 0u8) => *a, _ => 1u8 }
+  }
+  struct S { a: u8 }
+  fn k(s: &crate::S) -> u8 { let &crate::S { ref a }: &crate::S = s; *a }
+  fn m(p: &(u8, u8)) -> u8 { if let &(1u8, ref b) = p { *b } else { 0u8 } }
+  fn main() {}")
+
+; mut under a default binding mode by reference
+; binds by value in the edition 2021, and is an error in the edition 2024.
+
+(test-elaborates-to
+ "fn f(o: &mut (u8, u8)) { let (a, mut b) = o; *a = b; }
+  fn main() {}"
+ "fn f(o: &mut (u8, u8)) {
+    let &mut (ref mut a, mut b): &mut (u8, u8) = o;
+    *a = b;
+  }
+  fn main() {}"
+ (list (list (version-1.87.0) (edition-2021))
+       (list (version-1.100.0) (edition-2021))))
+
+(test-inference-error
+ "fn f(o: &mut (u8, u8)) { let (a, mut b) = o; *a = b; }
+  fn main() {}"
+ (:invalid "a pattern of another type")
+ (list (list (version-1.87.0) (edition-2024))
+       (list (version-1.100.0) (edition-2024))))
+
+; The type of a diverging expression falls back to ()
+; in 1.87.0 with the edition 2021, and to ! otherwise.
+; rustc 1.87.0 rejects the elaboration with the edition 2024 (E0658):
+; ! is unstable there as a type.
+
+(test-elaborates-to
+ "fn main() { let x = return; }"
+ "fn main() { let x: () = return; }"
+ (list (list (version-1.87.0) (edition-2021))))
+
+(test-elaborates-to
+ "fn main() { let x = return; }"
+ "fn main() { let x: ! = return; }"
+ (list (list (version-1.87.0) (edition-2024))
+       (list (version-1.100.0) (edition-2021))
+       (list (version-1.100.0) (edition-2024))))
+
+; A let or a match whose pattern has a binding written with ref
+; checks its initializer or its scrutinee with no expected type.
+
+(test-elaborates-to
+ "fn main() {
+    let ref a = 1;
+    let (ref b, c) = (1, 2u8);
+    let x = 5;
+    match x { ref r => {} }
+  }"
+ "fn main() {
+    let ref a: i32 = 1i32;
+    let (ref b, c): (i32, u8) = (1i32, 2u8);
+    let x: i32 = 5i32;
+    match x { ref r => {} }
+  }")
+
+; Structs, the base of a struct expression,
+; fields through references, and assignments to fields.
+
+(test-elaborates-to
+ "struct P { x: u8, y: i64 }
+  fn f(p: &&P) -> u8 { p.x }
+  fn main() {
+    let p = P { x: 1, y: 2 };
+    let mut q = P { x: 3, ..p };
+    q.x = 4;
+    let t = (1, 2u8);
+    let a = t.0;
+    let b: i64 = a;
+  }"
+ "struct P { x: u8, y: i64 }
+  fn f(p: &&crate::P) -> u8 { p.x }
+  fn main() {
+    let p: crate::P = crate::P { x: 1u8, y: 2i64 };
+    let mut q: crate::P = crate::P { x: 3u8, ..p };
+    q.x = 4u8;
+    let t: (i64, u8) = (1i64, 2u8);
+    let a: i64 = t.0;
+    let b: i64 = a;
+  }")
+
+; Calls, returns, and the bodies of functions,
+; coerced to the types of the parameters and the return types.
+
+(test-elaborates-to
+ "fn f() -> i64 { if true { return 1; } 2 }
+  fn g(a: u32) -> u32 { a }
+  fn main() { let x = 1; g(x); let e = f(); }"
+ "fn f() -> i64 { if true { return 1i64; } 2i64 }
+  fn g(a: u32) -> u32 { a }
+  fn main() { let x: u32 = 1u32; crate::g(x); let e: i64 = crate::f(); }")
+
+; A match without arms, and a while let with a range pattern.
+
+(test-elaborates-to
+ "enum Void {}
+  fn f(v: Void) -> u8 { match v {} }
+  fn main() { let mut x = 3; while let 1..=5 = x { x += 1u8; } }"
+ "enum Void {}
+  fn f(v: crate::Void) -> u8 { match v {} }
+  fn main() { let mut x: u8 = 3u8; while let 1u8..=5u8 = x { x += 1u8; } }")
+
+; Tuple indices that are the decimal numerals of indices name fields;
+; the length of an array [e; n] is that of the type [T; n],
+; modulo 2^64.
+
+(test-elaborates-to
+ "struct S(u8, u16);
+  fn main() {
+    let s = S { 0: 1, 1: 2 };
+    let S { 0: a, 1: b } = s;
+    let c = s.1;
+    let z = [0u8; 18446744073709551616];
+    let y: [u8; 0] = z;
+  }"
+ "struct S(u8, u16);
+  fn main() {
+    let s: crate::S = crate::S { 0: 1u8, 1: 2u16 };
+    let crate::S { 0: a, 1: b }: crate::S = s;
+    let c: u16 = s.1;
+    let z: [u8; 0] = [0u8; 18446744073709551616];
+    let y: [u8; 0] = z;
+  }")
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+; Crates that inference rejects.
+
+; A let whose pattern has a binding written with ref
+; does not coerce its initializer (rustc's E0308).
+
+(test-inference-error
+ "fn main() { let ref a: &u8 = &mut 1u8; }"
+ (:invalid "an initializer of another type"))
+
+; The checks after the fallback: a cast of an i32 to char (E0604),
+; the negation of a u8 (E0277), and an array [e; n] with n above 1
+; whose elements are not Copy (E0277).
+
+(test-inference-error
+ "fn main() { let a = 65; let c = a as char; }"
+ (:invalid "a cast, negation, index, or repeat of another type"))
+
+(test-inference-error
+ "fn main() { let x = 1; let y = -x; let z: u8 = y; }"
+ (:invalid "a cast, negation, index, or repeat of another type"))
+
+(test-inference-error
+ "struct S; fn main() { let a = [S; 2]; }"
+ (:invalid "a cast, negation, index, or repeat of another type"))
+
+; An index that is not a usize (E0277).
+
+(test-inference-error
+ "fn main() { let a = [1, 2]; let i = 0u8; a[i]; }"
+ (:invalid "an index that is not a usize"))
+
+; A type that inference leaves unknown (E0282).
+
+(test-inference-error
+ "fn main() { let a = []; }"
+ (:invalid "a type that inference leaves unknown"))
+
+; The first coercion of a value of type ! unifies its type (E0308).
+
+(test-inference-error
+ "fn main() { let x = loop {}; let y: u8 = x; let z: u16 = x; }"
+ (:invalid "an initializer of another type"))
+
+; A tuple index that is not the decimal numeral of an index
+; names no field (E0609, E0560, E0026).
+
+(test-inference-error
+ "struct S(u8, u16); fn main() { let s = S(1, 2); let x = s.0x1; }"
+ (:invalid "an index of no field"))
+
+(test-inference-error
+ "struct S(u8, u16); fn main() { let s = S { 0: 1, 0b1: 2 }; }"
+ (:invalid "a field that the struct lacks"))
+
+(test-inference-error
+ "struct S(u8, u16);
+  fn main() { let s = S(1, 2); let S { 0: a, 0x1: b, .. } = s; }"
+ (:invalid "a pattern of another type"))
+
+; An integer literal of 2^128 or more (integer literal is too large),
+; in an expression, a pattern, and the length of an array [e; n].
+
+(test-inference-error
+ "fn main() { let x = 340282366920938463463374607431768211456; }"
+ (:invalid "an integer literal too large for every integer type"))
+
+(test-inference-error
+ "fn main() {
+    match 1 { 340282366920938463463374607431768211456 => {} _ => {} }
+  }"
+ (:invalid "a pattern of a type other than the scrutinee's"))
+
+(test-inference-error
+ "fn main() { let a = [0u8; 340282366920938463463374607431768211456]; }"
+ (:invalid "an integer literal too large for every integer type"))

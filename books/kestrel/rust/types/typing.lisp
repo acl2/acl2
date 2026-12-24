@@ -13,6 +13,8 @@
 (include-book "types")
 (include-book "../resolve/resolution")
 
+(include-book "std/strings/decimal" :dir :system)
+
 (local (include-book "kestrel/utilities/ordinals" :dir :system))
 (local (include-book "kestrel/typed-lists-light/string-listp" :dir :system))
 
@@ -646,9 +648,12 @@
 (define int-lit-type ((lit rust$::int-litp))
   :returns (type? type-optionp)
   :short "The type of an integer literal, given by its suffix,
-          if it has the suffix of an integer type."
+          if it has the suffix of an integer type
+          and is not too large (see @(tsee literal-value-too-large-p))."
   (b* ((type? (integer-type-from-name (rust$::int-lit->suffix lit))))
-    (and type? (type-integer type?))))
+    (and type?
+         (not (literal-value-too-large-p (rust$::int-lit-value lit)))
+         (type-integer type?))))
 
 (define literal-type ((literal rust$::literalp))
   :returns (type? type-optionp)
@@ -720,12 +725,25 @@
 ; Fields.
 
 (define tuple-index-value ((index rust$::tuple-indexp))
-  :returns (value natp)
-  :short "The value of a tuple index."
-  (b* ((lit (rust$::tuple-index->literal index)))
-    (if (rust$::lit-case lit :int)
-        (rust$::int-lit-value (rust$::lit-int->int lit))
-      0)))
+  :returns (value? nat-optionp)
+  :short "The index of the field that a tuple index names, if it names one."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "rustc compares a tuple index with the names of the fields
+     as it is written:
+     it names the field of an index
+     only if its digits are the decimal numeral of the index.
+     So @('s.0x1'), @('s.01'), @('s.1_'), @('S { 0b1: 10 }'),
+     and the pattern @('S { 0x1: b, .. }') name no field
+     (rustc 1.87.0 and 1.100.0: errors E0609, E0560, and E0026)."))
+  (b* ((lit (rust$::tuple-index->literal index))
+       ((unless (rust$::lit-case lit :int)) nil)
+       (int (rust$::lit-int->int lit))
+       (value (rust$::int-lit-value int)))
+    (and (rust$::radix-case (rust$::int-lit->radix int) :dec)
+         (equal (rust$::int-lit->digits int) (str::nat-to-dec-string value))
+         value)))
 
 (define fields-named-type ((name stringp) (fields fieldsp))
   :returns (type? type-optionp)
@@ -735,14 +753,18 @@
                :tuple nil
                :unit nil))
 
-(define fields-positional-type ((index natp) (fields fieldsp))
+(define fields-positional-type ((index nat-optionp) (fields fieldsp))
   :returns (type? type-optionp)
-  :short "The type of a positional field, if there is one."
-  (fields-case fields
-               :named nil
-               :tuple (and (< (lnfix index) (len fields.types))
-                           (type-fix (nth (lnfix index) fields.types)))
-               :unit nil))
+  :short "The type of a positional field, if there is one,
+          given its index, or none for a tuple index that names no field
+          (see @(tsee tuple-index-value))."
+  (b* ((index (acl2::nat-option-fix index)))
+    (fields-case fields
+                 :named nil
+                 :tuple (and (natp index)
+                             (< (lnfix index) (len fields.types))
+                             (type-fix (nth (lnfix index) fields.types)))
+                 :unit nil)))
 
 (define field-list-names ((fields field-listp))
   :returns (names string-listp)
@@ -857,10 +879,12 @@
   :measure (acl2-count types))
 
 (define struct-pattern-field-key ((field rust$::struct-pattern-fieldp))
-  :returns (key (or (stringp key) (natp key))
+  :returns (key (or (stringp key) (natp key) (null key))
                 :rule-classes :type-prescription)
   :short "The key of the field of a struct pattern:
-          its name, or its index."
+          its name, or its index,
+          or @('nil') for a tuple index that names no field
+          (see @(tsee tuple-index-value))."
   (rust$::struct-pattern-field-case
    field
    :tuple-index (tuple-index-value field.index)
@@ -1567,19 +1591,23 @@
              :otherwise nil))
 
 (define type-autoderef-tuple-index ((type typep)
-                                    (index natp)
+                                    (index nat-optionp)
                                     (env typing-envp))
   :returns (field-type? type-optionp)
   :short "The type of a tuple element or positional field,
-          dereferencing a type through references to get to it."
+          dereferencing a type through references to get to it,
+          given its index, or none for a tuple index that names no field
+          (see @(tsee tuple-index-value))."
   :measure (type-count type)
-  (type-case type
-             :reference (type-autoderef-tuple-index type.type index env)
-             :tuple (and (< (lnfix index) (len type.elements))
-                         (type-fix (nth (lnfix index) type.elements)))
-             :struct (b* (((mv found fields) (env-struct type.name env)))
-                       (and found (fields-positional-type index fields)))
-             :otherwise nil))
+  (b* ((index (acl2::nat-option-fix index)))
+    (type-case type
+               :reference (type-autoderef-tuple-index type.type index env)
+               :tuple (and (natp index)
+                           (< (lnfix index) (len type.elements))
+                           (type-fix (nth (lnfix index) type.elements)))
+               :struct (b* (((mv found fields) (env-struct type.name env)))
+                         (and found (fields-positional-type index fields)))
+               :otherwise nil)))
 
 (define type-autoderef-array ((type typep))
   :returns (elem? type-optionp)
@@ -1660,10 +1688,12 @@
     (mv t (fields-tuple->types fields) (make-type-struct :name name))))
 
 (define struct-expr-field-key ((field rust$::struct-expr-fieldp))
-  :returns (key (or (stringp key) (natp key))
+  :returns (key (or (stringp key) (natp key) (null key))
                 :rule-classes :type-prescription)
   :short "The key of a field of a struct expression:
-          its name, or its index."
+          its name, or its index,
+          or @('nil') for a tuple index that names no field
+          (see @(tsee tuple-index-value))."
   (rust$::struct-expr-field-case
    field
    :shorthand (rust$::identifier->name field.name)
@@ -2102,7 +2132,8 @@
                   (length? (array-length-literal-value
                             elements.length-operand))
                   ((unless length?) nil)
-                  (array-length (nfix length?))
+                  ((when (literal-value-too-large-p length?)) nil)
+                  (array-length (array-length-of-value length?))
                   (elem (type-option-case elem-expected
                                           :some elem-expected.val
                                           :none (node-typing->type sub))))

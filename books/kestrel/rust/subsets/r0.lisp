@@ -91,7 +91,9 @@
    (xdoc::p
     "The patterns are those of the grammar
      but macro invocations, the obsolete ranges with @('...'),
-     and ranges with a path as a bound.
+     ranges with a path as a bound,
+     and a range @('X..') as an element of a slice pattern
+     (see @(tsee slice-element-range-from-p)).
      The types are paths to a primitive type, a struct, or an enumeration
      (@('T') or @('crate::T')),
      tuples, references without lifetimes,
@@ -839,6 +841,37 @@
    :let-chain (and (consp conditions.conditions)
                    (endp (cdr conditions.conditions)))))
 
+(define slice-element-range-from-p ((pattern rust$::patternp))
+  :returns (yes/no booleanp)
+  :short "Check if an element of a slice pattern is @('X..') or @('x @ X..'),
+          without parentheses."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "rustc 1.87.0 and 1.100.0 put these behind a feature
+     (@('half_open_range_patterns_in_slices'); error E0658),
+     but not @('(X..)'), @('x @ (X..)'), or an alternative such as
+     @('X.. | Y')."))
+  (b* ((alternatives (rust$::pattern->alternatives pattern))
+       ((unless (and (consp alternatives) (endp (cdr alternatives)))) nil)
+       (pat (car alternatives))
+       (pat (if (rust$::pattern-no-top-alt-case pat :identifier-pattern)
+                (b* ((sub? (rust$::identifier-pattern->subpattern pat)))
+                  (rust$::pattern-no-top-alt-option-case
+                   sub?
+                   :some sub?.val
+                   :none pat))
+              pat)))
+    (rust$::pattern-no-top-alt-case pat :range-from-pattern)))
+
+(define slice-element-list-range-from-p ((patterns rust$::pattern-listp))
+  :returns (yes/no booleanp)
+  :short "Check if an element of a slice pattern is @('X..') or @('x @ X..')
+          (see @(tsee slice-element-range-from-p))."
+  (and (consp patterns)
+       (or (slice-element-range-from-p (car patterns))
+           (slice-element-list-range-from-p (cdr patterns)))))
+
 (define item-span ((item rust$::itemp))
   :returns (span rust$::spanp)
   :short "The span of an item."
@@ -1581,6 +1614,15 @@
                        (rust$::tuple-struct-pattern->info pat))
                       "a path other than x, E::V, crate::x, and crate::E::V")
        (pattern-list-outside-r0 (rust$::tuple-struct-pattern->items pat)))))
+   (rust$::pattern-no-top-alt
+    :slice-pattern
+    (b* ((pat rust$::pattern-no-top-alt))
+      (construct-outside-r0-list-append
+       (outside-r0-if (slice-element-list-range-from-p
+                       (rust$::slice-pattern->items pat))
+                      (rust$::node-info->span (rust$::slice-pattern->info pat))
+                      "a range X.. as an element of a slice pattern")
+       (pattern-list-outside-r0 (rust$::slice-pattern->items pat)))))
    (rust$::pattern-no-top-alt
     :macro-invocation
     (outside-r0-if t
