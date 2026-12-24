@@ -1870,7 +1870,17 @@
      IEEE Std 1003.1, 2004 Edition,
      which is the edition that [UTS #18] refers to
      for the classes of characters of POSIX
-     (the Portable Operating System Interface).")
+     (the Portable Operating System Interface).
+     [ECMA-262] refers to the section "
+    (xdoc::ahref
+     "https://tc39.es/ecma262/2026/multipage/text-processing.html"
+     "Text Processing")
+    " of the ECMAScript 2026 Language Specification,
+     the 17th edition of the standard ECMA-262 of Ecma International.
+     Its operation @('RepeatMatcher'), under Pattern Semantics,
+     is the rule for a repetition of one of the orders of the matches
+     of a regular expression
+     (see @(see regular-expression-match-orders)).")
    (xdoc::p
     "[unicode-width] and [unicode-security] refer to two libraries
      for the Rust programming language, which the Rust compiler uses.
@@ -1927,7 +1937,7 @@
    (xdoc::p
     "Each topic of this library says where its definitions come from:
      a document of Unicode, a Request for Comments, [XML], [POSIX],
-     or one of the four libraries above, cited as above;
+     [ECMA-262], or one of the four libraries above, cited as above;
      or this library itself, for a notion of its own,
      and then the topic says so.
      Where a function, a type, or a section of theorems or examples
@@ -2123,10 +2133,10 @@
       see @(see regular-expression-match-order).
       [UTS #18] does not say which match an engine finds.")
     (xdoc::li
-     "A second order of the matches,
-      which differs from the first in the repetitions
+     "Two more orders of the matches,
+      which differ from the first and from each other in the repetitions
       of a part that can match the empty stretch,
-      with a name for each of the two orders:
+      with a name for each of the three orders:
       see @(see regular-expression-match-orders).")
     (xdoc::li
      "The groups of regular expressions and their captures:
