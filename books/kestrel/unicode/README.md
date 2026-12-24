@@ -278,6 +278,7 @@ implementation.
 | Nonconforming | `regular-expression-line-variants` | `regular-expression-line-variants` | The line boundaries of regular expression engines that have fewer line terminators than UTS #18, Section 1.6, asks for. |
 | Nonconforming | `case-folding-by-case-mappings` | `case-folding-by-case-mappings` | The comparison of strings by the simple uppercase mapping followed by the simple lowercase mapping, where the Unicode Standard defines the comparison without regard to case by the case folding. |
 | Unspecified | `regular-expression-match-order` | `regular-expressions` | The order in which a matcher tries the matches of a regular expression, and with it the match that a search finds, the lazy repetitions and the way the repetitions with numbers are built.  UTS #18 does not say which match an engine finds. |
+| Unspecified | `regular-expression-match-orders` | `regular-expression-match-orders` | A second order of the matches, and a name for each of the two: `:passing`, the order of the row above, and `:ending`.  They differ in what a match of the empty stretch by the repeated part does to a repetition. |
 | Unspecified | `regular-expression-captures` | `regular-expression-captures` | The stretches that the groups of a regular expression match.  UTS #18 says nothing about groups. |
 | Unspecified | `display-width`, `display-width-of-strings` | `display-width`, `string-display-width` | The number of columns of a character and of a string, by the rules of the Rust crate `unicode-width`.  Unicode does not define this number. |
 | Unspecified | `escaped-code-points` | `escaped-code-points` | The code points that `char::escape_debug` of Rust writes as escapes. |
@@ -510,6 +511,7 @@ the crate has to add.
 | `case-insensitive-matching` | Matching of regular expressions without regard to case (UTS #18, RL1.5): the regular expression in which each list of ranges and each property of each class is under a closure under case (`regular-expression-case-insensitive`, `character-class-case-insensitive`); the proofs that such a class does not tell apart two code points that have the same simple case folding (`character-class-contains-p-when-case-closed-and-equivalent`), that such a regular expression matches the same stretches of two texts that have the same simple case folding (`regular-expression-match-p-when-case-closed-and-loose-match`), and that a literal matched without regard to case matches the stretches that have the same simple case folding as its string (`regular-expression-match-p-of-case-insensitive-literal`). |
 | `regular-expression-line-variants` | A nonconforming behavior (see "Definitions that are not from the specifications").  The line boundaries of regular expression engines that have fewer line terminators than UTS #18, Section 1.6: lines that end with U+000A only (`regular-expression-start-of-lf-line`, `regular-expression-end-of-lf-line`), and lines that end with U+000D U+000A, U+000D or U+000A (`regular-expression-start-of-crlf-line`, `regular-expression-end-of-crlf-line`), with the proofs of the positions at which each matches. |
 | `regular-expression-captures` | An unspecified behavior (see "Definitions that are not from the specifications").  The stretches that the groups of a regular expression match: the matches that start at a position, each with its end and the captures of the groups, in the order of `regular-expression-match-ends` (`regular-expression-capture-matches`), with the proof that their ends are the ends that that function lists, in the same order; the first match of a search with its captures (`regular-expression-search-captures`), with the proof that it is the match of `regular-expression-search`; and the capture of a group in a list of captures (`group-capture-with-index`). |
+| `regular-expression-match-orders` | An unspecified behavior (see "Definitions that are not from the specifications").  Two orders of the matches of a regular expression, each with a name (the type `match-order`): `:passing`, which is the order of `regular-expression-match-ends`, and `:ending`, in which a match of the empty stretch by what a repetition repeats ends the repetition wherever it comes (`regular-expression-ending-match-ends`); the proof that the ends of the second order are the ends of the matches (`member-equal-of-regular-expression-ending-match-ends`), so that the two orders list the same positions; the proof that the two are the same order where what a repetition repeats cannot match the empty stretch (`regular-expression-ending-match-ends-when-repetitions-nonempty`); and the ends and the first match in the order that has a given name (`regular-expression-ordered-match-ends`, `regular-expression-ordered-search`), with the proofs that the search finds a match, that no match starts before it, and that it is `regular-expression-search` for `:passing`. |
 | `quick-check` | The `NF*_Quick_Check` properties (the normalization functions do not use them). |
 | `quick-check-theorems` | The proof that the quick check is exact for NFD and NFKD, and that the code points that NFC and NFKC change are those whose quick check value is No. |
 | `quick-check-algorithm` | The quick check of a list of code points, which is the algorithm `quickCheck` of UAX #15, Section 9: it goes through the list once and answers Yes, No or Maybe.  `nfd-quick-check-of-list`, `nfc-quick-check-of-list`, `nfkd-quick-check-of-list`, `nfkc-quick-check-of-list`.  It does not load the normalization functions. |
@@ -557,7 +559,7 @@ the crate has to add.
 | `data/names/` | **Generated**: the names of the Hangul syllables as `DerivedName.txt` lists them, which are the same for all the supported versions.  Only a test loads it. |
 | `tests/` | Tests that run when certified, including the whole of `NormalizationTest.txt`, `BidiTest.txt`, `BidiCharacterTest.txt`, `GraphemeBreakTest.txt`, `WordBreakTest.txt`, `SentenceBreakTest.txt`, `LineBreakTest.txt`, `IdnaTestV2.txt` and the two SHORT files of `CollationTest.zip`, the sample grapheme clusters of UAX #29, Table 1a, the regular expressions of the grapheme clusters against the rules, examples of emoji sequences and variation sequences, examples of the identifiers of UAX #31, examples of the compatibility properties, of the simple loose matches and of the logical lines of UTS #18, examples of the character classes and of the matching of regular expressions, and the examples of the encoding forms and schemes in Chapter 3 of the Standard. |
 | `tools/` | The generator of the data books, and the pinned SHA-256 of its inputs.  A check, run by hand, of the display of source code on small lines (`isolate-insertion-check`, see "Validation"). |
-| `validation/` | Tools to compare the library, on every code point, with other implementations, to compare the displayed text of random strings with ICU, to compare the grapheme clusters and the words of random strings with the Rust crate `unicode-segmentation` and with ICU, to compare the break opportunities of random strings with ICU4X and with ICU, to compare ToUnicode and ToASCII of random domain names with ICU, to compare the conversions of random strings to lowercase and to uppercase with the standard library of Rust, with Python and with ICU, and to titlecase with ICU, to compare the conversions tailored for a language and the case foldings for Turkic languages with ICU, to compare toNFKC_Casefold of random strings with ICU, to compare the RGI emoji sets with ICU, to compare the sets of code points of the identifiers of UAX #31 with ICU and the identifiers of random strings with Python, to compare the compatibility properties of UTS #18, the code points that match without regard to case and the lines of random texts with ICU, and three classes of the regular expressions of Python with what they are in terms of the properties, to compare the encoders and decoders of UTF-16 and UTF-32 with the codecs of Python, to compare the UTF-8 decoder with Python and with the standard library of Rust, and to compare the first matches of random regular expressions with the Rust crate `regex`. |
+| `validation/` | Tools to compare the library, on every code point, with other implementations, to compare the displayed text of random strings with ICU, to compare the grapheme clusters and the words of random strings with the Rust crate `unicode-segmentation` and with ICU, to compare the break opportunities of random strings with ICU4X and with ICU, to compare ToUnicode and ToASCII of random domain names with ICU, to compare the conversions of random strings to lowercase and to uppercase with the standard library of Rust, with Python and with ICU, and to titlecase with ICU, to compare the conversions tailored for a language and the case foldings for Turkic languages with ICU, to compare toNFKC_Casefold of random strings with ICU, to compare the RGI emoji sets with ICU, to compare the sets of code points of the identifiers of UAX #31 with ICU and the identifiers of random strings with Python, to compare the compatibility properties of UTS #18, the code points that match without regard to case and the lines of random texts with ICU, and three classes of the regular expressions of Python with what they are in terms of the properties, to compare the encoders and decoders of UTF-16 and UTF-32 with the codecs of Python, to compare the UTF-8 decoder with Python and with the standard library of Rust, to compare the first matches of random regular expressions with the Rust crate `regex`, and to compare the first matches of the two named orders with eight regular expression engines. |
 
 What is not modeled is listed, specification by specification, in the
 documentation topic `unicode-coverage` (book `coverage`).  Among other
@@ -2923,6 +2925,7 @@ supported version, and nothing else of this library.
 | `regular-expression-case-insensitive`, `regular-expression-case-closed-p`, `character-class-case-insensitive`, `character-class-case-closed-p` | `case-insensitive-matching` | `regular-expressions`, and the books that it loads | the tables of those books |
 | `regular-expression-start-of-lf-line`, `regular-expression-end-of-lf-line`, `regular-expression-start-of-crlf-line`, `regular-expression-end-of-crlf-line` | `regular-expression-line-variants` | `regular-expressions`, and the books that it loads | the tables of those books |
 | `regular-expression-capture-matches`, `regular-expression-search-captures`, `group-capture-with-index`; the types `group-capture` and `capture-match` | `regular-expression-captures` | `regular-expressions`, and the books that it loads | the tables of those books |
+| `regular-expression-ordered-match-ends`, `regular-expression-ordered-search`, `regular-expression-ending-match-ends`; the type `match-order` | `regular-expression-match-orders` | `regular-expressions`, and the books that it loads | the tables of those books |
 | `bidi-char-mark-base-p`, `bidi-char-insertable-p`, `insert-after-nth`, `dup-nth`, and the theorems about the levels after a mark is inserted | `bidi-insertion-theorem` | `bidi-insertion`, `bidi-display`, and the books that those load | the tables of those books |
 | The theorems about the bidirectional algorithm on canonically equivalent texts | `bidi-canonical-equivalence` | `bidi-display`, `bidi-insertion`, `normalization`, and the books that those load | the tables of those books |
 | `bidi-canonical-conditions-p`, and the theorems that the bidirectional algorithm displays canonically equivalent texts in canonically equivalent ways | `bidi-canonical-theorem` | `bidi-canonical-equivalence`, and the books that it loads | the tables of those books |
@@ -4238,6 +4241,20 @@ takes time quadratic in the length of the text.
   sigmas, `[^k]`, `\p{Lu}`, and `ss` against U+00DF; the line boundaries
   with fewer line terminators; and the captures of `(a)(b)?`, of `(a|b)*`
   and of `((a)|b)+`, where a group keeps the stretch of its last match.
+- `regular-expression-match-orders`: examples of the two named orders of
+  the matches.  The ends and the first match of `(\B|a)+` and of
+  `(\B|a)(\B|a)*` in `aa`, which the `:passing` order tells apart and the
+  `:ending` order does not; three more patterns on which the first
+  matches of the two orders differ, `(\B|.)*` in `aaa`, `(a*b??)+` in `ab`
+  and `(.*?)*a` in a space and `aa`; `(|a)+` in `a`, where the first match
+  is the same and the lists of the ends are not; `(|a)?` in `a`, which
+  matches the empty stretch in both orders; a regular expression in
+  which no repetition repeats a part that can match the empty stretch,
+  where the lists are the same; `(a|^){2}b`, `(a|^){2,}b`,
+  `(a|^){2,3}b` and `(a|^){1,2}b` in `ab`, which match as two copies do,
+  with the start of the text for the first copy; and the empty text,
+  where the assertion for a boundary of a class does not hold and its
+  negation does.
 - `regular-expressions`: examples of each function of the books about
   UTS #18.  The number of code points of each of the thirteen
   compatibility properties, in both variants and in each version, which
@@ -6195,6 +6212,136 @@ and then, in ACL2:
 (compare-regex-properties (version-v16.0.0) "/tmp/regex-properties.lsp" state)
 ```
 
+The first match of the two named orders of the library
+(`regular-expression-ordered-search`, with `:passing` and `:ending`) was
+compared on 2026-12-23 with that of eight regular expression engines:
+Perl 5.38.2; PCRE2 10.42, through PHP 8.3.6, without its just-in-time
+compiler; the module `re` of Python 3.13.18;
+`java.util.regex.Pattern` of OpenJDK 21.0.13; Ruby 3.3.6; JavaScript in
+Node 22.23.5; the package `regexp` of Go 1.24.7; and the Rust crate
+`regex` 1.13.2.  The script `validation/regex-orders/generate.py` makes
+random regular expressions and eight random texts for each, and writes
+them twice: as patterns for the engines, and as trees for the book
+`validation/compare-regex-orders`.  A small program for each engine, in
+the same directory, and the program `regex-first-matches` of
+`validation/rust-regex` for the crate, write the first match of each
+pattern in each text.  The book turns each tree into a regular
+expression of the library, as `validation/compare-regex-matches` does,
+and counts for each engine the texts on which its first match is that
+of each order.
+
+The patterns are in a syntax that the eight engines read in the same
+way: the letters `a` and `b`, the classes `[ab]` and `[^a]`, the dot,
+`\b`, `\B`, `^`, `$`, the empty group, concatenation, alternation,
+non-capturing groups, `*`, `+`, `?`, the repetitions with numbers
+`{n}`, `{n,}` and `{n,m}` with numbers up to 4, and the lazy form of
+each but `{n}`, which Ruby reads as an option.  The texts have from one
+to six characters, each `a`, `b` or a space.  There is no empty text,
+because `\B` does not hold in the empty text in Python 3.13 (the
+documentation of Python 3.14 says that it does from that version,
+CPython issue 124130), which is not a matter of the order.  The
+functions of the library list the end of every way of matching, so the
+script leaves out a regular expression that has more than 2,000 ways
+from one position of one of its texts, in either order; it counts the
+ways by the definitions of the library, without the lists.
+
+The seed 1 gives 40,000 regular expressions and 320,000 texts, after
+438 were left out.  No engine rejects a pattern.  The book counts three
+kinds of regular expressions apart:
+
+- In 18,444, no quantifier of the pattern (`*`, `+`, `?`, a repetition
+  with numbers, or the lazy form of one) is on a part that can match the
+  empty stretch (`regular-expression-nullable-p`).  On their 147,552
+  texts the eight engines and the two orders have the same first match.
+- In 4,472, with 35,776 texts, a quantifier is on such a part, and no
+  repetition of the regular expression of the library repeats one
+  (`regular-expression-repetitions-nonempty-p`), because the library
+  makes `X?` a choice and a repetition with numbers copies.  The two
+  orders are the same there, by a theorem.
+- In the other 17,084, with 136,672 texts, a repetition of the library
+  repeats such a part.  The first matches of the two orders differ on
+  548 of those texts.
+
+The texts on which the first match of an engine is not that of an
+order, of all the 320,000, are:
+
+| Engine | Not `:ending` | Not `:passing` |
+|--------|---------------|----------------|
+| Perl | 0 | 548 |
+| PCRE2 | 0 | 548 |
+| Python | 0 | 548 |
+| Java | 79 | 627 |
+| Ruby | 66 | 614 |
+| JavaScript | 9,955 | 9,408 |
+| Go | 486 | 78 |
+| The Rust crate | 486 | 78 |
+
+So the `:ending` order gives the first match of Perl, of PCRE2 and of
+Python on all the 320,000 texts.  PCRE2 10.47, with and without its
+just-in-time compiler, through version 0.7.1 of the Python package
+`pcre2`, gives the results of Perl on all of them too; it was not run
+through the book.  The file of the results of Go and that of the Rust
+crate are the same.
+
+The 79 texts of Java are of 40 regular expressions, and the 66 texts of
+Ruby are of 35; 41 of the first and 38 of the second are texts of the
+second kind.  Each of them has a repetition with a least number of 2
+or more of a part that can match the empty stretch.  The library makes
+such a repetition of copies (see `regular-expression-repeat-exactly`),
+so that a copy that matches the empty stretch is followed by the other
+copies, and Perl, PCRE2 and Python do the same.  Java and Ruby do not
+always: `(?:a|^){2}b` finds no match in `ab` in Java, and
+`(?:a|^){2,3}b` finds none in Ruby, where `(?:a|^)(?:a|^)b` matches
+from 0 to 2 in both (see "Issues found in the specifications and in
+other software").  Of the texts of JavaScript, 1,611 are of the second
+kind: JavaScript does not take a match of the empty stretch by an
+optional part, or by a repetition beyond the least number, so that
+`(?:|a)?` matches `a` from 0 to 1 there, and the empty stretch at 0 in
+the seven others and in the library.  An order for
+JavaScript needs the optional part and the repetitions with numbers as
+forms of the abstract syntax of their own; the library does not have
+them.
+
+With its just-in-time compiler, which PHP uses unless it is told not
+to, PCRE2 10.42 differs from Perl on 10 texts of 5 of the regular
+expressions; on 7 of them it finds no match, for example for
+`(?:[^a]|(?:))a*[ab]*b?b` in `b a  a`.  PCRE2 10.47 does not.
+
+To repeat the comparison, which takes about 15 minutes and 4 GB in
+ACL2:
+
+```
+cert.pl validation/compare-regex-orders
+cd validation/regex-orders
+python3 generate.py 1 40000 /tmp/patterns.tsv /tmp/trees.lsp
+perl first-matches.pl < /tmp/patterns.tsv > /tmp/perl.lsp
+php -d pcre.jit=0 first-matches.php < /tmp/patterns.tsv > /tmp/pcre2.lsp
+python3 first-matches.py < /tmp/patterns.tsv > /tmp/python.lsp
+java FirstMatches.java < /tmp/patterns.tsv > /tmp/java.lsp
+ruby first-matches.rb < /tmp/patterns.tsv > /tmp/ruby.lsp
+node first-matches.js < /tmp/patterns.tsv > /tmp/javascript.lsp
+go run first-matches.go < /tmp/patterns.tsv > /tmp/go.lsp
+(cd ../rust-regex && cargo run --release --bin regex-first-matches) \
+  < /tmp/patterns.tsv > /tmp/rust.lsp
+```
+
+and then, in ACL2, with as many of the files of results as wanted:
+
+```
+(include-book "validation/compare-regex-orders")
+(in-package "UNICODE")
+(compare-regex-orders (match-order-ending) (version-v16.0.0)
+                      "/tmp/trees.lsp"
+                      '("/tmp/perl.lsp" "/tmp/pcre2.lsp" "/tmp/python.lsp"
+                        "/tmp/java.lsp" "/tmp/ruby.lsp"
+                        "/tmp/javascript.lsp" "/tmp/go.lsp" "/tmp/rust.lsp")
+                      state)
+```
+
+It prints, for each file, the first ten texts on which the first match
+is not that of the order given, and the numbers for both orders and
+for each of the three kinds.
+
 The RGI emoji sets were compared on 2026-12-02 with those of ICU 76.1
 (Unicode 16.0.0), 78.3 (17.0.0) and 79.1 (18.0.0), built as above, by the
 script `validation/icu-emoji.py` and the book
@@ -7321,16 +7468,28 @@ UTS #18 is at revision 25, of 2025-01-16, which was the latest one on
   pattern repeats a part that can match the empty string; in the
   comparison of this library with the Rust crate, no difference was
   found without such a repetition (see "Comparison with independent
-  implementations").  An implementation can so conform to UTS #18 and
+  implementations").  On 40,000 random patterns, each in eight texts,
+  the eight engines have five behaviors: Perl, PCRE2 and Python find
+  the same match on all the 320,000 texts, and so do Go and the Rust
+  crate; Java and Ruby differ from Perl on 79 and on 66 of the texts,
+  and from each other, all for repetitions with numbers, where they
+  also miss matches (see the items on OpenJDK and on Ruby below);
+  JavaScript differs from Perl on 9,955 of the texts.  The eight find
+  the same match on all the texts of the 18,444 patterns in which no
+  quantifier is on a part that can match the empty string.
+  An implementation can so conform to UTS #18 and
   find another match than a second conforming implementation, for the
   same pattern and text.  UTS #18 would be complete on this point if it
   chose a behavior, or if it listed the behaviors that it permits, each
   with a name, and asked an implementation to say which one it has, as
   RL1.2a does for the two variants of the compatibility properties.
-  The library has one order, as an unspecified behavior
-  (`regular-expression-match-order`); it is not that of any of the
-  eight engines on all four lines: it gives 0 to 3, the empty stretch
-  at 0, 0 to 2, and 0 to 3.
+  The library has two orders, as unspecified behaviors, each with a
+  name (`regular-expression-match-orders`).  The `:ending` order gives
+  what Perl, PCRE2 and Python give, on the four lines and on all the
+  texts of the comparison.  The `:passing` order is not that of any of
+  the eight engines on all four lines: it gives 0 to 3, the empty
+  stretch at 0, 0 to 2, and 0 to 3.  The library has no order for
+  JavaScript.
 
 ### In RFC 5893, which UTS #46 applies
 
@@ -7358,13 +7517,13 @@ option `CheckBidi` is on.
   U+00B0, U+20AC or U+066A in place of `%`, as two different names: see
   "Comparison with independent implementations", above.
 
-### Outside the documents of Unicode: ICU, Python, Rust crates and OpenJDK
+### Outside the documents of Unicode: other software and its documentation
 
 Nothing in this part is in the documents of Unicode, and nothing in it is
 a statement of the Unicode Standard.  ICU, ICU4X, CPython, the Rust crates
 `unicode-security`, `unicode-segmentation`, `unicode-width`,
-`unicode-bidi`, `cesu8` and `regex` and
-OpenJDK are implementations, and
+`unicode-bidi`, `cesu8` and `regex`,
+OpenJDK, Ruby and PCRE2 are implementations, and
 the Python Language Reference documents the language Python.
 
 - ICU and the empty labels of UTS #46.  ICU 76.1, 77.1, 78.3 and 79.1
@@ -7724,6 +7883,56 @@ the Python Language Reference documents the language Python.
   with a program that is not in this directory, for a pattern that is
   the code point, quoted or not, and for the code point in a character
   class; see "Comparison with independent implementations", above.
+- OpenJDK and a repetition with numbers after an empty repetition.  In
+  OpenJDK 21.0.13, a pattern of the class `java.util.regex.Pattern`
+  with a quantifier `{n}`, `{n,}` or `{n,m}`, for `n` of 2 or more, does
+  not always match what its part matches `n` times in a row.  In the
+  text `ab`, `(?:a|^)(?:a|^)b` matches from 0 to 2: the first group
+  matches the empty string at the start of the text, and the second
+  matches `a`.  `(?:a|^){2}b`, `(?:a|^){2,}b` and `(?:a|^){2,3}b` find
+  no match in `ab`; `(?:a|^){1,2}b` finds it.  After a repetition that
+  matched the empty string the class tries no further repetition, also
+  when fewer than `n` have been made.  Where a match is found it can be
+  another one: `(?:\ba|\b){2}(?:a?)` matches from 0 to 1 in `aaaa`, and
+  the same with two copies of the group matches from 0 to 2.  Perl
+  5.38.2, PCRE2 10.42, Python 3.13.18, JavaScript in Node 22.23.5, the
+  package `regexp` of Go 1.24.7 and the Rust crate `regex` 1.13.2 find
+  the match from 0 to 2 for each of these patterns in `ab`, and so does
+  the library in both of its orders (the tests
+  `regular-expression-match-orders`).  This is not about UTS #18, which
+  says nothing of the repetitions with numbers; it was found in the
+  comparison of the named orders with eight engines, where all the 79
+  texts on which Java differs from Perl, among 320,000, are of patterns
+  with such a repetition of a part that can match the empty string (see
+  "Comparison with independent implementations").  The searches made on
+  2026-12-23, on the web and in the JDK Bug System, found no report of
+  it.
+- Ruby and a repetition with numbers after an empty repetition.  In
+  Ruby 3.3.6, `(?:a|^){2,3}b` finds no match in the text `ab`, where
+  `(?:a|^){2}b`, `(?:a|^){2,}b` and `(?:a|^)(?:a|^)(?:a|^)?b` match from
+  0 to 2.  In the same comparison, all the 66 texts on which Ruby
+  differs from Perl are of patterns with a repetition with a least
+  number of 2 or more of a part that can match the empty string; Ruby
+  and Java differ from each other on 5 of the 40,000 patterns.  Three
+  open reports of Ruby are about repetitions with numbers of a group
+  that matches the empty string: bugs 17774, 20097 and 20315 of
+  bugs.ruby-lang.org.  They were not checked against this pattern.
+- PCRE2 10.42 and its just-in-time compiler.  Through PHP 8.3.6, which
+  uses the just-in-time compiler of PCRE2 unless the setting `pcre.jit`
+  is 0, PCRE2 10.42 finds no match for `(?:[^a]|(?:))a*[ab]*b?b` in the
+  text `b a  a`; without that compiler it finds the match from 0 to 1,
+  as Perl does.  In the same comparison this happens on 7 of the
+  320,000 texts, and the first match is another one on 3 more.  PCRE2
+  10.47 gives the results of Perl on all the texts, with and without
+  its just-in-time compiler, so this is fixed, and there is nothing to
+  report.
+- Python and the empty text.  In Python 3.13.18, the assertion `\B` of
+  the module `re`, for a position that is not a word boundary, does not
+  hold in the empty text, where `\b` does not hold either.  This is
+  CPython issue 124130; the documentation of Python 3.14 says that `\B`
+  holds there from that version, and there is nothing to report.  In the
+  library the negation of a boundary holds in the empty text (the tests
+  `regular-expression-match-orders`).
 - ICU and the white space of its regular expressions.  The ICU User
   Guide, on the page Regular Expressions, defines the class for a white
   space character as the tab, the line feed, the form feed, the
@@ -7841,7 +8050,7 @@ and `grapheme-boundary-rule`, with 14 values and 48 topics each;
 and the ones with fewer values) are under the line and keep the generated
 topics.
 
-With this, the library has about 4,698 topics.  The books of the
+With this, the library has about 4,717 topics.  The books of the
 bidirectional algorithm have some 422 of them: their functions, and
 twenty-seven small types whose generated topics, about fifteen at most for
 one type, are under the line.  The book of the Bidi Rule has 29, the
@@ -7892,8 +8101,8 @@ mappings 23, the two books of the confusing chunks 40, and the seven
 books of the identifier syntax of UAX #31, of its profiles and of the
 comparison of identifiers 136, of which 66 are for five small types,
 the three books of the regular expressions of UTS #18 93, of which 57
-are for two small types, the six books of the character classes and
-of the regular expressions over code points 260, of which 72 are for
+are for two small types, the seven books of the character classes and
+of the regular expressions over code points 279, of which 72 are for
 two types whose constructors
 have fields, the four books of the composition
 exclusions, of the binary order and of the two diagnostics of UTS #55
@@ -8026,10 +8235,10 @@ The tables of the later versions that are written as changes (see "The
 data") are computed when their books are included: computing the 135
 constants of 17.0.0 and 18.0.0 that are written that way takes 0.09
 seconds and allocates 61 MB.  Including `top` takes about 10 seconds, of
-which about 4 go to the data books, and the certificates of the 465 books
+which about 4 go to the data books, and the certificates of the 468 books
 of the library, the tests included, take about 74 MB.
 
-Certifying all the 465 books from scratch, the tests and the generated
+Certifying all the 468 books from scratch, the tests and the generated
 tables included, takes about seventeen minutes with two jobs
 (`cert.pl -j 2`, SBCL).  The slowest books, apart from the tests, take
 about fifteen to thirty seconds each: `nfkc-case-folding` (which checks

@@ -18,7 +18,9 @@ name of the crate:
 - Unspecified behavior: the order of the matches, the match that a
   search finds, the lazy repetitions and the repetitions with numbers
   (topic `regular-expression-match-order`), and the captures of the
-  groups (book `regular-expression-captures`).
+  groups (book `regular-expression-captures`).  That order has the name
+  `:passing` in the book `regular-expression-match-orders`, which has a
+  second one, `:ending`.
 
 These were compared with `regex` 1.13.2, whose tables are those of
 Unicode 16.0.0: see "Validation" in `../../README.md`.  They give the
@@ -47,7 +49,12 @@ says how those were compared.
    the match of Perl (`(?:\B|.)*` in `aaa`: 0 to 3 for the crate, 0 to 1
    for Perl).  In the crate, `X+` and `X X*` do not always find the same
    match (`(?:\B|a)+` and `(?:\B|a)(?:\B|a)*` in `aa`: 0 to 2 and 0 to
-   1).  Issue 779 of the crate counts a difference of this kind as a
+   1).  Of the two named orders of the library, `:ending` gives the
+   first match of Perl on every text of the comparison with eight
+   engines, and `:passing` is the nearer to the crate: on the 136,672
+   texts of that comparison whose pattern has such a repetition, the
+   crate differs from `:passing` on 78 and from `:ending` on 486.  Issue
+   779 of the crate counts a difference of this kind as a
    bug, so the results of the crate for such patterns may change from a
    version to the next, and a definition has to say which version it is
    of.  A definition of the order needs the automaton that the crate

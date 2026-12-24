@@ -1666,6 +1666,30 @@
      The library has the versions listed in @(see versions);
      an implementation that uses an earlier version
      is not covered, whatever properties it uses.")
+   (xdoc::p
+    "[UTS #18] does not say which match a regular expression finds
+     when it matches several stretches of a text.
+     For this the library has two orders of the matches,
+     each with a name (see @(see regular-expression-match-orders)).
+     Their first match was compared with that of eight implementations,
+     of languages that are assessed below and of others,
+     on the random regular expressions and texts
+     that the file @('README.md') describes.
+     The first match of Perl 5.38, of PCRE2 10.42 and 10.47,
+     and of the module @('re') of Python 3.13,
+     is that of the @(':ending') order on every text of the comparison.
+     That of the class @('java.util.regex.Pattern') in OpenJDK 21
+     and that of Ruby 3.3 are that of the @(':ending') order too,
+     but for some repetitions with a least number of two or more
+     of a part that can match the empty stretch.
+     That of the package @('regexp') of Go 1.24
+     and that of the Rust crate @('regex')
+     are that of the @(':passing') order on more of the texts
+     than that of the @(':ending') order, and on all of them for neither.
+     JavaScript has a third order, which the library does not define:
+     once the least number of repetitions is made,
+     a repetition that matches the empty stretch is not taken,
+     and this holds of an optional part too.")
 
    (xdoc::h4 "C")
    (xdoc::ul
@@ -1963,7 +1987,15 @@
       the letters I and i match U+0130 and U+0131,
       and the pattern U+00DF does not match U+1E9E,
       although the pattern U+1E9E matches U+00DF.
-      The file @('README.md') describes both."))
+      And in OpenJDK 21 a repetition with a least number of two or more
+      tries no further repetition after one
+      that matched the empty stretch:
+      @('(?:a|^){2}b') finds no match in the text @('ab'),
+      where @('(?:a|^)(?:a|^)b') finds one.
+      The repetitions with numbers of this library are made of copies
+      (see @(see regular-expression-repetitions)),
+      and find it.
+      The file @('README.md') describes the three."))
 
    (xdoc::h4 "Python")
    (xdoc::ul
@@ -2062,7 +2094,13 @@
       the letters and the characters
       whose @('Numeric_Type') is not @('None').
       It is not the compatibility property @('word'),
-      which has the marks.")
+      which has the marks.
+      In Python 3.13 the assertion for a position
+      that is not a word boundary does not hold in the empty text;
+      the documentation of Python 3.14 says
+      that it holds there from that version,
+      as it does in this library
+      (see @(tsee regular-expression-not-class-boundary)).")
     (xdoc::li
      (xdoc::b "Unicode library: sufficient,
                but for the database of an earlier version.")
@@ -2285,6 +2323,10 @@
       a sufficient model of the crate:
       the two agree on most of the texts of the comparison
       and not on all.
+      The other order of the library,
+      which has the name @(':ending')
+      (see @(see regular-expression-match-orders)),
+      agrees with the crate on fewer of those texts.
       In the text @('ab'), the crate finds the match from 0 to 1
       of @('(?:a*b??)+'), and this library the one from 0 to 2.
       A model of the crate for those would follow

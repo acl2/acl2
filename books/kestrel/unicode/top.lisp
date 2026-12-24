@@ -182,6 +182,7 @@
 (include-book "case-insensitive-matching")
 (include-book "regular-expression-line-variants")
 (include-book "regular-expression-captures")
+(include-book "regular-expression-match-orders")
 (include-book "variation-sequences")
 (include-book "emoji-sequences")
 (include-book "emoji-qualification")
@@ -1622,6 +1623,10 @@
       that a character class can name.
       @('kestrel/unicode/case-insensitive-matching')
       for @(tsee regular-expression-case-insensitive);
+      it loads @('regular-expressions').
+      @('kestrel/unicode/regular-expression-match-orders')
+      for @(tsee regular-expression-ordered-search),
+      the first match in an order that has a name;
       it loads @('regular-expressions').")
     (xdoc::li
      "@('kestrel/unicode/utf-16') and @('kestrel/unicode/utf-32')
@@ -2117,6 +2122,12 @@
       and the way in which the repetitions with numbers are built:
       see @(see regular-expression-match-order).
       [UTS #18] does not say which match an engine finds.")
+    (xdoc::li
+     "A second order of the matches,
+      which differs from the first in the repetitions
+      of a part that can match the empty stretch,
+      with a name for each of the two orders:
+      see @(see regular-expression-match-orders).")
     (xdoc::li
      "The groups of regular expressions and their captures:
       see @(see regular-expression-captures).
