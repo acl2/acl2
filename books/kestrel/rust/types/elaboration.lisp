@@ -17,6 +17,7 @@
 (include-book "std/strings/decimal" :dir :system)
 
 (local (include-book "kestrel/utilities/ordinals" :dir :system))
+(local (include-book "kestrel/typed-lists-light/string-listp" :dir :system))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -342,10 +343,11 @@
    (xdoc::p
     "Here are the types with variables of inference,
      the states of inference, unification,
-     the coercions, the expectations, the rules of operators and patterns
-     with which the inference of each construct follows rustc
-     (see @(see inference)),
-     the fallback and the checks that wait for it,
+     the coercions, the expectations, the rules of operators and patterns,
+     the fallback and the checks that wait for it;
+     the judgment of inference (see @(tsee crate-inference-p)),
+     with a rule for each construct after rustc's checking,
+     which inference computes (see @(see inference));
      and the elaboration of a crate:
      what the variables after the fallback write in it,
      namely the suffixes of integer literals, the types of @('let')s,
@@ -2024,6 +2026,12 @@
 
 ; Typings, loops, and the expectations of parts.
 
+; For the guards of the appends of typings.
+(local
+ (defrule true-listp-when-inode-typing-listp
+   (implies (inode-typing-listp x)
+            (true-listp x))))
+
 (define make-ityping ((type ityp)
                       (diverges booleanp)
                       (parts inode-typing-listp)
@@ -2035,6 +2043,66 @@
                      :diverges diverges
                      :parts parts
                      :after after))
+
+(define initial-istate ()
+  :returns (ist istatep)
+  :short "The state at the start of a body:
+          no variables, no loops or labeled blocks around,
+          and no checks that wait."
+  (make-istate :infer (make-infer-state :vars nil :next 0)
+               :breakables nil
+               :deferred nil))
+
+(define default-inode-typing ()
+  :returns (typing inode-typingp)
+  :short "The typing with variables of a struct or an enumeration,
+          and of a part that is missing."
+  (make-inode-typing :type (ity-tuple nil)
+                     :diverges nil
+                     :parts nil
+                     :after (initial-istate)))
+
+(define inode-typing-list-first ((typings inode-typing-listp))
+  :returns (typing inode-typingp)
+  :short "The first typing of a list,
+          or the default one if there is none
+          (see @(tsee default-inode-typing))."
+  (if (consp typings)
+      (inode-typing-fix (car typings))
+    (default-inode-typing)))
+
+(define inode-typing-list-prefix ((items true-listp)
+                                  (typings inode-typing-listp))
+  :returns (prefix inode-typing-listp)
+  :short "The first typings of a list, as many as the items of a list,
+          or all of them if there are fewer."
+  (if (or (endp items) (endp typings))
+      nil
+    (cons (inode-typing-fix (car typings))
+          (inode-typing-list-prefix (cdr items) (cdr typings)))))
+
+(define inode-typing-list-suffix ((items true-listp)
+                                  (typings inode-typing-listp))
+  :returns (suffix inode-typing-listp)
+  :short "The typings of a list after as many as the items of a list."
+  (if (or (endp items) (endp typings))
+      (inode-typing-list-fix typings)
+    (inode-typing-list-suffix (cdr items) (cdr typings))))
+
+(define inode-typing-list-any-diverges ((typings inode-typing-listp))
+  :returns (yes/no booleanp)
+  :short "Check if a typing of a list diverges."
+  (and (consp typings)
+       (or (inode-typing->diverges (car typings))
+           (inode-typing-list-any-diverges (cdr typings)))))
+
+(define inode-typing-list-all-diverge ((typings inode-typing-listp))
+  :returns (yes/no booleanp)
+  :short "Check if every typing of a non-empty list diverges."
+  (and (consp typings)
+       (inode-typing->diverges (car typings))
+       (or (endp (cdr typings))
+           (inode-typing-list-all-diverge (cdr typings)))))
 
 (define ity-never-p ((type ityp) (ist istatep))
   :returns (yes/no booleanp)
@@ -2291,6 +2359,159 @@
         (mv (expectation-has-type->type expected) (istate-fix ist))
       (istate-fresh-var (var-kind-general) ist))))
 
+(define istate-push-breakable ((breakable ibreakablep) (ist istatep))
+  :returns (new-ist istatep)
+  :short "Enter a loop or labeled block."
+  (change-istate ist :breakables (cons breakable (istate->breakables ist))))
+
+(define istate-pop-breakable ((ist istatep))
+  :returns (mv (breakable ibreakablep) (new-ist istatep))
+  :short "Leave the innermost loop or labeled block of a state."
+  (b* ((breakables (istate->breakables ist)))
+    (if (consp breakables)
+        (mv (ibreakable-fix (car breakables))
+            (change-istate ist :breakables (cdr breakables)))
+      (mv (make-ibreakable :label ""
+                           :kind (label-kind-loop)
+                           :coerce nil
+                           :may-break nil)
+          (istate-fix ist)))))
+
+(define istate-break-value ((label stringp)
+                            (type ityp)
+                            (diverges booleanp)
+                            (ist istatep))
+  :returns (mv (okp booleanp) (new-ist istatep))
+  :short "Coerce the value of a @('break'), in the state after it,
+          to the common type of the values of the @('break')s
+          that leave its loop or labeled block."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "As rustc's @('check_expr_break') after the value:
+     the coercion is that of the loop or labeled block
+     that the @('break') leaves (see @(tsee ibreakable-list-target))
+     as the state after the value has it,
+     and the @('break') may leave it if the value does not diverge."))
+  (b* (((mv found target) (ibreakable-list-target label
+                                                  (istate->breakables ist)))
+       (coerce? (ibreakable->coerce target))
+       ((unless (and found coerce?)) (mv nil (istate-fix ist)))
+       ((mv okp coerce ist1) (istate-icoerce-push type coerce? ist))
+       ((unless okp) (mv nil (istate-fix ist)))
+       (target (change-ibreakable target
+                                  :coerce coerce
+                                  :may-break (or (ibreakable->may-break target)
+                                                 (not diverges)))))
+    (mv t (change-istate ist1
+                         :breakables (ibreakable-list-replace-target
+                                      label
+                                      target
+                                      (istate->breakables ist1))))))
+
+(define istate-break-no-value ((label stringp) (ist istatep))
+  :returns (mv (okp booleanp) (new-ist istatep))
+  :short "Make @('()') the common type of the values of the @('break')s
+          that leave the loop or labeled block of a @('break')
+          without a value."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "As rustc's @('check_expr_break') without a value.
+     A @('while') has no such coercion.
+     The @('break') may leave the loop or labeled block."))
+  (b* (((mv found target) (ibreakable-list-target label
+                                                  (istate->breakables ist)))
+       ((unless found) (mv nil (istate-fix ist)))
+       (coerce? (ibreakable->coerce target))
+       ((mv okp coerce? ist1) (if coerce?
+                                  (istate-icoerce-forced-unit coerce? ist)
+                                (mv t nil (istate-fix ist))))
+       ((unless okp) (mv nil (istate-fix ist)))
+       (target (change-ibreakable target :coerce coerce? :may-break t)))
+    (mv t (change-istate ist1
+                         :breakables (ibreakable-list-replace-target
+                                      label
+                                      target
+                                      (istate->breakables ist1))))))
+
+(define block-finish ((stmt-typings inode-typing-listp)
+                      (tail-typings inode-typing-listp)
+                      (labeled booleanp)
+                      (coerce icoercep)
+                      (ist istatep))
+  :returns (mv (okp booleanp) (typing inode-typingp))
+  :short "The typing of a block,
+          given the typings of its statements and of its tail."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "As rustc's @('check_block_with_expected'):
+     the tail is coerced to the common type of the block,
+     after the values of the @('break')s that leave a labeled block;
+     a block without a tail whose statements do not diverge
+     makes @('()') the common type.
+     A labeled block that a @('break') leaves does not diverge."))
+  (b* (((mv breakable ist1) (if labeled
+                                (istate-pop-breakable ist)
+                              (mv (make-ibreakable :label ""
+                                                   :kind (label-kind-block)
+                                                   :coerce coerce
+                                                   :may-break nil)
+                                  (istate-fix ist))))
+       (coerce (or (ibreakable->coerce breakable) (icoerce-fix coerce)))
+       ((mv okp coerce ist2)
+        (cond ((consp tail-typings)
+               (istate-icoerce-push (inode-typing->type (car tail-typings))
+                                    coerce
+                                    ist1))
+              ((inode-typing-list-any-diverges stmt-typings)
+               (mv t coerce ist1))
+              (t (istate-icoerce-forced-unit coerce ist1))))
+       ((unless okp) (mv nil (default-inode-typing)))
+       (parts (append stmt-typings tail-typings)))
+    (mv t (make-ityping (icoerce-complete coerce)
+                        (and (not (ibreakable->may-break breakable))
+                             (inode-typing-list-any-diverges parts))
+                        parts
+                        ist2))))
+
+(define match-patterns-infer ((arms rust$::match-arm-listp)
+                              (scrutinee-type ityp)
+                              (env ienvp)
+                              (ist istatep))
+  :returns (mv (okp booleanp)
+               (typings inode-typing-listp)
+               (localss ityped-local-list-listp)
+               (new-ist istatep))
+  :short "Check the patterns of the arms of a @('match')
+          against the type of the scrutinee,
+          all before the guards and the bodies, as rustc does."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "This gives a typing for each pattern,
+     with the type of the scrutinee and the state after the pattern,
+     and the locals that each pattern binds, for its arm."))
+  (b* (((when (endp arms)) (mv t nil nil (istate-fix ist)))
+       ((mv okp locals ist1) (pattern-infer
+                              (rust$::match-arm->pattern (car arms))
+                              scrutinee-type
+                              (binding-mode-move)
+                              nil
+                              env
+                              ist))
+       ((unless okp) (mv nil nil nil (istate-fix ist)))
+       ((mv okp typings localss ist2) (match-patterns-infer (cdr arms)
+                                                            scrutinee-type
+                                                            env
+                                                            ist1))
+       ((unless okp) (mv nil nil nil (istate-fix ist))))
+    (mv t
+        (cons (make-ityping scrutinee-type nil nil ist1) typings)
+        (cons locals localss)
+        ist2)))
+
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 ; Fallback.
@@ -2432,6 +2653,1577 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
+; The judgment of inference for expressions, blocks, and statements.
+
+(defines expression-inference
+  :short "The judgment of inference for expressions, blocks, and statements."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "@(tsee expression-inference-p) relates an expression,
+     in an environment, with an expectation, and in a state,
+     to its typing with variables (see @(tsee inode-typing)),
+     whose state after is the state after the expression.
+     The rule of each construct follows rustc's checking:
+     it checks the parts in rustc's order,
+     each with its expectation, in the state after the part before it
+     and after what the rule does then,
+     such as making a variable, a coercion, or a unification;
+     it reads the state after each part from the part's typing.
+     The typing of a part has the state
+     before what the rule does with the part.")
+   (xdoc::p
+    "A list of parts, an arm of a @('match'), a statement,
+     and the condition of an @('if') or a @('while')
+     have no typing that records all that they give,
+     so their judgments return it:
+     the state after a list or an arm,
+     the types of the elements of a tuple,
+     the coercion of the elements of an array
+     or of the arms of a @('match') to a common type,
+     and the environment after a statement or a condition,
+     with the locals that a @('let') binds.
+     The judgment of patterns is @(tsee pattern-infer).
+     Inference (see @(see inference)) computes the typings
+     that the judgment relates the expressions to."))
+  :flag-local nil
+
+  (define expression-inference-p ((expr rust$::expressionp)
+                                  (typing inode-typingp)
+                                  (env ienvp)
+                                  (expected expectationp)
+                                  (ist istatep))
+    :returns (yes/no booleanp)
+    :measure (rust$::expression-count expr)
+    (b* ((typing (inode-typing-fix typing))
+         (parts (inode-typing->parts typing)))
+      (rust$::expression-case
+       expr
+       :literal-expression
+       (b* (((mv type? infer) (literal-ity expr.literal
+                                           expected
+                                           (istate->infer ist))))
+         (and type?
+              (equal typing
+                     (make-ityping type?
+                                   nil
+                                   nil
+                                   (change-istate ist :infer infer)))))
+       :path-expression
+       (b* ((type? (path-expression-value-ity expr.path env)))
+         (and type?
+              (equal typing
+                     (make-ityping type? (ity-never-p type? ist) nil ist))))
+       :borrow-expression
+       (b* (((when expr.raw) nil)
+            (sub (inode-typing-list-first parts))
+            (sub-expected (if expr.and-and
+                              (expectation-referent
+                               (expectation-referent expected ist)
+                               ist)
+                            (expectation-referent expected ist)))
+            ((unless (expression-inference-p expr.expression
+                                             sub
+                                             env
+                                             sub-expected
+                                             ist))
+             nil)
+            (ref-type (make-ity-reference :mut expr.mut
+                                          :type (inode-typing->type sub)))
+            (type (if expr.and-and
+                      (make-ity-reference :mut nil :type ref-type)
+                    ref-type)))
+         (equal typing
+                (make-ityping type
+                              (inode-typing->diverges sub)
+                              (list sub)
+                              (inode-typing->after sub))))
+       :dereference-expression
+       (b* ((sub (inode-typing-list-first parts))
+            ((unless (expression-inference-p expr.expression
+                                             sub
+                                             env
+                                             (expectation-none)
+                                             ist))
+             nil)
+            (after (inode-typing->after sub))
+            (sub-type (istate-resolve (inode-typing->type sub) after))
+            ((unless (ity-case sub-type :reference)) nil)
+            (type (ity-reference->type sub-type)))
+         (equal typing
+                (make-ityping type
+                              (or (inode-typing->diverges sub)
+                                  (ity-never-p type after))
+                              (list sub)
+                              after)))
+       :negation-expression
+       (b* ((sub (inode-typing-list-first parts))
+            ((unless (expression-inference-p expr.expression
+                                             sub
+                                             env
+                                             expected
+                                             ist))
+             nil)
+            ((mv type? after) (negation-infer expr.operator
+                                              (inode-typing->type sub)
+                                              (inode-typing->after sub))))
+         (and type?
+              (equal typing
+                     (make-ityping type?
+                                   (inode-typing->diverges sub)
+                                   (list sub)
+                                   after))))
+       :arithmetic-or-logical-expression
+       (b* ((left (inode-typing-list-first parts))
+            (right (inode-typing-list-first (cdr parts)))
+            ((unless (expression-inference-p expr.left
+                                             left
+                                             env
+                                             (expectation-none)
+                                             ist))
+             nil)
+            ((mv okp lhs rhs ist1) (binary-operands-start
+                                    (inode-typing->type left)
+                                    (inode-typing->after left)))
+            ((unless okp) nil)
+            ((unless (expression-inference-p expr.right
+                                             right
+                                             env
+                                             (expectation-has-type rhs)
+                                             ist1))
+             nil)
+            ((mv okp ist2) (istate-coerce (inode-typing->type right)
+                                          rhs
+                                          (inode-typing->after right)))
+            ((unless okp) nil)
+            ((mv type? ist3) (arithmetic-or-logical-infer expr.operator
+                                                          lhs
+                                                          rhs
+                                                          ist2)))
+         (and type?
+              (equal typing
+                     (make-ityping type?
+                                   (or (inode-typing->diverges left)
+                                       (inode-typing->diverges right))
+                                   (list left right)
+                                   ist3))))
+       :comparison-expression
+       (b* ((left (inode-typing-list-first parts))
+            (right (inode-typing-list-first (cdr parts)))
+            ((unless (expression-inference-p expr.left
+                                             left
+                                             env
+                                             (expectation-none)
+                                             ist))
+             nil)
+            ((mv okp lhs rhs ist1) (binary-operands-start
+                                    (inode-typing->type left)
+                                    (inode-typing->after left)))
+            ((unless okp) nil)
+            ((unless (expression-inference-p expr.right
+                                             right
+                                             env
+                                             (expectation-has-type rhs)
+                                             ist1))
+             nil)
+            ((mv okp ist2) (istate-coerce (inode-typing->type right)
+                                          rhs
+                                          (inode-typing->after right)))
+            ((unless okp) nil)
+            ((mv okp ist3) (comparison-infer lhs rhs ist2)))
+         (and okp
+              (equal typing
+                     (make-ityping (ity-bool)
+                                   (or (inode-typing->diverges left)
+                                       (inode-typing->diverges right))
+                                   (list left right)
+                                   ist3))))
+       :lazy-boolean-expression
+       (b* ((left (inode-typing-list-first parts))
+            (right (inode-typing-list-first (cdr parts)))
+            ((unless (expression-inference-p expr.left
+                                             left
+                                             env
+                                             (expectation-has-type (ity-bool))
+                                             ist))
+             nil)
+            ((mv okp ist1) (istate-coerce (inode-typing->type left)
+                                          (ity-bool)
+                                          (inode-typing->after left)))
+            ((unless okp) nil)
+            ((unless (expression-inference-p expr.right
+                                             right
+                                             env
+                                             (expectation-has-type (ity-bool))
+                                             ist1))
+             nil)
+            ((mv okp ist2) (istate-coerce (inode-typing->type right)
+                                          (ity-bool)
+                                          (inode-typing->after right))))
+         (and okp
+              (equal typing
+                     (make-ityping (ity-bool)
+                                   (inode-typing->diverges left)
+                                   (list left right)
+                                   ist2))))
+       :type-cast-expression
+       (b* ((type (denoted-type expr.type
+                                (ienv->structs env)
+                                (ienv->enums env)))
+            ((when (fty::reserrp type)) nil)
+            (to (type-to-ity type))
+            (sub (inode-typing-list-first parts))
+            ((unless (expression-inference-p expr.expression
+                                             sub
+                                             env
+                                             (expectation-castable to)
+                                             ist))
+             nil)
+            (after (istate-defer (ideferred-cast (inode-typing->type sub) type)
+                                 (inode-typing->after sub))))
+         (equal typing
+                (make-ityping to
+                              (or (inode-typing->diverges sub)
+                                  (type-case type :never))
+                              (list sub)
+                              after)))
+       :assignment-expression
+       (b* (((unless (expression-place-infer-p expr.left env)) nil)
+            (left (inode-typing-list-first parts))
+            (right (inode-typing-list-first (cdr parts)))
+            ((unless (expression-inference-p expr.left
+                                             left
+                                             env
+                                             (expectation-none)
+                                             ist))
+             nil)
+            (left-type (inode-typing->type left))
+            ((unless (expression-inference-p expr.right
+                                             right
+                                             env
+                                             (expectation-has-type left-type)
+                                             (inode-typing->after left)))
+             nil)
+            ((mv okp ist1) (istate-coerce (inode-typing->type right)
+                                          left-type
+                                          (inode-typing->after right))))
+         (and okp
+              (equal typing
+                     (make-ityping (ity-tuple nil)
+                                   (or (inode-typing->diverges left)
+                                       (inode-typing->diverges right))
+                                   (list left right)
+                                   ist1))))
+       :compound-assignment-expression
+       (b* (((unless (expression-place-infer-p expr.left env)) nil)
+            (left (inode-typing-list-first parts))
+            (right (inode-typing-list-first (cdr parts)))
+            ((unless (expression-inference-p expr.left
+                                             left
+                                             env
+                                             (expectation-none)
+                                             ist))
+             nil)
+            ((mv rhs ist1) (istate-fresh-var (var-kind-general)
+                                             (inode-typing->after left)))
+            ((unless (expression-inference-p expr.right
+                                             right
+                                             env
+                                             (expectation-has-type rhs)
+                                             ist1))
+             nil)
+            ((mv okp ist2) (istate-coerce (inode-typing->type right)
+                                          rhs
+                                          (inode-typing->after right)))
+            ((unless okp) nil)
+            ((mv type? ist3) (arithmetic-or-logical-infer
+                              expr.operator
+                              (inode-typing->type left)
+                              rhs
+                              ist2)))
+         (and type?
+              (equal typing
+                     (make-ityping (ity-tuple nil)
+                                   (or (inode-typing->diverges left)
+                                       (inode-typing->diverges right))
+                                   (list left right)
+                                   ist3))))
+       :grouped-expression
+       (b* ((sub (inode-typing-list-first parts)))
+         (and (expression-inference-p expr.expression sub env expected ist)
+              (equal typing
+                     (make-ityping (inode-typing->type sub)
+                                   (inode-typing->diverges sub)
+                                   (list sub)
+                                   (inode-typing->after sub)))))
+       :array-expression
+       (rust$::array-elements-option-case
+        expr.elements
+        :none
+        (b* (((mv var ist1) (istate-fresh-var (var-kind-general) ist)))
+          (equal typing
+                 (make-ityping (make-ity-array :type var :length 0)
+                               nil
+                               nil
+                               ist1)))
+        :some
+        (b* ((elements expr.elements.val))
+          (rust$::array-elements-case
+           elements
+           :list
+           (b* (((mv target ist1) (array-element-target expected
+                                                        (ienv->version env)
+                                                        ist))
+                ((mv okp coerce ist2)
+                 (array-element-list-inference elements.elements
+                                               parts
+                                               env
+                                               target
+                                               (make-icoerce :expected target
+                                                             :final nil
+                                                             :pushed nil)
+                                               ist1)))
+             (and okp
+                  (equal typing
+                         (make-ityping (make-ity-array
+                                        :type (icoerce-complete coerce)
+                                        :length (len elements.elements))
+                                       (inode-typing-list-any-diverges parts)
+                                       parts
+                                       ist2))))
+           :repeat
+           (b* ((length? (array-length-literal-value elements.length-operand))
+                ((unless length?) nil)
+                (length (nfix length?))
+                (uty? (repeat-element-expected expected))
+                ((mv elem ist1) (if uty?
+                                    (mv uty? (istate-fix ist))
+                                  (istate-fresh-var (var-kind-general) ist)))
+                (sub (inode-typing-list-first parts))
+                ((unless (expression-inference-p elements.repeat-operand
+                                                 sub
+                                                 env
+                                                 (expectation-has-type elem)
+                                                 ist1))
+                 nil)
+                ((mv okp ist2) (if uty?
+                                   (istate-coerce (inode-typing->type sub)
+                                                  elem
+                                                  (inode-typing->after sub))
+                                 (has-type-or-error (inode-typing->type sub)
+                                                    elem
+                                                    (inode-typing->after sub))))
+                ((unless okp) nil)
+                (ist3 (if (< 1 length)
+                          (istate-defer (ideferred-copy elem) ist2)
+                        ist2)))
+             (equal typing
+                    (make-ityping (make-ity-array :type elem :length length)
+                                  (inode-typing->diverges sub)
+                                  (list sub)
+                                  ist3))))))
+       :index-expression
+       (b* ((base (inode-typing-list-first parts))
+            (index (inode-typing-list-first (cdr parts)))
+            ((unless (expression-inference-p expr.expression
+                                             base
+                                             env
+                                             (expectation-none)
+                                             ist))
+             nil)
+            ((unless (expression-inference-p expr.index
+                                             index
+                                             env
+                                             (expectation-none)
+                                             (inode-typing->after base)))
+             nil)
+            (after (inode-typing->after index))
+            (elem? (ity-autoderef-array
+                    (istate-resolve (inode-typing->type base) after)))
+            ((unless elem?) nil)
+            ((mv okp ist1) (index-type-infer (inode-typing->type index) after)))
+         (and okp
+              (equal typing
+                     (make-ityping elem?
+                                   (or (inode-typing->diverges base)
+                                       (inode-typing->diverges index)
+                                       (ity-never-p elem? ist1))
+                                   (list base index)
+                                   ist1))))
+       :tuple-expression
+       (b* (((mv okp types ist1)
+             (tuple-element-list-inference expr.elements
+                                           parts
+                                           env
+                                           (expectation-tuple-elements expected
+                                                                       ist)
+                                           (ienv->version env)
+                                           ist)))
+         (and okp
+              (equal typing
+                     (make-ityping (ity-tuple types)
+                                   (inode-typing-list-any-diverges parts)
+                                   parts
+                                   ist1))))
+       :tuple-indexing-expression
+       (b* ((base (inode-typing-list-first parts))
+            ((unless (expression-inference-p expr.expression
+                                             base
+                                             env
+                                             (expectation-none)
+                                             ist))
+             nil)
+            (after (inode-typing->after base))
+            (type? (ity-autoderef-tuple-index
+                    (istate-resolve (inode-typing->type base) after)
+                    (tuple-index-value expr.index)
+                    env)))
+         (and type?
+              (equal typing
+                     (make-ityping type?
+                                   (or (inode-typing->diverges base)
+                                       (ity-never-p type? after))
+                                   (list base)
+                                   after))))
+       :struct-expr-struct
+       (b* (((mv found item-type fields)
+             (path-in-expression-item expr.path (ienv-typing-env env)))
+            ((unless found) nil)
+            (keys (struct-expr-field-list-keys expr.fields))
+            ((unless (no-duplicatesp-equal keys)) nil)
+            (field-typings (inode-typing-list-prefix expr.fields parts))
+            ((mv okp ist1) (struct-expr-field-list-inference expr.fields
+                                                             field-typings
+                                                             env
+                                                             fields
+                                                             ist))
+            ((unless okp) nil)
+            (adt (type-to-ity item-type)))
+         (rust$::expression-option-case
+          expr.base
+          :some
+          (b* (((unless (type-case item-type :struct)) nil)
+               (base (inode-typing-list-first
+                      (inode-typing-list-suffix expr.fields parts)))
+               ((unless (expression-inference-p expr.base.val
+                                                base
+                                                env
+                                                (expectation-has-type adt)
+                                                ist1))
+                nil)
+               ((mv okp ist2) (has-type-or-error (inode-typing->type base)
+                                                 adt
+                                                 (inode-typing->after base)))
+               ((unless okp) nil)
+               (parts (append field-typings (list base))))
+            (equal typing
+                   (make-ityping adt
+                                 (inode-typing-list-any-diverges parts)
+                                 parts
+                                 ist2)))
+          :none
+          (and (subsetp-equal (fields-keys fields) keys)
+               (equal typing
+                      (make-ityping adt
+                                    (inode-typing-list-any-diverges
+                                     field-typings)
+                                    field-typings
+                                    ist1)))))
+       :call-expression
+       (b* (((mv found params result) (call-signature expr.function
+                                                      (ienv-typing-env env)))
+            ((unless (and found (= (len expr.arguments) (len params)))) nil)
+            ((mv okp ist1) (argument-list-inference
+                            expr.arguments
+                            parts
+                            env
+                            (type-list-to-ity-list params)
+                            ist))
+            ((unless okp) nil)
+            (result (type-to-ity result)))
+         (equal typing
+                (make-ityping result
+                              (or (inode-typing-list-any-diverges parts)
+                                  (ity-case result :never))
+                              parts
+                              ist1)))
+       :field-expression
+       (b* (((unless (rust$::path-ident-segment-case expr.name :identifier))
+             nil)
+            (name (rust$::identifier->name
+                   (rust$::path-ident-segment-identifier->identifier
+                    expr.name)))
+            (base (inode-typing-list-first parts))
+            ((unless (expression-inference-p expr.expression
+                                             base
+                                             env
+                                             (expectation-none)
+                                             ist))
+             nil)
+            (after (inode-typing->after base))
+            (type? (ity-autoderef-field
+                    (istate-resolve (inode-typing->type base) after)
+                    name
+                    env)))
+         (and type?
+              (equal typing
+                     (make-ityping type?
+                                   (or (inode-typing->diverges base)
+                                       (ity-never-p type? after))
+                                   (list base)
+                                   after))))
+       :continue-expression
+       (equal typing (make-ityping (ity-never) t nil ist))
+       :break-expression
+       (b* ((label (label-name expr.label))
+            ((mv found target) (ibreakable-list-target
+                                label
+                                (istate->breakables ist)))
+            ((unless found) nil)
+            (coerce? (ibreakable->coerce target)))
+         (rust$::expression-option-case
+          expr.expression
+          :some
+          (b* (((unless coerce?) nil)
+               (sub (inode-typing-list-first parts))
+               ((unless (expression-inference-p expr.expression.val
+                                                sub
+                                                env
+                                                (expectation-has-type
+                                                 (icoerce->expected coerce?))
+                                                ist))
+                nil)
+               ((mv okp after) (istate-break-value
+                                label
+                                (inode-typing->type sub)
+                                (inode-typing->diverges sub)
+                                (inode-typing->after sub))))
+            (and okp
+                 (equal typing
+                        (make-ityping (ity-never) t (list sub) after))))
+          :none
+          (b* (((mv okp after) (istate-break-no-value label ist)))
+            (and okp
+                 (equal typing (make-ityping (ity-never) t nil after))))))
+       :return-expression
+       (b* ((return-type (type-to-ity (ienv->return-type env))))
+         (rust$::expression-option-case
+          expr.expression
+          :some
+          (b* ((sub (inode-typing-list-first parts))
+               ((unless (expression-inference-p expr.expression.val
+                                                sub
+                                                env
+                                                (expectation-has-type
+                                                 return-type)
+                                                ist))
+                nil)
+               ((mv okp ist1) (istate-coerce (inode-typing->type sub)
+                                             return-type
+                                             (inode-typing->after sub))))
+            (and okp
+                 (equal typing
+                        (make-ityping (ity-never) t (list sub) ist1))))
+          :none
+          (and (equal return-type (ity-tuple nil))
+               (equal typing (make-ityping (ity-never) t nil ist)))))
+       :block-expression
+       (b* ((sub (inode-typing-list-first parts))
+            ((unless (block-inference-p expr.block sub env expected "" ist))
+             nil)
+            (after (inode-typing->after sub)))
+         (equal typing
+                (make-ityping (inode-typing->type sub)
+                              (or (inode-typing->diverges sub)
+                                  (ity-never-p (inode-typing->type sub)
+                                               after))
+                              (list sub)
+                              after)))
+       :infinite-loop-expression
+       (b* ((label (label-name expr.label))
+            ((mv target ist1) (istate-coercion-target expected ist))
+            (ist2 (istate-push-breakable
+                   (make-ibreakable :label label
+                                    :kind (label-kind-loop)
+                                    :coerce (make-icoerce :expected target
+                                                          :final nil
+                                                          :pushed nil)
+                                    :may-break nil)
+                   ist1))
+            (body (inode-typing-list-first parts))
+            ((unless (block-inference-p expr.block
+                                        body
+                                        env
+                                        (expectation-has-type (ity-tuple nil))
+                                        ""
+                                        ist2))
+             nil)
+            ((mv okp ist3) (block-no-value (inode-typing->type body)
+                                           (inode-typing->after body)))
+            ((unless okp) nil)
+            ((mv breakable ist4) (istate-pop-breakable ist3))
+            (coerce? (ibreakable->coerce breakable))
+            (type (if coerce? (icoerce-complete coerce?) (ity-never))))
+         (equal typing
+                (make-ityping type
+                              (not (ibreakable->may-break breakable))
+                              (list body)
+                              ist4)))
+       :predicate-loop-expression
+       (b* ((label (label-name expr.label))
+            (ist1 (istate-push-breakable
+                   (make-ibreakable :label label
+                                    :kind (label-kind-while)
+                                    :coerce nil
+                                    :may-break nil)
+                   ist))
+            (condition (inode-typing-list-first parts))
+            (body (inode-typing-list-first (cdr parts)))
+            ((mv okp env1) (conditions-inference expr.conditions
+                                                 condition
+                                                 env
+                                                 ist1))
+            ((unless okp) nil)
+            ((unless (block-inference-p expr.block
+                                        body
+                                        env1
+                                        (expectation-has-type (ity-tuple nil))
+                                        ""
+                                        (inode-typing->after condition)))
+             nil)
+            ((mv okp ist2) (istate-coerce (inode-typing->type body)
+                                          (ity-tuple nil)
+                                          (inode-typing->after body)))
+            ((unless okp) nil)
+            ((mv & ist3) (istate-pop-breakable ist2)))
+         (equal typing
+                (make-ityping (ity-tuple nil) nil (list condition body) ist3)))
+       :label-block-expression
+       (b* ((label (rust$::lifetime->name expr.label))
+            (sub (inode-typing-list-first parts))
+            ((unless (block-inference-p expr.block sub env expected label ist))
+             nil)
+            (after (inode-typing->after sub)))
+         (equal typing
+                (make-ityping (inode-typing->type sub)
+                              (or (inode-typing->diverges sub)
+                                  (ity-never-p (inode-typing->type sub)
+                                               after))
+                              (list sub)
+                              after)))
+       :if-expression
+       (b* ((condition (inode-typing-list-first parts))
+            (then (inode-typing-list-first (cdr parts)))
+            ((mv okp env1) (conditions-inference expr.conditions
+                                                 condition
+                                                 env
+                                                 ist))
+            ((unless okp) nil)
+            (ist1 (inode-typing->after condition))
+            (branch-expected (expectation-for-branches expected
+                                                       (istate->infer ist1)))
+            ((unless (block-inference-p expr.block
+                                        then
+                                        env1
+                                        branch-expected
+                                        ""
+                                        ist1))
+             nil)
+            ((mv target ist2) (istate-coercion-target
+                               branch-expected
+                               (inode-typing->after then)))
+            ((mv okp coerce ist3)
+             (istate-icoerce-push (inode-typing->type then)
+                                  (make-icoerce :expected target
+                                                :final nil
+                                                :pushed nil)
+                                  ist2))
+            ((unless okp) nil))
+         (rust$::expression-option-case
+          expr.else
+          :some
+          (b* ((else (inode-typing-list-first (cddr parts)))
+               ((unless (expression-inference-p expr.else.val
+                                                else
+                                                env
+                                                branch-expected
+                                                ist3))
+                nil)
+               ((mv okp coerce ist4) (istate-icoerce-push
+                                      (inode-typing->type else)
+                                      coerce
+                                      (inode-typing->after else)))
+               ((unless okp) nil)
+               (type (icoerce-complete coerce)))
+            (equal typing
+                   (make-ityping type
+                                 (or (inode-typing->diverges condition)
+                                     (and (inode-typing->diverges then)
+                                          (inode-typing->diverges else))
+                                     (ity-never-p type ist4))
+                                 (list condition then else)
+                                 ist4)))
+          :none
+          (b* (((mv okp coerce ist4) (istate-icoerce-forced-unit coerce ist3))
+               ((unless okp) nil)
+               (type (icoerce-complete coerce)))
+            (equal typing
+                   (make-ityping type
+                                 (inode-typing->diverges condition)
+                                 (list condition then)
+                                 ist4)))))
+       :match-expression
+       (b* ((scrutinee (inode-typing-list-first parts))
+            ((when (endp expr.arms))
+             (and (expression-inference-p expr.scrutinee
+                                          scrutinee
+                                          env
+                                          (expectation-none)
+                                          ist)
+                  (equal typing
+                         (make-ityping (ity-never)
+                                       t
+                                       (list scrutinee)
+                                       (inode-typing->after scrutinee)))))
+            (explicit-ref (match-arm-list-explicit-ref-p expr.arms))
+            ((mv scrutinee-var ist1) (if explicit-ref
+                                         (mv (ity-never) (istate-fix ist))
+                                       (istate-fresh-var (var-kind-general)
+                                                         ist)))
+            ((unless (expression-inference-p expr.scrutinee
+                                             scrutinee
+                                             env
+                                             (if explicit-ref
+                                                 (expectation-none)
+                                               (expectation-has-type
+                                                scrutinee-var))
+                                             ist1))
+             nil)
+            ((mv okp scrutinee-type ist2)
+             (if explicit-ref
+                 (mv t
+                     (inode-typing->type scrutinee)
+                     (inode-typing->after scrutinee))
+               (b* (((mv okp ist2) (has-type-or-error
+                                    (inode-typing->type scrutinee)
+                                    scrutinee-var
+                                    (inode-typing->after scrutinee))))
+                 (mv okp scrutinee-var ist2))))
+            ((unless okp) nil)
+            ((mv okp pattern-typings localss ist3)
+             (match-patterns-infer expr.arms scrutinee-type env ist2))
+            ((unless okp) nil)
+            (arm-expected (expectation-for-branches expected
+                                                    (istate->infer ist3)))
+            ((mv target ist4) (match-coercion-target expected ist3))
+            (arm-typings (inode-typing-list-suffix expr.arms (cdr parts)))
+            ((mv okp coerce ist5)
+             (match-arm-list-inference expr.arms
+                                       localss
+                                       arm-typings
+                                       env
+                                       arm-expected
+                                       (make-icoerce :expected target
+                                                     :final nil
+                                                     :pushed nil)
+                                       ist4))
+            ((unless okp) nil)
+            (type (icoerce-complete coerce)))
+         (equal typing
+                (make-ityping type
+                              (or (inode-typing->diverges scrutinee)
+                                  (inode-typing-list-all-diverge arm-typings)
+                                  (ity-never-p type ist5))
+                              (cons scrutinee
+                                    (append pattern-typings arm-typings))
+                              ist5)))
+       :otherwise nil)))
+
+  (define argument-list-inference ((exprs rust$::expression-listp)
+                                   (typings inode-typing-listp)
+                                   (env ienvp)
+                                   (params ity-listp)
+                                   (ist istatep))
+    :returns (mv (yes/no booleanp) (new-ist istatep))
+    :measure (rust$::expression-list-count exprs)
+    :short "The judgment of inference for the arguments of a call,
+            each coerced to the type of its parameter."
+    (b* (((when (endp exprs)) (mv (endp typings) (istate-fix ist)))
+         ((unless (consp typings)) (mv nil (istate-fix ist)))
+         (typing (inode-typing-fix (car typings)))
+         (param (if (consp params) (ity-fix (car params)) (ity-tuple nil)))
+         ((unless (expression-inference-p (car exprs)
+                                          typing
+                                          env
+                                          (expectation-has-type param)
+                                          ist))
+          (mv nil (istate-fix ist)))
+         ((mv okp ist1) (istate-coerce (inode-typing->type typing)
+                                       param
+                                       (inode-typing->after typing)))
+         ((unless okp) (mv nil (istate-fix ist))))
+      (argument-list-inference (cdr exprs)
+                               (cdr typings)
+                               env
+                               (if (consp params) (cdr params) nil)
+                               ist1)))
+
+  (define tuple-element-list-inference ((exprs rust$::expression-listp)
+                                        (typings inode-typing-listp)
+                                        (env ienvp)
+                                        (fields ity-listp)
+                                        (version versionp)
+                                        (ist istatep))
+    :returns (mv (yes/no booleanp)
+                 (types ity-listp)
+                 (new-ist istatep))
+    :measure (rust$::expression-list-count exprs)
+    :short "The judgment of inference for the elements of a tuple."
+    :long
+    (xdoc::topstring
+     (xdoc::p
+      "As rustc's @('check_expr_tuple'):
+       an element with an expected type,
+       from an expected tuple type,
+       is coerced to it, which is its type in the tuple.
+       In 1.87.0 an element without one is checked with no expectation
+       and keeps its type;
+       in 1.100.0 it is coerced to a new variable."))
+    (b* (((when (endp exprs)) (mv (endp typings) nil (istate-fix ist)))
+         ((unless (consp typings)) (mv nil nil (istate-fix ist)))
+         (typing (inode-typing-fix (car typings)))
+         (coerce (or (consp fields) (version-case version :|1.100.0|)))
+         ((mv field ist1) (cond ((consp fields)
+                                 (mv (ity-fix (car fields)) (istate-fix ist)))
+                                (coerce (istate-fresh-var (var-kind-general)
+                                                          ist))
+                                (t (mv (ity-tuple nil) (istate-fix ist)))))
+         ((unless (expression-inference-p (car exprs)
+                                          typing
+                                          env
+                                          (if coerce
+                                              (expectation-has-type field)
+                                            (expectation-none))
+                                          ist1))
+          (mv nil nil (istate-fix ist)))
+         ((mv okp ist2) (if coerce
+                            (istate-coerce (inode-typing->type typing)
+                                           field
+                                           (inode-typing->after typing))
+                          (mv t (inode-typing->after typing))))
+         ((unless okp) (mv nil nil (istate-fix ist)))
+         ((mv okp types ist3) (tuple-element-list-inference
+                               (cdr exprs)
+                               (cdr typings)
+                               env
+                               (if (consp fields) (cdr fields) nil)
+                               version
+                               ist2))
+         ((unless okp) (mv nil nil (istate-fix ist))))
+      (mv t
+          (cons (if coerce field (inode-typing->type typing)) types)
+          ist3)))
+
+  (define array-element-list-inference ((exprs rust$::expression-listp)
+                                        (typings inode-typing-listp)
+                                        (env ienvp)
+                                        (target ityp)
+                                        (coerce icoercep)
+                                        (ist istatep))
+    :returns (mv (yes/no booleanp)
+                 (new-coerce icoercep)
+                 (new-ist istatep))
+    :measure (rust$::expression-list-count exprs)
+    :short "The judgment of inference for the elements of an array
+            @('[e1, ..., en]'),
+            each with the type that they are coerced to as expectation,
+            coerced to a common type."
+    (b* (((when (endp exprs))
+          (mv (endp typings) (icoerce-fix coerce) (istate-fix ist)))
+         ((unless (consp typings))
+          (mv nil (icoerce-fix coerce) (istate-fix ist)))
+         (typing (inode-typing-fix (car typings)))
+         ((unless (expression-inference-p (car exprs)
+                                          typing
+                                          env
+                                          (expectation-has-type target)
+                                          ist))
+          (mv nil (icoerce-fix coerce) (istate-fix ist)))
+         ((mv okp new-coerce ist1) (istate-icoerce-push
+                                    (inode-typing->type typing)
+                                    coerce
+                                    (inode-typing->after typing)))
+         ((unless okp) (mv nil (icoerce-fix coerce) (istate-fix ist))))
+      (array-element-list-inference (cdr exprs)
+                                    (cdr typings)
+                                    env
+                                    target
+                                    new-coerce
+                                    ist1)))
+
+  (define struct-expr-field-inference ((field rust$::struct-expr-fieldp)
+                                       (typing inode-typingp)
+                                       (env ienvp)
+                                       (item-fields fieldsp)
+                                       (ist istatep))
+    :returns (mv (yes/no booleanp) (new-ist istatep))
+    :measure (rust$::struct-expr-field-count field)
+    :short "The judgment of inference for a field of a struct expression,
+            coerced to the type of the field."
+    :long
+    (xdoc::topstring
+     (xdoc::p
+      "The typing of a field is that of its expression;
+       a shorthand has the typing of a path to its local."))
+    (b* ((typing (inode-typing-fix typing))
+         (type? (struct-expr-field-type field item-fields))
+         ((unless type?) (mv nil (istate-fix ist)))
+         (field-type (type-to-ity (type-option-some->val type?))))
+      (rust$::struct-expr-field-case
+       field
+       :shorthand
+       (b* ((local? (ityped-local-list-lookup
+                     (rust$::identifier->name field.name)
+                     (ienv->locals env)))
+            ((unless local?) (mv nil (istate-fix ist)))
+            ((unless (equal typing
+                            (make-ityping local?
+                                          (ity-never-p local? ist)
+                                          nil
+                                          ist)))
+             (mv nil (istate-fix ist)))
+            ((mv okp ist1) (istate-coerce local? field-type ist))
+            ((unless okp) (mv nil (istate-fix ist))))
+         (mv t ist1))
+       :identifier
+       (b* (((unless (expression-inference-p field.expression
+                                             typing
+                                             env
+                                             (expectation-has-type field-type)
+                                             ist))
+             (mv nil (istate-fix ist)))
+            ((mv okp ist1) (istate-coerce (inode-typing->type typing)
+                                          field-type
+                                          (inode-typing->after typing)))
+            ((unless okp) (mv nil (istate-fix ist))))
+         (mv t ist1))
+       :tuple-index
+       (b* (((unless (expression-inference-p field.expression
+                                             typing
+                                             env
+                                             (expectation-has-type field-type)
+                                             ist))
+             (mv nil (istate-fix ist)))
+            ((mv okp ist1) (istate-coerce (inode-typing->type typing)
+                                          field-type
+                                          (inode-typing->after typing)))
+            ((unless okp) (mv nil (istate-fix ist))))
+         (mv t ist1)))))
+
+  (define struct-expr-field-list-inference
+    ((fields rust$::struct-expr-field-listp)
+     (typings inode-typing-listp)
+     (env ienvp)
+     (item-fields fieldsp)
+     (ist istatep))
+    :returns (mv (yes/no booleanp) (new-ist istatep))
+    :measure (rust$::struct-expr-field-list-count fields)
+    :short "Lift @(tsee struct-expr-field-inference) to lists."
+    (b* (((when (endp fields)) (mv (endp typings) (istate-fix ist)))
+         ((unless (consp typings)) (mv nil (istate-fix ist)))
+         ((mv okp ist1) (struct-expr-field-inference (car fields)
+                                                     (car typings)
+                                                     env
+                                                     item-fields
+                                                     ist))
+         ((unless okp) (mv nil (istate-fix ist))))
+      (struct-expr-field-list-inference (cdr fields)
+                                        (cdr typings)
+                                        env
+                                        item-fields
+                                        ist1)))
+
+  (define match-arm-inference ((arm rust$::match-armp)
+                               (typing inode-typingp)
+                               (env ienvp)
+                               (expected expectationp)
+                               (coerce icoercep)
+                               (ist istatep))
+    :returns (mv (yes/no booleanp)
+                 (new-coerce icoercep)
+                 (new-ist istatep))
+    :measure (rust$::match-arm-count arm)
+    :short "The judgment of inference for the guard and the body
+            of an arm of a @('match'),
+            whose body is coerced to the common type of the arms."
+    :long
+    (xdoc::topstring
+     (xdoc::p
+      "The environment has the locals that the pattern binds.
+       The typing of the arm has the typings of the guard and the body
+       as parts, and the type of the body."))
+    (b* ((typing (inode-typing-fix typing))
+         (parts (inode-typing->parts typing))
+         ((rust$::match-arm arm) arm))
+      (rust$::conditions-option-case
+       arm.guard
+       :some
+       (b* (((unless (rust$::conditions-case arm.guard.val :expression))
+             (mv nil (icoerce-fix coerce) (istate-fix ist)))
+            (guard (inode-typing-list-first parts))
+            (body (inode-typing-list-first (cdr parts)))
+            ((unless (expression-inference-p
+                      (rust$::conditions-expression->expression arm.guard.val)
+                      guard
+                      env
+                      (expectation-has-type (ity-bool))
+                      ist))
+             (mv nil (icoerce-fix coerce) (istate-fix ist)))
+            ((mv okp ist1) (has-type-or-error (inode-typing->type guard)
+                                              (ity-bool)
+                                              (inode-typing->after guard)))
+            ((unless okp) (mv nil (icoerce-fix coerce) (istate-fix ist)))
+            ((unless (expression-inference-p arm.body body env expected ist1))
+             (mv nil (icoerce-fix coerce) (istate-fix ist)))
+            ((unless (equal typing
+                            (make-ityping (inode-typing->type body)
+                                          (inode-typing->diverges body)
+                                          (list guard body)
+                                          (inode-typing->after body))))
+             (mv nil (icoerce-fix coerce) (istate-fix ist)))
+            ((mv okp new-coerce ist2) (istate-icoerce-push
+                                       (inode-typing->type body)
+                                       coerce
+                                       (inode-typing->after body)))
+            ((unless okp) (mv nil (icoerce-fix coerce) (istate-fix ist))))
+         (mv t new-coerce ist2))
+       :none
+       (b* ((body (inode-typing-list-first parts))
+            ((unless (expression-inference-p arm.body body env expected ist))
+             (mv nil (icoerce-fix coerce) (istate-fix ist)))
+            ((unless (equal typing
+                            (make-ityping (inode-typing->type body)
+                                          (inode-typing->diverges body)
+                                          (list body)
+                                          (inode-typing->after body))))
+             (mv nil (icoerce-fix coerce) (istate-fix ist)))
+            ((mv okp new-coerce ist2) (istate-icoerce-push
+                                       (inode-typing->type body)
+                                       coerce
+                                       (inode-typing->after body)))
+            ((unless okp) (mv nil (icoerce-fix coerce) (istate-fix ist))))
+         (mv t new-coerce ist2)))))
+
+  (define match-arm-list-inference ((arms rust$::match-arm-listp)
+                                    (localss ityped-local-list-listp)
+                                    (typings inode-typing-listp)
+                                    (env ienvp)
+                                    (expected expectationp)
+                                    (coerce icoercep)
+                                    (ist istatep))
+    :returns (mv (yes/no booleanp)
+                 (new-coerce icoercep)
+                 (new-ist istatep))
+    :measure (rust$::match-arm-list-count arms)
+    :short "Lift @(tsee match-arm-inference) to lists,
+            with the locals that the pattern of each arm binds."
+    (b* (((when (endp arms))
+          (mv (endp typings) (icoerce-fix coerce) (istate-fix ist)))
+         ((unless (consp typings))
+          (mv nil (icoerce-fix coerce) (istate-fix ist)))
+         (locals (if (consp localss)
+                     (ityped-local-list-fix (car localss))
+                   nil))
+         ((mv okp new-coerce ist1) (match-arm-inference
+                                    (car arms)
+                                    (car typings)
+                                    (ienv-add-locals locals env)
+                                    expected
+                                    coerce
+                                    ist))
+         ((unless okp) (mv nil (icoerce-fix coerce) (istate-fix ist))))
+      (match-arm-list-inference (cdr arms)
+                                (if (consp localss) (cdr localss) nil)
+                                (cdr typings)
+                                env
+                                expected
+                                new-coerce
+                                ist1)))
+
+  (define conditions-inference ((conditions rust$::conditionsp)
+                                (typing inode-typingp)
+                                (env ienvp)
+                                (ist istatep))
+    :returns (mv (yes/no booleanp) (new-env ienvp))
+    :measure (rust$::conditions-count conditions)
+    :short "The judgment of inference for the condition
+            of an @('if') or a @('while')."
+    :long
+    (xdoc::topstring
+     (xdoc::p
+      "The condition is an expression of type @('bool'),
+       or one @('let'), checked as rustc checks a @('let') expression:
+       a new variable is the type of the scrutinee,
+       which is coerced to it,
+       or unified with it if the pattern has a binding written with @('ref')
+       (see @(tsee pattern-explicit-ref-p)),
+       and the pattern is checked against it.
+       The typing of a @('let') has the typings of the scrutinee
+       and of the pattern as parts,
+       and the environment after it has the locals that the pattern binds."))
+    (b* ((typing (inode-typing-fix typing))
+         (parts (inode-typing->parts typing)))
+      (rust$::conditions-case
+       conditions
+       :expression
+       (b* ((sub (inode-typing-list-first parts))
+            ((unless (expression-inference-p conditions.expression
+                                             sub
+                                             env
+                                             (expectation-has-type (ity-bool))
+                                             ist))
+             (mv nil (ienv-fix env)))
+            ((mv okp ist1) (has-type-or-error (inode-typing->type sub)
+                                              (ity-bool)
+                                              (inode-typing->after sub))))
+         (mv (and okp
+                  (equal typing
+                         (make-ityping (ity-bool)
+                                       (inode-typing->diverges sub)
+                                       (list sub)
+                                       ist1)))
+             (ienv-fix env)))
+       :let-chain
+       (b* ((lets conditions.conditions)
+            ((unless (and (consp lets)
+                          (endp (cdr lets))
+                          (rust$::let-chain-condition-case (car lets) :let)))
+             (mv nil (ienv-fix env)))
+            (pattern (rust$::let-chain-condition-let->pattern (car lets)))
+            (scrutinee (rust$::let-chain-condition-let->scrutinee (car lets)))
+            ((mv decl ist1) (istate-fresh-var (var-kind-general) ist))
+            (explicit-ref (pattern-explicit-ref-p pattern))
+            (init (inode-typing-list-first parts))
+            ((unless (expression-inference-p scrutinee
+                                             init
+                                             env
+                                             (if explicit-ref
+                                                 (expectation-none)
+                                               (expectation-has-type decl))
+                                             ist1))
+             (mv nil (ienv-fix env)))
+            ((mv okp ist2) (if explicit-ref
+                               (istate-unify decl
+                                             (inode-typing->type init)
+                                             (inode-typing->after init))
+                             (istate-coerce (inode-typing->type init)
+                                            decl
+                                            (inode-typing->after init))))
+            ((unless okp) (mv nil (ienv-fix env)))
+            ((mv okp locals ist3) (pattern-infer pattern
+                                                 decl
+                                                 (binding-mode-move)
+                                                 nil
+                                                 env
+                                                 ist2))
+            ((unless okp) (mv nil (ienv-fix env))))
+         (mv (equal typing
+                    (make-ityping (ity-bool)
+                                  (inode-typing->diverges init)
+                                  (list init (make-ityping decl nil nil ist3))
+                                  ist3))
+             (ienv-add-locals locals env))))))
+
+  (define block-inference-p ((block rust$::block-expressionp)
+                             (typing inode-typingp)
+                             (env ienvp)
+                             (expected expectationp)
+                             (label stringp)
+                             (ist istatep))
+    :returns (yes/no booleanp)
+    :measure (rust$::block-expression-count block)
+    :short "The judgment of inference for blocks,
+            the body of a labeled block when the label is not empty."
+    :long
+    (xdoc::topstring
+     (xdoc::p
+      "The statements are checked in order,
+       each in the environment after the one before it,
+       and then the tail, with the expectation of the block;
+       the typing is then as @(tsee block-finish) gives it."))
+    (b* ((typing (inode-typing-fix typing))
+         (parts (inode-typing->parts typing))
+         (label (acl2::str-fix label))
+         (labeled (not (equal label "")))
+         (stmts (block-statements block))
+         (tail? (block-tail block))
+         ((mv target ist1) (istate-coercion-target expected ist))
+         (coerce (make-icoerce :expected target :final nil :pushed nil))
+         (ist2 (if labeled
+                   (istate-push-breakable (make-ibreakable
+                                           :label label
+                                           :kind (label-kind-block)
+                                           :coerce coerce
+                                           :may-break nil)
+                                          ist1)
+                 ist1))
+         (stmt-typings (inode-typing-list-prefix stmts parts))
+         ((mv okp env1 ist3) (statement-list-inference stmts
+                                                       stmt-typings
+                                                       env
+                                                       ist2))
+         ((unless okp) nil)
+         ((when (rust$::expression-option-case tail? :none))
+          (b* (((mv okp typing1) (block-finish stmt-typings
+                                               nil
+                                               labeled
+                                               coerce
+                                               ist3)))
+            (and okp (equal typing typing1))))
+         (tail (inode-typing-list-first
+                (inode-typing-list-suffix stmts parts)))
+         ((unless (expression-inference-p (rust$::expression-option-some->val
+                                           tail?)
+                                          tail
+                                          env1
+                                          expected
+                                          ist3))
+          nil)
+         ((mv okp typing1) (block-finish stmt-typings
+                                         (list tail)
+                                         labeled
+                                         coerce
+                                         (inode-typing->after tail))))
+      (and okp (equal typing typing1))))
+
+  (define statement-list-inference ((stmts rust$::statement-listp)
+                                    (typings inode-typing-listp)
+                                    (env ienvp)
+                                    (ist istatep))
+    :returns (mv (yes/no booleanp)
+                 (new-env ienvp)
+                 (new-ist istatep))
+    :measure (rust$::statement-list-count stmts)
+    :short "The judgment of inference for the statements of a block,
+            each in the environment and the state after the one before it."
+    (b* (((when (endp stmts))
+          (mv (endp typings) (ienv-fix env) (istate-fix ist)))
+         ((unless (consp typings))
+          (mv nil (ienv-fix env) (istate-fix ist)))
+         (typing (inode-typing-fix (car typings)))
+         ((mv okp env1) (statement-inference (car stmts) typing env ist))
+         ((unless okp) (mv nil (ienv-fix env) (istate-fix ist))))
+      (statement-list-inference (cdr stmts)
+                                (cdr typings)
+                                env1
+                                (inode-typing->after typing))))
+
+  (define statement-inference ((stmt rust$::statementp)
+                               (typing inode-typingp)
+                               (env ienvp)
+                               (ist istatep))
+    :returns (mv (yes/no booleanp) (new-env ienvp))
+    :measure (rust$::statement-count stmt)
+    :short "The judgment of inference for statements."
+    :long
+    (xdoc::topstring
+     (xdoc::p
+      "A @('let') has a type, or a new variable for one;
+       its initializer is checked with it as expectation
+       and coerced to it,
+       or checked with no expectation and unified with it
+       if the pattern has a binding written with @('ref'),
+       as rustc's @('check_decl_initializer') does;
+       and the pattern is checked against it.
+       The typing of a @('let') has the typings of the initializer
+       and of the pattern as parts,
+       and the environment after it has the locals that the pattern binds.
+       An expression statement without a semicolon
+       has type @('()'), or @('!').")
+     (xdoc::p
+      "The typing of a statement has the state after it:
+       no rule does anything with a statement after it."))
+    (b* ((typing (inode-typing-fix typing))
+         (parts (inode-typing->parts typing)))
+      (rust$::statement-case
+       stmt
+       :empty
+       (mv (equal typing (make-ityping (ity-tuple nil) nil nil ist))
+           (ienv-fix env))
+       :item (mv nil (ienv-fix env))
+       :let-statement
+       (b* (((unless (and (rust$::expression-option-case stmt.expression :some)
+                          (rust$::block-expression-option-case stmt.else
+                                                               :none)))
+             (mv nil (ienv-fix env)))
+            ((mv okp decl ist1)
+             (rust$::type-option-case
+              stmt.type
+              :some (b* ((type (denoted-type stmt.type.val
+                                             (ienv->structs env)
+                                             (ienv->enums env))))
+                      (if (fty::reserrp type)
+                          (mv nil (ity-tuple nil) (istate-fix ist))
+                        (mv t (type-to-ity type) (istate-fix ist))))
+              :none (b* (((mv var ist1) (istate-fresh-var (var-kind-general)
+                                                          ist)))
+                      (mv t var ist1))))
+            ((unless okp) (mv nil (ienv-fix env)))
+            (explicit-ref (pattern-no-top-alt-explicit-ref-p stmt.pattern))
+            (init (inode-typing-list-first parts))
+            ((unless (expression-inference-p (rust$::expression-option-some->val
+                                              stmt.expression)
+                                             init
+                                             env
+                                             (if explicit-ref
+                                                 (expectation-none)
+                                               (expectation-has-type decl))
+                                             ist1))
+             (mv nil (ienv-fix env)))
+            ((mv okp ist2) (if explicit-ref
+                               (istate-unify decl
+                                             (inode-typing->type init)
+                                             (inode-typing->after init))
+                             (istate-coerce (inode-typing->type init)
+                                            decl
+                                            (inode-typing->after init))))
+            ((unless okp) (mv nil (ienv-fix env)))
+            ((mv okp locals ist3) (pattern-no-top-alt-infer stmt.pattern
+                                                            decl
+                                                            (binding-mode-move)
+                                                            t
+                                                            env
+                                                            ist2))
+            ((unless okp) (mv nil (ienv-fix env))))
+         (mv (equal typing
+                    (make-ityping (ity-tuple nil)
+                                  (inode-typing->diverges init)
+                                  (list init (make-ityping decl nil nil ist3))
+                                  ist3))
+             (ienv-add-locals locals env)))
+       :expression-statement
+       (b* ((sub (inode-typing-list-first parts)))
+         (if stmt.semicolon
+             (mv (and (expression-inference-p stmt.expression
+                                              sub
+                                              env
+                                              (expectation-none)
+                                              ist)
+                      (equal typing
+                             (make-ityping (ity-tuple nil)
+                                           (inode-typing->diverges sub)
+                                           (list sub)
+                                           (inode-typing->after sub))))
+                 (ienv-fix env))
+           (b* (((unless (expression-inference-p stmt.expression
+                                                 sub
+                                                 env
+                                                 (expectation-has-type
+                                                  (ity-tuple nil))
+                                                 ist))
+                 (mv nil (ienv-fix env)))
+                ((mv okp ist1) (has-type-or-error (inode-typing->type sub)
+                                                  (ity-tuple nil)
+                                                  (inode-typing->after sub))))
+             (mv (and okp
+                      (equal typing
+                             (make-ityping (ity-tuple nil)
+                                           (inode-typing->diverges sub)
+                                           (list sub)
+                                           ist1)))
+                 (ienv-fix env))))))))
+
+  :verify-guards :after-returns)
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+; Functions and crates.
+
+(define function-param-list-infer ((params rust$::function-param-listp)
+                                   (env ienvp)
+                                   (ist istatep))
+  :returns (mv (okp booleanp)
+               (typings inode-typing-listp)
+               (new-env ienvp)
+               (new-ist istatep))
+  :short "Check the patterns of the parameters of a function
+          against their types, in order,
+          and add the locals that they bind to an environment."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "This gives a typing for each pattern,
+     with the type of its parameter and the state after the pattern."))
+  (b* (((when (endp params)) (mv t nil (ienv-fix env) (istate-fix ist)))
+       (param (car params))
+       ((unless (rust$::function-param-case param :function-param-pattern))
+        (mv nil nil (ienv-fix env) (istate-fix ist)))
+       (stype? (rust$::function-param-pattern->type param))
+       ((unless (rust$::type-option-case stype? :some))
+        (mv nil nil (ienv-fix env) (istate-fix ist)))
+       (type (denoted-type (rust$::type-option-some->val stype?)
+                           (ienv->structs env)
+                           (ienv->enums env)))
+       ((when (fty::reserrp type)) (mv nil nil (ienv-fix env) (istate-fix ist)))
+       (ity (type-to-ity type))
+       ((mv okp locals ist1) (pattern-no-top-alt-infer
+                              (rust$::function-param-pattern->pattern param)
+                              ity
+                              (binding-mode-move)
+                              nil
+                              env
+                              ist))
+       ((unless okp) (mv nil nil (ienv-fix env) (istate-fix ist)))
+       ((mv okp typings env1 ist2) (function-param-list-infer
+                                    (cdr params)
+                                    (ienv-add-locals locals env)
+                                    ist1))
+       ((unless okp) (mv nil nil (ienv-fix env) (istate-fix ist))))
+    (mv t (cons (make-ityping ity nil nil ist1) typings) env1 ist2)))
+
+(define crate-ienv ((crate rust$::cratep)
+                    (sigs signaturesp)
+                    (version versionp)
+                    (edition editionp))
+  :returns (env ienvp)
+  :short "The environment of inference of the items of a crate."
+  (b* ((items (rust$::crate->items crate)))
+    (make-ienv :sigs sigs
+               :structs (item-list-struct-names items)
+               :enums (item-list-enum-names items)
+               :locals nil
+               :return-type (type-unit)
+               :version version
+               :edition edition)))
+
+(define function-inference-p ((item rust$::itemp)
+                              (typing inode-typingp)
+                              (env ienvp))
+  :guard (rust$::item-case item :function)
+  :returns (yes/no booleanp)
+  :hooks nil
+  :short "The judgment of inference for functions."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "As rustc's @('check_fn'), and then its fallback and its write-back:
+     in the state at the start of a body (see @(tsee initial-istate)),
+     the patterns of the parameters are checked against their types
+     (see @(tsee function-param-list-infer)),
+     and the body with the return type as expectation,
+     and coerced to it;
+     then come the fallback and the checks that wait for it
+     (see @(tsee istate-finish)),
+     after which the types of the typings have no variables
+     (see @(tsee inode-typing-list-ground-p)).
+     The typing has the typings of the patterns of the parameters
+     and of the body as parts,
+     and the state after the fallback."))
+  (b* ((typing (inode-typing-fix typing))
+       (body? (rust$::function->body item))
+       ((unless (rust$::block-expression-option-case body? :some)) nil)
+       (return-type (denoted-return-type (rust$::function->return-type item)
+                                         (ienv->structs env)
+                                         (ienv->enums env)))
+       ((when (fty::reserrp return-type)) nil)
+       ((mv found sig) (env-function
+                        (rust$::identifier->name (rust$::function->name item))
+                        (ienv-typing-env env)))
+       ((unless found) nil)
+       ((unless (function-elision-valid-p (function-signature->parameters sig)
+                                          return-type))
+        nil)
+       (params (rust$::function->parameters item))
+       ((mv okp param-typings env1 ist1)
+        (function-param-list-infer params env (initial-istate)))
+       ((unless okp) nil)
+       (env1 (change-ienv env1 :return-type return-type))
+       (return-ity (type-to-ity return-type))
+       (body (inode-typing-list-first
+              (inode-typing-list-suffix params (inode-typing->parts typing))))
+       ((unless (block-inference-p (rust$::block-expression-option-some->val
+                                    body?)
+                                   body
+                                   env1
+                                   (expectation-has-type return-ity)
+                                   ""
+                                   ist1))
+        nil)
+       ((mv okp ist2) (istate-coerce (inode-typing->type body)
+                                     return-ity
+                                     (inode-typing->after body)))
+       ((unless okp) nil)
+       ((mv okp ist3) (istate-finish ist2
+                                     (ienv->version env)
+                                     (ienv->edition env)))
+       ((unless okp) nil)
+       (parts (append param-typings (list body))))
+    (and (inode-typing-list-ground-p parts
+                                     (infer-state->vars (istate->infer ist3)))
+         (equal typing (make-ityping return-ity nil parts ist3)))))
+
+(define item-inference-p ((item rust$::itemp)
+                          (typing inode-typingp)
+                          (env ienvp))
+  :returns (yes/no booleanp)
+  :hooks nil
+  :short "The judgment of inference for items:
+          that of functions,
+          and the default typing for a struct or an enumeration
+          (see @(tsee default-inode-typing))."
+  (rust$::item-case
+   item
+   :function (function-inference-p item typing env)
+   :struct-struct (equal (inode-typing-fix typing) (default-inode-typing))
+   :tuple-struct (equal (inode-typing-fix typing) (default-inode-typing))
+   :enumeration (equal (inode-typing-fix typing) (default-inode-typing))
+   :otherwise nil))
+
+(define item-list-inference-p ((items rust$::item-listp)
+                               (typings inode-typing-listp)
+                               (env ienvp))
+  :returns (yes/no booleanp)
+  :hooks nil
+  :short "Lift @(tsee item-inference-p) to lists."
+  (if (endp items)
+      (endp typings)
+    (and (consp typings)
+         (item-inference-p (car items) (car typings) env)
+         (item-list-inference-p (cdr items) (cdr typings) env))))
+
+(define crate-inference-p ((crate rust$::cratep)
+                           (version versionp)
+                           (edition editionp)
+                           (typings inode-typing-listp))
+  :returns (yes/no booleanp)
+  :hooks nil
+  :short "The judgment of inference for crates,
+          in a version of rustc and an edition."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "A crate relates to the typings with variables of its items, in order.
+     Its items satisfy the conditions of the judgment of typing
+     (see @(tsee crate-typing-mode-p)):
+     the signatures are valid,
+     the fields of the structs and the variants are valid,
+     no struct or enumeration contains itself,
+     and the crate has a valid @('main') function,
+     unless its type is a library.
+     The elaboration of the crate is what the typings write in it
+     (see @(tsee crate-elaborate))."))
+  (b* ((sigs (crate-signatures crate))
+       ((when (fty::reserrp sigs)) nil)
+       (env (crate-ienv crate sigs version edition))
+       (names (append (ienv->structs env) (ienv->enums env))))
+    (and (adts-valid-p names sigs)
+         (signatures-acyclic-p names sigs)
+         (item-list-inference-p (rust$::crate->items crate) typings env)
+         (or (attribute-list-library-p (rust$::crate->attrs crate))
+             (main-function-valid-p sigs)))))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
 ; Writing in the syntax what inference finds.
 ; The nodes that the elaboration writes have no text,
 ; so their node information is rust$::irr-node-info.
@@ -2555,38 +4347,6 @@
   :short "The type of a typing with variables,
           with the variables after the fallback."
   (ity-to-type (ity-resolve (inode-typing->type typing) vars)))
-
-(define inode-typing-list-prefix ((items true-listp)
-                                  (typings inode-typing-listp))
-  :returns (prefix inode-typing-listp)
-  :short "The first typings of a list, as many as the items of a list,
-          or all of them if there are fewer."
-  (if (or (endp items) (endp typings))
-      nil
-    (cons (inode-typing-fix (car typings))
-          (inode-typing-list-prefix (cdr items) (cdr typings)))))
-
-(define inode-typing-list-suffix ((items true-listp)
-                                  (typings inode-typing-listp))
-  :returns (suffix inode-typing-listp)
-  :short "The typings of a list after as many as the items of a list."
-  (if (or (endp items) (endp typings))
-      (inode-typing-list-fix typings)
-    (inode-typing-list-suffix (cdr items) (cdr typings))))
-
-(define inode-typing-list-first ((typings inode-typing-listp))
-  :returns (typing inode-typingp)
-  :short "The first typing of a list,
-          or a typing without parts if there is none."
-  (if (consp typings)
-      (inode-typing-fix (car typings))
-    (make-inode-typing :type (ity-tuple nil)
-                       :diverges nil
-                       :parts nil
-                       :after (make-istate :infer (make-infer-state :vars nil
-                                                                    :next 0)
-                                           :breakables nil
-                                           :deferred nil))))
 
 (define type-peel-references ((type typep) (mode binding-modep))
   :returns (mv (muts boolean-listp)

@@ -41,7 +41,9 @@
      (see @(see elaboration)),
      and returns the typings with variables of the bodies,
      whose states after the bodies have the bindings of the variables
-     after the fallback.")
+     after the fallback.
+     They are the typings to which the judgment of inference
+     relates the crate (see @(tsee crate-inference-p)).")
    (xdoc::p
     "A body starts in the state without variables,
      without loops around, and without checks that wait."))
@@ -49,83 +51,6 @@
   :default-parent t)
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-
-(define initial-istate ()
-  :returns (ist istatep)
-  :short "The state at the start of a body."
-  (make-istate :infer (make-infer-state :vars nil :next 0)
-               :breakables nil
-               :deferred nil))
-
-(define default-inode-typing ()
-  :returns (typing inode-typingp)
-  :short "A typing with variables, for errors."
-  (make-inode-typing :type (ity-tuple nil)
-                     :diverges nil
-                     :parts nil
-                     :after (initial-istate)))
-
-(define inode-typing-list-any-diverges ((typings inode-typing-listp))
-  :returns (yes/no booleanp)
-  :short "Check if a typing of a list diverges."
-  (and (consp typings)
-       (or (inode-typing->diverges (car typings))
-           (inode-typing-list-any-diverges (cdr typings)))))
-
-(define inode-typing-list-all-diverge ((typings inode-typing-listp))
-  :returns (yes/no booleanp)
-  :short "Check if every typing of a non-empty list diverges."
-  (and (consp typings)
-       (inode-typing->diverges (car typings))
-       (or (endp (cdr typings))
-           (inode-typing-list-all-diverge (cdr typings)))))
-
-(define istate-push-breakable ((breakable ibreakablep) (ist istatep))
-  :returns (new-ist istatep)
-  :short "Enter a loop or labeled block."
-  (change-istate ist :breakables (cons breakable (istate->breakables ist))))
-
-(define istate-pop-breakable ((ist istatep))
-  :returns (mv (breakable ibreakablep) (new-ist istatep))
-  :short "Leave the innermost loop or labeled block of a state."
-  (b* ((breakables (istate->breakables ist)))
-    (if (consp breakables)
-        (mv (ibreakable-fix (car breakables))
-            (change-istate ist :breakables (cdr breakables)))
-      (mv (make-ibreakable :label ""
-                           :kind (label-kind-loop)
-                           :coerce nil
-                           :may-break nil)
-          (istate-fix ist)))))
-
-(define infer-match-patterns ((arms rust$::match-arm-listp)
-                              (scrutinee-type ityp)
-                              (env ienvp)
-                              (ist istatep))
-  :returns (mv (okp booleanp)
-               (typings inode-typing-listp)
-               (localss ityped-local-list-listp)
-               (new-ist istatep))
-  :short "Check the patterns of the arms of a @('match'),
-          all before the guards and the bodies, as rustc does."
-  (b* (((when (endp arms)) (mv t nil nil (istate-fix ist)))
-       ((mv okp locals ist1) (pattern-infer
-                              (rust$::match-arm->pattern (car arms))
-                              scrutinee-type
-                              (binding-mode-move)
-                              nil
-                              env
-                              ist))
-       ((unless okp) (mv nil nil nil (istate-fix ist)))
-       ((mv okp typings localss ist2) (infer-match-patterns (cdr arms)
-                                                            scrutinee-type
-                                                            env
-                                                            ist1))
-       ((unless okp) (mv nil nil nil (istate-fix ist))))
-    (mv t
-        (cons (make-ityping scrutinee-type nil nil ist1) typings)
-        (cons locals localss)
-        ist2)))
 
 (define infer-block-finish ((stmt-typings inode-typing-listp)
                             (tail-typings inode-typing-listp)
@@ -135,42 +60,18 @@
                             (ist istatep))
   :returns (mv erp (typing inode-typingp))
   :short "The typing of a block,
-          given the typings of its statements and of its tail."
-  :long
-  (xdoc::topstring
-   (xdoc::p
-    "As rustc's @('check_block_with_expected'):
-     the tail is coerced to the common type of the block,
-     after the values of the @('break')s that leave a labeled block;
-     a block without a tail whose statements do not diverge
-     makes @('()') the common type.
-     A labeled block that a @('break') leaves does not diverge."))
+          given the typings of its statements and of its tail
+          (see @(tsee block-finish)), or an error."
   (b* (((reterr) (default-inode-typing))
-       ((mv breakable ist1) (if labeled
-                                (istate-pop-breakable ist)
-                              (mv (make-ibreakable :label ""
-                                                   :kind (label-kind-block)
-                                                   :coerce coerce
-                                                   :may-break nil)
-                                  (istate-fix ist))))
-       (coerce (or (ibreakable->coerce breakable) (icoerce-fix coerce)))
-       ((mv okp coerce ist2)
-        (cond ((consp tail-typings)
-               (istate-icoerce-push (inode-typing->type (car tail-typings))
-                                    coerce
-                                    ist1))
-              ((inode-typing-list-any-diverges stmt-typings)
-               (mv t coerce ist1))
-              (t (istate-icoerce-forced-unit coerce ist1))))
+       ((mv okp typing) (block-finish stmt-typings
+                                      tail-typings
+                                      labeled
+                                      coerce
+                                      ist))
        ((unless okp)
         (reterr (list :invalid (rust$::span-fix span)
-                      "a block of another type")))
-       (parts (append stmt-typings tail-typings)))
-    (retok (make-ityping (icoerce-complete coerce)
-                         (and (not (ibreakable->may-break breakable))
-                              (inode-typing-list-any-diverges parts))
-                         parts
-                         ist2))))
+                      "a block of another type"))))
+    (retok typing)))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -607,12 +508,12 @@
                                 label
                                 (istate->breakables ist)))
             ((unless found)
-             (reterr (list :invalid span "a break outside a loop"))))
+             (reterr (list :invalid span "a break outside a loop")))
+            (coerce? (ibreakable->coerce target)))
          (rust$::expression-option-case
           expr.expression
           :some
-          (b* ((coerce? (ibreakable->coerce target))
-               ((unless coerce?)
+          (b* (((unless coerce?)
                 (reterr (list :invalid span
                               "a break with a value from a while")))
                ((erp sub) (infer-expression expr.expression.val
@@ -620,54 +521,20 @@
                                             (expectation-has-type
                                              (icoerce->expected coerce?))
                                             ist))
-               (after (inode-typing->after sub))
-               ((mv & target) (ibreakable-list-target
-                               label
-                               (istate->breakables after)))
-               (coerce? (ibreakable->coerce target))
-               ((unless coerce?)
-                (reterr (list :invalid span
-                              "a break with a value from a while")))
-               ((mv okp coerce after) (istate-icoerce-push
-                                       (inode-typing->type sub)
-                                       coerce?
-                                       after))
+               ((mv okp after) (istate-break-value
+                                label
+                                (inode-typing->type sub)
+                                (inode-typing->diverges sub)
+                                (inode-typing->after sub)))
                ((unless okp)
                 (reterr (list :invalid span
-                              "a break with a value of another type")))
-               (target (change-ibreakable
-                        target
-                        :coerce coerce
-                        :may-break (or (ibreakable->may-break target)
-                                       (not (inode-typing->diverges sub)))))
-               (after (change-istate after
-                                     :breakables
-                                     (ibreakable-list-replace-target
-                                      label
-                                      target
-                                      (istate->breakables after)))))
+                              "a break with a value of another type"))))
             (retok (make-ityping (ity-never) t (list sub) after)))
           :none
-          (b* ((coerce? (ibreakable->coerce target))
-               ((mv okp coerce? after)
-                (if coerce?
-                    (istate-icoerce-forced-unit coerce? ist)
-                  (mv t nil (istate-fix ist))))
+          (b* (((mv okp after) (istate-break-no-value label ist))
                ((unless okp)
-                (reterr (list :invalid span "a break without a value")))
-               (target (change-ibreakable target
-                                          :coerce coerce?
-                                          :may-break t)))
-            (retok (make-ityping
-                    (ity-never)
-                    t
-                    nil
-                    (change-istate after
-                                   :breakables
-                                   (ibreakable-list-replace-target
-                                    label
-                                    target
-                                    (istate->breakables after))))))))
+                (reterr (list :invalid span "a break without a value"))))
+            (retok (make-ityping (ity-never) t nil after)))))
        :return-expression
        (b* ((return-type (type-to-ity (ienv->return-type env))))
          (rust$::expression-option-case
@@ -842,7 +709,7 @@
             ((unless okp)
              (reterr (list :invalid span "a scrutinee of no type")))
             ((mv okp pattern-typings localss ist3)
-             (infer-match-patterns expr.arms scrutinee-type env ist2))
+             (match-patterns-infer expr.arms scrutinee-type env ist2))
             ((unless okp)
              (reterr (list :invalid span
                            "a pattern of a type other than the scrutinee's")))
@@ -1372,43 +1239,6 @@
 
 ; Functions, items, and crates.
 
-(define infer-function-params ((params rust$::function-param-listp)
-                               (env ienvp)
-                               (ist istatep))
-  :returns (mv (okp booleanp)
-               (typings inode-typing-listp)
-               (new-env ienvp)
-               (new-ist istatep))
-  :short "Check the patterns of the parameters of a function
-          against their types, in order,
-          and add the locals that they bind to an environment."
-  (b* (((when (endp params)) (mv t nil (ienv-fix env) (istate-fix ist)))
-       (param (car params))
-       ((unless (rust$::function-param-case param :function-param-pattern))
-        (mv nil nil (ienv-fix env) (istate-fix ist)))
-       (stype? (rust$::function-param-pattern->type param))
-       ((unless (rust$::type-option-case stype? :some))
-        (mv nil nil (ienv-fix env) (istate-fix ist)))
-       (type (denoted-type (rust$::type-option-some->val stype?)
-                           (ienv->structs env)
-                           (ienv->enums env)))
-       ((when (fty::reserrp type)) (mv nil nil (ienv-fix env) (istate-fix ist)))
-       (ity (type-to-ity type))
-       ((mv okp locals ist1) (pattern-no-top-alt-infer
-                              (rust$::function-param-pattern->pattern param)
-                              ity
-                              (binding-mode-move)
-                              nil
-                              env
-                              ist))
-       ((unless okp) (mv nil nil (ienv-fix env) (istate-fix ist)))
-       ((mv okp typings env1 ist2) (infer-function-params
-                                    (cdr params)
-                                    (ienv-add-locals locals env)
-                                    ist1))
-       ((unless okp) (mv nil nil (ienv-fix env) (istate-fix ist))))
-    (mv t (cons (make-ityping ity nil nil ist1) typings) env1 ist2)))
-
 (define infer-function ((item rust$::itemp) (env ienvp))
   :guard (rust$::item-case item :function)
   :returns (mv erp (typing inode-typingp))
@@ -1445,9 +1275,9 @@
         (reterr (list :invalid span
                       "a returned reference without one lifetime to take")))
        ((mv okp param-typings env1 ist1)
-        (infer-function-params (rust$::function->parameters item)
-                               env
-                               (initial-istate)))
+        (function-param-list-infer (rust$::function->parameters item)
+                                   env
+                                   (initial-istate)))
        ((unless okp)
         (reterr (list :invalid span "a parameter of another type")))
        (env1 (change-ienv env1 :return-type return-type))
@@ -1496,21 +1326,6 @@
        ((erp typing) (infer-item (car items) env))
        ((erp typings) (infer-item-list (cdr items) env)))
     (retok (cons typing typings))))
-
-(define crate-ienv ((crate rust$::cratep)
-                    (sigs signaturesp)
-                    (version versionp)
-                    (edition editionp))
-  :returns (env ienvp)
-  :short "The environment of inference of the items of a crate."
-  (b* ((items (rust$::crate->items crate)))
-    (make-ienv :sigs sigs
-               :structs (item-list-struct-names items)
-               :enums (item-list-enum-names items)
-               :locals nil
-               :return-type (type-unit)
-               :version version
-               :edition edition)))
 
 (define infer-crate ((crate rust$::cratep)
                      (version versionp)
