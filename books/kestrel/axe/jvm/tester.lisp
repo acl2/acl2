@@ -166,15 +166,20 @@
 ;;           (er hard? 'defconst-value "Value found for constant ~x0 is not quoted !" name)
 ;;         (unquote quoted-value)))))
 
-(defun param-var-assumptions-aux (slot parameter-types param-slot-to-name-alist
+;todo: move
+(defthm is-one-dim-array-typep-forward-to-is-array-typep
+  (implies (jvm::is-one-dim-array-typep type)
+           (jvm::is-array-typep type))
+  :rule-classes :forward-chaining
+  :hints (("Goal" :in-theory (enable jvm::is-one-dim-array-typep))))
+
+(defund param-var-assumptions-aux (slot parameter-types param-slot-to-name-alist
                                        ;; array-length-alist ;the array lengths may be assumed by tests in the code, so we may not have this
                                        )
   (declare (xargs :guard (and (natp slot)
                               (true-listp parameter-types)
                               (jvm::all-typep parameter-types)
-                              (param-slot-to-name-alistp param-slot-to-name-alist))
-                  :verify-guards nil ;todo
-                  ))
+                              (param-slot-to-name-alistp param-slot-to-name-alist))))
   (if (endp parameter-types)
       nil
     (let* ((type (first parameter-types))
@@ -186,7 +191,7 @@
                                 (if (and (jvm::bit-vector-typep component-type)
                                          (not (eq type :boolean)) ; exclude for now, since we need to think about packed booleans (see baload)
                                          )
-                                    ;; array of BVS:
+                                    ;; array of BVs:
                                     (list `(true-listp ,parameter-name)
                                           `(all-unsigned-byte-p ',(jvm::size-of-array-element component-type) ,parameter-name)
                                           ;; can't put in anything about the length, since we don't know it
@@ -202,15 +207,14 @@
                                          param-slot-to-name-alist)))))
 
 ;; todo: compare to parameter-assumptions-aux
-(defun parameter-var-assumptions (method-info ; array-length-alist
-                                  param-slot-to-name-alist)
+;; Returns a list of terms.
+(defund parameter-var-assumptions (method-info ; array-length-alist
+                                   param-slot-to-name-alist)
   (declare (xargs :guard (and (jvm::method-infop method-info)
                               ;;(array-length-alistp array-length-alist)
                               (param-slot-to-name-alistp param-slot-to-name-alist)
                               ;;(member-eq vars-for-array-elements '(t nil :bits))
-                              )
-                  :verify-guards nil ;todo
-                  ))
+                              )))
   (let* ((parameter-types (lookup-eq :parameter-types method-info)) ;does not include "this"
          (staticp (jvm::method-staticp method-info))
          (first-param-slot (if staticp 0 1)) ;skip a slot for "this" if it's an instance method
@@ -525,7 +529,7 @@
               (cw "(Will try to show that no asserts are triggered.)~%")
             (cw "(Will try to show that it returns true.)~%")))
        (param-slot-to-name-alist (make-param-slot-to-name-alist method-info :auto))
-       (param-var-assumptions (parameter-var-assumptions method-info param-slot-to-name-alist))
+       (param-var-assumptions (parameter-var-assumptions method-info param-slot-to-name-alist)) ; only used for the tactic prover ; todo: compare to the function parameter-assumptions
        (output-indicator (if (eq variant :assert)
                              :all
                            :return-value))
