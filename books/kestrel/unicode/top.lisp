@@ -2137,7 +2137,9 @@
       which differ from the first and from each other in the repetitions
       of a part that can match the empty stretch,
       with a name for each of the three orders:
-      see @(see regular-expression-match-orders).")
+      see @(see regular-expression-match-orders).
+      The three are the same order, by a theorem,
+      for a regular expression without such a repetition.")
     (xdoc::li
      "The groups of regular expressions and their captures:
       see @(see regular-expression-captures).

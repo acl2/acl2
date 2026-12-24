@@ -2010,7 +2010,9 @@
      for such matches are never used.
      Those rules are where this library and an implementation
      were found to differ:
-     see @(see unicode-coverage), under the programming languages."))
+     see @(see unicode-coverage), under the programming languages.
+     @(tsee regular-expression-repeated-parts-nonempty-p) is the check
+     that asks the same of the repetitions with numbers."))
   (regular-expression-case
    regex
    :empty t
@@ -2033,6 +2035,127 @@
                   (regular-expression-count regex)))
   :hints (("Goal" :in-theory (enable nfix)))
   :hooks (:fix))
+
+;;;;;;;;;;;;;;;;;;;;
+
+(define regular-expression-repeated-parts-nonempty-p
+  ((regex regular-expression-p))
+  :returns (yes/no booleanp)
+  :short "Check that no repetition of a regular expression,
+          with numbers or not, repeats a part that can match
+          an empty stretch, as far as the form of the part says."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "See @(tsee regular-expression-nullable-p).
+     The repetitions are the @('X+')
+     and the repetitions with numbers of the abstract syntax,
+     which also write @('X*') and @('X?').
+     This check asks more
+     than @(tsee regular-expression-repetitions-nonempty-p),
+     for which a repetition with numbers
+     is the regular expression that it stands for:
+     the repetition with the numbers 0 and 1
+     passes that check when what it repeats does,
+     and passes this one only if what it repeats
+     cannot match an empty stretch either.
+     In a regular expression of this form
+     no rule for a match of the empty stretch
+     by what a repetition repeats is ever used,
+     so the three orders of @(see regular-expression-match-orders),
+     which differ in those rules only, are the same order."))
+  (regular-expression-case
+   regex
+   :empty t
+   :class t
+   :concat (and (regular-expression-repeated-parts-nonempty-p regex.left)
+                (regular-expression-repeated-parts-nonempty-p regex.right))
+   :alt (and (regular-expression-repeated-parts-nonempty-p regex.left)
+             (regular-expression-repeated-parts-nonempty-p regex.right))
+   :plus (and (not (regular-expression-nullable-p regex.sub))
+              (regular-expression-repeated-parts-nonempty-p regex.sub))
+   :repeat (and (not (regular-expression-nullable-p regex.sub))
+                (regular-expression-repeated-parts-nonempty-p regex.sub))
+   :group (regular-expression-repeated-parts-nonempty-p regex.sub)
+   :start-of-text t
+   :end-of-text t
+   :preceded-by t
+   :followed-by t)
+  :measure (regular-expression-count regex)
+  :hints (("Goal" :in-theory (enable o-p o-finp o<)))
+  :hooks (:fix))
+
+; The regular expression that a repetition with numbers stands for
+; has no X+ of a part that can match an empty stretch,
+; if what is repeated has none and cannot match one.
+
+(defrulel regular-expression-repetitions-nonempty-p-of-concat
+  (equal (regular-expression-repetitions-nonempty-p
+          (regular-expression-concat left right))
+         (and (regular-expression-repetitions-nonempty-p left)
+              (regular-expression-repetitions-nonempty-p right)))
+  :expand ((regular-expression-repetitions-nonempty-p
+            (regular-expression-concat left right))))
+
+(defrulel regular-expression-repetitions-nonempty-p-of-alt
+  (equal (regular-expression-repetitions-nonempty-p
+          (regular-expression-alt left right))
+         (and (regular-expression-repetitions-nonempty-p left)
+              (regular-expression-repetitions-nonempty-p right)))
+  :expand ((regular-expression-repetitions-nonempty-p
+            (regular-expression-alt left right))))
+
+(defrulel regular-expression-repetitions-nonempty-p-of-plus
+  (equal (regular-expression-repetitions-nonempty-p
+          (regular-expression-plus sub greedy))
+         (and (not (regular-expression-nullable-p sub))
+              (regular-expression-repetitions-nonempty-p sub)))
+  :expand ((regular-expression-repetitions-nonempty-p
+            (regular-expression-plus sub greedy))))
+
+(defrulel regular-expression-repetitions-nonempty-p-of-repeat-exactly
+  (implies (regular-expression-repetitions-nonempty-p regex)
+           (regular-expression-repetitions-nonempty-p
+            (regular-expression-repeat-exactly regex n)))
+  :induct (regular-expression-repeat-exactly regex n)
+  :enable regular-expression-repeat-exactly)
+
+(defrulel regular-expression-repetitions-nonempty-p-of-repeat-at-most
+  (implies (regular-expression-repetitions-nonempty-p regex)
+           (regular-expression-repetitions-nonempty-p
+            (regular-expression-repeat-at-most regex n greedy)))
+  :induct (regular-expression-repeat-at-most regex n greedy)
+  :enable (regular-expression-repeat-at-most
+           regular-expression-optional
+           regular-expression-lazy-optional))
+
+(defrulel regular-expression-repetitions-nonempty-p-of-repeat-expansion
+  (implies (and (regular-expression-case regex :repeat)
+                (not (regular-expression-nullable-p
+                      (regular-expression-repeat->sub regex)))
+                (regular-expression-repetitions-nonempty-p
+                 (regular-expression-repeat->sub regex)))
+           (regular-expression-repetitions-nonempty-p
+            (regular-expression-repeat-expansion regex)))
+  :enable (regular-expression-repeat-expansion
+           regular-expression-repeat-between
+           regular-expression-repeat-at-least
+           regular-expression-star
+           regular-expression-lazy-star))
+
+(defrule regular-expression-repetitions-nonempty-p-when-repeated-parts-nonempty
+  :parents (regular-expression-repeated-parts-nonempty-p
+            regular-expression-repetitions-nonempty-p)
+  :short "A regular expression in which no repetition, with numbers or not,
+          repeats a part that can match an empty stretch
+          has no @('X+') of such a part
+          when its repetitions with numbers are taken
+          as the regular expressions that they stand for."
+  (implies (regular-expression-repeated-parts-nonempty-p regex)
+           (regular-expression-repetitions-nonempty-p regex))
+  :induct (regular-expression-repeated-parts-nonempty-p regex)
+  :enable regular-expression-repeated-parts-nonempty-p
+  :expand ((regular-expression-repetitions-nonempty-p regex)))
 
 ;;;;;;;;;;;;;;;;;;;;
 

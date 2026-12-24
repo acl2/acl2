@@ -1696,8 +1696,10 @@
      and on all of them for none.
      Where no repetition, with numbers or not, is on a part
      that can match the empty stretch,
-     the eight implementations and the three orders
-     have the same first match on every text of the comparison.")
+     the three orders are the same order, by a theorem
+     (see @(tsee regular-expression-repeated-parts-nonempty-p)),
+     and the eight implementations have the first match of that order
+     on every such text of the comparison.")
 
    (xdoc::h4 "C")
    (xdoc::ul

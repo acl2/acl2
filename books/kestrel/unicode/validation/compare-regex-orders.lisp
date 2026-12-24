@@ -100,24 +100,11 @@
                                              regex (car texts) ver))
           (compare-regex-orders-triples regex (cdr texts) ver))))
 
-; Whether no quantifier of the pattern of a tree is on a part
-; that can match an empty stretch, as far as the form of the part says
-; (the function regular-expression-nullable-p).
-
-(defun compare-regex-orders-quantifiers-nonempty (tree)
-  (case (car tree)
-    ((:cat :alt)
-     (and (compare-regex-orders-quantifiers-nonempty (second tree))
-          (compare-regex-orders-quantifiers-nonempty (third tree))))
-    ((:star :plus :opt :lstar :lplus :lopt :rep)
-     (and (not (regular-expression-nullable-p
-                (compare-regex-orders-regex (second tree))))
-          (compare-regex-orders-quantifiers-nonempty (second tree))))
-    (t t)))
-
 ; The regular expressions are of three kinds:
 ;   0  no quantifier of the pattern is on a part
-;      that can match an empty stretch;
+;      that can match an empty stretch, as far as the form of the part says
+;      (the function regular-expression-repeated-parts-nonempty-p,
+;      for which the quantifiers are the repetitions with numbers);
 ;   1  a quantifier is, and no X+ of the regular expression
 ;      that the :passing order and the :ending order take
 ;      repeats such a part
@@ -125,11 +112,11 @@
 ;      because for them X? is a choice
 ;      and a repetition with numbers is made of copies;
 ;   2  the others.
-; The :passing order and the :ending order are the same
-; for the kinds 0 and 1, by a theorem.
+; By theorems, the three orders are the same for the kind 0,
+; and the :passing order and the :ending order for the kind 1.
 
-(defun compare-regex-orders-kind (tree regex)
-  (cond ((compare-regex-orders-quantifiers-nonempty tree) 0)
+(defun compare-regex-orders-kind (regex)
+  (cond ((regular-expression-repeated-parts-nonempty-p regex) 0)
         ((regular-expression-repetitions-nonempty-p regex) 1)
         (t 2)))
 
@@ -143,7 +130,7 @@
        ((unless (and (regular-expression-p regex)
                      (code-point-list-listp texts)))
         (er hard? 'compare-regex-orders "Malformed: ~x0." object)))
-    (cons (cons (compare-regex-orders-kind (second object) regex)
+    (cons (cons (compare-regex-orders-kind regex)
                 (compare-regex-orders-triples regex texts ver))
           (compare-regex-orders-ours (cdr objects) ver))))
 
