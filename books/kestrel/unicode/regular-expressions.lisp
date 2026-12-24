@@ -80,7 +80,7 @@
      The line boundaries of engines with fewer line terminators
      are not what [UTS #18] asks for
      (see @(see regular-expression-line-variants)
-     and @(see nonstandard-behavior)).
+     and @(see nonconforming-behavior)).
      These are kept apart from the rest.")
    (xdoc::p
     "The abstract syntax has groups whose matches are kept

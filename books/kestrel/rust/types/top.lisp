@@ -14,6 +14,7 @@
 (include-book "typing")
 (include-book "type-checker")
 (include-book "type-checker-correctness")
+(include-book "elaboration")
 (include-book "inference")
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;

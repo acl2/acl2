@@ -12,7 +12,7 @@ The crate does not follow UTS #18 in everything, and UTS #18 does not
 address everything that the crate does.  The library has, without the
 name of the crate:
 
-- Nonstandard behavior: lines that end with U+000A only, or with
+- Nonconforming behavior: lines that end with U+000A only, or with
   U+000D U+000A, U+000D or U+000A (book
   `regular-expression-line-variants`).
 - Unspecified behavior: the order of the matches, the match that a
@@ -25,6 +25,10 @@ Unicode 16.0.0: see "Validation" in `../../README.md`.  They give the
 first match and the captures of the crate on every text of the
 comparison when no repetition repeats a part that can match the empty
 stretch (`regular-expression-repetitions-nonempty-p`).
+
+The library also has, from the specifications, the code points of the
+names of properties that the crate accepts in a class; the same section
+says how those were compared.
 
 ## What a specification of the crate has to add
 
@@ -62,7 +66,12 @@ stretch (`regular-expression-repetitions-nonempty-p`).
 5. The syntax of patterns: flags and their scope, escapes, named
    groups, and the patterns that are errors.
 
-The names of properties in character classes that the library lacks
-(`Age`, more binary properties, the three break properties) are not in
-this list: they are names of UTS #18 and of the Unicode Character
-Database, and belong to the library.
+The names of properties in character classes are not in this list:
+they are names of UTS #18 and of the Unicode Character Database, and
+they are in the library (book `property-classes`).  Every name of the
+files of aliases that the crate accepts is a name there, with the same
+code points.  The crate does not accept every name of those files that
+the library accepts: for example, it does not accept a binary property
+with a value, nor the value `Other` of the three break properties.
+Which names a pattern of the crate can have belongs to its syntax
+(item 5).

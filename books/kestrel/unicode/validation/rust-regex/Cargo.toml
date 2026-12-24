@@ -7,6 +7,7 @@
 # Author: Eric McCarthy (bendyarm on GitHub)
 
 # The first matches of random regular expressions in random texts,
+# and the sets of scalar values of the names of properties,
 # with the crate regex.
 
 [package]
@@ -14,10 +15,15 @@ name = "regex-matches"
 version = "0.0.0"
 edition = "2021"
 publish = false
+default-run = "regex-matches"
 
 [[bin]]
 name = "regex-matches"
 path = "src/main.rs"
+
+[[bin]]
+name = "regex-properties"
+path = "src/properties.rs"
 
 [dependencies]
 regex = "1"

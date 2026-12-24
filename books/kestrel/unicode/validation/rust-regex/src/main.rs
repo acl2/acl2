@@ -43,9 +43,12 @@
 //! says, on the standard error, how many patterns the crate rejected;
 //! such patterns are not in the output.
 
+mod tables;
+
 use regex::Regex;
 use std::env;
 use std::io::{self, Write};
+use tables::tables_version;
 
 /// A pseudorandom number generator (xorshift64*), so that a seed gives
 /// the same cases on every run and no other crate is needed.
@@ -427,16 +430,6 @@ fn tree_of_regex(re: &Re) -> String {
         Re::Group(n, a) => format!("(:group {n} {})", tree_of_regex(a)),
         Re::Ci(a) => format!("(:ci {})", tree_of_regex(a)),
     }
-}
-
-/// The newest value of the Age property that the crate accepts.
-fn tables_version() -> String {
-    for age in ["18.0", "17.0", "16.0", "15.1", "15.0"] {
-        if Regex::new(&format!("\\p{{age={age}}}")).is_ok() {
-            return format!("{age}.0");
-        }
-    }
-    String::from("an age before 15.0")
 }
 
 fn main() {

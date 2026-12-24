@@ -43,7 +43,7 @@
      or something that the specifications do not address,
      needs definitions of what it does.
      The library keeps the few that it has of those apart
-     (see @(see nonstandard-behavior)
+     (see @(see nonconforming-behavior)
      and @(see unspecified-behavior)),
      and this topic says, for each language,
      where the language does such things.")
@@ -964,7 +964,13 @@
       with the loose matching of the names
       [UTS #18, Section 1.2.4]:
       see @(see character-classes) and @(see property-classes).
-      A class can name the properties of [UTS #18, RL1.2].")
+      A class can name the properties of [UTS #18, RL1.2],
+      and, of the others of [UTS #18, Section 2.7],
+      @('Age') [UTS #18, Section 1.2.7],
+      @('Block') [UTS #18, Section 1.2.8],
+      the binary properties,
+      and thirteen enumerated properties,
+      such as @('Line_Break') and @('Word_Break').")
     (xdoc::li
      "Regular expressions over code points:
       the concatenation, the choice and the repetition
@@ -1597,8 +1603,12 @@
       and the syntax of properties and of the operations on sets
       [UTS #18, Sections 1.2.4 and 1.3].
       Also not modeled:
-      the names, in character classes, of the properties
-      that are not in the list of [UTS #18, RL1.2];
+      the names, in character classes, of some properties
+      of [UTS #18, Section 2.7]:
+      eight properties with values that have aliases,
+      such as @('Canonical_Combining_Class') and @('Joining_Group'),
+      and the properties whose values are numbers, strings or code points
+      (see @(see property-classes));
       the requirement that a simple word boundary
       not divide a nonspacing mark from its base character
       [UTS #18, RL1.4];
@@ -2229,9 +2239,19 @@
       The crate @('unicode-bidi') gives the levels of a line
       of a paragraph, which are here
       (see @(tsee bidi-levels-of-line));
-      the crate @('regex') has the classes of the @('Age') property,
-      which are here (see @(tsee age-at-most-ranges)),
-      and for its regular expressions the library has
+      the crate @('regex') has classes for names of properties
+      and of their values:
+      the general categories, the scripts, the ages,
+      binary properties,
+      and the values of @('Grapheme_Cluster_Break'), @('Word_Break')
+      and @('Sentence_Break').
+      Every such name that the crate accepts,
+      among the names of the files of aliases,
+      is a name here with the same code points,
+      in the comparison that the file @('README.md') describes
+      (see @(see property-classes));
+      the library accepts more names than the crate.
+      For its regular expressions the library has
       an abstract syntax and the matching
       (see @(see regular-expressions)), not the syntax of the crate.
       The crate does not follow [UTS #18] in everything,

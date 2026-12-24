@@ -24,7 +24,9 @@
 ; or of the resolver's, for a crate that does not resolve.
 ; rustc 1.87.0 and 1.100.0, in the editions 2021 and 2024,
 ; accept the crates that type-check and those outside R0 here,
-; and reject the others but one, which is not elaborated.
+; and reject the others, with two exceptions, noted where they are:
+; rustc rejects a crate that type-checks, whose let has a ref binding,
+; and accepts a crate that is not elaborated.
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -206,6 +208,15 @@
 (test-typed
  "#![crate_type = \"lib\"]
   fn f() {}")
+
+; A let whose pattern has a ref binding,
+; with an initializer that is coerced to the type of the let,
+; which rustc rejects (E0308; see expression-typing).
+; It is the elaboration of let (a, b): &(u8, u8) = &mut (1, 2);,
+; which rustc accepts.
+
+(test-typed
+ "fn main() { let &(ref a, ref b): &(u8, u8) = &mut (1u8, 2u8); }")
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 

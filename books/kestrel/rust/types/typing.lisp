@@ -1854,7 +1854,23 @@
      with the type of the first such value as a hint;
      the judgment checks it with none,
      which changes a type only when two values of such @('break')s
-     have different reference types that are themselves merged."))
+     have different reference types that are themselves merged.")
+   (xdoc::p
+    "A @('let') checks its initializer with its type as the expected type,
+     and coerces the initializer to that type.
+     rustc does so only when the pattern has no @('ref') binding.
+     With one, it checks the initializer with no expected type,
+     and requires the initializer to have the type of the @('let'),
+     so it rejects @('let ref a: &u8 = &mut 1u8;') (E0308),
+     which the judgment accepts
+     (rustc 1.87.0 and 1.100.0, in the editions 2021 and 2024).
+     The elaboration of a crate writes @('ref') on the bindings
+     that the default binding modes make references,
+     and the coercion keeps its result well typed:
+     rustc accepts @('let (a, b): &(u8, u8) = &mut (1, 2);'),
+     but rejects its elaboration
+     @('let &(ref a, ref b): &(u8, u8) = &mut (1u8, 2u8);'),
+     which the judgment accepts."))
   :flag-local nil
 
   (define expression-typing-p ((expr rust$::expressionp)

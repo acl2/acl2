@@ -20,7 +20,7 @@
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 (defxdoc+ regular-expression-line-variants
-  :parents (regular-expression-boundaries nonstandard-behavior)
+  :parents (regular-expression-boundaries nonconforming-behavior)
   :short "The line boundaries of regular expression engines
           that have fewer line terminators than [UTS #18]."
   :long
@@ -28,7 +28,7 @@
    (xdoc::p
     "These definitions are of a behavior
      that is not what a Unicode specification asks for
-     (see @(see nonstandard-behavior)).
+     (see @(see nonconforming-behavior)).
      [UTS #18, Section 1.6] asks that the start and the end of a line
      be recognized at each of the newline sequences,
      which have seven code points:
