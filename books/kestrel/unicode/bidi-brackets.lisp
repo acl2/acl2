@@ -12,6 +12,7 @@
 
 (include-book "versions")
 (include-book "maps")
+(include-book "map-value-ranges")
 (include-book "data/v16.0.0/bidi-brackets")
 (include-book "data/v17.0.0/bidi-brackets")
 (include-book "data/v18.0.0/bidi-brackets")
@@ -157,3 +158,156 @@
                       (bidi-bracket-open (code-point-fix cp)))))
     :enable bracket-ok
     :use bracket-ok-holds))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(fty::deftagsum bidi-paired-bracket-type
+  :short "Fixtype of the values
+          of the @('Bidi_Paired_Bracket_Type') property."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "The three values are @('None'), @('Open') and @('Close')
+     [UAX #9, Section 3.1.3]:
+     see @(see bidi-paired-brackets).
+     The type @(tsee bidi-bracket) has the value of this property
+     together with that of @('Bidi_Paired_Bracket') for a bracket;
+     this type has the value of this property alone,
+     for every code point."))
+  (:none ())
+  (:open ())
+  (:close ())
+  :pred bidi-paired-bracket-type-p)
+
+;;;;;;;;;;;;;;;;;;;;
+
+(define bidi-paired-bracket-type-name ((type bidi-paired-bracket-type-p))
+  :returns (name stringp)
+  :short "The name of a value
+          of the @('Bidi_Paired_Bracket_Type') property."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "This is the long name of the value
+     in the file @('PropertyValueAliases.txt')
+     of the Unicode Character Database."))
+  (bidi-paired-bracket-type-case type
+                                 :none "None"
+                                 :open "Open"
+                                 :close "Close")
+  :hooks (:fix))
+
+;;;;;;;;;;;;;;;;;;;;
+
+(define code-point-bidi-paired-bracket-type ((cp code-point-p)
+                                             (ver versionp))
+  :returns (type bidi-paired-bracket-type-p)
+  :short "The @('Bidi_Paired_Bracket_Type') of a code point,
+          in a version of Unicode."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "See @(tsee code-point-bidi-bracket),
+     which also gives the other bracket of the pair."))
+  (b* ((bracket? (code-point-bidi-bracket cp ver))
+       ((unless bracket?) (bidi-paired-bracket-type-none)))
+    (bidi-bracket-case bracket?
+                       :open (bidi-paired-bracket-type-open)
+                       :close (bidi-paired-bracket-type-close)))
+  :hooks (:fix)
+
+  ///
+
+  (defrule code-point-bidi-paired-bracket-type-possibilities
+    (or (equal (code-point-bidi-paired-bracket-type cp ver)
+               (bidi-paired-bracket-type-none))
+        (equal (code-point-bidi-paired-bracket-type cp ver)
+               (bidi-paired-bracket-type-open))
+        (equal (code-point-bidi-paired-bracket-type cp ver)
+               (bidi-paired-bracket-type-close)))
+    :rule-classes nil)
+
+  (defruled code-point-bidi-paired-bracket-type-when-not-in-map
+    (implies (not (tset::in (code-point-fix cp)
+                            (tmap::keys (bidi-brackets ver))))
+             (equal (code-point-bidi-paired-bracket-type cp ver)
+                    (bidi-paired-bracket-type-none)))
+    :enable (code-point-bidi-bracket
+             bidi-bracket-map-lookup)))
+
+;;;;;;;;;;;;;;;;;;;;
+
+(define code-points-with-bidi-paired-bracket-type
+  ((cps true-listp)
+   (type bidi-paired-bracket-type-p)
+   (ver versionp))
+  :returns (new-cps true-listp :rule-classes :type-prescription)
+  :short "The code points of a list
+          that have a given @('Bidi_Paired_Bracket_Type'),
+          in a version of Unicode."
+  (cond ((endp cps) nil)
+        ((and (code-point-p (car cps))
+              (equal (code-point-bidi-paired-bracket-type (car cps) ver)
+                     (bidi-paired-bracket-type-fix type)))
+         (cons (car cps)
+               (code-points-with-bidi-paired-bracket-type (cdr cps)
+                                                          type ver)))
+        (t (code-points-with-bidi-paired-bracket-type (cdr cps) type ver)))
+  :hooks ((:fix :omit (cps)))
+
+  ///
+
+  (defrule member-equal-of-code-points-with-bidi-paired-bracket-type
+    (iff (member-equal cp (code-points-with-bidi-paired-bracket-type
+                           cps type ver))
+         (and (member-equal cp cps)
+              (code-point-p cp)
+              (equal (code-point-bidi-paired-bracket-type cp ver)
+                     (bidi-paired-bracket-type-fix type))))
+    :induct (len cps)
+    :enable (len member-equal)))
+
+;;;;;;;;;;;;;;;;;;;;
+
+(define bidi-paired-bracket-type-ranges ((type bidi-paired-bracket-type-p)
+                                         (ver versionp))
+  :returns (ranges range-listp)
+  :short "The ranges of the code points
+          that have a given @('Bidi_Paired_Bracket_Type'),
+          in a version of Unicode."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "The ranges are in normal form.
+     Those for @('Open') and for @('Close') are computed
+     from the paired brackets of the map at each call,
+     and those for @('None') are the other code points."))
+  (b* ((brackets (map-key-list (bidi-brackets ver)))
+       (open (code-points-to-ranges
+              (code-points-with-bidi-paired-bracket-type
+               brackets (bidi-paired-bracket-type-open) ver)))
+       (close (code-points-to-ranges
+               (code-points-with-bidi-paired-bracket-type
+                brackets (bidi-paired-bracket-type-close) ver))))
+    (bidi-paired-bracket-type-case
+     type
+     :none (ranges-complement (ranges-union open close))
+     :open (ranges-normalize open)
+     :close (ranges-normalize close)))
+  :hooks (:fix)
+
+  ///
+
+  (defret ranges-normalized-p-of-bidi-paired-bracket-type-ranges
+    (ranges-normalized-p ranges))
+
+  (defruled code-point-in-bidi-paired-bracket-type-ranges
+    (equal (code-point-in-ranges-p
+            cp (bidi-paired-bracket-type-ranges type ver))
+           (equal (code-point-bidi-paired-bracket-type cp ver)
+                  (bidi-paired-bracket-type-fix type)))
+    :enable (bidi-paired-bracket-type-fix-when-none
+             bidi-paired-bracket-type-fix-when-open
+             bidi-paired-bracket-type-fix-when-close)
+    :use (code-point-bidi-paired-bracket-type-possibilities
+          code-point-bidi-paired-bracket-type-when-not-in-map)))

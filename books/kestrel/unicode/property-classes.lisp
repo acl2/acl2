@@ -14,16 +14,22 @@
 (include-book "scripts")
 (include-book "age")
 (include-book "blocks")
+(include-book "bidi-brackets")
 (include-book "bidi-class")
+(include-book "combining-classes")
 (include-book "decomposition-type")
 (include-book "east-asian-width")
 (include-book "grapheme-cluster-break")
 (include-book "hangul-syllable-type")
+(include-book "indic-conjunct-break")
 (include-book "indic-positional-category")
 (include-book "indic-syllabic-category")
+(include-book "jamo-short-names")
+(include-book "joining-group")
 (include-book "joining-type")
 (include-book "line-break")
 (include-book "numeric")
+(include-book "quick-check")
 (include-book "sentence-break")
 (include-book "vertical-orientation")
 (include-book "word-break")
@@ -132,24 +138,40 @@
       of the block [UTS #18, Section 1.2.8]:
       see @(tsee block-value-ranges).")
     (xdoc::li
-     "Thirteen enumerated properties,
+     "Twenty enumerated properties,
       with the values of @('PropertyValueAliases.txt'):
-      @('Bidi_Class'), @('Decomposition_Type'), @('East_Asian_Width'),
+      @('Bidi_Class'), @('Bidi_Paired_Bracket_Type'),
+      @('Decomposition_Type'), @('East_Asian_Width'),
       @('Grapheme_Cluster_Break'), @('Hangul_Syllable_Type'),
-      @('Indic_Positional_Category'), @('Indic_Syllabic_Category'),
-      @('Joining_Type'), @('Line_Break'), @('Numeric_Type'),
-      @('Sentence_Break'), @('Vertical_Orientation')
-      and @('Word_Break').
+      @('Indic_Conjunct_Break'), @('Indic_Positional_Category'),
+      @('Indic_Syllabic_Category'), @('Joining_Group'),
+      @('Joining_Type'), @('Line_Break'),
+      @('NFC_Quick_Check'), @('NFD_Quick_Check'),
+      @('NFKC_Quick_Check'), @('NFKD_Quick_Check'),
+      @('Numeric_Type'), @('Sentence_Break'),
+      @('Vertical_Orientation') and @('Word_Break').
       One macro defines the functions and the theorems of each:
-      see @(see property-value-name-macro)."))
+      see @(see property-value-name-macro).")
+    (xdoc::li
+     "@('Canonical_Combining_Class'), whose values are numbers
+      from 0 to 254, some of them with symbolic aliases:
+      @('\\p{ccc=230}'), @('\\p{ccc=0230}') and @('\\p{ccc=Above}')
+      are the same class.
+      See @(tsee canonical-combining-class-value-ranges).")
+    (xdoc::li
+     "@('Jamo_Short_Name'), where @('\\p{JSN=G}') is the two jamo
+      whose short name is @('G').
+      It is not one of the properties of [UTS #18, Section 2.7],
+      which leaves out the contributory properties.
+      See @(tsee jamo-short-name-value-ranges)."))
    (xdoc::p
-    "The other properties do not have names here yet.
-     Of the properties with values in @('PropertyValueAliases.txt'),
-     they are @('Canonical_Combining_Class'),
-     the four properties of the quick checks of normalization,
-     @('Bidi_Paired_Bracket_Type'), @('Indic_Conjunct_Break'),
-     @('Joining_Group') and @('Jamo_Short_Name').
-     The others are the properties whose values are numbers,
+    "These are all the properties that have values
+     in @('PropertyValueAliases.txt'),
+     but the six binary properties that the library does not have:
+     see @(see property-values-of-the-file).
+     The other properties do not have names here yet:
+     they are the properties whose values are numbers,
+     other than @('Canonical_Combining_Class'),
      strings or code points, and the properties of strings.")
    (xdoc::p
     "@(tsee property-name-ranges) is for a name alone,
@@ -724,6 +746,18 @@
      and a hypothesis for the last two theorems below,
      for a type with a value that is not in the file in every version.")
    (xdoc::p
+    "Four more arguments are for a type
+     that is the type of the values of several properties,
+     as @(tsee quick-check-value) is:
+     a symbol for the property,
+     which the names of its functions start with
+     in the place of the name of the type;
+     the name of the function that gives the value of a code point,
+     when it is not that symbol after @('code-point-');
+     whether to define the first of the two functions below,
+     which is defined once for the type;
+     and a short description for it.")
+   (xdoc::p
     "The macro takes the constructors of the type
      from the table of the fixtypes,
      and the name of each value from the function that gives it,
@@ -750,7 +784,7 @@
       and a third one that a code point is in those ranges
       exactly when it has the value."))
    (xdoc::p
-    "The macro is used for thirteen properties:
+    "The macro is used for twenty properties:
      see @(see property-classes)."))
 
   (defun property-value-name-symbol (strings type)
@@ -810,11 +844,14 @@
         conclusion
       `(implies ,hypothesis ,conclusion)))
 
-  (defun property-value-name-events (type short-name long-name
-                                          name-function alias unused
-                                          hypothesis values)
+  (defun property-value-name-events (type property short-name long-name
+                                          name-function value-function
+                                          alias unused hypothesis
+                                          define-with-name with-name-short
+                                          values)
     (declare (xargs :mode :program))
     (b* ((type-name (symbol-name type))
+         (property-name (symbol-name property))
          (function-lower
           (common-lisp::string-downcase (symbol-name name-function)))
          (alias-word (if (eq alias :short) "short" "long"))
@@ -827,16 +864,16 @@
          (type-p (property-value-name-symbol (list type-name "-P") type))
          (type-fix (property-value-name-symbol (list type-name "-FIX") type))
          (type-ranges
-          (property-value-name-symbol (list type-name "-RANGES") type))
+          (property-value-name-symbol (list property-name "-RANGES") type))
          (with-name
           (property-value-name-symbol (list type-name "-WITH-NAME") type))
          (value-ranges
-          (property-value-name-symbol (list type-name "-VALUE-RANGES") type))
-         (code-point-value
-          (property-value-name-symbol (list "CODE-POINT-" type-name) type))
+          (property-value-name-symbol (list property-name "-VALUE-RANGES")
+                                      type))
+         (code-point-value value-function)
          (in-ranges
           (property-value-name-symbol
-           (list "CODE-POINT-IN-" type-name "-RANGES") type))
+           (list "CODE-POINT-IN-" property-name "-RANGES") type))
          (default-call
            (list (property-value-name-constructor
                   type (second (car values)))))
@@ -844,13 +881,13 @@
          (fix-rules (property-value-name-fix-rules type values))
          (names-at-fix
           (property-value-name-symbol
-           (list type-name "-NAMES-OF-THE-FILE-AT-VERSION-FIX") type))
+           (list property-name "-NAMES-OF-THE-FILE-AT-VERSION-FIX") type))
          (line-at-fix
           (property-value-name-symbol
-           (list type-name "-LINE-OF-NAME-AT-VERSION-FIX") type))
+           (list property-name "-LINE-OF-NAME-AT-VERSION-FIX") type))
          (line-of-name
           (property-value-name-symbol
-           (list type-name "-LINE-OF-NAME") type))
+           (list property-name "-LINE-OF-NAME") type))
          (with-name-of-name
           (property-value-name-symbol
            (list type-name "-WITH-NAME-OF-NAME") type))
@@ -859,24 +896,25 @@
            (list type-name "-NAME-WHEN-WITH-NAME") type))
          (normalized
           (property-value-name-symbol
-           (list "RANGES-NORMALIZED-P-OF-" type-name "-VALUE-RANGES") type))
+           (list "RANGES-NORMALIZED-P-OF-" property-name "-VALUE-RANGES")
+           type))
          (names-of-the-file
           (property-value-name-symbol
-           (list type-name "-NAMES-OF-THE-FILE") type))
+           (list property-name "-NAMES-OF-THE-FILE") type))
          (value-ranges-of-name
           (property-value-name-symbol
-           (list type-name "-VALUE-RANGES-OF-NAME") type))
+           (list property-name "-VALUE-RANGES-OF-NAME") type))
          (in-value-ranges-of-name
           (property-value-name-symbol
-           (list "CODE-POINT-IN-" type-name "-VALUE-RANGES-OF-NAME")
-           type)))
-      `(progn
-
-         (define ,with-name ((name stringp))
+           (list "CODE-POINT-IN-" property-name "-VALUE-RANGES-OF-NAME")
+           type))
+         (with-name-events
+          `((define ,with-name ((name stringp))
            :returns (mv (found booleanp) (value ,type-p))
-           :short ,(string-append-lst
-                    (list "The value of the @('" long-name
-                          "') property that has a name."))
+           :short ,(or with-name-short
+                       (string-append-lst
+                        (list "The value of the @('" long-name
+                              "') property that has a name.")))
            :long
            (xdoc::topstring
             (xdoc::p
@@ -905,7 +943,10 @@
                (implies found
                         (equal (,name-function value)
                                (acl2::str-fix name))))
-             :enable ,with-name))
+             :enable ,with-name)))))
+      `(progn
+
+         ,@(and define-with-name with-name-events)
 
          (define ,value-ranges ((value stringp) (ver versionp))
            :returns (mv (ok booleanp) (ranges range-listp))
@@ -987,7 +1028,8 @@
                `(equal (,value-ranges (,name-function value) ver)
                        (mv t (ranges-normalize
                               (,type-ranges value ver)))))
-             :enable ,value-ranges)
+             :enable ,value-ranges
+             :disable ,fix-rules)
 
            (defrule ,in-value-ranges-of-name
              ,(property-value-name-implies
@@ -998,38 +1040,52 @@
                                                  ver)))
                        (equal (,code-point-value cp ver)
                               (,type-fix value))))
-             :enable ,in-ranges)))))
+             :enable ,in-ranges
+             :disable ,fix-rules)))))
 
   ;; The macro: a first step takes the kinds from the table of the
   ;; fixtypes, and a second step evaluates the names of the values.
 
-  (defun def-property-value-names-fn (type short-name long-name
-                                           name-function alias unused
-                                           hypothesis world)
+  (defun def-property-value-names-fn (type property short-name long-name
+                                           name-function value-function
+                                           alias unused hypothesis
+                                           define-with-name with-name-short
+                                           world)
     (declare (xargs :mode :program))
-    (b* ((name-function
+    (b* ((property (or property type))
+         (name-function
           (or name-function
               (property-value-name-symbol
                (list (symbol-name type) "-NAME") type)))
+         (value-function
+          (or value-function
+              (property-value-name-symbol
+               (list "CODE-POINT-" (symbol-name property)) type)))
          (kinds (property-value-name-kinds type world)))
       `(make-event
         (property-value-name-events
-         ',type ',short-name ',long-name ',name-function ',alias ',unused
-         ',hypothesis
+         ',type ',property ',short-name ',long-name ',name-function
+         ',value-function ',alias ',unused ',hypothesis
+         ',define-with-name ',with-name-short
          (list ,@(property-value-name-table-form
                   type name-function kinds))))))
 
   (defmacro def-property-value-names (type &key
+                                           property
                                            short-name
                                            long-name
                                            name-function
+                                           value-function
                                            (alias ':long)
                                            unused
-                                           (hypothesis 't))
+                                           (hypothesis 't)
+                                           (define-with-name 't)
+                                           with-name-short)
     `(make-event
       (def-property-value-names-fn
-        ',type ',short-name ',long-name ',name-function ',alias ',unused
-        ',hypothesis (w state)))))
+        ',type ',property ',short-name ',long-name ',name-function
+        ',value-function ',alias ',unused ',hypothesis
+        ',define-with-name ',with-name-short (w state)))))
 
 ;;;;;;;;;;;;;;;;;;;;
 
@@ -1038,6 +1094,12 @@
   :long-name "Bidi_Class"
   :name-function bidi-class-abbreviation
   :alias :short)
+
+;;;;;;;;;;;;;;;;;;;;
+
+(def-property-value-names bidi-paired-bracket-type
+  :short-name "bpt"
+  :long-name "Bidi_Paired_Bracket_Type")
 
 ;;;;;;;;;;;;;;;;;;;;
 
@@ -1068,6 +1130,12 @@
 
 ;;;;;;;;;;;;;;;;;;;;
 
+(def-property-value-names indic-conjunct-break
+  :short-name "InCB"
+  :long-name "Indic_Conjunct_Break")
+
+;;;;;;;;;;;;;;;;;;;;
+
 (def-property-value-names indic-positional-category
   :short-name "InPC"
   :long-name "Indic_Positional_Category"
@@ -1078,6 +1146,23 @@
 (def-property-value-names indic-syllabic-category
   :short-name "InSC"
   :long-name "Indic_Syllabic_Category")
+
+;;;;;;;;;;;;;;;;;;;;
+
+; Thin_Noon is a value of the file from Unicode 17.0.0 on,
+; and the ten values whose names start with Crown from Unicode 18.0.0 on.
+
+(def-property-value-names joining-group
+  :short-name "jg"
+  :long-name "Joining_Group"
+  :hypothesis
+  (not (or (and (equal (joining-group-kind value) :thin-noon)
+                (equal (version-kind ver) :v16.0.0))
+           (and (member-eq (joining-group-kind value)
+                           '(:crown-ain :crown-beh :crown-feh :crown-hah
+                             :crown-heh :crown-kaf :crown-meem :crown-sad
+                             :crown-seen :crown-tah))
+                (not (equal (version-kind ver) :v18.0.0))))))
 
 ;;;;;;;;;;;;;;;;;;;;
 
@@ -1094,6 +1179,46 @@
   :alias :short
   :hypothesis (not (and (equal (line-break-kind value) :hh)
                         (equal (version-kind ver) :v16.0.0))))
+
+;;;;;;;;;;;;;;;;;;;;
+
+; The four quick checks have one type for their values.
+; The file has no value Maybe for the two forms of decomposition.
+
+(def-property-value-names quick-check-value
+  :property nfc-quick-check
+  :short-name "NFC_QC"
+  :long-name "NFC_Quick_Check"
+  :name-function quick-check-value-name
+  :value-function nfc-quick-check
+  :with-name-short "The value of the quick check properties
+                    that has a name.")
+
+(def-property-value-names quick-check-value
+  :property nfd-quick-check
+  :short-name "NFD_QC"
+  :long-name "NFD_Quick_Check"
+  :name-function quick-check-value-name
+  :value-function nfd-quick-check
+  :hypothesis (not (equal (quick-check-value-kind value) :maybe))
+  :define-with-name nil)
+
+(def-property-value-names quick-check-value
+  :property nfkc-quick-check
+  :short-name "NFKC_QC"
+  :long-name "NFKC_Quick_Check"
+  :name-function quick-check-value-name
+  :value-function nfkc-quick-check
+  :define-with-name nil)
+
+(def-property-value-names quick-check-value
+  :property nfkd-quick-check
+  :short-name "NFKD_QC"
+  :long-name "NFKD_Quick_Check"
+  :name-function quick-check-value-name
+  :value-function nfkd-quick-check
+  :hypothesis (not (equal (quick-check-value-kind value) :maybe))
+  :define-with-name nil)
 
 ;;;;;;;;;;;;;;;;;;;;
 
@@ -1280,6 +1405,388 @@
 
 ;;;;;;;;;;;;;;;;;;;;
 
+(define canonical-combining-class-line-with-key ((key stringp)
+                                                 (lines alias-line-listp))
+  :returns (line alias-line-p)
+  :short "The first line of the values of @('Canonical_Combining_Class')
+          that has a symbolic alias with a given key,
+          or the empty list if there is none."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "A line of @('ccc') starts with the number of the class,
+     and its symbolic aliases come after the number
+     (see @(tsee property-values)).
+     The key is that of @(tsee symbolic-value-loose-key).
+     This function is this library's own."))
+  (b* (((when (endp lines)) nil)
+       (line (alias-line-fix (car lines))))
+    (if (and (consp line)
+             (alias-line-has-key-p key (cdr line) t))
+        line
+      (canonical-combining-class-line-with-key key (cdr lines))))
+  :hooks (:fix))
+
+;;;;;;;;;;;;;;;;;;;;
+
+(define canonical-combining-class-with-name ((name stringp) (ver versionp))
+  :returns (mv (found booleanp)
+               (ccc natp :rule-classes :type-prescription))
+  :short "The @('Canonical_Combining_Class') that a name stands for,
+          in a version of Unicode."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "The classes are numbers from 0 to 254,
+     and some of them also have symbolic aliases
+     in @('PropertyValueAliases.txt'),
+     such as @('A') and @('Above') for 230
+     [UAX #44, Section 5.7.4].
+     The property is a numeric one [UAX #44, Table 9],
+     so a number is matched as a number
+     [UAX #44, Section 5.9.1, rule UAX44-LM1]:
+     the name can be a numeral for a number from 0 to 254,
+     as @('230'), @('0230') and @('230.0') are for 230
+     (see @(tsee numeral-value)).
+     Such a numeral stands for its class
+     also when the file has no line for the class:
+     [UAX #44, Section 5.7.4] says that some of the numbers
+     have symbolic aliases, and the file has lines for 58.
+     [UAX #44] does not say whether a number without a line
+     is a value in a class of a regular expression;
+     here it is, and it is a class that no code point has
+     (see @(see numeric-value-matching)).
+     Otherwise the name is matched loosely
+     with the symbolic aliases of the file
+     [UAX #44, Section 5.9.3, rule UAX44-LM3],
+     and stands for the number of the line of the alias.
+     The first result is @('nil') if the name is neither."))
+  (b* ((number (numeral-value name))
+       ((when (and number
+                   (natp number)
+                   (<= number 254)))
+        (mv t number))
+       (line (canonical-combining-class-line-with-key
+              (symbolic-value-loose-key name)
+              (property-values "ccc" ver)))
+       ((unless (consp line)) (mv nil 0))
+       (number (numeral-value (car line)))
+       ((unless (and number
+                     (natp number)
+                     (<= number 254)))
+        (mv nil 0)))
+    (mv t number))
+  :guard-hints (("Goal" :in-theory (enable natp)))
+  :hooks (:fix)
+
+  ///
+
+  (defret canonical-combining-class-with-name-upper-bound
+    (<= ccc 254)
+    :rule-classes :linear)
+
+  (defrule canonical-combining-class-with-name-of-numeral
+    (implies (and (natp (numeral-value name))
+                  (<= (numeral-value name) 254))
+             (equal (canonical-combining-class-with-name name ver)
+                    (mv t (numeral-value name))))))
+
+;;;;;;;;;;;;;;;;;;;;
+
+(define canonical-combining-class-value-ranges ((value stringp)
+                                                (ver versionp))
+  :returns (mv (ok booleanp) (ranges range-listp))
+  :short "The ranges of @('\\p{Canonical_Combining_Class=value}'),
+          in a version of Unicode."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "The value is a numeral or a symbolic alias of a class:
+     see @(tsee canonical-combining-class-with-name).
+     The first result is @('nil') if it is neither.
+     A class that no code point has gives the empty list of ranges."))
+  (b* (((mv found ccc) (canonical-combining-class-with-name value ver))
+       ((unless found) (mv nil nil)))
+    (mv t (canonical-combining-class-ranges ccc ver)))
+  :hooks (:fix)
+
+  ///
+
+  (defret ranges-normalized-p-of-canonical-combining-class-value-ranges
+    (ranges-normalized-p ranges)
+    :hints (("Goal" :in-theory (enable (:e ranges-normalized-p)))))
+
+  (defrule canonical-combining-class-value-ranges-of-numeral
+    (implies (and (natp (numeral-value value))
+                  (<= (numeral-value value) 254))
+             (equal (canonical-combining-class-value-ranges value ver)
+                    (mv t (canonical-combining-class-ranges
+                           (numeral-value value) ver)))))
+
+  (defrule code-point-in-canonical-combining-class-value-ranges-of-numeral
+    (implies (and (natp (numeral-value value))
+                  (<= (numeral-value value) 254))
+             (equal (code-point-in-ranges-p
+                     cp
+                     (mv-nth 1 (canonical-combining-class-value-ranges
+                                value ver)))
+                    (equal (canonical-combining-class cp ver)
+                           (numeral-value value))))
+    :enable (code-point-in-canonical-combining-class-ranges
+             nfix)
+    :disable canonical-combining-class-value-ranges))
+
+;;;;;;;;;;;;;;;;;;;;
+
+(define canonical-combining-class-aliases-with-class ((aliases alias-line-p)
+                                                      (ccc natp)
+                                                      (ver versionp))
+  :returns (yes/no booleanp)
+  :short "Check that each alias of a list stands for a given
+          @('Canonical_Combining_Class'), in a version of Unicode."
+  (b* (((when (endp aliases)) t)
+       ((mv found number)
+        (canonical-combining-class-with-name (car aliases) ver)))
+    (and found
+         (equal number (lnfix ccc))
+         (canonical-combining-class-aliases-with-class (cdr aliases)
+                                                       ccc ver)))
+  :hooks ((:fix :omit (aliases))))
+
+;;;;;;;;;;;;;;;;;;;;
+
+(define canonical-combining-class-lines-without-class
+  ((lines alias-line-listp) (ver versionp))
+  :returns (bad-lines alias-line-listp)
+  :short "The lines of a list whose number is not a class,
+          or one of whose symbolic aliases does not stand for the number,
+          in a version of Unicode."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "See @(see canonical-combining-class-names-of-the-file).
+     This function is this library's own."))
+  (b* (((when (endp lines)) nil)
+       (line (alias-line-fix (car lines)))
+       (rest (canonical-combining-class-lines-without-class (cdr lines)
+                                                            ver))
+       (number (and (consp line)
+                    (numeral-value (car line)))))
+    (if (and number
+             (natp number)
+             (<= number 254)
+             (consp (cdr line))
+             (canonical-combining-class-aliases-with-class (cdr line)
+                                                           number ver))
+        rest
+      (cons line rest)))
+  :guard-hints (("Goal" :in-theory (enable natp)))
+  :hooks (:fix))
+
+;;;;;;;;;;;;;;;;;;;;
+
+(defsection canonical-combining-class-names-of-the-file
+  :short "Every line of @('PropertyValueAliases.txt')
+          for @('Canonical_Combining_Class') has a class,
+          and each of its symbolic aliases stands for that class."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "In each version, a line of the file for @('ccc')
+     starts with a numeral for a number from 0 to 254
+     and has symbolic aliases after it,
+     each of which @(tsee canonical-combining-class-with-name)
+     finds to stand for that number.
+     So the ranges of a symbolic alias of the file
+     are those of the number of its line,
+     which the theorems of @(tsee canonical-combining-class-value-ranges)
+     are about.")
+   (xdoc::p
+    "The theorem is proved by evaluation, for each version."))
+
+  (defrulel canonical-combining-class-lines-at-version-fix
+    (b* ((ver (version-fix ver)))
+      (equal (canonical-combining-class-lines-without-class
+              (property-values "ccc" ver) ver)
+             nil))
+    :rule-classes nil
+    :enable version-fix-in-terms-of-version-case)
+
+  (defrule canonical-combining-class-lines-have-classes
+    (equal (canonical-combining-class-lines-without-class
+            (property-values "ccc" ver) ver)
+           nil)
+    :rule-classes nil
+    :use canonical-combining-class-lines-at-version-fix))
+
+;;;;;;;;;;;;;;;;;;;;
+
+(define jamo-short-name-value-ranges ((value stringp) (ver versionp))
+  :returns (mv (ok booleanp) (ranges range-listp))
+  :short "The ranges of @('\\p{Jamo_Short_Name=value}'),
+          in a version of Unicode."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "The value is matched loosely
+     with the values of the property
+     in @('PropertyValueAliases.txt'),
+     which are the short names that are not empty
+     (see @(see jamo-short-name-property)).
+     The first result is @('nil') if no value has the name.
+     The file has no name for the code points
+     without a short name or with the empty one."))
+  (b* ((line (property-value-with-loose-alias "JSN" value ver))
+       ((unless (consp line)) (mv nil nil)))
+    (mv t (jamo-short-name-ranges (property-value-short-name "JSN" line)
+                                  ver)))
+  :hooks (:fix)
+
+  ///
+
+  (defret ranges-normalized-p-of-jamo-short-name-value-ranges
+    (ranges-normalized-p ranges)
+    :hints (("Goal" :in-theory (enable (:e ranges-normalized-p))))))
+
+;;;;;;;;;;;;;;;;;;;;
+
+(define jamo-short-names-without-jamo ((names string-listp) (ver versionp))
+  :returns (bad-names string-listp
+                      :hints (("Goal"
+                               :induct (len names)
+                               :in-theory
+                               (enable len
+                                       string-listp
+                                       jamo-short-names-without-jamo))))
+  :short "The strings of a list that are the short name of no jamo,
+          in a version of Unicode."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "See @(see jamo-short-names-of-the-file).
+     This function is this library's own."))
+  (b* (((when (endp names)) nil)
+       (name (acl2::str-fix (car names)))
+       (rest (jamo-short-names-without-jamo (cdr names) ver)))
+    (if (and (not (equal name ""))
+             (consp (jamo-short-name-ranges name ver)))
+        rest
+      (cons name rest)))
+  :verify-guards :after-returns
+  :guard-hints (("Goal" :in-theory (enable string-listp)))
+  :hooks (:fix))
+
+;;;;;;;;;;;;;;;;;;;;
+
+(define jamo-without-short-name-value ((cps true-listp) (ver versionp))
+  :returns (bad-cps true-listp :rule-classes :type-prescription)
+  :short "The code points of a list whose short name is not empty
+          and does not give its ranges as a value of the file,
+          in a version of Unicode."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "See @(see jamo-short-names-of-the-file).
+     This function is this library's own."))
+  (b* (((when (endp cps)) nil)
+       (rest (jamo-without-short-name-value (cdr cps) ver))
+       ((unless (code-point-p (car cps))) (cons (car cps) rest))
+       (name (jamo-short-name (car cps) ver))
+       ((when (equal name "")) rest)
+       ((mv ok ranges) (jamo-short-name-value-ranges name ver)))
+    (if (and ok
+             (equal ranges (jamo-short-name-ranges name ver)))
+        rest
+      (cons (car cps) rest)))
+  :hooks ((:fix :omit (cps)))
+
+  ///
+
+  (defruled jamo-short-name-value-ranges-when-not-without-value
+    (implies (and (not (consp (jamo-without-short-name-value cps ver)))
+                  (member-equal cp cps)
+                  (not (equal (jamo-short-name cp ver) "")))
+             (b* (((mv ok ranges)
+                   (jamo-short-name-value-ranges (jamo-short-name cp ver)
+                                                 ver)))
+               (and ok
+                    (equal ranges
+                           (jamo-short-name-ranges (jamo-short-name cp ver)
+                                                   ver)))))
+    :induct (len cps)
+    :enable (len member-equal)))
+
+;;;;;;;;;;;;;;;;;;;;
+
+(defsection jamo-short-names-of-the-file
+  :short "The values of @('Jamo_Short_Name')
+          in @('PropertyValueAliases.txt')
+          are the short names of the jamo that are not empty."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "In each version, every value of the file
+     is the short name of a code point,
+     and the short name of a code point, if it is not empty,
+     is a value of the file that stands for the ranges of that name.
+     So the name gives the code points that have it.")
+   (xdoc::p
+    "The first theorem is proved by evaluation, for each version,
+     on the values of the file and on the code points
+     of the map of the short names;
+     every other code point has the empty name."))
+
+  (defrulel jamo-short-names-and-values-at-version-fix
+    (b* ((ver (version-fix ver)))
+      (and (equal (jamo-short-names-without-jamo
+                   (property-value-short-names "JSN"
+                                               (property-values "JSN" ver))
+                   ver)
+                  nil)
+           (equal (jamo-without-short-name-value
+                   (map-key-list (jamo-short-names ver)) ver)
+                  nil)))
+    :rule-classes nil
+    :enable version-fix-in-terms-of-version-case)
+
+  (defrule jamo-short-names-and-values
+    (and (equal (jamo-short-names-without-jamo
+                 (property-value-short-names "JSN"
+                                             (property-values "JSN" ver))
+                 ver)
+                nil)
+         (equal (jamo-without-short-name-value
+                 (map-key-list (jamo-short-names ver)) ver)
+                nil))
+    :rule-classes nil
+    :use jamo-short-names-and-values-at-version-fix)
+
+  (defrule jamo-short-name-value-ranges-of-name
+    (implies (not (equal (jamo-short-name cp ver) ""))
+             (equal (jamo-short-name-value-ranges (jamo-short-name cp ver)
+                                                  ver)
+                    (mv t (jamo-short-name-ranges (jamo-short-name cp ver)
+                                                  ver))))
+    :use (jamo-short-names-and-values
+          (:instance jamo-short-name-value-ranges-when-not-without-value
+                     (cp (code-point-fix cp))
+                     (cps (map-key-list (jamo-short-names ver)))))
+    :enable (jamo-short-name
+             name-map-lookup
+             jamo-short-name-value-ranges))
+
+  (defrule code-point-in-jamo-short-name-value-ranges-of-name
+    (implies (not (equal (jamo-short-name cp ver) ""))
+             (equal (code-point-in-ranges-p
+                     other
+                     (mv-nth 1 (jamo-short-name-value-ranges
+                                (jamo-short-name cp ver) ver)))
+                    (equal (jamo-short-name other ver)
+                           (jamo-short-name cp ver))))
+    :enable code-point-in-jamo-short-name-ranges))
+
+;;;;;;;;;;;;;;;;;;;;
+
 (define property-short-name ((name stringp) (ver versionp))
   :returns (short stringp)
   :short "The short name of the property that a name stands for
@@ -1328,6 +1835,10 @@
        ((when (equal short "age")) (age-value-ranges value ver))
        ((when (equal short "blk")) (block-value-ranges value ver))
        ((when (equal short "bc")) (bidi-class-value-ranges value ver))
+       ((when (equal short "bpt"))
+        (bidi-paired-bracket-type-value-ranges value ver))
+       ((when (equal short "ccc"))
+        (canonical-combining-class-value-ranges value ver))
        ((when (equal short "dt"))
         (decomposition-type-value-ranges value ver))
        ((when (equal short "ea")) (east-asian-width-value-ranges value ver))
@@ -1335,12 +1846,24 @@
         (grapheme-cluster-break-value-ranges value ver))
        ((when (equal short "hst"))
         (hangul-syllable-type-value-ranges value ver))
+       ((when (equal short "InCB"))
+        (indic-conjunct-break-value-ranges value ver))
        ((when (equal short "InPC"))
         (indic-positional-category-value-ranges value ver))
        ((when (equal short "InSC"))
         (indic-syllabic-category-value-ranges value ver))
+       ((when (equal short "jg")) (joining-group-value-ranges value ver))
+       ((when (equal short "JSN")) (jamo-short-name-value-ranges value ver))
        ((when (equal short "jt")) (joining-type-value-ranges value ver))
        ((when (equal short "lb")) (line-break-value-ranges value ver))
+       ((when (equal short "NFC_QC"))
+        (nfc-quick-check-value-ranges value ver))
+       ((when (equal short "NFD_QC"))
+        (nfd-quick-check-value-ranges value ver))
+       ((when (equal short "NFKC_QC"))
+        (nfkc-quick-check-value-ranges value ver))
+       ((when (equal short "NFKD_QC"))
+        (nfkd-quick-check-value-ranges value ver))
        ((when (equal short "nt")) (numeric-type-value-ranges value ver))
        ((when (equal short "SB")) (sentence-break-value-ranges value ver))
        ((when (equal short "vo"))
@@ -1361,6 +1884,98 @@
   (defret ranges-normalized-p-of-property-value-ranges
     (ranges-normalized-p ranges)
     :hints (("Goal" :in-theory (enable (:e ranges-normalized-p))))))
+
+;;;;;;;;;;;;;;;;;;;;
+
+(define alias-lines-without-value-ranges ((lines alias-line-listp)
+                                          (ver versionp))
+  :returns (bad-lines alias-line-listp)
+  :short "The lines of @('PropertyValueAliases.txt'), among those of a list,
+          whose property and value are not names
+          that @(tsee property-value-ranges) knows,
+          in a version of Unicode."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "A line starts with the short name of a property.
+     The value is taken by the string that follows,
+     which is its short name, and for @('ccc') its number
+     (see @(tsee property-value-alias-lines)).
+     See @(see property-values-of-the-file).
+     This function is this library's own."))
+  (b* (((when (endp lines)) nil)
+       (line (alias-line-fix (car lines)))
+       (rest (alias-lines-without-value-ranges (cdr lines) ver))
+       ((unless (and (consp line)
+                     (consp (cdr line))))
+        (cons line rest))
+       ((mv ok &) (property-value-ranges (car line) (cadr line) ver)))
+    (if ok
+        rest
+      (cons line rest)))
+  :hooks (:fix))
+
+;;;;;;;;;;;;;;;;;;;;
+
+(defsection property-values-of-the-file
+  :short "Which values of @('PropertyValueAliases.txt')
+          have ranges in a regular expression."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "In each version, @(tsee property-value-ranges) knows
+     the property and the value of every line of the file
+     but thirteen:
+     the value @('Unassigned') of @('Age'), which is not a name
+     (see @(tsee age-value-ranges)),
+     and the two values of each of the six binary properties
+     that the library does not have
+     (see @(see binary-property-coverage)).
+     So every property that has values in the file,
+     but those six, has names for its values in a class.")
+   (xdoc::p
+    "The theorem is proved by evaluation, for each version."))
+
+  (local (comp t)) ; GCL needs compiled recursion for the lines of the file.
+
+  (defrulel alias-lines-without-value-ranges-at-version-fix
+    (b* ((ver (version-fix ver)))
+      (equal (alias-lines-without-value-ranges
+              (property-value-alias-lines ver) ver)
+             '(("age" "NA" "Unassigned")
+               ("XO_NFC" "N" "No" "F" "False")
+               ("XO_NFC" "Y" "Yes" "T" "True")
+               ("XO_NFD" "N" "No" "F" "False")
+               ("XO_NFD" "Y" "Yes" "T" "True")
+               ("XO_NFKC" "N" "No" "F" "False")
+               ("XO_NFKC" "Y" "Yes" "T" "True")
+               ("XO_NFKD" "N" "No" "F" "False")
+               ("XO_NFKD" "Y" "Yes" "T" "True")
+               ("kEH_NoMirror" "N" "No" "F" "False")
+               ("kEH_NoMirror" "Y" "Yes" "T" "True")
+               ("kEH_NoRotate" "N" "No" "F" "False")
+               ("kEH_NoRotate" "Y" "Yes" "T" "True"))))
+    :rule-classes nil
+    :enable version-fix-in-terms-of-version-case)
+
+  (defrule property-value-lines-without-ranges
+    (equal (alias-lines-without-value-ranges
+            (property-value-alias-lines ver) ver)
+           '(("age" "NA" "Unassigned")
+             ("XO_NFC" "N" "No" "F" "False")
+             ("XO_NFC" "Y" "Yes" "T" "True")
+             ("XO_NFD" "N" "No" "F" "False")
+             ("XO_NFD" "Y" "Yes" "T" "True")
+             ("XO_NFKC" "N" "No" "F" "False")
+             ("XO_NFKC" "Y" "Yes" "T" "True")
+             ("XO_NFKD" "N" "No" "F" "False")
+             ("XO_NFKD" "Y" "Yes" "T" "True")
+             ("kEH_NoMirror" "N" "No" "F" "False")
+             ("kEH_NoMirror" "Y" "Yes" "T" "True")
+             ("kEH_NoRotate" "N" "No" "F" "False")
+             ("kEH_NoRotate" "Y" "Yes" "T" "True")))
+    :rule-classes nil
+    :use alias-lines-without-value-ranges-at-version-fix))
 
 ;;;;;;;;;;;;;;;;;;;;
 

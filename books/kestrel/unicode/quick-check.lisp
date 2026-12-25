@@ -13,6 +13,7 @@
 (include-book "versions")
 (include-book "ranges")
 (include-book "range-trees")
+(include-book "range-operations")
 
 (include-book "data/v16.0.0/derived-normalization-props")
 (include-book "data/v17.0.0/derived-normalization-props")
@@ -284,3 +285,160 @@
          (quick-check-value-maybe))
         (t (quick-check-value-yes)))
   :hooks (:fix))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(define quick-check-value-name ((value quick-check-value-p))
+  :returns (name stringp)
+  :short "The name of a value of the quick check properties."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "This is the long name of the value
+     in the file @('PropertyValueAliases.txt')
+     of the Unicode Character Database."))
+  (quick-check-value-case value
+                          :yes "Yes"
+                          :no "No"
+                          :maybe "Maybe")
+  :hooks (:fix))
+
+;;;;;;;;;;;;;;;;;;;;
+
+(define nfd-quick-check-ranges ((value quick-check-value-p)
+                                (ver versionp))
+  :returns (ranges range-listp)
+  :short "The ranges of the code points
+          that have a given @('NFD_Quick_Check'),
+          in a version of Unicode."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "For @('Yes') they are the code points
+     that are not in the ranges for @('No').
+     No code point has the value @('Maybe') for this form."))
+  (quick-check-value-case
+   value
+   :no (nfd-quick-check-no-ranges ver)
+   :maybe nil
+   :yes (ranges-complement (nfd-quick-check-no-ranges ver)))
+  :hooks (:fix)
+
+  ///
+
+  (defruled code-point-in-nfd-quick-check-ranges
+    (equal (code-point-in-ranges-p
+            cp (nfd-quick-check-ranges value ver))
+           (equal (nfd-quick-check cp ver)
+                  (quick-check-value-fix value)))
+    :enable (nfd-quick-check
+             quick-check-value-fix-when-yes
+             quick-check-value-fix-when-no
+             quick-check-value-fix-when-maybe)))
+
+;;;;;;;;;;;;;;;;;;;;
+
+(define nfc-quick-check-ranges ((value quick-check-value-p)
+                                (ver versionp))
+  :returns (ranges range-listp)
+  :short "The ranges of the code points
+          that have a given @('NFC_Quick_Check'),
+          in a version of Unicode."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "For @('Yes') they are the code points
+     that are in neither of the two lists of ranges of the other values.
+     @(tsee nfc-quick-check) tries @('No') first,
+     so the ranges for @('Maybe') are without those for @('No')."))
+  (quick-check-value-case
+   value
+   :no (nfc-quick-check-no-ranges ver)
+   :maybe (ranges-difference (nfc-quick-check-maybe-ranges ver)
+                             (nfc-quick-check-no-ranges ver))
+   :yes (ranges-complement
+         (ranges-union (nfc-quick-check-no-ranges ver)
+                       (nfc-quick-check-maybe-ranges ver))))
+  :hooks (:fix)
+
+  ///
+
+  (defruled code-point-in-nfc-quick-check-ranges
+    (equal (code-point-in-ranges-p
+            cp (nfc-quick-check-ranges value ver))
+           (equal (nfc-quick-check cp ver)
+                  (quick-check-value-fix value)))
+    :enable (nfc-quick-check
+             quick-check-value-fix-when-yes
+             quick-check-value-fix-when-no
+             quick-check-value-fix-when-maybe)))
+
+;;;;;;;;;;;;;;;;;;;;
+
+(define nfkd-quick-check-ranges ((value quick-check-value-p)
+                                 (ver versionp))
+  :returns (ranges range-listp)
+  :short "The ranges of the code points
+          that have a given @('NFKD_Quick_Check'),
+          in a version of Unicode."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "For @('Yes') they are the code points
+     that are not in the ranges for @('No').
+     No code point has the value @('Maybe') for this form."))
+  (quick-check-value-case
+   value
+   :no (nfkd-quick-check-no-ranges ver)
+   :maybe nil
+   :yes (ranges-complement (nfkd-quick-check-no-ranges ver)))
+  :hooks (:fix)
+
+  ///
+
+  (defruled code-point-in-nfkd-quick-check-ranges
+    (equal (code-point-in-ranges-p
+            cp (nfkd-quick-check-ranges value ver))
+           (equal (nfkd-quick-check cp ver)
+                  (quick-check-value-fix value)))
+    :enable (nfkd-quick-check
+             quick-check-value-fix-when-yes
+             quick-check-value-fix-when-no
+             quick-check-value-fix-when-maybe)))
+
+;;;;;;;;;;;;;;;;;;;;
+
+(define nfkc-quick-check-ranges ((value quick-check-value-p)
+                                 (ver versionp))
+  :returns (ranges range-listp)
+  :short "The ranges of the code points
+          that have a given @('NFKC_Quick_Check'),
+          in a version of Unicode."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "For @('Yes') they are the code points
+     that are in neither of the two lists of ranges of the other values.
+     @(tsee nfkc-quick-check) tries @('No') first,
+     so the ranges for @('Maybe') are without those for @('No')."))
+  (quick-check-value-case
+   value
+   :no (nfkc-quick-check-no-ranges ver)
+   :maybe (ranges-difference (nfkc-quick-check-maybe-ranges ver)
+                             (nfkc-quick-check-no-ranges ver))
+   :yes (ranges-complement
+         (ranges-union (nfkc-quick-check-no-ranges ver)
+                       (nfkc-quick-check-maybe-ranges ver))))
+  :hooks (:fix)
+
+  ///
+
+  (defruled code-point-in-nfkc-quick-check-ranges
+    (equal (code-point-in-ranges-p
+            cp (nfkc-quick-check-ranges value ver))
+           (equal (nfkc-quick-check cp ver)
+                  (quick-check-value-fix value)))
+    :enable (nfkc-quick-check
+             quick-check-value-fix-when-yes
+             quick-check-value-fix-when-no
+             quick-check-value-fix-when-maybe)))

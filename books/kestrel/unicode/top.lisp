@@ -17,6 +17,7 @@
 (include-book "runs")
 (include-book "range-trees")
 (include-book "maps")
+(include-book "map-value-ranges")
 (include-book "general-category-tables")
 (include-book "general-category")
 (include-book "general-category-changes")
@@ -105,6 +106,7 @@
 (include-book "source-code-ordering")
 (include-book "source-code-ordering-theorem")
 (include-book "name-tables")
+(include-book "jamo-short-names")
 (include-book "names")
 (include-book "name-aliases")
 (include-book "named-sequences")
@@ -1069,7 +1071,11 @@
       @('kestrel/unicode/range-trees')
       for @(tsee range-tree-from-entries), @(tsee range-tree-find)
       and the macro @(tsee def-range-tree).
-      It loads no tables either.")
+      It loads no tables either.
+      @('kestrel/unicode/map-value-ranges')
+      for @(tsee map-value-ranges), the ranges of the code points
+      to which a map gives a value.
+      It loads @('range-operations') and no tables.")
     (xdoc::li
      "@('kestrel/unicode/id') for @(tsee id-start-p)
       and @(tsee id-continue-p), which loads @('xid');
@@ -1394,8 +1400,9 @@
       @('normalization'), @('scripts') and @('general-category');
       @('kestrel/unicode/property-aliases')
       for @(tsee property-with-loose-alias),
-      @(tsee property-value-with-loose-alias)
-      and @(tsee symbolic-value-loose-key),
+      @(tsee property-value-with-loose-alias),
+      @(tsee symbolic-value-loose-key) and @(tsee numeral-value)
+      (see @(see numeric-value-matching)),
       which loads its tables only;
       @('kestrel/unicode/case-folding-by-case-mappings')
       for @(tsee to-simple-lowercase-of-uppercase),
@@ -1441,7 +1448,8 @@
       and @(tsee bidi-explicit-formatting-class).")
     (xdoc::li
      "@('kestrel/unicode/bidi-brackets')
-      for @(tsee code-point-bidi-bracket),
+      for @(tsee code-point-bidi-bracket)
+      and @(tsee code-point-bidi-paired-bracket-type),
       and @('kestrel/unicode/bidi-mirroring')
       for @(tsee code-point-bidi-mirroring-glyph),
       which loads @('bidi-brackets').")
@@ -1573,9 +1581,13 @@
     (xdoc::li
      "@('kestrel/unicode/names') for @(tsee code-point-name),
       @(tsee name-code-point) and @(tsee loose-name-code-point).
-      It loads @('hangul') and @('general-category'),
+      It loads @('jamo-short-names'), @('hangul')
+      and @('general-category'),
       and the tables of the names, which are the largest of the library
-      and which only this part and the next two load.")
+      and which only this part and the next two load.
+      @('kestrel/unicode/jamo-short-names') for @(tsee jamo-short-name)
+      loads the table of the short names of the jamo
+      and not those of the names.")
     (xdoc::li
      "@('kestrel/unicode/name-aliases')
       for @(tsee code-point-name-aliases),
@@ -2144,6 +2156,13 @@
      "The groups of regular expressions and their captures:
       see @(see regular-expression-captures).
       [UTS #18] says nothing about groups.")
+    (xdoc::li
+     "The strings that are numerals
+      for the values of the numeric properties,
+      such as the number of a combining class:
+      see @(see numeric-value-matching).
+      [UAX #44, Section 5.9.1] has examples
+      and no syntax for the numerals.")
     (xdoc::li
      "The number of columns that a character takes on a display,
       by the rules of a library:

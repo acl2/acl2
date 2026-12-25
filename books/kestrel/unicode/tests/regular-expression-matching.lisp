@@ -318,6 +318,187 @@
         (character-class-valid-p class (version-v17.0.0))
         (character-class-valid-p class (version-v18.0.0)))))
 
+; Canonical_Combining_Class [UTS #18, Section 2.7].
+; U+0301 COMBINING ACUTE ACCENT has the class 230, Above;
+; U+0345 COMBINING GREEK YPOGEGRAMMENI the class 240, Iota_Subscript;
+; U+05B0 HEBREW POINT SHEVA the class 10; and U+0061 the class 0.
+; A class is named by a numeral, which is matched as a number
+; [UAX #44, Section 5.9.1], or by a symbolic alias of the file.
+; 2 is a class that no code point has and that has no alias;
+; 255 is not a class; "1 0" and "is10" are not numerals,
+; and a number is not a symbolic alias.
+
+(assert-in-all-versions
+ (and (in-class-p (character-class-property-value "ccc" "230") #x301 ver)
+      (in-class-p (character-class-property-value "ccc" "0230") #x301 ver)
+      (in-class-p (character-class-property-value "ccc" "230.0") #x301 ver)
+      (in-class-p (character-class-property-value "ccc" "460/2") #x301 ver)
+      (in-class-p (character-class-property-value "ccc" "A") #x301 ver)
+      (in-class-p (character-class-property-value
+                   "Canonical_Combining_Class" "above")
+                  #x301
+                  ver)
+      (not (in-class-p (character-class-property-value "ccc" "230")
+                       #x61
+                       ver))
+      (in-class-p (character-class-property-value "ccc" "0") #x61 ver)
+      (in-class-p (character-class-property-value "ccc" "NR") #x61 ver)
+      (in-class-p (character-class-property-value "ccc" "Not_Reordered")
+                  #x61
+                  ver)
+      (in-class-p (character-class-property-value "ccc" "240") #x345 ver)
+      (in-class-p (character-class-property-value "ccc" "IS") #x345 ver)
+      (in-class-p (character-class-property-value "ccc" "iota subscript")
+                  #x345
+                  ver)
+      (in-class-p (character-class-property-value "ccc" "10") #x5B0 ver)
+      (in-class-p (character-class-property-value "ccc" "CCC10") #x5B0 ver)
+      (character-class-valid-p (character-class-property-value "ccc" "2")
+                               ver)
+      (equal (character-class-ranges (character-class-property-value "ccc" "2")
+                                     ver)
+             nil)
+      (not (character-class-valid-p
+            (character-class-property-value "ccc" "255")
+            ver))
+      (not (character-class-valid-p
+            (character-class-property-value "ccc" "1 0")
+            ver))
+      (not (character-class-valid-p
+            (character-class-property-value "ccc" "is10")
+            ver))
+      (not (character-class-valid-p
+            (character-class-property-value "ccc" "+230")
+            ver))))
+
+; The four quick checks of normalization [UTS #18, Section 2.7].
+; U+00E9 LATIN SMALL LETTER E WITH ACUTE is in NFC and not in NFD;
+; U+0301 may change in NFC; U+0340 COMBINING GRAVE TONE MARK
+; is in no normalization form; U+00A0 NO-BREAK SPACE is in NFC and NFD
+; and not in NFKC and NFKD.
+; Maybe is not a value of the quick checks of the two decompositions,
+; and T is not an alias of Yes for a quick check.
+
+(assert-in-all-versions
+ (and (in-class-p (character-class-property-value "NFC_QC" "Y") #xE9 ver)
+      (in-class-p (character-class-property-value "NFD_QC" "N") #xE9 ver)
+      (in-class-p (character-class-property-value "NFC_Quick_Check" "Maybe")
+                  #x301
+                  ver)
+      (in-class-p (character-class-property-value "NFKC_QC" "M") #x301 ver)
+      (in-class-p (character-class-property-value "NFD_Quick_Check" "Yes")
+                  #x301
+                  ver)
+      (in-class-p (character-class-property-value "NFC_QC" "No") #x340 ver)
+      (in-class-p (character-class-property-value "NFD_QC" "No") #x340 ver)
+      (in-class-p (character-class-property-value "NFC_QC" "Y") #xA0 ver)
+      (in-class-p (character-class-property-value "NFKC_Quick_Check" "no")
+                  #xA0
+                  ver)
+      (in-class-p (character-class-property-value "NFKD_QC" "N") #xA0 ver)
+      (in-class-p (character-class-property-value "NFKD_Quick_Check" "Y")
+                  #x61
+                  ver)
+      (not (character-class-valid-p
+            (character-class-property-value "NFD_QC" "M")
+            ver))
+      (not (character-class-valid-p
+            (character-class-property-value "NFKD_QC" "Maybe")
+            ver))
+      (not (character-class-valid-p
+            (character-class-property-value "NFC_QC" "T")
+            ver))))
+
+; Bidi_Paired_Bracket_Type and Indic_Conjunct_Break
+; [UTS #18, Section 2.7].
+; U+0028 is an opening bracket and U+0029 a closing one.
+; U+094D DEVANAGARI SIGN VIRAMA is a linker,
+; U+0915 DEVANAGARI LETTER KA a consonant, and U+0301 extends.
+
+(assert-in-all-versions
+ (and (in-class-p (character-class-property-value "bpt" "o") #x28 ver)
+      (in-class-p (character-class-property-value "bpt" "Close") #x29 ver)
+      (in-class-p (character-class-property-value
+                   "Bidi_Paired_Bracket_Type" "None")
+                  #x61
+                  ver)
+      (not (in-class-p (character-class-property-value "bpt" "n")
+                       #x28
+                       ver))
+      (in-class-p (character-class-property-value "InCB" "Linker")
+                  #x94D
+                  ver)
+      (in-class-p (character-class-property-value "Indic_Conjunct_Break"
+                                                  "consonant")
+                  #x915
+                  ver)
+      (in-class-p (character-class-property-value "InCB" "Extend")
+                  #x301
+                  ver)
+      (in-class-p (character-class-property-value "InCB" "None") #x61 ver)
+      (not (in-class-p (character-class-property-value "InCB" "None")
+                       #x915
+                       ver))))
+
+; Joining_Group [UTS #18, Section 2.7].
+; U+0628 ARABIC LETTER BEH is in the group Beh;
+; U+06C3 ARABIC LETTER TEH MARBUTA GOAL is in the group
+; that has the two names Teh_Marbuta_Goal and Hamza_On_Heh_Goal;
+; U+0061 is in no group.
+
+(assert-in-all-versions
+ (and (in-class-p (character-class-property-value "jg" "Beh") #x628 ver)
+      (in-class-p (character-class-property-value "Joining_Group"
+                                                  "teh marbuta goal")
+                  #x6C3
+                  ver)
+      (in-class-p (character-class-property-value "jg" "Hamza_On_Heh_Goal")
+                  #x6C3
+                  ver)
+      (in-class-p (character-class-property-value "jg" "No_Joining_Group")
+                  #x61
+                  ver)
+      (not (in-class-p (character-class-property-value "jg" "Beh")
+                       #x6C3
+                       ver))))
+
+; The joining group Thin_Noon is a name from Unicode 17.0.0 on,
+; and Crown_Ain from Unicode 18.0.0 on.
+
+(assert-event
+ (b* ((thin-noon (character-class-property-value "jg" "Thin_Noon"))
+      (crown-ain (character-class-property-value "jg" "Crown_Ain")))
+   (and (not (character-class-valid-p thin-noon (version-v16.0.0)))
+        (character-class-valid-p thin-noon (version-v17.0.0))
+        (character-class-valid-p thin-noon (version-v18.0.0))
+        (not (character-class-valid-p crown-ain (version-v16.0.0)))
+        (not (character-class-valid-p crown-ain (version-v17.0.0)))
+        (character-class-valid-p crown-ain (version-v18.0.0)))))
+
+; Jamo_Short_Name [UTS #18, Section 2.8]:
+; U+1100 HANGUL CHOSEONG KIYEOK and U+11A8 HANGUL JONGSEONG KIYEOK
+; have the short name G, and no other code point has it;
+; U+1167 HANGUL JUNGSEONG YEO has the short name YEO.
+; The empty short name of U+110B HANGUL CHOSEONG IEUNG
+; is not a value of the file.
+
+(assert-in-all-versions
+ (and (equal (character-class-ranges (character-class-property-value "JSN" "G")
+                                     ver)
+             (list (range #x1100 #x1100) (range #x11A8 #x11A8)))
+      (in-class-p (character-class-property-value "Jamo_Short_Name" "yeo")
+                  #x1167
+                  ver)
+      (not (in-class-p (character-class-property-value "JSN" "YE")
+                       #x1167
+                       ver))
+      (not (character-class-valid-p
+            (character-class-property-value "JSN" "")
+            ver))
+      (not (character-class-valid-p
+            (character-class-property-value "JSN" "X")
+            ver))))
+
 ; A name that is not known gives the empty set, and the class is not valid.
 
 (assert-in-all-versions
