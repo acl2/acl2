@@ -187,12 +187,15 @@
   :long
   (xdoc::topstring
    (xdoc::p
-    "These are the names of the structs and the enumerations
+    "These are the struct and enumeration types
      that have values at places known to be valid,
-     and of those that have values at other places
-     (see @(tsee value-of-type-p) and @(tsee crate-inhabited-adts))."))
-  ((valid str::string-list)
-   (invalid str::string-list))
+     and those that have values at other places
+     (see @(tsee value-of-type-p) and @(tsee crate-inhabited-adts)).
+     A struct and an enumeration may have the same name
+     in the signatures (see @(tsee signatures)),
+     and they are told apart by their types."))
+  ((valid type-list)
+   (invalid type-list))
   :pred inhabited-adtsp)
 
 (fty::deftagsum split-ctor
@@ -297,13 +300,29 @@
         (omap::lookup name table)
       nil)))
 
+(define enum-variant-list-names ((variants enum-variant-listp))
+  :returns (names string-listp)
+  :short "The names of some variants, in order."
+  (if (endp variants)
+      nil
+    (cons (enum-variant->name (car variants))
+          (enum-variant-list-names (cdr variants)))))
+
+(define variant-types ((enum stringp) (variant stringp) (sigs signaturesp))
+  :returns (types type-listp)
+  :short "The types of the fields of a variant of an enumeration, in order,
+          or none if there is no such variant
+          (see @(tsee variant-field-types))."
+  (b* (((mv & types) (variant-field-types enum variant sigs)))
+    types))
+
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 ; The types that have values.
 
-(define inhabited-adts-names ((valid booleanp) (inh inhabited-adtsp))
-  :returns (names string-listp)
-  :short "The structs and the enumerations that have values
+(define inhabited-adts-types ((valid booleanp) (inh inhabited-adtsp))
+  :returns (types type-listp)
+  :short "The struct and enumeration types that have values
           at places known to be valid, or at others."
   (if valid
       (inhabited-adts->valid inh)
@@ -343,9 +362,11 @@
      :array (or (zp type.length)
                 (type-inhabited-p type.type valid inh))
      :reference (type-inhabited-p type.type nil inh)
-     :struct (and (member-equal type.name (inhabited-adts-names valid inh))
+     :struct (and (member-equal (type-fix type)
+                                (inhabited-adts-types valid inh))
                   t)
-     :enum (and (member-equal type.name (inhabited-adts-names valid inh))
+     :enum (and (member-equal (type-fix type)
+                              (inhabited-adts-types valid inh))
                 t)
      :never (not valid)))
 
@@ -362,71 +383,83 @@
 
   (fty::deffixequiv-mutual type-inhabited))
 
-(define enum-variant-list-inhabited-p ((variants enum-variant-listp)
-                                       (valid booleanp)
-                                       (inh inhabited-adtsp))
+(define variant-names-inhabited-p ((names string-listp)
+                                   (enum stringp)
+                                   (valid booleanp)
+                                   (inh inhabited-adtsp)
+                                   (sigs signaturesp))
   :returns (yes/no booleanp)
-  :short "Check if one of some variants has values:
-          if the types of its fields all have."
-  (and (consp variants)
-       (or (type-list-inhabited-p (fields-types
-                                   (enum-variant->fields (car variants)))
+  :short "Check if one of some variants of an enumeration, by name,
+          has values: if the types of its fields all have."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "A variant is looked up by its name, as for its values
+     (see @(tsee value-of-type-p))."))
+  (and (consp names)
+       (or (type-list-inhabited-p (variant-types enum (car names) sigs)
                                   valid
                                   inh)
-           (enum-variant-list-inhabited-p (cdr variants) valid inh))))
+           (variant-names-inhabited-p (cdr names) enum valid inh sigs))))
 
-(define adt-inhabited-step-p ((name stringp)
+(define adt-inhabited-step-p ((type typep)
                               (valid booleanp)
                               (inh inhabited-adtsp)
                               (sigs signaturesp))
   :returns (yes/no booleanp)
-  :short "Check if a struct or an enumeration has values,
+  :short "Check if a struct or an enumeration type has values,
           given those that do:
           a struct if the types of its fields have,
           an enumeration if one of its variants has,
-          or if it has none and the place is not known to be valid."
-  (b* ((name (acl2::str-fix name))
-       (structs (signatures->structs sigs))
-       ((when (omap::assoc name structs))
-        (type-list-inhabited-p (fields-types (omap::lookup name structs))
-                               valid
-                               inh))
-       (variants (enum-variants name sigs)))
-    (or (and (not valid)
-             (not (consp variants)))
-        (enum-variant-list-inhabited-p variants valid inh))))
+          or if it has no constructors
+          and the place is not known to be valid."
+  (type-case
+   type
+   :struct (b* (((mv found types) (struct-field-types type.name sigs)))
+             (and found
+                  (type-list-inhabited-p types valid inh)))
+   :enum (or (and (not valid)
+                  (type-without-constructors-p type sigs))
+             (variant-names-inhabited-p
+              (enum-variant-list-names (enum-variants type.name sigs))
+              type.name
+              valid
+              inh
+              sigs))
+   :otherwise nil))
 
-(define adts-inhabited-step ((names string-listp)
+(define adts-inhabited-step ((types type-listp)
                              (valid booleanp)
                              (inh inhabited-adtsp)
                              (sigs signaturesp))
-  :returns (inhabited string-listp)
-  :short "The structs and enumerations among some that have values,
+  :returns (inhabited type-listp)
+  :short "The struct and enumeration types among some that have values,
           given those that do."
-  (b* (((when (endp names)) nil)
-       (rest (adts-inhabited-step (cdr names) valid inh sigs)))
-    (if (adt-inhabited-step-p (car names) valid inh sigs)
-        (cons (acl2::str-fix (car names)) rest)
+  (b* (((when (endp types)) nil)
+       (rest (adts-inhabited-step (cdr types) valid inh sigs)))
+    (if (adt-inhabited-step-p (car types) valid inh sigs)
+        (cons (type-fix (car types)) rest)
       rest)))
 
 (define inhabited-adts-with ((valid booleanp)
-                             (names string-listp)
+                             (types type-listp)
                              (inh inhabited-adtsp))
   :returns (new-inh inhabited-adtsp)
-  :short "Replace the structs and enumerations that have values
+  :short "Replace the struct and enumeration types that have values
           at places known to be valid, or at others."
   (if valid
-      (change-inhabited-adts inh :valid names)
-    (change-inhabited-adts inh :invalid names)))
+      (change-inhabited-adts inh :valid types)
+    (change-inhabited-adts inh :invalid types)))
 
-(define adts-inhabited-loop ((names string-listp)
+(define adts-inhabited-loop ((types type-listp)
                              (valid booleanp)
                              (inh inhabited-adtsp)
                              (sigs signaturesp)
                              (fuel true-listp))
   :returns (new-inh inhabited-adtsp)
-  :short "Find the structs and enumerations that have values,
-          at places known to be valid or at others, as a fixpoint."
+  :short "Find the struct and enumeration types among some
+          that have values, at places known to be valid or at others,
+          as a fixpoint."
   :long
   (xdoc::topstring
    (xdoc::p
@@ -434,34 +467,55 @@
      given those found in the round before,
      until a round finds no more.
      Each round but the last finds one more at least,
-     so one more round than there are structs and enumerations is enough:
+     so one more round than there are types is enough:
      @('fuel') counts them."))
   :measure (acl2-count fuel)
   (b* (((when (endp fuel)) (inhabited-adts-fix inh))
-       (new (adts-inhabited-step names valid inh sigs))
-       ((when (equal new (inhabited-adts-names valid inh)))
+       (new (adts-inhabited-step types valid inh sigs))
+       ((when (equal new (inhabited-adts-types valid inh)))
         (inhabited-adts-fix inh)))
-    (adts-inhabited-loop names
+    (adts-inhabited-loop types
                          valid
                          (inhabited-adts-with valid new inh)
                          sigs
                          (cdr fuel))))
 
-(define crate-inhabited-adts ((names string-listp) (sigs signaturesp))
+(define struct-table-types ((structs struct-tablep))
+  :returns (types type-listp)
+  :short "The types of the structs of a table."
+  (b* (((when (omap::emptyp (struct-table-fix structs))) nil)
+       ((mv name &) (omap::head structs)))
+    (cons (make-type-struct :name name)
+          (struct-table-types (omap::tail structs))))
+  :hooks (:fix))
+
+(define enum-table-types ((enums enum-tablep))
+  :returns (types type-listp)
+  :short "The types of the enumerations of a table."
+  (b* (((when (omap::emptyp (enum-table-fix enums))) nil)
+       ((mv name &) (omap::head enums)))
+    (cons (make-type-enum :name name)
+          (enum-table-types (omap::tail enums))))
+  :hooks (:fix))
+
+(define crate-inhabited-adts ((sigs signaturesp))
   :returns (inh inhabited-adtsp)
-  :short "The structs and enumerations of a crate that have values,
-          at places known to be valid and at others,
-          given their names."
+  :short "The struct and enumeration types of a crate that have values,
+          at places known to be valid and at others."
   :long
   (xdoc::topstring
    (xdoc::p
-    "Those at places not known to be valid come first:
+    "The candidates are the types of the structs and the enumerations
+     of the signatures.
+     Those at places not known to be valid come first:
      the fields of a struct or a variant are at such places too.
      Those at valid places need them for the types that they refer to."))
-  (b* ((fuel (cons nil (str::string-list-fix names)))
+  (b* ((types (append (struct-table-types (signatures->structs sigs))
+                      (enum-table-types (signatures->enums sigs))))
+       (fuel (cons nil types))
        (inh (make-inhabited-adts :valid nil :invalid nil))
-       (inh (adts-inhabited-loop names nil inh sigs fuel)))
-    (adts-inhabited-loop names t inh sigs fuel)))
+       (inh (adts-inhabited-loop types nil inh sigs fuel)))
+    (adts-inhabited-loop types t inh sigs fuel)))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -1531,22 +1585,6 @@
     (cons (make-column :type type :valid valid)
           (column-repeat (1- n) type valid))))
 
-(define variant-types ((enum stringp) (variant stringp) (sigs signaturesp))
-  :returns (types type-listp)
-  :short "The types of the fields of a variant of an enumeration, in order,
-          or none if there is no such variant
-          (see @(tsee variant-field-types))."
-  (b* (((mv & types) (variant-field-types enum variant sigs)))
-    types))
-
-(define enum-variant-list-names ((variants enum-variant-listp))
-  :returns (names string-listp)
-  :short "The names of some variants, in order."
-  (if (endp variants)
-      nil
-    (cons (enum-variant->name (car variants))
-          (enum-variant-list-names (cdr variants)))))
-
 (define variant-names-first-missing ((names string-listp)
                                      (enum stringp)
                                      (rows dpat-list-listp)
@@ -1821,8 +1859,10 @@
      :enum
      (cond ((consp (enum-variants type.name sigs))
             (enum-split rows type.name valid inh sigs))
-           (valid nil)
-           (t (list (split-ctor-missing (pattern-witness-invalid)))))
+           ((and (not valid)
+                 (type-without-constructors-p type sigs))
+            (list (split-ctor-missing (pattern-witness-invalid))))
+           (t nil))
      :never (if valid
                 nil
               (list (split-ctor-missing (pattern-witness-invalid)))))))
@@ -2754,6 +2794,5 @@
        (sigs (crate-signatures crate))
        ((when (fty::reserrp sigs)) (list :invalid span "a signature"))
        (env (crate-env crate sigs nil))
-       (names (append (typing-env->structs env) (typing-env->enums env)))
-       (inh (crate-inhabited-adts names sigs)))
+       (inh (crate-inhabited-adts sigs)))
     (check-item-list-patterns (rust$::crate->items crate) typings env inh)))

@@ -534,12 +534,7 @@
                   (para-image (append u (cons c v)) dir ver)))
   :induct (insert-induct c u v ver)
   :enable (canonical-order-insert swap-ok starter-p)
-  :expand ((canonical-order-insert c v ver))
-  :hints (("Subgoal *1/2"
-           :use (:instance para-image-of-swap
-                           (a c)
-                           (b (car v))
-                           (w (cdr v))))))
+  :expand ((canonical-order-insert c v ver)))
 
 (local
  (defun order-induct (u w)
@@ -1306,22 +1301,26 @@
   :induct (nth k cps)
   :enable (nth len))
 
+; The step is from K - 1 to K, and not from K to K + 1,
+; so that it rewrites the conclusion of the induction step
+; of the theorem PARA-DECOMPOSE-PREFIX below.
+
 (defrulel para-decompose-prefix-step
   (implies (and (code-point-listp cps)
-                (natp k)
-                (< k (len cps))
-                (bidi-decomposition-insertable-p (nth k cps) ver)
-                (odd-ok-p (decompose-prefix k cps ver)
-                          (para-levels (decompose-prefix k cps ver) dir ver)
-                          ver))
-           (and (odd-ok-p (decompose-prefix (+ 1 k) cps ver)
-                          (para-levels (decompose-prefix (+ 1 k) cps ver)
+                (posp k)
+                (<= k (len cps))
+                (bidi-decomposition-insertable-p (nth (- k 1) cps) ver)
+                (odd-ok-p (decompose-prefix (- k 1) cps ver)
+                          (para-levels (decompose-prefix (- k 1) cps ver)
                                        dir
                                        ver)
+                          ver))
+           (and (odd-ok-p (decompose-prefix k cps ver)
+                          (para-levels (decompose-prefix k cps ver) dir ver)
                           ver)
                 (equal (decompose (bidi-mirror-chars
                                    (bidi-arrange-paragraph
-                                    (decompose-prefix (+ 1 k) cps ver)
+                                    (decompose-prefix k cps ver)
                                     dir
                                     ver)
                                    ver)
@@ -1329,28 +1328,38 @@
                                   ver)
                        (decompose (bidi-mirror-chars
                                    (bidi-arrange-paragraph
-                                    (decompose-prefix k cps ver)
+                                    (decompose-prefix (- k 1) cps ver)
                                     dir
                                     ver)
                                    ver)
                                   nil
                                   ver))))
-  :disable (para-replace-step odd-ok-p-of-replacement odd-ok-p-at-nth)
-  :use ((:instance para-replace-step
-                   (cps (decompose-prefix k cps ver))
-                   (j (len (decompose (take k cps) nil ver))))
+  :disable (decompose-prefix-of-+1
+            para-replace-step
+            odd-ok-p-of-replacement
+            odd-ok-p-at-nth)
+  :use ((:instance decompose-prefix-of-+1 (k (- k 1)))
+        (:instance para-replace-step
+                   (cps (decompose-prefix (- k 1) cps ver))
+                   (j (len (decompose (take (- k 1) cps) nil ver))))
         (:instance odd-ok-p-at-nth
-                   (cps (decompose-prefix k cps ver))
-                   (levels (para-levels (decompose-prefix k cps ver) dir ver))
-                   (j (len (decompose (take k cps) nil ver))))
+                   (cps (decompose-prefix (- k 1) cps ver))
+                   (levels (para-levels (decompose-prefix (- k 1) cps ver)
+                                        dir
+                                        ver))
+                   (j (len (decompose (take (- k 1) cps) nil ver))))
         (:instance odd-ok-p-of-replacement
-                   (cps (decompose-prefix k cps ver))
-                   (levels (para-levels (decompose-prefix k cps ver) dir ver))
-                   (j (len (decompose (take k cps) nil ver)))
-                   (full (decomposition (nth k cps) nil ver)))
+                   (cps (decompose-prefix (- k 1) cps ver))
+                   (levels (para-levels (decompose-prefix (- k 1) cps ver)
+                                        dir
+                                        ver))
+                   (j (len (decompose (take (- k 1) cps) nil ver)))
+                   (full (decomposition (nth (- k 1) cps) nil ver)))
         (:instance natp-of-nth-when-nat-listp-local
-                   (x (para-levels (decompose-prefix k cps ver) dir ver))
-                   (n (len (decompose (take k cps) nil ver))))))
+                   (x (para-levels (decompose-prefix (- k 1) cps ver)
+                                   dir
+                                   ver))
+                   (n (len (decompose (take (- k 1) cps) nil ver))))))
 
 (local
  (defun prefix-induct (k)
@@ -1381,9 +1390,7 @@
                                   nil
                                   ver))))
   :induct (prefix-induct k)
-  :disable para-decompose-prefix-step
-  :hints (("Subgoal *1/2"
-           :use (:instance para-decompose-prefix-step (k (- k 1))))))
+  :disable bidi-arrange-paragraph-in-terms-of-pos-display)
 
 ;;;;;;;;;;;;;;;;;;;;
 
@@ -1457,11 +1464,7 @@
            (odd-ok-p (nthcdr s cps) (nthcdr s levels) ver))
   :induct (up-induct s (len cps))
   :enable odd-ok-p
-  :expand ((odd-ok-p (nthcdr s cps) (nthcdr s levels) ver))
-  :hints (("Subgoal *1/2"
-           :use (:instance right-to-left-when-member
-                           (ps (pos-display cps levels ver))
-                           (p s)))))
+  :expand ((odd-ok-p (nthcdr s cps) (nthcdr s levels) ver)))
 
 ;;;;;;;;;;;;;;;;;;;;
 

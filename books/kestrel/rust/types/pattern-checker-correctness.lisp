@@ -50,7 +50,25 @@
      and the algorithm is given the structs and the enumerations
      that have values (see @(tsee inhabited-adts-correct-p)),
      from which @(tsee type-inhabited-p) tells
-     the types that have values (see @(tsee type-has-value-p)).")
+     the types that have values (see @(tsee type-has-value-p)).
+     @(tsee crate-inhabited-adts) finds them from the signatures:
+     each round of its fixpoint adds only types with values,
+     and when a round adds none, every type with a value is among them.")
+   (xdoc::p
+    "So the checker finds a value of the type of a scrutinee
+     that no pattern among some matches (see @(tsee patterns-witness))
+     exactly when the patterns are not exhaustive
+     (see @(tsee patterns-exhaustive-p)),
+     if the patterns have the type (see @(tsee pattern-list-typing-p)).
+     Lowering a pattern of a type gives a deconstructed pattern
+     with the shape of the type (see @(tsee dpat-shape-p))
+     that matches the same values of the type,
+     and expanding its alternatives gives rows of one column,
+     without alternatives, that match the same values.
+     The checker also reports a range pattern without values
+     (see @(tsee check-pattern-ranges))
+     exactly when a pattern has one (see @(tsee pattern-ranges-valid-p)),
+     and the range that it reports has no values.")
    (xdoc::p
     "The proof follows the algorithm:
      a matrix is exhaustive exactly when
@@ -1227,6 +1245,29 @@
            0))
   :enable (array-view-values nfix))
 
+(defruledl array-view-values-when-full
+  (implies (equal (+ (nfix prefix) (nfix suffix)) (len vs))
+           (equal (array-view-values vs prefix suffix)
+                  (match-value-list-fix vs)))
+  :enable (array-view-values nfix))
+
+(defruledl take-of-array-view-values
+  (implies (and (natp n)
+                (<= n (nfix prefix))
+                (<= (+ (nfix prefix) (nfix suffix)) (len vs)))
+           (equal (take n (array-view-values vs prefix suffix))
+                  (take n (match-value-list-fix vs))))
+  :enable (array-view-values nfix))
+
+(defruledl nthcdr-of-array-view-values
+  (implies (and (integerp n)
+                (<= (nfix prefix) n)
+                (<= (+ (nfix prefix) (nfix suffix)) (len vs)))
+           (equal (nthcdr n (array-view-values vs prefix suffix))
+                  (nthcdr (+ n (- (len vs) (+ (nfix prefix) (nfix suffix))))
+                          (match-value-list-fix vs))))
+  :enable (array-view-values nfix))
+
 (defruledl dpat-list-matches-p-of-array-view
   (implies (and (match-value-listp elems)
                 (natp p)
@@ -1245,18 +1286,10 @@
                                             (nthcdr (- (len elems)
                                                        (len suffix))
                                                     elems)))))
-  :cases ((equal (+ p s) (len elems)))
-  :hints (("Subgoal 2"
-           :use (:instance dpat-list-matches-p-of-array-view-same-length
-                 (arity (+ p s))
-                 (vs (append (take p elems)
-                             (nthcdr (- (len elems) s) elems))))
-           :in-theory (enable array-view-values nfix))
-          ("Subgoal 1"
-           :use (:instance dpat-list-matches-p-of-array-view-same-length
-                 (arity (+ p s))
-                 (vs elems))
-           :in-theory (enable array-view-values))))
+  :enable (dpat-list-matches-p-of-array-view-same-length
+           array-view-values-when-full
+           take-of-array-view-values
+           nthcdr-of-array-view-values))
 
 (defrulel not-consp-of-nthcdr-of-len
   (not (consp (nthcdr (len x) x))))
@@ -1960,9 +1993,10 @@
                   (integer-value-of-type-p n type)
                   (integerp b)
                   (member-equal b (rows-range-bounds rows)))
-             (equal (<= b n) (<= b rep))))
+             (equal (< rep b) (< n b))))
   :use (bound-agrees-with-floor bound-agrees-with-least-point)
-  :enable integer-list-representative)
+  :enable integer-list-representative
+  :cases ((< n b)))
 
 (defruledl bounds-agree-p-of-representative
   (implies (and (integerp n)
@@ -1975,10 +2009,7 @@
                             n
                             (type-split-points rows type))))
   :induct (len bounds)
-  :enable (bounds-agree-p (:induction len))
-  :hints (("Subgoal *1/1"
-           :use (:instance bound-agrees-with-representative
-                 (b (car bounds))))))
+  :enable (bounds-agree-p bound-agrees-with-representative (:induction len)))
 
 (defrulel bounds-agree-p-of-append
   (equal (bounds-agree-p (append bounds1 bounds2) n rep)
@@ -2713,10 +2744,13 @@
                      (enum-variant-list-names (enum-variants enum sigs))))
   :enable (variant-field-types enum-variants enum-variant-list-names))
 
-(defruledl type-without-constructors-p-when-no-variants
+(defruledl type-without-constructors-p-when-enum
   (implies (equal (type-kind type) :enum)
            (equal (type-without-constructors-p type sigs)
-                  (not (consp (enum-variants (type-enum->name type) sigs)))))
+                  (and (omap::assoc (type-enum->name type)
+                                    (signatures->enums sigs))
+                       (not (consp (enum-variants (type-enum->name type)
+                                                  sigs))))))
   :enable (type-without-constructors-p enum-variants))
 
 ;;;;;;;;;;;;;;;;;;;;
@@ -3068,7 +3102,7 @@
         (:instance rows-heads-wild-p-when-no-variants)
         (:instance not-rows-head-matches-p-when-heads-wild
          (v (match-value-invalid)))
-        (:instance type-without-constructors-p-when-no-variants
+        (:instance type-without-constructors-p-when-enum
          (type (column->type column))))
   :enable (column-split
            enum-split
@@ -3304,7 +3338,7 @@
         (:instance not-rows-head-matches-p-of-variant)
         (:instance rows-heads-wild-p-when-no-variants)
         (:instance not-rows-head-matches-p-when-heads-wild)
-        (:instance type-without-constructors-p-when-no-variants
+        (:instance type-without-constructors-p-when-enum
          (type (column->type column))))
   :enable (column-split
            enum-split
@@ -3533,3 +3567,2517 @@
                        (:instance split-ctor-list-of-column-p-of-column-split
                         (column (car columns))
                         (rest (cdr columns))))))))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+; The expansion of alternatives.
+
+(defines dpat-shape
+  :short "Check if deconstructed patterns have the shapes of types,
+          with alternatives of the same shapes."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "This is @(tsee dpat-wf-p) with alternatives:
+     an alternative pattern has the shape of a type
+     if its alternatives have it.
+     Expanding the alternatives of such a pattern (see @(tsee dpat-expand))
+     gives patterns with the shape of the type and without alternatives."))
+  :flag-local nil
+
+  (define dpat-shape-p ((dp dpatp) (type typep) (sigs signaturesp))
+    :returns (yes/no booleanp)
+    :measure (dpat-count dp)
+    (dpat-case
+     dp
+     :wild t
+     :bool (type-case type :bool)
+     :range (or (type-case type :integer)
+                (type-case type :char))
+     :tuple (type-case
+             type
+             :tuple (dpat-list-shape-p dp.fields type.elements sigs)
+             :struct (b* (((mv found types)
+                           (struct-field-types type.name sigs)))
+                       (and found
+                            (dpat-list-shape-p dp.fields types sigs)))
+             :otherwise nil)
+     :variant (type-case
+               type
+               :enum (b* (((mv found types)
+                           (variant-field-types type.name dp.name sigs)))
+                       (and found
+                            (dpat-list-shape-p dp.fields types sigs)))
+               :otherwise nil)
+     :ref (type-case type
+                     :reference (dpat-shape-p dp.pattern type.type sigs)
+                     :otherwise nil)
+     :array (type-case
+             type
+             :array (and (dpat-list-shape-same-p dp.prefix type.type sigs)
+                         (dpat-list-shape-same-p dp.suffix type.type sigs)
+                         (if dp.rest
+                             (<= (+ (len dp.prefix) (len dp.suffix))
+                                 type.length)
+                           (and (endp dp.suffix)
+                                (equal (len dp.prefix) type.length))))
+             :otherwise nil)
+     :or (dpat-list-shape-same-p dp.alternatives type sigs)))
+
+  (define dpat-list-shape-p ((dps dpat-listp)
+                             (types type-listp)
+                             (sigs signaturesp))
+    :returns (yes/no booleanp)
+    :measure (dpat-list-count dps)
+    (if (endp dps)
+        (endp types)
+      (and (consp types)
+           (dpat-shape-p (car dps) (car types) sigs)
+           (dpat-list-shape-p (cdr dps) (cdr types) sigs))))
+
+  (define dpat-list-shape-same-p ((dps dpat-listp)
+                                  (type typep)
+                                  (sigs signaturesp))
+    :returns (yes/no booleanp)
+    :measure (dpat-list-count dps)
+    (or (endp dps)
+        (and (dpat-shape-p (car dps) type sigs)
+             (dpat-list-shape-same-p (cdr dps) type sigs))))
+
+  ///
+
+  (fty::deffixequiv-mutual dpat-shape))
+
+(local
+ (define rows-wf-types-p ((rows dpat-list-listp)
+                          (types type-listp)
+                          (sigs signaturesp))
+   :returns (yes/no booleanp)
+   :hooks nil
+   :short "Check if some lists of patterns have the shapes of some types,
+           without alternatives."
+   (or (endp rows)
+       (and (dpat-list-wf-p (car rows) types sigs)
+            (rows-wf-types-p (cdr rows) types sigs)))))
+
+(local
+ (define rows-len-p ((rows dpat-list-listp) (n natp))
+   :returns (yes/no booleanp)
+   :hooks nil
+   :short "Check if some lists of patterns have a length."
+   (or (endp rows)
+       (and (equal (len (car rows)) n)
+            (rows-len-p (cdr rows) n)))))
+
+(defrulel rows-len-p-when-not-consp
+  (implies (not (consp rows))
+           (rows-len-p rows n))
+  :enable rows-len-p)
+
+; The values that the patterns of each kind match.
+
+(defrulel dpat-matches-p-of-dpat-tuple
+  (equal (dpat-matches-p (dpat-tuple fields) v)
+         (and (equal (match-value-kind v) :tuple)
+              (dpat-list-matches-p fields (match-value-tuple->elements v))))
+  :expand ((dpat-matches-p (dpat-tuple fields) v)))
+
+(defrulel dpat-matches-p-of-dpat-variant
+  (equal (dpat-matches-p (dpat-variant name fields) v)
+         (and (equal (match-value-kind v) :variant)
+              (equal (match-value-variant->name v) (acl2::str-fix name))
+              (dpat-list-matches-p fields (match-value-variant->fields v))))
+  :expand ((dpat-matches-p (dpat-variant name fields) v)))
+
+(defrulel dpat-matches-p-of-dpat-ref
+  (equal (dpat-matches-p (dpat-ref pattern) v)
+         (and (equal (match-value-kind v) :reference)
+              (dpat-matches-p pattern (match-value-reference->value v))))
+  :expand ((dpat-matches-p (dpat-ref pattern) v)))
+
+(defrulel dpat-matches-p-of-dpat-array
+  (equal (dpat-matches-p (dpat-array prefix suffix rest) v)
+         (and (equal (match-value-kind v) :tuple)
+              (b* ((elems (match-value-tuple->elements v))
+                   (n (len elems)))
+                (if rest
+                    (and (<= (+ (len prefix) (len suffix)) n)
+                         (dpat-list-matches-p prefix
+                                              (take (len prefix) elems))
+                         (dpat-list-matches-p suffix
+                                              (nthcdr (- n (len suffix))
+                                                      elems)))
+                  (and (not (consp suffix))
+                       (dpat-list-matches-p prefix elems))))))
+  :expand ((dpat-matches-p (dpat-array prefix suffix rest) v)))
+
+(defrulel dpat-matches-p-of-dpat-or
+  (equal (dpat-matches-p (dpat-or alternatives) v)
+         (dpat-list-matches-some-p alternatives v))
+  :expand ((dpat-matches-p (dpat-or alternatives) v)))
+
+(defrulel dpat-list-matches-some-p-of-cons
+  (equal (dpat-list-matches-some-p (cons dp dps) v)
+         (or (dpat-matches-p dp v)
+             (dpat-list-matches-some-p dps v)))
+  :expand ((dpat-list-matches-some-p (cons dp dps) v)))
+
+(defrulel dpat-list-matches-some-p-when-not-consp
+  (implies (not (consp dps))
+           (not (dpat-list-matches-some-p dps v)))
+  :expand ((dpat-list-matches-some-p dps v)))
+
+(defrulel dpat-list-matches-some-p-of-append
+  (equal (dpat-list-matches-some-p (append dps1 dps2) v)
+         (or (dpat-list-matches-some-p dps1 v)
+             (dpat-list-matches-some-p dps2 v)))
+  :induct (len dps1)
+  :enable ((:induction len)))
+
+(defrulel rows-match-some-p-of-append
+  (equal (rows-match-some-p (append rows1 rows2) vs)
+         (or (rows-match-some-p rows1 vs)
+             (rows-match-some-p rows2 vs)))
+  :induct (len rows1)
+  :enable ((:induction len)))
+
+; The values that the combinations of alternatives match.
+
+(defrulel rows-match-some-p-of-dpat-list-list-cons-each
+  (equal (rows-match-some-p (dpat-list-list-cons-each dp rows) vs)
+         (and (consp vs)
+              (dpat-matches-p dp (car vs))
+              (rows-match-some-p rows (cdr vs))))
+  :induct (len rows)
+  :enable (dpat-list-list-cons-each (:induction len)))
+
+(defrulel rows-match-some-p-of-dpat-list-list-cons-all
+  (equal (rows-match-some-p (dpat-list-list-cons-all dps rows) vs)
+         (and (consp vs)
+              (dpat-list-matches-some-p dps (car vs))
+              (rows-match-some-p rows (cdr vs))))
+  :induct (len dps)
+  :enable (dpat-list-list-cons-all (:induction len)))
+
+(defrulel dpat-list-matches-some-p-of-dpat-list-list-tuples
+  (equal (dpat-list-matches-some-p (dpat-list-list-tuples rows) v)
+         (and (equal (match-value-kind v) :tuple)
+              (rows-match-some-p rows (match-value-tuple->elements v))))
+  :induct (len rows)
+  :enable (dpat-list-list-tuples (:induction len)))
+
+(defrulel dpat-list-matches-some-p-of-dpat-list-list-variants
+  (equal (dpat-list-matches-some-p (dpat-list-list-variants name rows) v)
+         (and (equal (match-value-kind v) :variant)
+              (equal (match-value-variant->name v) (acl2::str-fix name))
+              (rows-match-some-p rows (match-value-variant->fields v))))
+  :induct (len rows)
+  :enable (dpat-list-list-variants (:induction len)))
+
+(defrulel dpat-list-matches-some-p-of-dpat-list-refs
+  (equal (dpat-list-matches-some-p (dpat-list-refs dps) v)
+         (and (equal (match-value-kind v) :reference)
+              (dpat-list-matches-some-p dps
+                                        (match-value-reference->value v))))
+  :induct (len dps)
+  :enable (dpat-list-refs (:induction len)))
+
+(defrulel dpat-list-list-arrays-each-when-not-consp
+  (implies (not (consp suffixes))
+           (equal (dpat-list-list-arrays-each prefix suffixes rest)
+                  nil))
+  :enable dpat-list-list-arrays-each)
+
+(defrulel dpat-list-matches-some-p-of-dpat-list-list-arrays-each
+  (implies (rows-len-p suffixes s)
+           (equal (dpat-list-matches-some-p
+                   (dpat-list-list-arrays-each prefix suffixes rest)
+                   v)
+                  (and (equal (match-value-kind v) :tuple)
+                       (b* ((elems (match-value-tuple->elements v))
+                            (n (len elems))
+                            (p (len prefix)))
+                         (if rest
+                             (and (<= (+ p s) n)
+                                  (dpat-list-matches-p prefix (take p elems))
+                                  (rows-match-some-p suffixes
+                                                     (nthcdr (- n s) elems)))
+                           (and (consp suffixes)
+                                (zp s)
+                                (dpat-list-matches-p prefix elems)))))))
+  :induct (len suffixes)
+  :enable (dpat-list-list-arrays-each rows-len-p (:induction len)))
+
+(defrulel dpat-list-matches-some-p-of-dpat-list-list-arrays
+  (implies (and (rows-len-p prefixes p)
+                (rows-len-p suffixes s))
+           (equal (dpat-list-matches-some-p
+                   (dpat-list-list-arrays prefixes suffixes rest)
+                   v)
+                  (and (equal (match-value-kind v) :tuple)
+                       (b* ((elems (match-value-tuple->elements v))
+                            (n (len elems)))
+                         (if rest
+                             (and (<= (+ p s) n)
+                                  (rows-match-some-p prefixes (take p elems))
+                                  (rows-match-some-p suffixes
+                                                     (nthcdr (- n s) elems)))
+                           (and (consp suffixes)
+                                (zp s)
+                                (rows-match-some-p prefixes elems)))))))
+  :induct (len prefixes)
+  :enable (dpat-list-list-arrays rows-len-p (:induction len)))
+
+(defrulel rows-len-p-of-dpat-list-list-cons-each
+  (implies (rows-len-p rows n)
+           (rows-len-p (dpat-list-list-cons-each dp rows) (1+ n)))
+  :induct (len rows)
+  :enable (dpat-list-list-cons-each rows-len-p (:induction len)))
+
+(defrulel rows-len-p-of-append
+  (equal (rows-len-p (append rows1 rows2) n)
+         (and (rows-len-p rows1 n)
+              (rows-len-p rows2 n)))
+  :induct (len rows1)
+  :enable (rows-len-p (:induction len)))
+
+(defrulel rows-len-p-of-dpat-list-list-cons-all
+  (implies (rows-len-p rows n)
+           (rows-len-p (dpat-list-list-cons-all dps rows) (1+ n)))
+  :induct (len dps)
+  :enable (dpat-list-list-cons-all (:induction len)))
+
+(defrulel rows-len-p-of-dpat-list-expand
+  (rows-len-p (dpat-list-expand dps) (len dps))
+  :induct (len dps)
+  :enable ((:induction len))
+  :expand ((dpat-list-expand dps)
+           (:free (n) (rows-len-p (list nil) n))))
+
+
+;;;;;;;;;;;;;;;;;;;;
+
+; Expanding the alternatives of patterns keeps the values that they match.
+
+(local
+ (defthm-dpat-matches-flag
+   (defthm dpat-list-matches-some-p-of-dpat-expand
+     (equal (dpat-list-matches-some-p (dpat-expand dp) v)
+            (dpat-matches-p dp v))
+     :flag dpat-matches-p)
+   (defthm rows-match-some-p-of-dpat-list-expand
+     (equal (rows-match-some-p (dpat-list-expand dps) vs)
+            (dpat-list-matches-p dps vs))
+     :flag dpat-list-matches-p)
+   (defthm dpat-list-matches-some-p-of-dpat-list-expand-alternatives
+     (equal (dpat-list-matches-some-p (dpat-list-expand-alternatives dps) v)
+            (dpat-list-matches-some-p dps v))
+     :flag dpat-list-matches-some-p)
+   :hints (("Goal"
+            :in-theory (enable dpat-matches-p
+                               dpat-list-matches-p
+                               dpat-list-matches-some-p)
+            :expand ((dpat-expand dp)
+                     (dpat-list-expand dps)
+                     (dpat-list-expand-alternatives dps)))
+           (and stable-under-simplificationp
+                '(:use (:instance
+                        dpat-list-matches-some-p-of-dpat-list-list-arrays
+                        (prefixes (dpat-list-expand (dpat-array->prefix dp)))
+                        (suffixes (dpat-list-expand (dpat-array->suffix dp)))
+                        (rest (dpat-array->rest dp))
+                        (p (len (dpat-array->prefix dp)))
+                        (s (len (dpat-array->suffix dp)))))))))
+
+;;;;;;;;;;;;;;;;;;;;
+
+; Expanding the alternatives of patterns with the shapes of types
+; gives patterns with those shapes and without alternatives.
+
+(defrulel rows-wf-types-p-when-not-consp
+  (implies (not (consp rows))
+           (rows-wf-types-p rows types sigs))
+  :enable rows-wf-types-p)
+
+(defrulel rows-wf-types-p-when-consp
+  (implies (consp rows)
+           (equal (rows-wf-types-p rows types sigs)
+                  (and (dpat-list-wf-p (car rows) types sigs)
+                       (rows-wf-types-p (cdr rows) types sigs))))
+  :enable rows-wf-types-p)
+
+(defrulel dpat-list-wf-p-when-not-consp-types
+  (implies (not (consp types))
+           (equal (dpat-list-wf-p dps types sigs)
+                  (not (consp dps))))
+  :expand ((dpat-list-wf-p dps types sigs)))
+
+(defrulel rows-wf-types-p-of-append
+  (equal (rows-wf-types-p (append rows1 rows2) types sigs)
+         (and (rows-wf-types-p rows1 types sigs)
+              (rows-wf-types-p rows2 types sigs)))
+  :induct (len rows1)
+  :enable ((:induction len)))
+
+(defrulel repeat-of-plus-1
+  (implies (natp n)
+           (equal (repeat (+ 1 n) x)
+                  (cons x (repeat n x))))
+  :enable repeat)
+
+(defrulel rows-wf-types-p-of-dpat-list-list-cons-each
+  (implies (and (dpat-wf-p dp type sigs)
+                (rows-wf-types-p rows types sigs))
+           (rows-wf-types-p (dpat-list-list-cons-each dp rows)
+                            (cons type types)
+                            sigs))
+  :induct (len rows)
+  :enable (dpat-list-list-cons-each (:induction len)))
+
+(defrulel rows-wf-types-p-of-dpat-list-list-cons-all
+  (implies (and (dpat-list-wf-same-p dps type sigs)
+                (rows-wf-types-p rows types sigs))
+           (rows-wf-types-p (dpat-list-list-cons-all dps rows)
+                            (cons type types)
+                            sigs))
+  :induct (len dps)
+  :enable (dpat-list-list-cons-all (:induction len)))
+
+(defrulel dpat-list-wf-same-p-of-dpat-list-list-tuples
+  (implies (and (or (equal (type-kind type) :tuple)
+                    (and (equal (type-kind type) :struct)
+                         (mv-nth 0 (struct-field-types
+                                    (type-struct->name type)
+                                    sigs))))
+                (rows-wf-types-p rows (tuple-witness-types type sigs) sigs))
+           (dpat-list-wf-same-p (dpat-list-list-tuples rows) type sigs))
+  :induct (len rows)
+  :enable (dpat-list-list-tuples tuple-witness-types (:induction len)))
+
+(defrulel dpat-list-wf-same-p-of-dpat-list-list-variants
+  (implies (and (equal (type-kind type) :enum)
+                (mv-nth 0 (variant-field-types (type-enum->name type)
+                                               name
+                                               sigs))
+                (rows-wf-types-p rows
+                                 (mv-nth 1 (variant-field-types
+                                            (type-enum->name type)
+                                            name
+                                            sigs))
+                                 sigs))
+           (dpat-list-wf-same-p (dpat-list-list-variants name rows)
+                                type
+                                sigs))
+  :induct (len rows)
+  :enable (dpat-list-list-variants (:induction len)))
+
+(defrulel dpat-list-wf-same-p-of-dpat-list-refs
+  (implies (and (equal (type-kind type) :reference)
+                (dpat-list-wf-same-p dps (type-reference->type type) sigs))
+           (dpat-list-wf-same-p (dpat-list-refs dps) type sigs))
+  :induct (len dps)
+  :enable (dpat-list-refs (:induction len)))
+
+(defruledl dpat-list-wf-same-p-of-dpat-list-list-arrays-each
+  (implies (and (equal (type-kind type) :array)
+                (natp s)
+                (dpat-list-wf-same-p prefix (type-array->type type) sigs)
+                (rows-wf-types-p suffixes
+                                 (repeat s (type-array->type type))
+                                 sigs)
+                (if rest
+                    (<= (+ (len prefix) s) (type-array->length type))
+                  (and (equal s 0)
+                       (equal (len prefix) (type-array->length type)))))
+           (dpat-list-wf-same-p (dpat-list-list-arrays-each prefix
+                                                            suffixes
+                                                            rest)
+                                type
+                                sigs))
+  :induct (len suffixes)
+  :enable (dpat-list-list-arrays-each (:induction len)))
+
+(defruledl dpat-list-wf-same-p-of-dpat-list-list-arrays
+  (implies (and (equal (type-kind type) :array)
+                (natp p)
+                (natp s)
+                (rows-wf-types-p prefixes
+                                 (repeat p (type-array->type type))
+                                 sigs)
+                (rows-wf-types-p suffixes
+                                 (repeat s (type-array->type type))
+                                 sigs)
+                (if rest
+                    (<= (+ p s) (type-array->length type))
+                  (and (equal s 0)
+                       (equal p (type-array->length type)))))
+           (dpat-list-wf-same-p (dpat-list-list-arrays prefixes
+                                                       suffixes
+                                                       rest)
+                                type
+                                sigs))
+  :induct (len prefixes)
+  :enable (dpat-list-list-arrays (:induction len))
+  :hints ((and stable-under-simplificationp
+               '(:use ((:instance
+                        dpat-list-wf-same-p-of-dpat-list-list-arrays-each
+                        (prefix (car prefixes))
+                        (rest t))
+                       (:instance
+                        dpat-list-wf-same-p-of-dpat-list-list-arrays-each
+                        (prefix (car prefixes))
+                        (rest nil)
+                        (s 0)))))))
+
+(local
+ (defthm-dpat-shape-flag
+   (defthm dpat-list-wf-same-p-of-dpat-expand
+     (implies (dpat-shape-p dp type sigs)
+              (dpat-list-wf-same-p (dpat-expand dp) type sigs))
+     :flag dpat-shape-p)
+   (defthm rows-wf-types-p-of-dpat-list-expand
+     (implies (dpat-list-shape-p dps types sigs)
+              (rows-wf-types-p (dpat-list-expand dps) types sigs))
+     :flag dpat-list-shape-p)
+   (defthm dpat-list-wf-same-p-of-dpat-list-expand-alternatives
+     (implies (dpat-list-shape-same-p dps type sigs)
+              (and (dpat-list-wf-same-p (dpat-list-expand-alternatives dps)
+                                        type
+                                        sigs)
+                   (rows-wf-types-p (dpat-list-expand dps)
+                                    (repeat (len dps) type)
+                                    sigs)))
+     :flag dpat-list-shape-same-p)
+   :hints (("Goal"
+            :in-theory (enable dpat-shape-p
+                               dpat-list-shape-p
+                               dpat-list-shape-same-p
+                               tuple-witness-types)
+            :expand ((dpat-expand dp)
+                     (dpat-list-expand dps)
+                     (dpat-list-expand-alternatives dps)))
+           (and stable-under-simplificationp
+                '(:use (:instance
+                        dpat-list-wf-same-p-of-dpat-list-list-arrays
+                        (prefixes (dpat-list-expand (dpat-array->prefix dp)))
+                        (suffixes (dpat-list-expand (dpat-array->suffix dp)))
+                        (rest (dpat-array->rest dp))
+                        (p (len (dpat-array->prefix dp)))
+                        (s (len (dpat-array->suffix dp)))))))))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+; Lowering a well-typed pattern gives one with the shape of its type.
+
+; The patterns with the shape of a type, by the kind of the pattern.
+
+(defrulel dpat-shape-p-when-wild
+  (implies (equal (dpat-kind dp) :wild)
+           (dpat-shape-p dp type sigs))
+  :expand ((dpat-shape-p dp type sigs)))
+
+(defrulel dpat-shape-p-of-dpat-range
+  (equal (dpat-shape-p (dpat-range lower upper) type sigs)
+         (or (equal (type-kind type) :integer)
+             (equal (type-kind type) :char)))
+  :expand ((dpat-shape-p (dpat-range lower upper) type sigs)))
+
+(defrulel dpat-shape-p-of-dpat-bool
+  (equal (dpat-shape-p (dpat-bool value) type sigs)
+         (equal (type-kind type) :bool))
+  :expand ((dpat-shape-p (dpat-bool value) type sigs)))
+
+(defrulel dpat-shape-p-of-dpat-tuple
+  (equal (dpat-shape-p (dpat-tuple fields) type sigs)
+         (type-case
+          type
+          :tuple (dpat-list-shape-p fields type.elements sigs)
+          :struct (b* (((mv found types) (struct-field-types type.name sigs)))
+                    (and found
+                         (dpat-list-shape-p fields types sigs)))
+          :otherwise nil))
+  :expand ((dpat-shape-p (dpat-tuple fields) type sigs)))
+
+(defrulel dpat-shape-p-of-dpat-variant
+  (equal (dpat-shape-p (dpat-variant name fields) type sigs)
+         (type-case
+          type
+          :enum (b* (((mv found types)
+                      (variant-field-types type.name name sigs)))
+                  (and found
+                       (dpat-list-shape-p fields types sigs)))
+          :otherwise nil))
+  :expand ((dpat-shape-p (dpat-variant name fields) type sigs)))
+
+(defrulel dpat-shape-p-of-dpat-ref
+  (equal (dpat-shape-p (dpat-ref pattern) type sigs)
+         (type-case type
+                    :reference (dpat-shape-p pattern type.type sigs)
+                    :otherwise nil))
+  :expand ((dpat-shape-p (dpat-ref pattern) type sigs)))
+
+(defrulel dpat-shape-p-of-dpat-array
+  (equal (dpat-shape-p (dpat-array prefix suffix rest) type sigs)
+         (type-case
+          type
+          :array (and (dpat-list-shape-same-p prefix type.type sigs)
+                      (dpat-list-shape-same-p suffix type.type sigs)
+                      (if rest
+                          (<= (+ (len prefix) (len suffix)) type.length)
+                        (and (not (consp suffix))
+                             (equal (len prefix) type.length))))
+          :otherwise nil))
+  :expand ((dpat-shape-p (dpat-array prefix suffix rest) type sigs)))
+
+(defrulel dpat-shape-p-of-dpat-or
+  (equal (dpat-shape-p (dpat-or alternatives) type sigs)
+         (dpat-list-shape-same-p alternatives type sigs))
+  :expand ((dpat-shape-p (dpat-or alternatives) type sigs)))
+
+; Lists of patterns with the shapes of types.
+
+(defrulel dpat-list-shape-p-of-cons
+  (equal (dpat-list-shape-p (cons dp dps) types sigs)
+         (and (consp types)
+              (dpat-shape-p dp (car types) sigs)
+              (dpat-list-shape-p dps (cdr types) sigs)))
+  :expand ((dpat-list-shape-p (cons dp dps) types sigs)))
+
+(defrulel dpat-list-shape-p-when-not-consp
+  (implies (not (consp dps))
+           (equal (dpat-list-shape-p dps types sigs)
+                  (not (consp types))))
+  :expand ((dpat-list-shape-p dps types sigs)))
+
+(defrulel dpat-list-shape-p-when-not-consp-types
+  (implies (not (consp types))
+           (equal (dpat-list-shape-p dps types sigs)
+                  (not (consp dps))))
+  :expand ((dpat-list-shape-p dps types sigs)))
+
+(defrulel dpat-list-shape-same-p-of-cons
+  (equal (dpat-list-shape-same-p (cons dp dps) type sigs)
+         (and (dpat-shape-p dp type sigs)
+              (dpat-list-shape-same-p dps type sigs)))
+  :expand ((dpat-list-shape-same-p (cons dp dps) type sigs)))
+
+(defrulel dpat-list-shape-same-p-when-not-consp
+  (implies (not (consp dps))
+           (dpat-list-shape-same-p dps type sigs))
+  :expand ((dpat-list-shape-same-p dps type sigs)))
+
+(defrulel dpat-list-shape-p-of-dpat-wilds
+  (equal (dpat-list-shape-p (dpat-wilds n) types sigs)
+         (equal (len types) (nfix n)))
+  :induct (dec-cdr-induct n types)
+  :enable (dpat-wilds nfix)
+  :expand ((dpat-list-shape-p nil types sigs)))
+
+(defruledl dpat-list-shape-p-of-append
+  (equal (dpat-list-shape-p (append dps1 dps2) types sigs)
+         (and (<= (len dps1) (len types))
+              (dpat-list-shape-p dps1 (take (len dps1) types) sigs)
+              (dpat-list-shape-p dps2 (nthcdr (len dps1) types) sigs)))
+  :induct (cdr-cdr-induct dps1 types)
+  :expand ((dpat-list-shape-p dps1 types sigs)))
+
+(defrulel len-when-dpat-list-shape-p
+  (implies (dpat-list-shape-p dps types sigs)
+           (equal (len dps) (len types)))
+  :induct (cdr-cdr-induct dps types)
+  :expand ((dpat-list-shape-p dps types sigs)))
+
+(local
+ (defun dec-cdr-cdr-induct2 (n x y)
+   (declare (xargs :measure (acl2-count x)))
+   (if (or (endp x) (zp n))
+       (list n x y)
+     (dec-cdr-cdr-induct2 (1- n) (cdr x) (cdr y)))))
+
+(defrulel dpat-list-shape-p-of-dpat-list-update
+  (implies (and (dpat-list-shape-p dps types sigs)
+                (natp index)
+                (< index (len dps))
+                (dpat-shape-p dp (nth index types) sigs))
+           (dpat-list-shape-p (dpat-list-update index dp dps) types sigs))
+  :induct (dec-cdr-cdr-induct2 index dps types)
+  :enable (dpat-list-update nth)
+  :expand ((dpat-list-shape-p dps types sigs)))
+
+(defrulel len-of-dpat-list-update
+  (equal (len (dpat-list-update index dp dps))
+         (len dps))
+  :induct (dpat-list-update index dp dps)
+  :enable dpat-list-update)
+
+(defruledl type-list-last-when-not-too-many
+  (implies (<= (nfix m) (len types))
+           (equal (type-list-last m types)
+                  (type-list-fix (nthcdr (- (len types) (nfix m)) types))))
+  :induct (type-list-last m types)
+  :enable (type-list-last nfix))
+
+; The types of the fields that struct patterns name.
+
+(defruledl field-list-type-iff-index
+  (iff (field-list-type name fields)
+       (field-list-index name fields))
+  :induct (len fields)
+  :enable (field-list-type field-list-index (:induction len)))
+
+(defruledl field-list-index-bound
+  (implies (field-list-index name fields)
+           (< (field-list-index name fields) (len fields)))
+  :rule-classes :linear
+  :induct (len fields)
+  :enable (field-list-index (:induction len)))
+
+(defruledl nth-of-field-list-index
+  (implies (field-list-index name fields)
+           (equal (nth (field-list-index name fields)
+                       (field-list-types fields))
+                  (type-option-some->val (field-list-type name fields))))
+  :induct (len fields)
+  :enable (field-list-index field-list-type field-list-types nth
+                            type-option-some->val (:induction len)))
+
+(local
+ (define struct-pattern-field-index ((field rust$::struct-pattern-fieldp)
+                                     (fields fieldsp))
+   :returns (index? nat-optionp)
+   :short "The index of the field of a struct or a variant
+           that a field of a struct pattern names, if it names one."
+   (rust$::struct-pattern-field-case
+    field
+    :tuple-index (and (fields-positional-type (tuple-index-value field.index)
+                                              fields)
+                      (tuple-index-value field.index))
+    :identifier (fields-named-index (rust$::identifier->name field.name)
+                                    fields)
+    :shorthand (fields-named-index (rust$::identifier->name field.name)
+                                   fields)
+    :tuple-index-shorthand nil)))
+
+(defrulel len-of-field-list-types
+  (equal (len (field-list-types fields))
+         (len fields))
+  :induct (len fields)
+  :enable (field-list-types (:induction len)))
+
+(defruledl struct-pattern-field-index-when-typed
+  (implies (struct-pattern-field-typing-p field fields env)
+           (b* ((index? (struct-pattern-field-index field fields)))
+             (and index?
+                  (< index? (len (fields-types fields))))))
+  :enable (struct-pattern-field-index
+           fields-positional-type
+           fields-named-type
+           fields-named-index
+           fields-types
+           field-list-type-iff-index
+           field-list-index-bound)
+  :expand ((struct-pattern-field-typing-p field fields env)))
+
+; Literals and ranges in patterns.
+
+(defruledl dpat-shape-p-of-literal-dpat
+  (implies (literal-pattern-typing-p negative literal type)
+           (dpat-shape-p (literal-dpat negative literal) type sigs))
+  :enable (literal-dpat
+           literal-pattern-typing-p
+           literal-type
+           int-lit-type
+           literal-pattern-value
+           dpat-nothing))
+
+(defrulel dpat-shape-p-of-range-dpat
+  (equal (dpat-shape-p (range-dpat lower upper inclusive) type sigs)
+         (or (equal (type-kind type) :integer)
+             (equal (type-kind type) :char)))
+  :enable range-dpat)
+
+; The fields of structs and variants, as the environment has them.
+
+(defrulel struct-field-types-of-typing-env->sigs
+  (and (equal (mv-nth 0 (struct-field-types name (typing-env->sigs env)))
+              (mv-nth 0 (env-struct name env)))
+       (equal (mv-nth 1 (struct-field-types name (typing-env->sigs env)))
+              (fields-types (mv-nth 1 (env-struct name env)))))
+  :enable (struct-field-types env-struct fields-types))
+
+(defrulel variant-field-types-of-typing-env->sigs
+  (and (equal (mv-nth 0 (variant-field-types enum
+                                             variant
+                                             (typing-env->sigs env)))
+              (mv-nth 0 (env-variant enum variant env)))
+       (equal (mv-nth 1 (variant-field-types enum
+                                             variant
+                                             (typing-env->sigs env)))
+              (fields-types (mv-nth 1 (env-variant enum variant env)))))
+  :enable (variant-field-types env-variant fields-types))
+
+(defrulel fields-types-when-tuple
+  (implies (equal (fields-kind fields) :tuple)
+           (equal (fields-types fields)
+                  (fields-tuple->types fields)))
+  :enable fields-types)
+
+(defrulel fields-types-when-unit
+  (implies (equal (fields-kind fields) :unit)
+           (equal (fields-types fields) nil))
+  :enable fields-types)
+
+(defrulel nth-of-fields-types-when-fields-positional-type
+  (implies (and (nat-optionp index)
+                (fields-positional-type index fields))
+           (equal (nth index (fields-types fields))
+                  (type-option-some->val
+                   (fields-positional-type index fields))))
+  :enable (fields-positional-type
+           fields-types
+           type-option-some->val
+           acl2::nat-option-fix))
+
+(defrulel index-bound-when-fields-positional-type
+  (implies (and (nat-optionp index)
+                (fields-positional-type index fields))
+           (and (natp index)
+                (< index (len (fields-types fields)))))
+  :rule-classes ((:rewrite)
+                 (:linear :corollary
+                  (implies (and (nat-optionp index)
+                                (fields-positional-type index fields))
+                           (< index (len (fields-types fields))))))
+  :enable (fields-positional-type fields-types acl2::nat-option-fix))
+
+(defrulel nth-of-fields-types-when-fields-named-type
+  (implies (fields-named-type name fields)
+           (equal (nth (fields-named-index name fields) (fields-types fields))
+                  (type-option-some->val (fields-named-type name fields))))
+  :enable (fields-named-type
+           fields-named-index
+           fields-types
+           field-list-type-iff-index
+           nth-of-field-list-index))
+
+(defrulel fields-named-index-when-fields-named-type
+  (implies (fields-named-type name fields)
+           (and (natp (fields-named-index name fields))
+                (< (fields-named-index name fields)
+                   (len (fields-types fields)))))
+  :rule-classes ((:rewrite)
+                 (:linear :corollary
+                  (implies (fields-named-type name fields)
+                           (< (fields-named-index name fields)
+                              (len (fields-types fields))))))
+  :enable (fields-named-type
+           fields-named-index
+           fields-types
+           field-list-type-iff-index
+           field-list-index-bound))
+
+; The rest patterns of slices, which match any elements.
+
+(defrulel pattern-lower-when-pattern-rest-p
+  (implies (pattern-rest-p pattern)
+           (equal (pattern-lower pattern type env)
+                  (dpat-wild)))
+  :enable pattern-rest-p
+  :expand ((pattern-lower pattern type env)
+           (pattern-no-top-alt-lower
+            (car (rust$::pattern->alternatives pattern))
+            type
+            env)))
+
+(defrulel pattern-lower-when-pattern-rest-binding-p
+  (implies (pattern-rest-binding-p pattern)
+           (equal (pattern-lower pattern type env)
+                  (dpat-wild)))
+  :enable (pattern-rest-binding-p pattern-rest-binding)
+  :expand ((pattern-lower pattern type env)
+           (pattern-no-top-alt-lower
+            (car (rust$::pattern->alternatives pattern))
+            type
+            env)
+           (pattern-no-top-alt-lower
+            (rust$::pattern-no-top-alt-option-some->val
+             (rust$::identifier-pattern->subpattern
+              (car (rust$::pattern->alternatives pattern))))
+            type
+            env)))
+
+(defrulel pattern-typing-p-when-pattern-rest-p
+  (implies (pattern-rest-p pattern)
+           (not (pattern-typing-p pattern type env)))
+  :enable pattern-rest-p
+  :expand ((pattern-typing-p pattern type env)
+           (pattern-no-top-alt-list-typing-p
+            (rust$::pattern->alternatives pattern)
+            type
+            env)
+           (pattern-no-top-alt-typing-p
+            (car (rust$::pattern->alternatives pattern))
+            type
+            env)))
+
+(defrulel pattern-typing-p-when-pattern-rest-binding-p
+  (implies (pattern-rest-binding-p pattern)
+           (not (pattern-typing-p pattern type env)))
+  :enable (pattern-rest-binding-p pattern-rest-binding)
+  :expand ((pattern-typing-p pattern type env)
+           (pattern-no-top-alt-list-typing-p
+            (rust$::pattern->alternatives pattern)
+            type
+            env)
+           (pattern-no-top-alt-typing-p
+            (car (rust$::pattern->alternatives pattern))
+            type
+            env)
+           (pattern-no-top-alt-option-typing-p
+            (rust$::identifier-pattern->subpattern
+             (car (rust$::pattern->alternatives pattern)))
+            type
+            env)
+           (pattern-no-top-alt-typing-p
+            (rust$::pattern-no-top-alt-option-some->val
+             (rust$::identifier-pattern->subpattern
+              (car (rust$::pattern->alternatives pattern))))
+            type
+            env)))
+
+(defrulel len-of-pattern-list-lower
+  (equal (len (pattern-list-lower patterns type env))
+         (len patterns))
+  :induct (len patterns)
+  :enable ((:induction len))
+  :expand ((pattern-list-lower patterns type env)))
+
+(defrulel mv-nth-2-of-slice-pattern-list-lower
+  (equal (mv-nth 2 (slice-pattern-list-lower patterns element env))
+         (< 0 (pattern-list-rest-count patterns)))
+  :induct (len patterns)
+  :enable ((:induction len) pattern-list-rest-count)
+  :expand ((slice-pattern-list-lower patterns element env)))
+
+(defrulel mv-nth-1-of-slice-pattern-list-lower-when-no-rest
+  (implies (equal (pattern-list-rest-count patterns) 0)
+           (equal (mv-nth 1 (slice-pattern-list-lower patterns element env))
+                  nil))
+  :induct (len patterns)
+  :enable ((:induction len) pattern-list-rest-count)
+  :expand ((slice-pattern-list-lower patterns element env)))
+
+(defrulel len-of-mv-nth-0-of-slice-pattern-list-lower
+  (equal (len (mv-nth 0 (slice-pattern-list-lower patterns element env)))
+         (if (equal (pattern-list-rest-count patterns) 0)
+             (len patterns)
+           (- (len patterns)
+              (+ 1 (len (mv-nth 1 (slice-pattern-list-lower patterns
+                                                             element
+                                                             env)))))))
+  :induct (len patterns)
+  :enable ((:induction len) pattern-list-rest-count)
+  :expand ((slice-pattern-list-lower patterns element env)))
+
+;;;;;;;;;;;;;;;;;;;;
+
+; The theorem.
+
+(local
+ (defthm-pattern-lower-flag
+   (defthm dpat-shape-p-of-pattern-lower
+     (implies (pattern-typing-p pattern type env)
+              (dpat-shape-p (pattern-lower pattern type env)
+                            type
+                            (typing-env->sigs env)))
+     :flag pattern-lower)
+   (defthm dpat-list-shape-same-p-of-pattern-no-top-alt-list-lower
+     (implies (pattern-no-top-alt-list-typing-p patterns type env)
+              (dpat-list-shape-same-p
+               (pattern-no-top-alt-list-lower patterns type env)
+               type
+               (typing-env->sigs env)))
+     :flag pattern-no-top-alt-list-lower)
+   (defthm dpat-shape-p-of-pattern-no-top-alt-lower
+     (implies (pattern-no-top-alt-typing-p pattern type env)
+              (dpat-shape-p (pattern-no-top-alt-lower pattern type env)
+                            type
+                            (typing-env->sigs env)))
+     :flag pattern-no-top-alt-lower)
+   (defthm dpat-list-shape-p-of-tuple-pattern-list-lower
+     (implies (tuple-pattern-list-typing-p patterns types env)
+              (dpat-list-shape-p (tuple-pattern-list-lower patterns types env)
+                                 types
+                                 (typing-env->sigs env)))
+     :flag tuple-pattern-list-lower)
+   (defthm dpat-list-shape-same-p-of-slice-pattern-list-lower
+     (implies (slice-pattern-list-typing-p patterns element env)
+              (b* (((mv prefix suffix &)
+                    (slice-pattern-list-lower patterns element env)))
+                (and (dpat-list-shape-same-p prefix
+                                             element
+                                             (typing-env->sigs env))
+                     (dpat-list-shape-same-p suffix
+                                             element
+                                             (typing-env->sigs env)))))
+     :flag slice-pattern-list-lower)
+   (defthm dpat-list-shape-same-p-of-pattern-list-lower
+     (implies (slice-pattern-list-typing-p patterns type env)
+              (dpat-list-shape-same-p (pattern-list-lower patterns type env)
+                                      type
+                                      (typing-env->sigs env)))
+     :flag pattern-list-lower)
+   (defthm dpat-list-shape-p-of-struct-pattern-field-list-lower
+     (implies (and (struct-pattern-field-list-typing-p patterns fields env)
+                   (dpat-list-shape-p dps
+                                      (fields-types fields)
+                                      (typing-env->sigs env)))
+              (dpat-list-shape-p (struct-pattern-field-list-lower patterns
+                                                                  fields
+                                                                  dps
+                                                                  env)
+                                 (fields-types fields)
+                                 (typing-env->sigs env)))
+     :flag struct-pattern-field-list-lower)
+   (defthm dpat-list-shape-p-of-struct-pattern-field-lower
+     (implies (and (struct-pattern-field-typing-p field fields env)
+                   (dpat-list-shape-p dps
+                                      (fields-types fields)
+                                      (typing-env->sigs env)))
+              (dpat-list-shape-p (struct-pattern-field-lower field
+                                                             fields
+                                                             dps
+                                                             env)
+                                 (fields-types fields)
+                                 (typing-env->sigs env)))
+     :flag struct-pattern-field-lower)
+   :hints (("Goal"
+            :in-theory (e/d (pattern-typing-p
+                             pattern-no-top-alt-typing-p
+                             pattern-no-top-alt-option-typing-p
+                             pattern-no-top-alt-list-typing-p
+                             tuple-pattern-list-typing-p
+                             slice-pattern-list-typing-p
+                             struct-pattern-field-typing-p
+                             struct-pattern-field-list-typing-p
+                             path-in-expression-item
+                             pattern-path-constructor
+                             type-referent
+                             type-tuple-elements
+                             type-array-element
+                             type-list-first
+                             range-pattern-type-p
+                             dpat-shape-p-of-literal-dpat
+                             dpat-list-shape-p-of-append
+                             type-list-last-when-not-too-many
+                             nfix)
+                            ((:e dpat-tuple)))
+            :expand ((pattern-lower pattern type env)
+                     (pattern-no-top-alt-list-lower patterns type env)
+                     (pattern-no-top-alt-lower pattern type env)
+                     (tuple-pattern-list-lower patterns types env)
+                     (slice-pattern-list-lower patterns element env)
+                     (pattern-list-lower patterns type env)
+                     (struct-pattern-field-list-lower patterns fields dps env)
+                     (struct-pattern-field-lower field fields dps env)
+                     (pattern-typing-p pattern type env)
+                     (pattern-no-top-alt-list-typing-p patterns type env)
+                     (pattern-no-top-alt-typing-p pattern type env)
+                     (tuple-pattern-list-typing-p patterns types env)
+                     (slice-pattern-list-typing-p patterns element env)
+                     (slice-pattern-list-typing-p patterns type env)
+                     (struct-pattern-field-list-typing-p patterns
+                                                         fields
+                                                         env)
+                     (struct-pattern-field-typing-p field fields env))))))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+; Lowering a well-typed pattern keeps the values of its type that it matches.
+
+; The values that slice patterns match, given the values of the elements.
+
+(local
+ (define dpat-array-matches-p ((prefix dpat-listp)
+                               (suffix dpat-listp)
+                               (rest booleanp)
+                               (vs match-value-listp))
+   :returns (yes/no booleanp)
+   (b* ((n (len vs))
+        (p (len prefix))
+        (s (len suffix)))
+     (if rest
+         (and (<= (+ p s) n)
+              (dpat-list-matches-p prefix (take p vs))
+              (dpat-list-matches-p suffix (nthcdr (- n s) vs)))
+       (and (endp suffix)
+            (dpat-list-matches-p prefix vs))))))
+
+(defruledl dpat-matches-p-of-dpat-array-via-elements
+  (equal (dpat-matches-p (dpat-array prefix suffix rest) v)
+         (and (equal (match-value-kind v) :tuple)
+              (dpat-array-matches-p prefix
+                                    suffix
+                                    rest
+                                    (match-value-tuple->elements v))))
+  :enable dpat-array-matches-p)
+
+(defrulel dpat-array-matches-p-of-cons
+  (equal (dpat-array-matches-p (cons dp prefix) suffix rest vs)
+         (and (consp vs)
+              (dpat-matches-p dp (car vs))
+              (dpat-array-matches-p prefix suffix rest (cdr vs))))
+  :enable dpat-array-matches-p
+  :expand ((take (+ 1 (len prefix)) vs)
+           (nthcdr (+ (len vs) (- (len suffix))) vs)))
+
+(defrulel dpat-array-matches-p-when-not-consp-prefix
+  (implies (not (consp prefix))
+           (equal (dpat-array-matches-p prefix suffix rest vs)
+                  (if rest
+                      (and (<= (len suffix) (len vs))
+                           (dpat-list-matches-p
+                            suffix
+                            (nthcdr (- (len vs) (len suffix)) vs)))
+                    (and (not (consp suffix))
+                         (not (consp vs))))))
+  :enable dpat-array-matches-p)
+
+; Lists of values.
+
+(defrulel match-value-list-last-when-not-too-many
+  (implies (<= (nfix m) (len vs))
+           (equal (match-value-list-last m vs)
+                  (match-value-list-fix (nthcdr (- (len vs) (nfix m)) vs))))
+  :induct (match-value-list-last m vs)
+  :enable (match-value-list-last nfix))
+
+(defrulel value-list-of-types-p-of-nthcdr-and-nthcdr
+  (implies (value-list-of-types-p vs types valid sigs)
+           (value-list-of-types-p (nthcdr n vs) (nthcdr n types) valid sigs))
+  :induct (dec-cdr-cdr-induct2 n vs types)
+  :enable nthcdr)
+
+(defruledl value-of-type-p-of-match-value-list-nth
+  (implies (and (value-list-of-types-p vs types valid sigs)
+                (natp index)
+                (< index (len types)))
+           (value-of-type-p (match-value-list-nth index vs)
+                            (nth index types)
+                            valid
+                            sigs))
+  :induct (dec-cdr-cdr-induct2 index vs types)
+  :enable (match-value-list-nth nth))
+
+(defrulel value-of-type-p-of-match-value-list-nth-when-fields-positional-type
+  (implies (and (nat-optionp index)
+                (fields-positional-type index fields)
+                (value-list-of-types-p vs (fields-types fields) valid sigs))
+           (value-of-type-p (match-value-list-nth index vs)
+                            (type-option-some->val
+                             (fields-positional-type index fields))
+                            valid
+                            sigs))
+  :use (:instance value-of-type-p-of-match-value-list-nth
+        (types (fields-types fields))))
+
+(defrulel value-of-type-p-of-match-value-list-nth-when-fields-named-type
+  (implies (and (fields-named-type name fields)
+                (value-list-of-types-p vs (fields-types fields) valid sigs))
+           (value-of-type-p (match-value-list-nth (fields-named-index name
+                                                                      fields)
+                                                  vs)
+                            (type-option-some->val
+                             (fields-named-type name fields))
+                            valid
+                            sigs))
+  :use (:instance value-of-type-p-of-match-value-list-nth
+        (types (fields-types fields))
+        (index (fields-named-index name fields))))
+
+; Literals and ranges.
+
+(defrulel dpat-matches-p-of-literal-dpat
+  (equal (dpat-matches-p (literal-dpat negative literal) v)
+         (b* (((mv okp value) (literal-pattern-value negative literal)))
+           (and okp
+                (equal value (match-value-fix v)))))
+  :enable (literal-dpat
+           literal-pattern-value
+           dpat-nothing
+           dpat-range-contains-p)
+  :expand ((:free (lower upper) (dpat-matches-p (dpat-range lower upper) v))
+           (:free (b) (dpat-matches-p (dpat-bool b) v))
+           (dpat-matches-p '(:range 0 0) v)))
+
+(defrulel dpat-matches-p-of-range-dpat
+  (implies (and (integer-optionp lower)
+                (integer-optionp upper))
+           (equal (dpat-matches-p (range-dpat lower upper inclusive) v)
+                  (range-match-p v lower upper inclusive)))
+  :enable (range-dpat range-match-p dpat-range-contains-p)
+  :expand ((:free (lower upper) (dpat-matches-p (dpat-range lower upper) v)))
+  :cases ((integerp upper)))
+
+(defrulel range-pattern-bound-value?-when-typed
+  (implies (and (range-pattern-bound-typing-p bound type)
+                (range-pattern-type-p type))
+           (range-pattern-bound-value? bound))
+  :enable (range-pattern-bound-typing-p
+           literal-pattern-typing-p
+           literal-type
+           int-lit-type
+           range-pattern-bound-value?
+           range-pattern-bound-value
+           literal-pattern-value
+           range-pattern-type-p))
+
+; The fields of struct patterns.
+
+(defrulel dpat-list-matches-p-of-dpat-list-update
+  (implies (and (natp index)
+                (< index (len dps))
+                (equal (dpat-kind (nth index dps)) :wild))
+           (equal (dpat-list-matches-p (dpat-list-update index dp dps) vs)
+                  (and (dpat-list-matches-p dps vs)
+                       (dpat-matches-p dp (match-value-list-nth index vs)))))
+  :induct (dec-cdr-cdr-induct2 index dps vs)
+  :enable (dpat-list-update match-value-list-nth nth))
+
+(local
+ (defun dec-dec-induct (i n)
+   (if (zp n)
+       (list i n)
+     (dec-dec-induct (1- i) (1- n)))))
+
+(defrulel nth-of-dpat-wilds
+  (implies (< (nfix i) (nfix n))
+           (equal (nth i (dpat-wilds n))
+                  (dpat-wild)))
+  :induct (dec-dec-induct i n)
+  :enable (dpat-wilds nth nfix))
+
+(local
+ (defun dec-dec-cdr-induct (i j x)
+   (if (endp x)
+       (list i j x)
+     (dec-dec-cdr-induct (1- i) (1- j) (cdr x)))))
+
+(defrulel dpat-kind-of-nth-of-dpat-list-update
+  (implies (and (not (equal (nfix i) (nfix j)))
+                (< (nfix j) (len dps)))
+           (equal (dpat-kind (nth j (dpat-list-update i dp dps)))
+                  (dpat-kind (nth j dps))))
+  :induct (dec-dec-cdr-induct i j dps)
+  :enable (dpat-list-update nth nfix))
+
+(defrulel len-of-struct-pattern-field-lower
+  (equal (len (struct-pattern-field-lower field fields dps env))
+         (len dps))
+  :expand ((struct-pattern-field-lower field fields dps env)))
+
+(local
+ (define fields-key ((index natp) (fields fieldsp))
+   :returns (key? (or (stringp key?) (natp key?) (null key?))
+                  :rule-classes :type-prescription)
+   :short "The key of the field of an index, if there is one."
+   (fields-case fields
+                :named (and (< (lnfix index) (len fields.fields))
+                            (field->name (nth (lnfix index) fields.fields)))
+                :tuple (lnfix index)
+                :unit nil)))
+
+(defruledl field->name-of-nth-of-field-list-index
+  (implies (field-list-index name fields)
+           (equal (field->name (nth (field-list-index name fields) fields))
+                  (acl2::str-fix name)))
+  :induct (len fields)
+  :enable (field-list-index nth (:induction len)))
+
+(defruledl struct-pattern-field-key-when-typed
+  (implies (struct-pattern-field-typing-p field fields env)
+           (equal (struct-pattern-field-key field)
+                  (fields-key (struct-pattern-field-index field fields)
+                              fields)))
+  :enable (fields-key
+           struct-pattern-field-index
+           struct-pattern-field-key
+           fields-named-index
+           fields-named-type
+           fields-positional-type
+           field-list-type-iff-index
+           field-list-index-bound
+           field->name-of-nth-of-field-list-index
+           acl2::nat-option-fix)
+  :expand ((struct-pattern-field-typing-p field fields env)))
+
+(defruledl struct-pattern-field-key-when-same-index
+  (implies (and (struct-pattern-field-typing-p field1 fields env)
+                (struct-pattern-field-typing-p field2 fields env)
+                (equal (struct-pattern-field-index field1 fields)
+                       (struct-pattern-field-index field2 fields)))
+           (equal (struct-pattern-field-key field1)
+                  (struct-pattern-field-key field2)))
+  :use ((:instance struct-pattern-field-key-when-typed (field field1))
+        (:instance struct-pattern-field-key-when-typed (field field2))))
+
+(local
+ (define struct-pattern-field-wild-p ((field rust$::struct-pattern-fieldp)
+                                      (fields fieldsp)
+                                      (dps dpat-listp))
+   :returns (yes/no booleanp)
+   :short "Check if a field of a struct pattern names a field
+           whose pattern among some is a wildcard."
+   (b* ((index? (struct-pattern-field-index field fields)))
+     (and index?
+          (< index? (len dps))
+          (equal (dpat-kind (nth index? dps)) :wild)))))
+
+(local
+ (define struct-pattern-field-list-wild-p
+   ((patterns rust$::struct-pattern-field-listp)
+    (fields fieldsp)
+    (dps dpat-listp))
+   :returns (yes/no booleanp)
+   :hooks nil
+   :short "Lift @(tsee struct-pattern-field-wild-p) to lists."
+   (or (endp patterns)
+       (and (struct-pattern-field-wild-p (car patterns) fields dps)
+            (struct-pattern-field-list-wild-p (cdr patterns) fields dps)))))
+
+(defrulel struct-pattern-field-list-wild-p-of-dpat-wilds
+  (implies (struct-pattern-field-list-typing-p patterns fields env)
+           (struct-pattern-field-list-wild-p
+            patterns
+            fields
+            (dpat-wilds (len (fields-types fields)))))
+  :induct (len patterns)
+  :enable (struct-pattern-field-list-wild-p
+           struct-pattern-field-wild-p
+           struct-pattern-field-index-when-typed
+           (:induction len))
+  :expand ((struct-pattern-field-list-typing-p patterns fields env)))
+
+(defrulel struct-pattern-field-wild-p-of-struct-pattern-field-lower
+  (implies (and (struct-pattern-field-typing-p field fields env)
+                (struct-pattern-field-typing-p field1 fields env)
+                (not (equal (struct-pattern-field-key field)
+                            (struct-pattern-field-key field1)))
+                (struct-pattern-field-wild-p field1 fields dps))
+           (struct-pattern-field-wild-p
+            field1
+            fields
+            (struct-pattern-field-lower field fields dps env)))
+  :use (:instance struct-pattern-field-key-when-same-index
+        (field1 field)
+        (field2 field1))
+  :enable (struct-pattern-field-wild-p struct-pattern-field-index)
+  :expand ((struct-pattern-field-lower field fields dps env)))
+
+(defrulel struct-pattern-field-list-wild-p-of-struct-pattern-field-lower
+  (implies (and (struct-pattern-field-typing-p field fields env)
+                (struct-pattern-field-list-typing-p patterns fields env)
+                (not (member-equal (struct-pattern-field-key field)
+                                   (struct-pattern-field-list-keys patterns)))
+                (struct-pattern-field-list-wild-p patterns fields dps))
+           (struct-pattern-field-list-wild-p
+            patterns
+            fields
+            (struct-pattern-field-lower field fields dps env)))
+  :induct (len patterns)
+  :enable (struct-pattern-field-list-wild-p
+           struct-pattern-field-list-keys
+           (:induction len))
+  :expand ((struct-pattern-field-list-typing-p patterns fields env)))
+
+;;;;;;;;;;;;;;;;;;;;
+
+; The theorem, by induction on the lowering and on the values together.
+
+(local
+ (defines pattern-lower-ind
+   :short "Induction on the lowering of patterns
+           and on the values that they match."
+   :flag-local nil
+
+   (define pattern-lower-ind ((pattern rust$::patternp)
+                              (type typep)
+                              (valid booleanp)
+                              (env typing-envp)
+                              (v match-valuep))
+     :measure (rust$::pattern-count pattern)
+     (b* ((alts (rust$::pattern->alternatives pattern)))
+       (if (and (consp alts) (endp (cdr alts)))
+           (pattern-no-top-alt-lower-ind (car alts) type valid env v)
+         (pattern-no-top-alt-list-lower-ind alts type valid env v))))
+
+   (define pattern-no-top-alt-list-lower-ind
+     ((patterns rust$::pattern-no-top-alt-listp)
+      (type typep)
+      (valid booleanp)
+      (env typing-envp)
+      (v match-valuep))
+     :measure (rust$::pattern-no-top-alt-list-count patterns)
+     (if (endp patterns)
+         nil
+       (list (pattern-no-top-alt-lower-ind (car patterns) type valid env v)
+             (pattern-no-top-alt-list-lower-ind (cdr patterns)
+                                                type
+                                                valid
+                                                env
+                                                v))))
+
+   (define pattern-no-top-alt-lower-ind ((pattern rust$::pattern-no-top-altp)
+                                         (type typep)
+                                         (valid booleanp)
+                                         (env typing-envp)
+                                         (v match-valuep))
+     :measure (rust$::pattern-no-top-alt-count pattern)
+     (rust$::pattern-no-top-alt-case
+      pattern
+      :identifier-pattern (rust$::pattern-no-top-alt-option-case
+                           pattern.subpattern
+                           :some (pattern-no-top-alt-lower-ind
+                                  pattern.subpattern.val type valid env v)
+                           :none nil)
+      :reference-pattern
+      (b* ((inner (type-referent type)))
+        (match-value-case
+         v
+         :reference
+         (if pattern.and-and
+             (match-value-case
+              v.value
+              :reference (pattern-no-top-alt-lower-ind pattern.pattern
+                                                       (type-referent inner)
+                                                       nil
+                                                       env
+                                                       v.value.value)
+              :otherwise nil)
+           (pattern-no-top-alt-lower-ind pattern.pattern inner nil env v.value))
+         :otherwise nil))
+      :struct-pattern
+      (b* (((mv found variantp name fields)
+            (pattern-path-constructor pattern.path env))
+           ((unless found) nil)
+           ((mv & vs) (constructor-value-fields variantp name v)))
+        (struct-pattern-field-list-lower-ind
+         pattern.fields
+         fields
+         (dpat-wilds (len (fields-types fields)))
+         valid
+         env
+         vs))
+      :tuple-struct-pattern
+      (b* (((mv found variantp name fields)
+            (pattern-path-constructor pattern.path env))
+           ((unless found) nil)
+           ((mv & vs) (constructor-value-fields variantp name v)))
+        (tuple-pattern-list-lower-ind pattern.items
+                                      (fields-types fields)
+                                      valid
+                                      env
+                                      vs))
+      :tuple-pattern
+      (tuple-pattern-list-lower-ind pattern.items
+                                    (type-tuple-elements type)
+                                    valid
+                                    env
+                                    (match-value-case v
+                                                      :tuple v.elements
+                                                      :otherwise nil))
+      :grouped-pattern (pattern-lower-ind pattern.pattern type valid env v)
+      :slice-pattern
+      (slice-pattern-list-lower-ind pattern.items
+                                    (type-array-element type)
+                                    valid
+                                    env
+                                    (match-value-case v
+                                                      :tuple v.elements
+                                                      :otherwise nil))
+      :otherwise nil))
+
+   (define tuple-pattern-list-lower-ind ((patterns rust$::pattern-listp)
+                                         (types type-listp)
+                                         (valid booleanp)
+                                         (env typing-envp)
+                                         (vs match-value-listp))
+     :measure (rust$::pattern-list-count patterns)
+     (b* (((when (endp patterns)) nil)
+          ((when (pattern-rest-p (car patterns)))
+           (b* ((after (cdr patterns)))
+             (tuple-pattern-list-lower-ind after
+                                           (type-list-last (len after) types)
+                                           valid
+                                           env
+                                           (match-value-list-last (len after)
+                                                                  vs))))
+          ((unless (consp vs)) nil))
+       (list (pattern-lower-ind (car patterns)
+                                (type-list-first types)
+                                valid
+                                env
+                                (car vs))
+             (tuple-pattern-list-lower-ind (cdr patterns)
+                                           (if (consp types) (cdr types) nil)
+                                           valid
+                                           env
+                                           (cdr vs)))))
+
+   (define slice-pattern-list-lower-ind ((patterns rust$::pattern-listp)
+                                         (element typep)
+                                         (valid booleanp)
+                                         (env typing-envp)
+                                         (vs match-value-listp))
+     :measure (rust$::pattern-list-count patterns)
+     (b* (((when (endp patterns)) nil)
+          ((when (or (pattern-rest-p (car patterns))
+                     (pattern-rest-binding-p (car patterns))))
+           (b* ((after (cdr patterns)))
+             (pattern-list-lower-ind after
+                                     element
+                                     valid
+                                     env
+                                     (match-value-list-last (len after) vs))))
+          ((unless (consp vs)) nil))
+       (list (pattern-lower-ind (car patterns) element valid env (car vs))
+             (slice-pattern-list-lower-ind (cdr patterns)
+                                           element
+                                           valid
+                                           env
+                                           (cdr vs)))))
+
+   (define pattern-list-lower-ind ((patterns rust$::pattern-listp)
+                                   (type typep)
+                                   (valid booleanp)
+                                   (env typing-envp)
+                                   (vs match-value-listp))
+     :measure (rust$::pattern-list-count patterns)
+     (b* (((when (endp patterns)) nil)
+          ((unless (consp vs)) nil))
+       (list (pattern-lower-ind (car patterns) type valid env (car vs))
+             (pattern-list-lower-ind (cdr patterns) type valid env (cdr vs)))))
+
+   (define struct-pattern-field-list-lower-ind
+     ((patterns rust$::struct-pattern-field-listp)
+      (fields fieldsp)
+      (dps dpat-listp)
+      (valid booleanp)
+      (env typing-envp)
+      (vs match-value-listp))
+     :measure (rust$::struct-pattern-field-list-count patterns)
+     (if (endp patterns)
+         nil
+       (list (struct-pattern-field-lower-ind (car patterns)
+                                             fields
+                                             dps
+                                             valid
+                                             env
+                                             vs)
+             (struct-pattern-field-list-lower-ind
+              (cdr patterns)
+              fields
+              (struct-pattern-field-lower (car patterns) fields dps env)
+              valid
+              env
+              vs))))
+
+   (define struct-pattern-field-lower-ind
+     ((field rust$::struct-pattern-fieldp)
+      (fields fieldsp)
+      (dps dpat-listp)
+      (valid booleanp)
+      (env typing-envp)
+      (vs match-value-listp))
+     :measure (rust$::struct-pattern-field-count field)
+     (declare (ignore dps))
+     (rust$::struct-pattern-field-case
+      field
+      :tuple-index
+      (b* ((index? (tuple-index-value field.index))
+           (type? (fields-positional-type index? fields))
+           ((unless (and index? type?)) nil))
+        (pattern-lower-ind field.pattern
+                           (type-option-some->val type?)
+                           valid
+                           env
+                           (match-value-list-nth index? vs)))
+      :identifier
+      (b* ((name (rust$::identifier->name field.name))
+           (index? (fields-named-index name fields))
+           (type? (fields-named-type name fields))
+           ((unless (and index? type?)) nil))
+        (pattern-lower-ind field.pattern
+                           (type-option-some->val type?)
+                           valid
+                           env
+                           (match-value-list-nth index? vs)))
+      :otherwise nil))))
+
+(local
+ (defthm-pattern-lower-ind-flag
+   (defthm dpat-matches-p-of-pattern-lower
+     (implies (and (pattern-typing-p pattern type env)
+                   (value-of-type-p v type valid (typing-env->sigs env)))
+              (equal (dpat-matches-p (pattern-lower pattern type env) v)
+                     (pattern-matches-p pattern v env)))
+     :flag pattern-lower-ind)
+   (defthm dpat-list-matches-some-p-of-pattern-no-top-alt-list-lower
+     (implies (and (pattern-no-top-alt-list-typing-p patterns type env)
+                   (value-of-type-p v type valid (typing-env->sigs env)))
+              (equal (dpat-list-matches-some-p
+                      (pattern-no-top-alt-list-lower patterns type env)
+                      v)
+                     (pattern-no-top-alt-list-matches-some-p patterns v env)))
+     :flag pattern-no-top-alt-list-lower-ind)
+   (defthm dpat-matches-p-of-pattern-no-top-alt-lower
+     (implies (and (pattern-no-top-alt-typing-p pattern type env)
+                   (value-of-type-p v type valid (typing-env->sigs env)))
+              (equal (dpat-matches-p (pattern-no-top-alt-lower pattern type env)
+                                     v)
+                     (pattern-no-top-alt-matches-p pattern v env)))
+     :flag pattern-no-top-alt-lower-ind)
+   (defthm dpat-list-matches-p-of-tuple-pattern-list-lower
+     (implies (and (tuple-pattern-list-typing-p patterns types env)
+                   (value-list-of-types-p vs
+                                          types
+                                          valid
+                                          (typing-env->sigs env)))
+              (equal (dpat-list-matches-p
+                      (tuple-pattern-list-lower patterns types env)
+                      vs)
+                     (tuple-pattern-list-matches-p patterns vs env)))
+     :flag tuple-pattern-list-lower-ind)
+   (defthm dpat-array-matches-p-of-slice-pattern-list-lower
+     (implies (and (slice-pattern-list-typing-p patterns element env)
+                   (<= (pattern-list-rest-count patterns) 1)
+                   (value-list-of-type-p vs
+                                         element
+                                         valid
+                                         (typing-env->sigs env)))
+              (equal (b* (((mv prefix suffix rest)
+                           (slice-pattern-list-lower patterns element env)))
+                       (dpat-array-matches-p prefix suffix rest vs))
+                     (slice-pattern-list-matches-p patterns vs env)))
+     :flag slice-pattern-list-lower-ind)
+   (defthm dpat-list-matches-p-of-pattern-list-lower
+     (implies (and (slice-pattern-list-typing-p patterns type env)
+                   (equal (pattern-list-rest-count patterns) 0)
+                   (value-list-of-type-p vs type valid (typing-env->sigs env)))
+              (equal (dpat-list-matches-p (pattern-list-lower patterns type env)
+                                          vs)
+                     (slice-pattern-list-matches-p patterns vs env)))
+     :flag pattern-list-lower-ind)
+   (defthm dpat-list-matches-p-of-struct-pattern-field-list-lower
+     (implies (and (struct-pattern-field-list-typing-p patterns fields env)
+                   (no-duplicatesp-equal
+                    (struct-pattern-field-list-keys patterns))
+                   (struct-pattern-field-list-wild-p patterns fields dps)
+                   (equal (len dps) (len vs))
+                   (value-list-of-types-p vs
+                                          (fields-types fields)
+                                          valid
+                                          (typing-env->sigs env)))
+              (equal (dpat-list-matches-p (struct-pattern-field-list-lower
+                                           patterns
+                                           fields
+                                           dps
+                                           env)
+                                          vs)
+                     (and (dpat-list-matches-p dps vs)
+                          (struct-pattern-field-list-matches-p patterns
+                                                               vs
+                                                               fields
+                                                               env))))
+     :flag struct-pattern-field-list-lower-ind)
+   (defthm dpat-list-matches-p-of-struct-pattern-field-lower
+     (implies (and (struct-pattern-field-typing-p field fields env)
+                   (struct-pattern-field-wild-p field fields dps)
+                   (equal (len dps) (len vs))
+                   (value-list-of-types-p vs
+                                          (fields-types fields)
+                                          valid
+                                          (typing-env->sigs env)))
+              (equal (dpat-list-matches-p (struct-pattern-field-lower field
+                                                                      fields
+                                                                      dps
+                                                                      env)
+                                          vs)
+                     (and (dpat-list-matches-p dps vs)
+                          (struct-pattern-field-matches-p field
+                                                          vs
+                                                          fields
+                                                          env))))
+     :flag struct-pattern-field-lower-ind)
+   :hints (("Goal"
+            :in-theory (e/d (pattern-typing-p
+                             pattern-no-top-alt-typing-p
+                             pattern-no-top-alt-option-typing-p
+                             pattern-no-top-alt-list-typing-p
+                             tuple-pattern-list-typing-p
+                             slice-pattern-list-typing-p
+                             struct-pattern-field-typing-p
+                             struct-pattern-field-list-typing-p
+                             path-in-expression-item
+                             pattern-path-constructor
+                             constructor-value-fields
+                             type-referent
+                             type-tuple-elements
+                             type-array-element
+                             type-list-first
+                             range-pattern-type-p
+                             struct-pattern-field-list-wild-p
+                             struct-pattern-field-wild-p
+                             struct-pattern-field-index
+                             struct-pattern-field-list-keys
+                             no-duplicatesp-equal
+                             dpat-matches-p-of-dpat-array-via-elements
+                             dpat-list-matches-p-of-append-split
+                             type-list-last-when-not-too-many
+                             nfix)
+                            (dpat-matches-p-of-dpat-array
+                             dpat-matches-p-when-tuple-value-and-array
+                             (:e dpat-tuple)))
+            :expand ((pattern-lower pattern type env)
+                     (pattern-no-top-alt-list-lower patterns type env)
+                     (pattern-no-top-alt-lower pattern type env)
+                     (tuple-pattern-list-lower patterns types env)
+                     (slice-pattern-list-lower patterns element env)
+                     (pattern-list-lower patterns type env)
+                     (struct-pattern-field-list-lower patterns fields dps env)
+                     (struct-pattern-field-lower field fields dps env)
+                     (pattern-typing-p pattern type env)
+                     (pattern-no-top-alt-list-typing-p patterns type env)
+                     (pattern-no-top-alt-typing-p pattern type env)
+                     (tuple-pattern-list-typing-p patterns types env)
+                     (slice-pattern-list-typing-p patterns element env)
+                     (slice-pattern-list-typing-p patterns type env)
+                     (struct-pattern-field-list-typing-p patterns
+                                                         fields
+                                                         env)
+                     (struct-pattern-field-typing-p field fields env)
+                     (pattern-matches-p pattern v env)
+                     (pattern-no-top-alt-list-matches-some-p
+                      (rust$::pattern->alternatives pattern)
+                      v
+                      env)
+                     (pattern-no-top-alt-list-matches-some-p
+                      (cdr (rust$::pattern->alternatives pattern))
+                      v
+                      env)
+                     (pattern-no-top-alt-list-matches-some-p patterns v env)
+                     (pattern-no-top-alt-matches-p pattern v env)
+                     (tuple-pattern-list-matches-p patterns vs env)
+                     (slice-pattern-list-matches-p patterns vs env)
+                     (struct-pattern-field-list-matches-p patterns
+                                                          vs
+                                                          fields
+                                                          env)
+                     (struct-pattern-field-matches-p field vs fields env)
+                     (pattern-list-rest-count patterns))))))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+; The witnesses of patterns.
+
+(define pattern-list-typing-p ((patterns rust$::pattern-listp)
+                               (type typep)
+                               (env typing-envp))
+  :returns (yes/no booleanp)
+  :hooks nil
+  :short "Check if some patterns have a type,
+          as the patterns of the arms of a @('match')
+          have the type of its scrutinee."
+  (or (endp patterns)
+      (and (pattern-typing-p (car patterns) type env)
+           (pattern-list-typing-p (cdr patterns) type env)))
+  ///
+  (fty::deffixequiv pattern-list-typing-p
+    :hints (("Goal" :induct (pattern-list-typing-p patterns type env)
+                    :in-theory (enable pattern-list-typing-p)))))
+
+(defrulel slice-pattern-list-typing-p-when-pattern-list-typing-p
+  (implies (pattern-list-typing-p patterns type env)
+           (slice-pattern-list-typing-p patterns type env))
+  :induct (len patterns)
+  :enable (pattern-list-typing-p (:induction len))
+  :expand ((slice-pattern-list-typing-p patterns type env)))
+
+(defrulel dpat-list-matches-some-p-of-pattern-list-lower
+  (implies (and (pattern-list-typing-p patterns type env)
+                (value-of-type-p v type valid (typing-env->sigs env)))
+           (equal (dpat-list-matches-some-p (pattern-list-lower patterns
+                                                                type
+                                                                env)
+                                            v)
+                  (pattern-list-matches-some-p patterns v env)))
+  :induct (len patterns)
+  :enable (pattern-list-typing-p pattern-list-matches-some-p (:induction len))
+  :expand ((pattern-list-lower patterns type env)))
+
+(defrulel rows-match-some-p-of-dpat-list-rows
+  (equal (rows-match-some-p (dpat-list-rows dps) vs)
+         (and (consp vs)
+              (not (consp (cdr vs)))
+              (dpat-list-matches-some-p dps (car vs))))
+  :induct (len dps)
+  :enable (dpat-list-rows rows-match-some-p (:induction len)))
+
+(defrulel rows-wf-p-of-dpat-list-rows
+  (implies (dpat-list-wf-same-p dps (column->type column) sigs)
+           (rows-wf-p (dpat-list-rows dps) (list column) sigs))
+  :induct (len dps)
+  :enable (dpat-list-rows rows-wf-p columns-types (:induction len))
+  :expand ((dpat-list-wf-same-p dps (column->type column) sigs)))
+
+(defrulel values-of-columns-p-of-one-column
+  (equal (values-of-columns-p vs (list column) sigs)
+         (and (consp vs)
+              (not (consp (cdr vs)))
+              (value-of-type-p (car vs)
+                               (column->type column)
+                               (column->valid column)
+                               sigs)))
+  :expand ((values-of-columns-p vs (list column) sigs)
+           (values-of-columns-p (cdr vs) nil sigs)))
+
+(defruledl matrix-exhaustive-p-of-patterns
+  (b* ((sigs (typing-env->sigs env))
+       (rows (dpat-list-rows (dpat-list-expand-alternatives
+                              (pattern-list-lower patterns type env))))
+       (columns (list (make-column :type type :valid valid))))
+    (implies (and (pattern-list-typing-p patterns type env)
+                  (booleanp valid))
+             (equal (matrix-exhaustive-p rows columns sigs)
+                    (patterns-exhaustive-p patterns type valid env))))
+  :use ((:instance matrix-exhaustive-p-necc
+         (rows (dpat-list-rows (dpat-list-expand-alternatives
+                                (pattern-list-lower patterns type env))))
+         (columns (list (make-column :type type :valid valid)))
+         (sigs (typing-env->sigs env))
+         (vs (list (patterns-exhaustive-p-witness patterns type valid env))))
+        (:instance patterns-exhaustive-p-necc
+         (v (car (matrix-exhaustive-p-witness
+                  (dpat-list-rows (dpat-list-expand-alternatives
+                                   (pattern-list-lower patterns type env)))
+                  (list (make-column :type type :valid valid))
+                  (typing-env->sigs env))))))
+  :enable (matrix-exhaustive-p patterns-exhaustive-p))
+
+(defrule patterns-witness-found-iff-not-exhaustive
+  :short "The witness search of the checker of patterns
+          finds a value of the type of the patterns that no pattern matches
+          exactly when the patterns are not exhaustive."
+  (b* ((sigs (typing-env->sigs env)))
+    (implies (and (pattern-list-typing-p patterns type env)
+                  (inhabited-adts-correct-p inh sigs))
+             (equal (mv-nth 0 (patterns-witness patterns type valid env inh))
+                    (not (patterns-exhaustive-p
+                          patterns
+                          type
+                          (scrutinee-valid-p valid type sigs)
+                          env)))))
+  :enable (patterns-witness matrix-exhaustive-p-of-patterns))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+; The structs and enumerations of a crate that have values.
+
+; The types of the structs and the enumerations of the signatures.
+
+(defrulel member-of-struct-table-types
+  (implies (and (struct-tablep structs)
+                (omap::assoc name structs))
+           (member-equal (type-struct name) (struct-table-types structs)))
+  :induct (struct-table-types structs)
+  :enable struct-table-types)
+
+(defrulel member-of-enum-table-types
+  (implies (and (enum-tablep enums)
+                (omap::assoc name enums))
+           (member-equal (type-enum name) (enum-table-types enums)))
+  :induct (enum-table-types enums)
+  :enable enum-table-types)
+
+; More inhabited structs and enumerations make more types inhabited.
+
+(local
+ (defthm-type-inhabited-flag
+   (defthm type-inhabited-p-when-subtables
+     (implies (and (type-inhabited-p type valid inh)
+                   (subsetp-equal (inhabited-adts->invalid inh)
+                                  (inhabited-adts->invalid inh2))
+                   (or (not valid)
+                       (subsetp-equal (inhabited-adts->valid inh)
+                                      (inhabited-adts->valid inh2))))
+              (type-inhabited-p type valid inh2))
+     :flag type-inhabited-p)
+   (defthm type-list-inhabited-p-when-subtables
+     (implies (and (type-list-inhabited-p types valid inh)
+                   (subsetp-equal (inhabited-adts->invalid inh)
+                                  (inhabited-adts->invalid inh2))
+                   (or (not valid)
+                       (subsetp-equal (inhabited-adts->valid inh)
+                                      (inhabited-adts->valid inh2))))
+              (type-list-inhabited-p types valid inh2))
+     :flag type-list-inhabited-p)
+   :hints (("Goal" :in-theory (enable type-inhabited-p
+                                      type-list-inhabited-p
+                                      inhabited-adts-types)))))
+
+; Tables whose types all have values make only types with values inhabited.
+
+(local
+ (define inhabited-adts-sound-p ((inh inhabited-adtsp) (sigs signaturesp))
+   :returns (yes/no booleanp)
+   :hooks nil
+   :short "Check if the struct and enumeration types
+           that some tables say have values do have them."
+   (and (type-list-has-values-p (inhabited-adts->valid inh) t sigs)
+        (type-list-has-values-p (inhabited-adts->invalid inh) nil sigs))))
+
+(defruledl type-has-value-p-when-member
+  (implies (and (type-list-has-values-p types valid sigs)
+                (member-equal type types))
+           (type-has-value-p type valid sigs))
+  :induct (len types)
+  :enable (type-list-has-values-p (:induction len)))
+
+(defruledl type-has-value-p-of-type-fix
+  (equal (type-has-value-p (type-fix type) valid sigs)
+         (type-has-value-p type valid sigs))
+  :use (type-has-value-p-of-type-fix-and-bool-fix
+        (:instance type-has-value-p-of-type-fix-and-bool-fix
+         (type (type-fix type)))))
+
+(local
+ (defthm-type-inhabited-flag
+   (defthm type-has-value-p-when-type-inhabited-p
+     (implies (and (inhabited-adts-sound-p inh sigs)
+                   (booleanp valid)
+                   (type-inhabited-p type valid inh))
+              (type-has-value-p type valid sigs))
+     :flag type-inhabited-p)
+   (defthm type-list-has-values-p-when-type-list-inhabited-p
+     (implies (and (inhabited-adts-sound-p inh sigs)
+                   (booleanp valid)
+                   (type-list-inhabited-p types valid inh))
+              (type-list-has-values-p types valid sigs))
+     :flag type-list-inhabited-p)
+   :hints (("Goal"
+            :in-theory (enable type-inhabited-p
+                               type-list-inhabited-p
+                               type-list-has-values-p
+                               inhabited-adts-sound-p
+                               inhabited-adts-types
+                               type-has-value-p-when-scalar
+                               type-has-value-p-when-tuple
+                               type-has-value-p-when-array
+                               type-has-value-p-when-reference
+                               type-has-value-p-when-never
+                               type-has-value-p-of-type-fix))
+           (and stable-under-simplificationp
+                '(:use ((:instance type-has-value-p-when-member
+                         (type (type-fix type))
+                         (types (inhabited-adts->valid inh))
+                         (valid t))
+                        (:instance type-has-value-p-when-member
+                         (type (type-fix type))
+                         (types (inhabited-adts->invalid inh))
+                         (valid nil))))))))
+
+; The types that a round finds have values.
+
+(defruledl type-has-value-p-when-struct
+  (implies (equal (type-kind type) :struct)
+           (equal (type-has-value-p type valid sigs)
+                  (b* (((mv found types)
+                        (struct-field-types (type-struct->name type) sigs)))
+                    (and found
+                         (type-list-has-values-p types valid sigs)))))
+  :use ((:instance type-has-value-p-suff
+         (v (match-value-tuple
+             (type-list-some-values
+              (mv-nth 1 (struct-field-types (type-struct->name type) sigs))
+              valid
+              sigs))))
+        (:instance type-list-has-values-p-when-value-list-of-types-p
+         (vs (match-value-tuple->elements
+              (type-has-value-p-witness type valid sigs)))
+         (types (mv-nth 1 (struct-field-types (type-struct->name type)
+                                              sigs)))))
+  :enable (type-has-value-p value-list-of-types-p-of-type-list-some-values))
+
+(defruledl type-has-value-p-when-variant
+  (implies (and (equal (type-kind type) :enum)
+                (mv-nth 0 (variant-field-types (type-enum->name type)
+                                               name
+                                               sigs))
+                (type-list-has-values-p
+                 (mv-nth 1 (variant-field-types (type-enum->name type)
+                                                name
+                                                sigs))
+                 valid
+                 sigs))
+           (type-has-value-p type valid sigs))
+  :use (:instance type-has-value-p-suff
+        (v (match-value-variant
+            name
+            (type-list-some-values
+             (mv-nth 1 (variant-field-types (type-enum->name type) name sigs))
+             valid
+             sigs))))
+  :enable value-list-of-types-p-of-type-list-some-values)
+
+(defruledl type-has-value-p-when-without-constructors
+  (implies (and (not valid)
+                (type-without-constructors-p type sigs))
+           (type-has-value-p type valid sigs))
+  :use (:instance type-has-value-p-suff (v (match-value-invalid)))
+  :expand ((value-of-type-p '(:invalid) type nil sigs)))
+
+(defruledl type-has-value-p-when-variant-names-inhabited-p
+  (implies (and (inhabited-adts-sound-p inh sigs)
+                (booleanp valid)
+                (equal (type-kind type) :enum)
+                (string-listp names)
+                (subsetp-equal names
+                               (enum-variant-list-names
+                                (enum-variants (type-enum->name type) sigs)))
+                (variant-names-inhabited-p names
+                                           (type-enum->name type)
+                                           valid
+                                           inh
+                                           sigs))
+           (type-has-value-p type valid sigs))
+  :induct (len names)
+  :enable (variant-names-inhabited-p
+           variant-types
+           variant-field-types-found-iff-member
+           (:induction len))
+  :hints ((and stable-under-simplificationp
+               '(:use (:instance type-has-value-p-when-variant
+                       (name (car names)))))))
+
+(defruledl type-has-value-p-when-adt-inhabited-step-p
+  (implies (and (inhabited-adts-sound-p inh sigs)
+                (booleanp valid)
+                (adt-inhabited-step-p type valid inh sigs))
+           (type-has-value-p type valid sigs))
+  :use (:instance type-has-value-p-when-variant-names-inhabited-p
+        (names (enum-variant-list-names
+                (enum-variants (type-enum->name type) sigs))))
+  :enable (adt-inhabited-step-p
+           type-has-value-p-when-struct
+           type-has-value-p-when-without-constructors))
+
+(defruledl type-list-has-values-p-of-adts-inhabited-step
+  (implies (and (inhabited-adts-sound-p inh sigs)
+                (booleanp valid))
+           (type-list-has-values-p (adts-inhabited-step types valid inh sigs)
+                                   valid
+                                   sigs))
+  :induct (len types)
+  :enable (adts-inhabited-step
+           type-list-has-values-p
+           type-has-value-p-when-adt-inhabited-step-p
+           (:induction len)))
+
+; Tables closed under rounds make all the types with values inhabited.
+
+(local
+ (defmacro adt-candidates ()
+   '(append (struct-table-types (signatures->structs sigs))
+            (enum-table-types (signatures->enums sigs)))))
+
+(local
+ (define adts-closed-p ((types type-listp)
+                        (valid booleanp)
+                        (inh inhabited-adtsp)
+                        (sigs signaturesp))
+   :returns (yes/no booleanp)
+   :hooks nil
+   :short "Check if some tables have each of some types
+           that a round finds to have values."
+   (or (endp types)
+       (and (implies (adt-inhabited-step-p (car types) valid inh sigs)
+                     (member-equal (type-fix (car types))
+                                   (inhabited-adts-types valid inh)))
+            (adts-closed-p (cdr types) valid inh sigs)))))
+
+(defruledl member-when-adts-closed-p
+  (implies (and (adts-closed-p types valid inh sigs)
+                (member-equal type types)
+                (adt-inhabited-step-p type valid inh sigs))
+           (member-equal (type-fix type) (inhabited-adts-types valid inh)))
+  :induct (len types)
+  :enable (adts-closed-p (:induction len)))
+
+(defrulel consp-when-variant-names-inhabited-p
+  (implies (variant-names-inhabited-p names enum valid inh sigs)
+           (consp names))
+  :rule-classes :forward-chaining
+  :enable variant-names-inhabited-p)
+
+(defruledl member-of-adt-candidates-when-adt-inhabited-step-p
+  (implies (adt-inhabited-step-p type valid inh sigs)
+           (member-equal (type-fix type) (adt-candidates)))
+  :use ((:instance member-of-struct-table-types
+         (name (type-struct->name type))
+         (structs (signatures->structs sigs)))
+        (:instance member-of-enum-table-types
+         (name (type-enum->name type))
+         (enums (signatures->enums sigs))))
+  :enable (adt-inhabited-step-p
+           struct-field-types
+           type-without-constructors-p
+           enum-variants))
+
+(defruledl member-of-inhabited-adts-types-when-adt-inhabited-step-p
+  (implies (and (adts-closed-p (adt-candidates) valid inh sigs)
+                (adt-inhabited-step-p type valid inh sigs))
+           (member-equal (type-fix type) (inhabited-adts-types valid inh)))
+  :use ((:instance member-when-adts-closed-p
+         (type (type-fix type))
+         (types (adt-candidates)))
+        member-of-adt-candidates-when-adt-inhabited-step-p))
+
+(defruledl member-of-inhabited-adts-types-when-closed
+  (implies (and (adts-closed-p (adt-candidates) t inh sigs)
+                (adts-closed-p (adt-candidates) nil inh sigs)
+                (booleanp valid)
+                (adt-inhabited-step-p type valid inh sigs))
+           (member-equal (type-fix type) (inhabited-adts-types valid inh)))
+  :cases ((equal valid t))
+  :enable member-of-inhabited-adts-types-when-adt-inhabited-step-p)
+
+(defruledl variant-names-inhabited-p-when-member
+  (implies (and (member-equal name names)
+                (type-list-inhabited-p (variant-types enum name sigs)
+                                       valid
+                                       inh))
+           (variant-names-inhabited-p names enum valid inh sigs))
+  :induct (len names)
+  :enable (variant-names-inhabited-p (:induction len)))
+
+(defruledl member-of-inhabited-adts-types-when-struct-value
+  (b* (((mv found types) (struct-field-types (type-struct->name type) sigs)))
+    (implies (and (adts-closed-p (adt-candidates) t inh sigs)
+                  (adts-closed-p (adt-candidates) nil inh sigs)
+                  (booleanp valid)
+                  (equal (type-kind type) :struct)
+                  found
+                  (type-list-inhabited-p types valid inh))
+             (member-equal (type-fix type)
+                           (inhabited-adts-types valid inh))))
+  :use member-of-inhabited-adts-types-when-closed
+  :enable adt-inhabited-step-p)
+
+(defruledl member-of-inhabited-adts-types-when-variant-value
+  (b* (((mv found types)
+        (variant-field-types (type-enum->name type) name sigs)))
+    (implies (and (adts-closed-p (adt-candidates) t inh sigs)
+                  (adts-closed-p (adt-candidates) nil inh sigs)
+                  (booleanp valid)
+                  (equal (type-kind type) :enum)
+                  found
+                  (type-list-inhabited-p types valid inh))
+             (member-equal (type-fix type)
+                           (inhabited-adts-types valid inh))))
+  :use (member-of-inhabited-adts-types-when-closed
+        (:instance variant-names-inhabited-p-when-member
+         (name (acl2::str-fix name))
+         (names (enum-variant-list-names
+                 (enum-variants (type-enum->name type) sigs)))
+         (enum (type-enum->name type))))
+  :enable (adt-inhabited-step-p
+           variant-types
+           variant-field-types-found-iff-member))
+
+(defrulel type-kind-when-type-without-constructors-p
+  (implies (type-without-constructors-p type sigs)
+           (or (equal (type-kind type) :never)
+               (equal (type-kind type) :enum)))
+  :rule-classes :forward-chaining
+  :enable type-without-constructors-p)
+
+(defruledl member-of-inhabited-adts-types-when-invalid-value
+  (implies (and (adts-closed-p (adt-candidates) nil inh sigs)
+                (equal (type-kind type) :enum)
+                (type-without-constructors-p type sigs))
+           (member-equal (type-fix type)
+                         (inhabited-adts-types nil inh)))
+  :use (:instance member-of-inhabited-adts-types-when-adt-inhabited-step-p
+        (valid nil))
+  :enable adt-inhabited-step-p)
+
+(local
+ (defthm-value-of-type-flag
+   (defthm type-inhabited-p-when-value-of-type-p
+     (implies (and (adts-closed-p (adt-candidates) t inh sigs)
+                   (adts-closed-p (adt-candidates) nil inh sigs)
+                   (booleanp valid)
+                   (value-of-type-p v type valid sigs))
+              (type-inhabited-p type valid inh))
+     :flag value-of-type-p)
+   (defthm type-list-inhabited-p-when-value-list-of-types-p
+     (implies (and (adts-closed-p (adt-candidates) t inh sigs)
+                   (adts-closed-p (adt-candidates) nil inh sigs)
+                   (booleanp valid)
+                   (value-list-of-types-p vs types valid sigs))
+              (type-list-inhabited-p types valid inh))
+     :flag value-list-of-types-p)
+   (defthm type-inhabited-p-when-value-list-of-type-p
+     (implies (and (adts-closed-p (adt-candidates) t inh sigs)
+                   (adts-closed-p (adt-candidates) nil inh sigs)
+                   (booleanp valid)
+                   (value-list-of-type-p vs type valid sigs)
+                   (consp vs))
+              (type-inhabited-p type valid inh))
+     :flag value-list-of-type-p)
+   :hints (("Goal"
+            :in-theory (enable type-list-inhabited-p)
+            :expand ((:free (valid) (value-of-type-p v type valid sigs))
+                     (:free (valid) (value-list-of-types-p vs types valid sigs))
+                     (:free (valid) (value-list-of-type-p vs type valid sigs))
+                     (:free (valid) (type-inhabited-p type valid inh))))
+           (and stable-under-simplificationp
+                '(:use (member-of-inhabited-adts-types-when-struct-value
+                        (:instance
+                         member-of-inhabited-adts-types-when-variant-value
+                         (name (match-value-variant->name v)))
+                        member-of-inhabited-adts-types-when-invalid-value))))))
+
+; Sound tables closed under rounds are correct.
+
+(defruledl inhabited-adts-correct-p-when-sound-and-closed
+  (implies (and (inhabited-adts-sound-p inh sigs)
+                (adts-closed-p (adt-candidates) t inh sigs)
+                (adts-closed-p (adt-candidates) nil inh sigs))
+           (inhabited-adts-correct-p inh sigs))
+  :use ((:instance type-has-value-p-when-type-inhabited-p
+         (type (mv-nth 0 (inhabited-adts-correct-p-witness inh sigs)))
+         (valid (mv-nth 1 (inhabited-adts-correct-p-witness inh sigs))))
+        (:instance type-inhabited-p-when-value-of-type-p
+         (v (type-has-value-p-witness
+             (mv-nth 0 (inhabited-adts-correct-p-witness inh sigs))
+             (mv-nth 1 (inhabited-adts-correct-p-witness inh sigs))
+             sigs))
+         (type (mv-nth 0 (inhabited-adts-correct-p-witness inh sigs)))
+         (valid (mv-nth 1 (inhabited-adts-correct-p-witness inh sigs)))))
+  :enable (inhabited-adts-correct-p type-has-value-p))
+
+; Each round finds the types that the one before found, and more,
+; until it finds no more.
+
+(defruledl variant-names-inhabited-p-when-subtables
+  (implies (and (variant-names-inhabited-p names enum valid inh sigs)
+                (subsetp-equal (inhabited-adts->invalid inh)
+                               (inhabited-adts->invalid inh2))
+                (or (not valid)
+                    (subsetp-equal (inhabited-adts->valid inh)
+                                   (inhabited-adts->valid inh2))))
+           (variant-names-inhabited-p names enum valid inh2 sigs))
+  :induct (len names)
+  :enable (variant-names-inhabited-p (:induction len)))
+
+(defruledl adt-inhabited-step-p-when-subtables
+  (implies (and (adt-inhabited-step-p type valid inh sigs)
+                (subsetp-equal (inhabited-adts->invalid inh)
+                               (inhabited-adts->invalid inh2))
+                (or (not valid)
+                    (subsetp-equal (inhabited-adts->valid inh)
+                                   (inhabited-adts->valid inh2))))
+           (adt-inhabited-step-p type valid inh2 sigs))
+  :enable (adt-inhabited-step-p variant-names-inhabited-p-when-subtables))
+
+(defruledl adts-inhabited-step-when-subtables
+  (implies (and (subsetp-equal (inhabited-adts->valid inh)
+                               (inhabited-adts->valid inh2))
+                (subsetp-equal (inhabited-adts->invalid inh)
+                               (inhabited-adts->invalid inh2)))
+           (b* ((step (adts-inhabited-step types valid inh sigs))
+                (step2 (adts-inhabited-step types valid inh2 sigs)))
+             (and (subsetp-equal step step2)
+                  (<= (len step) (len step2))
+                  (implies (equal (len step) (len step2))
+                           (equal step step2)))))
+  :induct (len types)
+  :enable (adts-inhabited-step
+           adt-inhabited-step-p-when-subtables
+           (:induction len)))
+
+(defrulel len-of-adts-inhabited-step-bound
+  (<= (len (adts-inhabited-step types valid inh sigs))
+      (len types))
+  :rule-classes :linear
+  :induct (len types)
+  :enable (adts-inhabited-step (:induction len)))
+
+(defruledl adts-closed-p-when-step-in-tables
+  (implies (subsetp-equal (adts-inhabited-step types valid inh sigs)
+                          (inhabited-adts-types valid inh))
+           (adts-closed-p types valid inh sigs))
+  :induct (len types)
+  :enable (adts-closed-p adts-inhabited-step (:induction len)))
+
+(defrulel inhabited-adts-types-of-inhabited-adts-with
+  (equal (inhabited-adts-types valid1 (inhabited-adts-with valid types inh))
+         (if (iff valid1 valid)
+             (type-list-fix types)
+           (inhabited-adts-types valid1 inh)))
+  :enable (inhabited-adts-types inhabited-adts-with))
+
+(defrulel inhabited-adts-accessors-of-inhabited-adts-with
+  (and (equal (inhabited-adts->valid (inhabited-adts-with valid types inh))
+              (if valid
+                  (type-list-fix types)
+                (inhabited-adts->valid inh)))
+       (equal (inhabited-adts->invalid (inhabited-adts-with valid types inh))
+              (if valid
+                  (inhabited-adts->invalid inh)
+                (type-list-fix types))))
+  :enable inhabited-adts-with)
+
+(local
+ (define adts-loop-invariant-p ((types type-listp)
+                                (valid booleanp)
+                                (inh inhabited-adtsp)
+                                (sigs signaturesp)
+                                (fuel true-listp))
+   :returns (yes/no booleanp)
+   :hooks nil
+   :short "The invariant of @(tsee adts-inhabited-loop):
+           the tables are sound,
+           the next round finds at least the types they have,
+           more of them unless it finds the same,
+           and the fuel is enough for the types that it may add."
+   (b* ((x (inhabited-adts-types valid inh))
+        (step (adts-inhabited-step types valid inh sigs)))
+     (and (inhabited-adts-sound-p inh sigs)
+          (subsetp-equal x step)
+          (<= (len x) (len step))
+          (implies (equal (len x) (len step))
+                   (equal x step))
+          (<= (len x) (len types))
+          (< (- (len types) (len x)) (len fuel))))))
+
+(defrulel consp-when-adts-loop-invariant-p
+  (implies (adts-loop-invariant-p types valid inh sigs fuel)
+           (consp fuel))
+  :rule-classes :forward-chaining
+  :enable adts-loop-invariant-p)
+
+(defrulel inhabited-adts-sound-p-when-adts-loop-invariant-p
+  (implies (adts-loop-invariant-p types valid inh sigs fuel)
+           (inhabited-adts-sound-p inh sigs))
+  :enable adts-loop-invariant-p)
+
+(defrulel inhabited-adts-sound-p-of-inhabited-adts-fix
+  (equal (inhabited-adts-sound-p (inhabited-adts-fix inh) sigs)
+         (inhabited-adts-sound-p inh sigs))
+  :enable inhabited-adts-sound-p)
+
+(defruledl adts-loop-invariant-p-of-inhabited-adts-with
+  (b* ((step (adts-inhabited-step types valid inh sigs)))
+    (implies (and (booleanp valid)
+                  (adts-loop-invariant-p types valid inh sigs fuel)
+                  (not (equal step (inhabited-adts-types valid inh))))
+             (adts-loop-invariant-p types
+                                    valid
+                                    (inhabited-adts-with valid step inh)
+                                    sigs
+                                    (cdr fuel))))
+  :use (:instance adts-inhabited-step-when-subtables
+        (inh2 (inhabited-adts-with valid
+                                   (adts-inhabited-step types valid inh sigs)
+                                   inh)))
+  :enable (adts-loop-invariant-p
+           inhabited-adts-sound-p
+           type-list-has-values-p-of-adts-inhabited-step
+           inhabited-adts-types))
+
+(defruledl adts-inhabited-loop-sound-and-closed
+  (b* ((new-inh (adts-inhabited-loop types valid inh sigs fuel)))
+    (implies (and (booleanp valid)
+                  (adts-loop-invariant-p types valid inh sigs fuel))
+             (and (inhabited-adts-sound-p new-inh sigs)
+                  (adts-closed-p types valid new-inh sigs)
+                  (equal (inhabited-adts-types (not valid) new-inh)
+                         (inhabited-adts-types (not valid) inh)))))
+  :induct (adts-inhabited-loop types valid inh sigs fuel)
+  :enable (adts-inhabited-loop
+           adts-loop-invariant-p-of-inhabited-adts-with)
+  :hints ((and stable-under-simplificationp
+               '(:use (:instance adts-closed-p-when-step-in-tables
+                       (inh (inhabited-adts-fix inh)))))))
+
+(defruledl adts-loop-invariant-p-when-none
+  (implies (and (inhabited-adts-sound-p inh sigs)
+                (not (consp (inhabited-adts-types valid inh))))
+           (adts-loop-invariant-p types valid inh sigs (cons nil types)))
+  :enable adts-loop-invariant-p)
+
+; Where the place is not known to be valid,
+; the types with values at valid places do not matter.
+
+(defruledl adts-closed-p-when-same-invalid
+  (implies (and (adts-closed-p types nil inh sigs)
+                (equal (inhabited-adts->invalid inh2)
+                       (inhabited-adts->invalid inh)))
+           (adts-closed-p types nil inh2 sigs))
+  :induct (len types)
+  :enable (adts-closed-p inhabited-adts-types (:induction len))
+  :hints ((and stable-under-simplificationp
+               '(:use (:instance adt-inhabited-step-p-when-subtables
+                       (type (car types))
+                       (valid nil)
+                       (inh inh2)
+                       (inh2 inh))))))
+
+;;;;;;;;;;;;;;;;;;;;
+
+; The theorem.
+
+(local
+ (defmacro first-tables ()
+   '(adts-inhabited-loop (adt-candidates)
+                         nil
+                         (make-inhabited-adts :valid nil :invalid nil)
+                         sigs
+                         (cons nil (adt-candidates)))))
+
+(local
+ (defmacro final-tables ()
+   '(adts-inhabited-loop (adt-candidates)
+                         t
+                         (first-tables)
+                         sigs
+                         (cons nil (adt-candidates)))))
+
+(defruledl first-tables-sound-and-closed
+  (and (inhabited-adts-sound-p (first-tables) sigs)
+       (adts-closed-p (adt-candidates) nil (first-tables) sigs)
+       (equal (inhabited-adts->valid (first-tables)) nil))
+  :use ((:instance adts-loop-invariant-p-when-none
+         (types (adt-candidates))
+         (valid nil)
+         (inh (make-inhabited-adts :valid nil :invalid nil)))
+        (:instance adts-inhabited-loop-sound-and-closed
+         (types (adt-candidates))
+         (valid nil)
+         (inh (make-inhabited-adts :valid nil :invalid nil))
+         (fuel (cons nil (adt-candidates)))))
+  :enable inhabited-adts-types
+  :expand ((inhabited-adts-sound-p '((valid) (invalid)) sigs)
+           (type-list-has-values-p nil t sigs)
+           (type-list-has-values-p nil nil sigs)))
+
+(defruledl final-tables-sound-and-closed
+  (and (inhabited-adts-sound-p (final-tables) sigs)
+       (adts-closed-p (adt-candidates) t (final-tables) sigs)
+       (adts-closed-p (adt-candidates) nil (final-tables) sigs))
+  :use (first-tables-sound-and-closed
+        (:instance adts-loop-invariant-p-when-none
+         (types (adt-candidates))
+         (valid t)
+         (inh (first-tables)))
+        (:instance adts-inhabited-loop-sound-and-closed
+         (types (adt-candidates))
+         (valid t)
+         (inh (first-tables))
+         (fuel (cons nil (adt-candidates))))
+        (:instance adts-closed-p-when-same-invalid
+         (types (adt-candidates))
+         (inh (first-tables))
+         (inh2 (final-tables))))
+  :enable inhabited-adts-types)
+
+(defrule inhabited-adts-correct-p-of-crate-inhabited-adts
+  :short "The checker of patterns finds the struct and enumeration types
+          that have values, at places known to be valid and at others."
+  (inhabited-adts-correct-p (crate-inhabited-adts sigs) sigs)
+  :use (final-tables-sound-and-closed
+        (:instance inhabited-adts-correct-p-when-sound-and-closed
+         (inh (final-tables))))
+  :enable crate-inhabited-adts)
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+; The checks of the range patterns.
+
+(local
+ (defthm-pattern-invalid-range-flag
+   (defthm pattern-ranges-valid-p-iff-no-invalid-range
+     (equal (pattern-ranges-valid-p pattern)
+            (not (pattern-invalid-range pattern)))
+     :flag pattern-invalid-range)
+   (defthm pattern-no-top-alt-list-ranges-valid-p-iff-no-invalid-range
+     (equal (pattern-no-top-alt-list-ranges-valid-p patterns)
+            (not (pattern-no-top-alt-list-invalid-range patterns)))
+     :flag pattern-no-top-alt-list-invalid-range)
+   (defthm pattern-no-top-alt-ranges-valid-p-iff-no-invalid-range
+     (equal (pattern-no-top-alt-ranges-valid-p pattern)
+            (not (pattern-no-top-alt-invalid-range pattern)))
+     :flag pattern-no-top-alt-invalid-range)
+   (defthm pattern-list-ranges-valid-p-iff-no-invalid-range
+     (equal (pattern-list-ranges-valid-p patterns)
+            (not (pattern-list-invalid-range patterns)))
+     :flag pattern-list-invalid-range)
+   (defthm struct-pattern-field-list-ranges-valid-p-iff-no-invalid-range
+     (equal (struct-pattern-field-list-ranges-valid-p fields)
+            (not (struct-pattern-field-list-invalid-range fields)))
+     :flag struct-pattern-field-list-invalid-range)
+   :hints (("Goal"
+            :expand ((pattern-ranges-valid-p pattern)
+                     (pattern-invalid-range pattern)
+                     (pattern-no-top-alt-list-ranges-valid-p patterns)
+                     (pattern-no-top-alt-list-invalid-range patterns)
+                     (pattern-no-top-alt-ranges-valid-p pattern)
+                     (pattern-no-top-alt-invalid-range pattern)
+                     (pattern-no-top-alt-option-ranges-valid-p
+                      (rust$::identifier-pattern->subpattern pattern))
+                     (pattern-list-ranges-valid-p patterns)
+                     (pattern-list-invalid-range patterns)
+                     (struct-pattern-field-list-ranges-valid-p fields)
+                     (struct-pattern-field-list-invalid-range fields)
+                     (struct-pattern-field-ranges-valid-p (car fields)))))))
+
+(defthm-pattern-invalid-range-flag
+  (defthm range-pattern-valid-p-of-pattern-invalid-range
+    (implies (pattern-invalid-range pattern)
+             (not (range-pattern-valid-p (pattern-invalid-range pattern))))
+    :flag pattern-invalid-range)
+  (defthm range-pattern-valid-p-of-pattern-no-top-alt-list-invalid-range
+    (implies (pattern-no-top-alt-list-invalid-range patterns)
+             (not (range-pattern-valid-p
+                   (pattern-no-top-alt-list-invalid-range patterns))))
+    :flag pattern-no-top-alt-list-invalid-range)
+  (defthm range-pattern-valid-p-of-pattern-no-top-alt-invalid-range
+    (implies (pattern-no-top-alt-invalid-range pattern)
+             (not (range-pattern-valid-p
+                   (pattern-no-top-alt-invalid-range pattern))))
+    :flag pattern-no-top-alt-invalid-range)
+  (defthm range-pattern-valid-p-of-pattern-list-invalid-range
+    (implies (pattern-list-invalid-range patterns)
+             (not (range-pattern-valid-p
+                   (pattern-list-invalid-range patterns))))
+    :flag pattern-list-invalid-range)
+  (defthm range-pattern-valid-p-of-struct-pattern-field-list-invalid-range
+    (implies (struct-pattern-field-list-invalid-range fields)
+             (not (range-pattern-valid-p
+                   (struct-pattern-field-list-invalid-range fields))))
+    :flag struct-pattern-field-list-invalid-range)
+  :hints (("Goal"
+           :expand ((pattern-invalid-range pattern)
+                    (pattern-no-top-alt-list-invalid-range patterns)
+                    (pattern-no-top-alt-invalid-range pattern)
+                    (pattern-list-invalid-range patterns)
+                    (struct-pattern-field-list-invalid-range fields)))))
+
+(defrule check-pattern-ranges-iff-not-ranges-valid
+  :short "The checker of patterns reports a range pattern without values
+          exactly when a pattern has one."
+  (iff (check-pattern-ranges pattern)
+       (not (pattern-ranges-valid-p pattern)))
+  :enable check-pattern-ranges)
