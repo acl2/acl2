@@ -64,7 +64,11 @@
      with the shape of the type (see @(tsee dpat-shape-p))
      that matches the same values of the type,
      and expanding its alternatives gives rows of one column,
-     without alternatives, that match the same values.")
+     without alternatives, that match the same values.
+     The checker also reports a range pattern without values
+     (see @(tsee check-pattern-ranges))
+     exactly when a pattern has one (see @(tsee pattern-ranges-valid-p)),
+     and the range that it reports has no values.")
    (xdoc::p
     "The proof follows the algorithm:
      a matrix is exhaustive exactly when
@@ -5997,3 +6001,83 @@
         (:instance inhabited-adts-correct-p-when-sound-and-closed
          (inh (final-tables))))
   :enable crate-inhabited-adts)
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+; The checks of the range patterns.
+
+(local
+ (defthm-pattern-invalid-range-flag
+   (defthm pattern-ranges-valid-p-iff-no-invalid-range
+     (equal (pattern-ranges-valid-p pattern)
+            (not (pattern-invalid-range pattern)))
+     :flag pattern-invalid-range)
+   (defthm pattern-no-top-alt-list-ranges-valid-p-iff-no-invalid-range
+     (equal (pattern-no-top-alt-list-ranges-valid-p patterns)
+            (not (pattern-no-top-alt-list-invalid-range patterns)))
+     :flag pattern-no-top-alt-list-invalid-range)
+   (defthm pattern-no-top-alt-ranges-valid-p-iff-no-invalid-range
+     (equal (pattern-no-top-alt-ranges-valid-p pattern)
+            (not (pattern-no-top-alt-invalid-range pattern)))
+     :flag pattern-no-top-alt-invalid-range)
+   (defthm pattern-list-ranges-valid-p-iff-no-invalid-range
+     (equal (pattern-list-ranges-valid-p patterns)
+            (not (pattern-list-invalid-range patterns)))
+     :flag pattern-list-invalid-range)
+   (defthm struct-pattern-field-list-ranges-valid-p-iff-no-invalid-range
+     (equal (struct-pattern-field-list-ranges-valid-p fields)
+            (not (struct-pattern-field-list-invalid-range fields)))
+     :flag struct-pattern-field-list-invalid-range)
+   :hints (("Goal"
+            :expand ((pattern-ranges-valid-p pattern)
+                     (pattern-invalid-range pattern)
+                     (pattern-no-top-alt-list-ranges-valid-p patterns)
+                     (pattern-no-top-alt-list-invalid-range patterns)
+                     (pattern-no-top-alt-ranges-valid-p pattern)
+                     (pattern-no-top-alt-invalid-range pattern)
+                     (pattern-no-top-alt-option-ranges-valid-p
+                      (rust$::identifier-pattern->subpattern pattern))
+                     (pattern-list-ranges-valid-p patterns)
+                     (pattern-list-invalid-range patterns)
+                     (struct-pattern-field-list-ranges-valid-p fields)
+                     (struct-pattern-field-list-invalid-range fields)
+                     (struct-pattern-field-ranges-valid-p (car fields)))))))
+
+(defthm-pattern-invalid-range-flag
+  (defthm range-pattern-valid-p-of-pattern-invalid-range
+    (implies (pattern-invalid-range pattern)
+             (not (range-pattern-valid-p (pattern-invalid-range pattern))))
+    :flag pattern-invalid-range)
+  (defthm range-pattern-valid-p-of-pattern-no-top-alt-list-invalid-range
+    (implies (pattern-no-top-alt-list-invalid-range patterns)
+             (not (range-pattern-valid-p
+                   (pattern-no-top-alt-list-invalid-range patterns))))
+    :flag pattern-no-top-alt-list-invalid-range)
+  (defthm range-pattern-valid-p-of-pattern-no-top-alt-invalid-range
+    (implies (pattern-no-top-alt-invalid-range pattern)
+             (not (range-pattern-valid-p
+                   (pattern-no-top-alt-invalid-range pattern))))
+    :flag pattern-no-top-alt-invalid-range)
+  (defthm range-pattern-valid-p-of-pattern-list-invalid-range
+    (implies (pattern-list-invalid-range patterns)
+             (not (range-pattern-valid-p
+                   (pattern-list-invalid-range patterns))))
+    :flag pattern-list-invalid-range)
+  (defthm range-pattern-valid-p-of-struct-pattern-field-list-invalid-range
+    (implies (struct-pattern-field-list-invalid-range fields)
+             (not (range-pattern-valid-p
+                   (struct-pattern-field-list-invalid-range fields))))
+    :flag struct-pattern-field-list-invalid-range)
+  :hints (("Goal"
+           :expand ((pattern-invalid-range pattern)
+                    (pattern-no-top-alt-list-invalid-range patterns)
+                    (pattern-no-top-alt-invalid-range pattern)
+                    (pattern-list-invalid-range patterns)
+                    (struct-pattern-field-list-invalid-range fields)))))
+
+(defrule check-pattern-ranges-iff-not-ranges-valid
+  :short "The checker of patterns reports a range pattern without values
+          exactly when a pattern has one."
+  (iff (check-pattern-ranges pattern)
+       (not (pattern-ranges-valid-p pattern)))
+  :enable check-pattern-ranges)
