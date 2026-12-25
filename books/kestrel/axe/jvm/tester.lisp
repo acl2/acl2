@@ -175,8 +175,8 @@
                                               acc)))))
 
 (defund param-var-assumptions-aux (slot parameter-types param-slot-to-name-alist
-                                       ;; array-length-alist ;the array lengths may be assumed by tests in the code, so we may not have this
-                                       )
+                                        ;; array-length-alist ;the array lengths may be assumed by tests in the code, so we may not have this
+                                        )
   (declare (xargs :guard (and (natp slot)
                               (true-listp parameter-types)
                               (jvm::all-typep parameter-types)
@@ -187,21 +187,24 @@
            (parameter-name (lookup slot param-slot-to-name-alist))
            (assumptions (if (jvm::primitive-typep type)
                             (type-assumptions-for-param type parameter-name)
-                          (if (jvm::is-one-dim-array-typep type)
-                              (let ((component-type (jvm::get-array-component-type type)))
-                                (if (and (jvm::bit-vector-typep component-type)
-                                         (not (eq type :boolean)) ; exclude for now, since we need to think about packed booleans (see baload)
-                                         )
-                                    ;; array of BVs:
-                                    ;; fixme: try without this, since we the unroller as called by the tester put in vars for array elements:
-                                    (list `(true-listp ,parameter-name)
-                                          `(all-unsigned-byte-p ',(jvm::size-of-array-element component-type) ,parameter-name)
-                                          ;; can't put in anything about the length, since we don't know it
-                                          )
-                                  nil ; array of some other type (todo: can we do anything here?)
-                                  ))
-                            ;; something else (todo: can we do anything here?)
-                            nil)))
+                          (if (jvm::class-or-interface-namep type)
+                              nil ; todo: anything to do here?
+                            ;; Must be an array-type:
+                            (if (jvm::is-one-dim-array-typep type)
+                                (let ((component-type (jvm::get-array-component-type type)))
+                                  (if (and (jvm::bit-vector-typep component-type)
+                                           (not (eq type :boolean)) ; exclude for now, since we need to think about packed booleans (see baload)
+                                           )
+                                      ;; array of BVs:
+                                      ;; even though the tester calls the unroller with :vars-for-array-elements t, that is ignored because the array length is not known:
+                                      (list `(true-listp ,parameter-name)
+                                            `(all-unsigned-byte-p ',(jvm::size-of-array-element component-type) ,parameter-name)
+                                            ;; can't put in anything about the length, since we don't know it
+                                            )
+                                    nil ; array of some other type (todo: can we do anything here?)
+                                    ))
+                              ;; Multi-dimensional array ; TODO: anything to do here?
+                              nil))))
            (slot-count (jvm::type-slot-count type)))
       (append assumptions
               (param-var-assumptions-aux (+ slot slot-count)
@@ -210,6 +213,7 @@
 
 ;; todo: compare to parameter-assumptions-aux
 ;; Returns a list of terms.
+;; Only used when calling the tactic-prover, not for lifting.
 (defund param-var-assumptions (method-info ; array-length-alist
                                    param-slot-to-name-alist)
   (declare (xargs :guard (and (jvm::method-infop method-info)

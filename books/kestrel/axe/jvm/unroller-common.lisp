@@ -128,6 +128,16 @@
             (pseudo-termp (lookup-equal current-slot param-slot-to-name-alist)))
    :hints (("Goal" :in-theory (enable param-slot-to-name-alistp)))))
 
+;; For proving the MBT below
+;move?
+(local
+ (defthm reference-typep-helper
+   (implies (and (jvm::typep ty)
+                 (not (jvm::bit-vector-typep ty))
+                 (not (memberp ty '(:float :double))))
+            (jvm::reference-typep ty))
+   :hints (("Goal" :in-theory (enable jvm::typep jvm::primitive-typep)))))
+
 ;; assumes locals-term is a term that represents the locals in the appropriate state
 ;; TODO: Compare to make-input-assumptions and param-assumptions-and-vars-aux
 ;; TODO: Should we assume that params that are references are non-null?  We do for arrays...
@@ -161,7 +171,6 @@
                             ;; hypothesis about that variable.
                             `((equal ,local-term ,parameter-name)
                               ,@(type-assumptions-for-param type parameter-name))
-                          ;; Reference type:
                           (if (jvm::class-or-interface-namep type)
                               (cons `(equal ,local-term ,parameter-name) ; introduce the variable for the param
                                     ;; For now, we assume the runtime class (in the non-null case) is exactly the declared class, not a subclass:
@@ -274,9 +283,11 @@
                                                         ,heap-term)))
                                       ;; (prog2$ (cw "NOTE: We do not yet fully support generating parameter assumptions for arrays of floats or doubles but ~x0 in method ~x1 method-designator-string is such a param" parameter-name method-designator-string)
                                       ;;           nil)
-                                      ;; One-dimensional array of references (TODO: handle this better):
-                                      `((equal ,local-term ,parameter-name)
-                                        (address-or-nullp ,parameter-name)))))
+                                      (if (mbt (jvm::reference-typep component-type))
+                                          ;; One-dimensional array of references (TODO: handle this better):
+                                          `((equal ,local-term ,parameter-name)
+                                            (address-or-nullp ,parameter-name))
+                                        (er hard? 'parameter-assumptions-aux "Unexpected type.")))))
                               ;; Multi-dimensional array (TODO: Handle):
                               nil))))
            (slot-count (jvm::type-slot-count type)))
