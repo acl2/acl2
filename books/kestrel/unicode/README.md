@@ -5361,8 +5361,7 @@ The `Age` property was compared on 2026-12-22 with the classes
 16.0, the scalar values of the class are those of `age-at-most-ranges`:
 the code points that were assigned in V or before it.  A class of the
 crate has no surrogate code point, so the comparison leaves those out.
-`Indic_Positional_Category` was not compared with another
-implementation.  To repeat the comparison:
+To repeat the comparison:
 
 ```
 cert.pl validation/compare-ages
@@ -5376,6 +5375,50 @@ and then, in ACL2:
 (include-book "validation/compare-ages")
 (in-package "UNICODE")
 (compare-ages (version-v16.0.0) "/tmp/ages.lsp" state)
+```
+
+`Indic_Positional_Category` was compared on 2026-12-24 with the
+classes `\p{InPC=...}` of Perl 5.38.2, whose tables are those of Unicode
+15.0.0, by the program `validation/perl-properties.pl` and the function
+`compare-perl-properties` of the book
+`validation/compare-regex-properties`, on the scalar values that were
+assigned in 15.0 or before it.  The names are those of
+`write-regex-property-names` for the property: its short name with
+each alias of each of its sixteen values, and its long name with the
+long name of each value.  For 16.0.0 that is 48 names; Perl accepts
+them all, and 42 have the same code points.  The 6 others are the
+names of `Bottom` and of `Right`: U+0D41 and U+0D42, two vowel signs
+of Malayalam, are `Right` in Perl and `Bottom` here.  For 17.0.0 and
+for 18.0.0, Perl accepts 46 of the 48 names, all but the two with
+`Not_Applicable`, which is the long name of the value `NA` from 17.0.0
+on; 36 have the same code points, and the 10 others are the names of
+`Bottom` and `Right`, with the same two code points, and of `NA` and
+`Top`: U+11A3A ZANABAZAR SQUARE CLUSTER-INITIAL LETTER RA is `Top` in
+Perl and `NA` here.  These are changes of the data and not differences
+of the implementations: the file `IndicPositionalCategory.txt` of
+15.0.0 has U+0D41 and U+0D42 under `Right` and that of 16.0.0 under
+`Bottom`, the files of 15.0.0 and 16.0.0 have U+11A3A under `Top` and
+that of 17.0.0 does not list it, and the 48 classes of Perl are those
+of the file of 15.0.0, each on all the scalar values.  To repeat the
+comparison, in ACL2:
+
+```
+(include-book "validation/compare-regex-properties")
+(write-regex-property-names (version-v16.0.0) "/tmp/names.txt" state)
+```
+
+then
+
+```
+perl validation/perl-properties.pl InPC Indic_Positional_Category \
+  < /tmp/names.txt > /tmp/perl-inpc.lsp
+```
+
+and, in ACL2:
+
+```
+(compare-perl-properties "15.0" (version-v16.0.0) "/tmp/perl-inpc.lsp"
+                         state)
 ```
 
 The two labels of the tests that satisfy the Bidi Rule and are displayed
