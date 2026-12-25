@@ -290,6 +290,12 @@
  "struct U; fn main() { (U) = U; }"
  (:outside-r0 "a destructuring assignment"))
 
+; An empty array without an expected array type.
+
+(test-typing-error
+ "struct S(u8); fn main() { S([][0usize]); }"
+ (:outside-r0 "an empty array without an expected array type"))
+
 ; Operations that rustc rejects even with the standard library:
 ; a compound assignment to a reference,
 ; and casts of enumerations to char and of enumerations with fields.

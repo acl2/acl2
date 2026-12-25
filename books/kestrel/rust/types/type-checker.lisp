@@ -42,7 +42,8 @@
      @(':outside-r0') for what rustc accepts but R0 does not have,
      such as a comparison of tuples, which the standard library defines,
      a function used as a value, whose type R0 cannot express,
-     or a cast of an enumeration to an integer;
+     a cast of an enumeration to an integer,
+     or an empty array without an expected array type;
      and @(':invalid') for what rustc rejects.
      The judgment has no rule for either."))
   :order-subtopics t
@@ -470,8 +471,9 @@
           expr.elements
           :none
           (b* (((unless elem-expected)
-                (reterr (list :invalid span
-                              "an empty array without an expected type"))))
+                (reterr
+                 (list :outside-r0 span
+                       "an empty array without an expected array type"))))
             (retok (make-node-typing
                     :type (make-type-array
                            :type (type-option-some->val elem-expected)

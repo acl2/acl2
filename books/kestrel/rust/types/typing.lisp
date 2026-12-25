@@ -199,7 +199,10 @@
      and what R0's types cannot express,
      such as a function used as a value
      or a cast of an enumeration to an integer,
-     has no rule."))
+     has no rule.
+     An empty array has a rule only with an expected array type:
+     rustc also accepts @('[][0usize]')
+     where a use of its value gives the type of the elements."))
   :order-subtopics t
   :default-parent t)
 

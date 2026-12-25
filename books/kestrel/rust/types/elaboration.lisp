@@ -2352,6 +2352,27 @@
                                         :otherwise nil)
                     :otherwise nil))
 
+(define expectation-array-p ((expected expectationp) (ist istatep))
+  :returns (yes/no booleanp)
+  :short "Check if an expectation is to have an array type, resolved,
+          which R0 requires of the expectation of an empty array."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "rustc's @('check_expr_array') gives the elements of @('[]')
+     a new variable, whatever the expectation,
+     so the type of the elements may come only from a use of the array,
+     as in @('fn f() -> [u8; 0] { ([], 1u8).0 }').
+     An elaborated crate has nowhere to state the type of that array:
+     the judgment of typing gives an empty array the expected type
+     (see @(tsee expected-array-element)).
+     So an empty array is in R0
+     only where it is checked with an expected array type,
+     as in @('let a: [u8; 0] = [];')."))
+  (b* ((type? (expectation-only-has-type expected (istate->infer ist))))
+    (and type?
+         (ity-case type? :array))))
+
 (define match-coercion-target ((expected expectationp) (ist istatep))
   :returns (mv (type ityp) (new-ist istatep))
   :short "The type that a @('match') coerces its arms to."
@@ -2971,7 +2992,8 @@
        (rust$::array-elements-option-case
         expr.elements
         :none
-        (b* (((mv var ist1) (istate-fresh-var (var-kind-general) ist)))
+        (b* (((unless (expectation-array-p expected ist)) nil)
+             ((mv var ist1) (istate-fresh-var (var-kind-general) ist)))
           (equal typing
                  (make-ityping (make-ity-array :type var :length 0)
                                nil

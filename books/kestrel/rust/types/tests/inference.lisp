@@ -122,7 +122,7 @@
 ; and their elaborations, with the same types of the bindings
 ; and of the integer literals,
 ; with one exception, noted where it is;
-; and they reject the others.
+; they also accept the crates outside R0 here, and reject the others.
 
 (defconst *versions-and-editions*
   (list (list (version-1.87.0) (edition-2021))
@@ -234,6 +234,27 @@
     let i: usize = 1usize;
     let v: i32 = r[i];
     let e: [u8; 0] = [];
+  }")
+
+; Empty arrays with an expected array type,
+; which may come from the first element of an array.
+
+(test-elaborates-to
+ "fn f(a: [u8; 0]) -> [u8; 0] { [] }
+  fn main() {
+    let mut a: [u8; 0] = [];
+    a = [];
+    f([]);
+    let b = [f(a), []];
+    let c: ([u8; 0], i64) = ([], 1);
+  }"
+ "fn f(a: [u8; 0]) -> [u8; 0] { [] }
+  fn main() {
+    let mut a: [u8; 0] = [];
+    a = [];
+    crate::f([]);
+    let b: [[u8; 0]; 2] = [crate::f(a), []];
+    let c: ([u8; 0], i64) = ([], 1i64);
   }")
 
 ; Branches, loops, and labeled blocks:
@@ -417,6 +438,29 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
+; Crates outside R0: an empty array without an expected array type,
+; the type of whose elements comes from a use of the array.
+; A let whose pattern has a binding written with ref
+; checks its initializer with no expected type.
+
+(test-inference-error
+ "struct S(u8); fn main() { S([][0]); }"
+ (:outside-r0 "an empty array without an expected array type"))
+
+(test-inference-error
+ "fn f() -> [u8; 0] { ([], 1u8).0 } fn main() {}"
+ (:outside-r0 "an empty array without an expected array type"))
+
+(test-inference-error
+ "fn main() { let a = []; let b: [u8; 0] = a; }"
+ (:outside-r0 "an empty array without an expected array type"))
+
+(test-inference-error
+ "fn main() { let ref a: [u8; 0] = []; }"
+ (:outside-r0 "an empty array without an expected array type"))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
 ; Crates that inference rejects.
 
 ; A let whose pattern has a binding written with ref
@@ -447,12 +491,6 @@
 (test-inference-error
  "fn main() { let a = [1, 2]; let i = 0u8; a[i]; }"
  (:invalid "an index that is not a usize"))
-
-; A type that inference leaves unknown (E0282).
-
-(test-inference-error
- "fn main() { let a = []; }"
- (:invalid "a type that inference leaves unknown"))
 
 ; The first coercion of a value of type ! unifies its type (E0308).
 
