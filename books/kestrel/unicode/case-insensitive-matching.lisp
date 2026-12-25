@@ -182,6 +182,11 @@
    :plus (regular-expression-plus
           (regular-expression-case-insensitive regex.sub)
           regex.greedy)
+   :repeat (regular-expression-repeat
+            (regular-expression-case-insensitive regex.sub)
+            regex.min
+            regex.max
+            regex.greedy)
    :group (regular-expression-group
            regex.index
            (regular-expression-case-insensitive regex.sub))
@@ -221,6 +226,7 @@
    :alt (and (regular-expression-case-closed-p regex.left)
              (regular-expression-case-closed-p regex.right))
    :plus (regular-expression-case-closed-p regex.sub)
+   :repeat (regular-expression-case-closed-p regex.sub)
    :group (regular-expression-case-closed-p regex.sub)
    :start-of-text t
    :end-of-text t
@@ -268,6 +274,60 @@
                   (cp2 (nth i cps2))))
 
 ;;;;;;;;;;;;;;;;;;;;
+
+; The regular expression that a repetition with numbers stands for
+; has the classes of what is repeated.
+
+(defrulel regular-expression-case-closed-p-of-regular-expression-concat
+  (equal (regular-expression-case-closed-p
+          (regular-expression-concat left right))
+         (and (regular-expression-case-closed-p left)
+              (regular-expression-case-closed-p right)))
+  :expand ((regular-expression-case-closed-p
+            (regular-expression-concat left right))))
+
+(defrulel regular-expression-case-closed-p-of-regular-expression-alt
+  (equal (regular-expression-case-closed-p
+          (regular-expression-alt left right))
+         (and (regular-expression-case-closed-p left)
+              (regular-expression-case-closed-p right)))
+  :expand ((regular-expression-case-closed-p
+            (regular-expression-alt left right))))
+
+(defrulel regular-expression-case-closed-p-of-regular-expression-plus
+  (equal (regular-expression-case-closed-p
+          (regular-expression-plus sub greedy))
+         (regular-expression-case-closed-p sub))
+  :expand ((regular-expression-case-closed-p
+            (regular-expression-plus sub greedy))))
+
+(defrulel regular-expression-case-closed-p-of-repeat-exactly
+  (implies (regular-expression-case-closed-p regex)
+           (regular-expression-case-closed-p
+            (regular-expression-repeat-exactly regex n)))
+  :induct (regular-expression-repeat-exactly regex n)
+  :enable regular-expression-repeat-exactly)
+
+(defrulel regular-expression-case-closed-p-of-repeat-at-most
+  (implies (regular-expression-case-closed-p regex)
+           (regular-expression-case-closed-p
+            (regular-expression-repeat-at-most regex n greedy)))
+  :induct (regular-expression-repeat-at-most regex n greedy)
+  :enable (regular-expression-repeat-at-most
+           regular-expression-optional
+           regular-expression-lazy-optional))
+
+(defrulel regular-expression-case-closed-p-of-repeat-expansion
+  (implies (and (regular-expression-case regex :repeat)
+                (regular-expression-case-closed-p regex))
+           (regular-expression-case-closed-p
+            (regular-expression-repeat-expansion regex)))
+  :expand ((regular-expression-case-closed-p regex))
+  :enable (regular-expression-repeat-expansion
+           regular-expression-repeat-between
+           regular-expression-repeat-at-least
+           regular-expression-star
+           regular-expression-lazy-star))
 
 (defthm-regular-expression-match-p-flag
   (defthm regular-expression-match-p-when-case-closed-lemma

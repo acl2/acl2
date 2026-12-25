@@ -795,3 +795,49 @@
    (equal (capture-match-list-ends
            (regular-expression-capture-matches regex text 0 nil ver))
           (regular-expression-match-ends regex text 0 ver))))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+; The repetition with numbers, as a form of its own,
+; in the captures and in the matching without regard to case.
+
+; ((a|b)){2,3} in abaa: the match is from 0 to 3,
+; and the group has the last of the three letters.
+; The captures are those of the regular expression
+; that the repetition stands for.
+
+(assert-in-all-versions
+ (b* ((a (regular-expression-literal '(#x61)))
+      (b (regular-expression-literal '(#x62)))
+      (regex (regular-expression-repeat
+              (regular-expression-group 1 (regular-expression-alt a b))
+              2 3 t))
+      (text '(#x61 #x62 #x61 #x61)))
+   (and (mv-let (found start end captures)
+            (regular-expression-search-captures regex text ver)
+          (and found
+               (equal start 0)
+               (equal end 3)
+               (equal (capture-of 1 captures) '(2 3))))
+        (equal (regular-expression-capture-matches regex text 0 nil ver)
+               (regular-expression-capture-matches
+                (regular-expression-repeat-expansion regex) text 0 nil
+                ver)))))
+
+; Without regard to case, a{1,2} is the repetition with the same numbers
+; of the regular expression for a without regard to case,
+; and it matches A and Aa.
+
+(assert-in-all-versions
+ (b* ((a (regular-expression-literal '(#x61)))
+      (regex (regular-expression-case-insensitive
+              (regular-expression-repeat a 1 2 t))))
+   (and (equal regex
+               (regular-expression-repeat
+                (regular-expression-case-insensitive a)
+                1 2 t))
+        (regular-expression-case-closed-p regex)
+        (regular-expression-match-p regex '(#x41 #x61 #x41) 0 1 ver)
+        (regular-expression-match-p regex '(#x41 #x61 #x41) 0 2 ver)
+        (not (regular-expression-match-p regex '(#x41 #x61 #x41) 0 3
+                                         ver)))))

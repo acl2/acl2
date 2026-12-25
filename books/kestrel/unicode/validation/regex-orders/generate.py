@@ -36,10 +36,10 @@ The functions of the library list the end of every way in which a
 regular expression matches from a position, so they are slow for a
 regular expression that matches in many ways.  A regular expression is
 left out, and another one is made in its place, if in one of its texts
-there is a position from which one of the two orders of the library
-lists more than MAX_WAYS ends.  The script counts those ends by the
-definitions of the library, without making the lists, and says on the
-standard error how many regular expressions it left out.
+there is a position from which the :passing order or the :ending order
+of the library lists more than MAX_WAYS ends.  The script counts those
+ends by the definitions of the library, without making the lists, and
+says on the standard error how many regular expressions it left out.
 
 The file PATTERNS has one line for each regular expression: its number,
 a tab, the pattern, and then for each text a tab, an equals sign and
