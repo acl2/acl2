@@ -93,7 +93,9 @@
                                    (:e common-lisp-symbols-from-main-lisp-package)
                                    (:e common-lisp-specials-and-constants))
                                   (set-difference-equal
-                                   (:e set-difference-equal))))))
+                                   (:e set-difference-equal)
+                                   member-equal-of-constant-when-not-member-of-constant-iff ; looped since we disabled (:e set-difference-equal)
+                                   )))))
 
 ;; Yikes!  This applies to terms like (equal x 'foo), due to ACL2's overly aggressive unification of constants.
 (defthmd not-equal-of-intern-in-package-of-symbol-when-not-equal-of-symbol-name
