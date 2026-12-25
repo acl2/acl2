@@ -182,6 +182,7 @@
 (include-book "property-string-classes")
 (include-book "character-classes")
 (include-book "regular-expressions")
+(include-book "string-classes")
 (include-book "case-insensitive-matching")
 (include-book "regular-expression-line-variants")
 (include-book "regular-expression-captures")
@@ -750,6 +751,12 @@
       and that a literal matches the strings
       that have the same simple case folding as its own:
       see @(see regular-expressions).")
+    (xdoc::li
+     "The character classes with strings of regular expressions
+      and the properties of strings, such as @('RGI_Emoji'),
+      with the complement in the set of the code points
+      and the full complement:
+      see @(see string-classes).")
     (xdoc::li
      "The bidirectional control characters,
       which a lexer may have to reject or report:
@@ -1642,7 +1649,12 @@
       @('kestrel/unicode/regular-expression-match-orders')
       for @(tsee regular-expression-ordered-search),
       the first match in an order that has a name;
-      it loads @('regular-expressions').")
+      it loads @('regular-expressions').
+      @('kestrel/unicode/string-classes')
+      for @(tsee string-class), the character classes with strings
+      and the properties of strings,
+      and for @(tsee string-class-expression);
+      it loads @('regular-expressions') and @('emoji-sequences').")
     (xdoc::li
      "@('kestrel/unicode/utf-16') and @('kestrel/unicode/utf-32')
       for the encoding forms UTF-16 and UTF-32,

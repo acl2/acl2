@@ -985,6 +985,21 @@
       such as @('Simple_Lowercase_Mapping') and @('NFKC_Casefold')
       (see @(see property-string-classes)).")
     (xdoc::li
+     "The character classes with strings [UTS #18, Section 2.2.1],
+      such as @('[a-z\\q{ch|ll|rr}]'),
+      and the seven properties of strings of [UTS #18, Section 2.7]
+      that are sets of emoji, such as @('RGI_Emoji')
+      [UTS #18, Section 1.2.1 and Annex E]:
+      an abstract syntax, the set of the strings of a class,
+      and the regular expression that tries the longer strings first.
+      The two complements of [UTS #18, Annex D]:
+      the complement in the set of the code points,
+      and the full complement, with the enhanced sets
+      that resolve a class that has it,
+      and the proof that the resolution gives the strings
+      that the operations of the class mean:
+      see @(see string-classes).")
+    (xdoc::li
      "Regular expressions over code points:
       the concatenation, the choice and the repetition
       of character classes,
@@ -1616,17 +1631,12 @@
       and the syntax of properties and of the operations on sets
       [UTS #18, Sections 1.2.4 and 1.3].
       Also not modeled:
-      the names, in character classes, of the properties of strings
-      of [UTS #18, Section 2.7], such as @('RGI_Emoji')
-      (see @(see property-classes));
       the requirement that a simple word boundary
       not divide a nonspacing mark from its base character
       [UTS #18, RL1.4];
       the end of a line that is only at the end of the text
       or before a last newline sequence [UTS #18, Section 1.6];
       the matching of canonically equivalent texts [UTS #18, RL2.1];
-      the character classes with strings
-      [UTS #18, Section 2.2.1 and Annex D];
       and the wildcards in the values of properties [UTS #18, RL2.6].
       Of the properties of [UTS #18, RL2.7], the library does not have
       @('Equivalent_Unified_Ideograph')

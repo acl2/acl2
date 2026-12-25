@@ -513,6 +513,7 @@ the crate has to add.
 | `character-classes` | The character classes of regular expressions (UTS #18, Sections 0.1.1, 1.2.4 and 1.3): an abstract syntax (`character-class`) with lists of ranges, properties by name, with a value that is a name or a number or with a value that is a string, the compatibility properties of UTS #18, Annex C, in their two variants, the complement, the union, the intersection, the difference, the symmetric difference and the closure under case; the set of a class as ranges in normal form (`character-class-ranges`) and as a predicate (`character-class-contains-p`), with one theorem for each kind of class; and whether the names in a class are known (`character-class-valid-p`). |
 | `regular-expressions` | Regular expressions over code points (UTS #18): an abstract syntax (`regular-expression`) with character classes, concatenation, choice, repetition one or more times, greedy or lazy, repetition with numbers, the start and the end of the text, and tests of the code point before a position and at a position; the stretches of a text that a regular expression matches (`regular-expression-match-p`); the ends of the matches that start at a position, in the order in which a backtracking matcher finds them (`regular-expression-match-ends`), with the proof that the two agree (`member-equal-of-regular-expression-match-ends`); `X*`, `X?`, the repetitions with numbers `X{n}`, `X{n,}` and `X{n,m}`, and the lazy form of each, as regular expressions made of `X+`, of the choice and of the concatenation (`regular-expression-star`, `regular-expression-optional`, `regular-expression-repeat-exactly`, `regular-expression-repeat-at-least`, `regular-expression-repeat-between`, `regular-expression-lazy-star`, `regular-expression-lazy-optional`), with the proofs that `X+?`, `X*?` and `X??` match the stretches that `X+`, `X*` and `X?` match; the regular expression of that kind that a repetition with numbers of the abstract syntax stands for (`regular-expression-repeat-expansion`), which is what it means for the matches, for this order and for the captures; literals (`regular-expression-literal`), with the proof that a literal matches the stretches that are its string; the boundaries of a class, which are the simple word boundaries when the class is that of the word characters (`regular-expression-class-boundary`), the positions where the code points of a class start and where they end (`regular-expression-class-start`, `regular-expression-class-end`), and the start and the end of a line of UTS #18, Section 1.6 (`regular-expression-start-of-line`, `regular-expression-end-of-line`), with the proofs of the positions at which each matches; groups, which are regular expressions with a number and match what the regular expression in them matches; the search for the first match (`regular-expression-search`), with the proofs that it finds a match and that no match starts before it; and three checks of the form of a regular expression: that it can match an empty stretch (`regular-expression-nullable-p`), that no `X+` repeats a part that can, when the repetitions with numbers are taken as what they stand for (`regular-expression-repetitions-nonempty-p`), and that no repetition, with numbers or not, repeats such a part (`regular-expression-repeated-parts-nonempty-p`), with the proofs that a regular expression that fails the first matches no empty stretch and that the third implies the second. |
 | `case-insensitive-matching` | Matching of regular expressions without regard to case (UTS #18, RL1.5): the regular expression in which each list of ranges and each property of each class is under a closure under case (`regular-expression-case-insensitive`, `character-class-case-insensitive`); the proofs that such a class does not tell apart two code points that have the same simple case folding (`character-class-contains-p-when-case-closed-and-equivalent`), that such a regular expression matches the same stretches of two texts that have the same simple case folding (`regular-expression-match-p-when-case-closed-and-loose-match`), and that a literal matched without regard to case matches the stretches that have the same simple case folding as its string (`regular-expression-match-p-of-case-insensitive-literal`). |
+| `string-classes` | The character classes with strings of regular expressions and the properties of strings (UTS #18, Sections 1.2.1 and 2.2.1 and Annexes D and E): an abstract syntax (`string-class`) with a class of code points, a list of strings (`\q{...}`), a property of strings by name, the complement in the set of the code points (`[^...]` and `\P{...}`), the full complement (`[!!...]`), the union, the intersection, the difference and the symmetric difference; sets of strings (`string-set`) and their operations; the seven properties of strings that are sets of emoji, such as `RGI_Emoji` (`string-property-set`); the strings of a class (`string-class-contains-p`); the enhanced sets of Annex D (`enhanced-string-set`) and the resolution of a class with them (`string-class-resolve`), with the proof that the result has the strings of the class; the classes that are valid, which are those that resolve to a finite set (`string-class-valid-p`, `string-class-outcome`); and the regular expression of a class, which tries the longer strings first as Section 2.2.1 describes (`string-class-expression`), with the proof that it matches the stretches of a text that are strings of the class. |
 | `regular-expression-line-variants` | A nonconforming behavior (see "Definitions that are not from the specifications").  The line boundaries of regular expression engines that have fewer line terminators than UTS #18, Section 1.6: lines that end with U+000A only (`regular-expression-start-of-lf-line`, `regular-expression-end-of-lf-line`), and lines that end with U+000D U+000A, U+000D or U+000A (`regular-expression-start-of-crlf-line`, `regular-expression-end-of-crlf-line`), with the proofs of the positions at which each matches. |
 | `regular-expression-captures` | An unspecified behavior (see "Definitions that are not from the specifications").  The stretches that the groups of a regular expression match: the matches that start at a position, each with its end and the captures of the groups, in the order of `regular-expression-match-ends` (`regular-expression-capture-matches`), with the proof that their ends are the ends that that function lists, in the same order; the first match of a search with its captures (`regular-expression-search-captures`), with the proof that it is the match of `regular-expression-search`; and the capture of a group in a list of captures (`group-capture-with-index`). |
 | `regular-expression-match-orders` | An unspecified behavior (see "Definitions that are not from the specifications").  Three orders of the matches of a regular expression, each with a name (the type `match-order`): `:passing`, which is the order of `regular-expression-match-ends`; `:ending`, in which a match of the empty stretch by what a repetition repeats ends the repetition wherever it comes (`regular-expression-ending-match-ends`); and `:rejecting`, in which a repetition with numbers has a count of the repetitions that are still to be made and of those that can still be made, and a match of the empty stretch by what it repeats is taken while some are still to be made and rejected afterwards (`regular-expression-rejecting-match-ends`); the proofs that the ends of the second order and those of the third are the ends of the matches (`member-equal-of-regular-expression-ending-match-ends`, `member-equal-of-regular-expression-rejecting-match-ends`), so that the three orders list the same positions; the proof that the first two are the same order where what an `X+` repeats cannot match the empty stretch, with the repetitions with numbers taken as what they stand for (`regular-expression-ending-match-ends-when-repetitions-nonempty`); the proof that the three are the same order where no repetition, with numbers or not, repeats a part that can match the empty stretch (`regular-expression-rejecting-match-ends-when-repeated-parts-nonempty`); and the ends and the first match in the order that has a given name (`regular-expression-ordered-match-ends`, `regular-expression-ordered-search`), with the proofs that the search finds a match, that no match starts before it, that it is `regular-expression-search` for `:passing`, and that it is `regular-expression-search` for the three orders under the condition of the proof before (`regular-expression-ordered-search-when-repeated-parts-nonempty`). |
@@ -1247,6 +1248,22 @@ About the regular expressions of UTS #18:
   of the part says; the first two orders already when this holds of the
   `X+` of the regular expression whose repetitions with numbers are
   taken as what they stand for.
+- `string-class-resolve-correct`: the enhanced set that a character
+  class with strings resolves to, by the rules of UTS #18, Annex D, has
+  the strings that the operations of the class mean, for every class
+  and every version; the proof is by induction on the class.  There is
+  a theorem of this kind for each operation on enhanced sets, such as
+  `enhanced-string-set-contains-p-of-symmetric-difference`.
+  `regular-expression-match-p-of-string-set-expression` and
+  `regular-expression-match-p-of-string-class-expression`: the regular
+  expression of a set of strings, and that of a class that does not
+  resolve to a full complement, match the stretches of a text that are
+  strings of the set or of the class.
+  `string-list-longest-first-p-of-string-list-sort-by-length`: in that
+  regular expression no string comes after a shorter one.
+  `string-property-set-of-rgi-emoji` and six more: the sets of the
+  seven properties of strings are those of the predicates of the emoji
+  sequences, such as `rgi-emoji-p`.
 - `character-class-contains-p-when-case-closed-and-equivalent` and
   `regular-expression-match-p-when-case-closed-and-loose-match`: a
   class whose lists of ranges and properties are under closures under
@@ -2948,6 +2965,7 @@ supported version, and nothing else of this library.
 | `character-class-ranges`, `character-class-contains-p`, `character-class-valid-p`, `character-class-of-code-point`; the type `character-class` | `character-classes` | `property-string-classes`, `simple-loose-matches`, and the books that those load | the tables of those books |
 | `regular-expression-match-p`, `regular-expression-match-ends`, `regular-expression-search`, `regular-expression-search-p`, `regular-expression-literal`, `regular-expression-star`, `regular-expression-optional`, `regular-expression-lazy-star`, `regular-expression-lazy-optional`, `regular-expression-repeat-exactly`, `regular-expression-repeat-at-least`, `regular-expression-repeat-at-most`, `regular-expression-repeat-between`, `regular-expression-class-boundary`, `regular-expression-not-class-boundary`, `regular-expression-class-start`, `regular-expression-class-end`, `regular-expression-start-of-line`, `regular-expression-end-of-line`, `regular-expression-nullable-p`, `regular-expression-repetitions-nonempty-p`, `regular-expression-repeated-parts-nonempty-p`; the type `regular-expression` | `regular-expressions` | `character-classes`, `line-boundaries`, and the books that those load | the tables of those books |
 | `regular-expression-case-insensitive`, `regular-expression-case-closed-p`, `character-class-case-insensitive`, `character-class-case-closed-p` | `case-insensitive-matching` | `regular-expressions`, and the books that it loads | the tables of those books |
+| `string-class-contains-p`, `string-class-valid-p`, `string-class-outcome`, `string-class-resolve`, `string-class-set`, `string-class-expression`, `string-property-set`, `string-set-contains-p`; the types `string-class`, `string-set` and `enhanced-string-set` | `string-classes` | `regular-expressions`, `emoji-sequences`, and the books that those load | the tables of those books |
 | `regular-expression-start-of-lf-line`, `regular-expression-end-of-lf-line`, `regular-expression-start-of-crlf-line`, `regular-expression-end-of-crlf-line` | `regular-expression-line-variants` | `regular-expressions`, and the books that it loads | the tables of those books |
 | `regular-expression-capture-matches`, `regular-expression-search-captures`, `group-capture-with-index`; the types `group-capture` and `capture-match` | `regular-expression-captures` | `regular-expressions`, and the books that it loads | the tables of those books |
 | `regular-expression-ordered-match-ends`, `regular-expression-ordered-search`, `regular-expression-ending-match-ends`, `regular-expression-rejecting-match-ends`; the type `match-order` | `regular-expression-match-orders` | `regular-expressions`, and the books that it loads | the tables of those books |
@@ -4326,6 +4344,26 @@ takes time quadratic in the length of the text.
   on it, and for three more regular expressions; and the search for
   `(ab|a){1,2}?b*` in a space and `ababb`, which finds the same match in
   the three orders and with `regular-expression-search`.
+- `string-classes`: examples of the character classes with strings.
+  The class `[a-m\q{ch|chh|rr|}...]` of UTS #18, Section 2.2.1, with a
+  range of Greek letters: its strings, its regular expression, which is
+  the alternation that the section gives, and its first match in `chhx`,
+  which is `chh` in the three named orders, where `(ch|chh)` finds `ch`;
+  a string of one code point in `\q{...}`, which is that code point; the
+  order of the strings by length.  The seven properties of strings:
+  strings that each has and has not, names that match loosely, a name
+  that is not known, `RGI_Emoji` without three flags,
+  `[\p{Basic_Emoji}&&\p{any}]`, and the first match of `\p{RGI_Emoji}`
+  in a text with a family of five code points, which is the five and
+  not the first.  The complement: `[^\p{RGI_Emoji}]`, which has `a` and
+  not `ab`, and the example `[\P{Script=Greek}&&\P{Basic_Emoji}]` of
+  UTS #18, Section 1.3, which with the full complement in the place of
+  `\P` is not valid.  The five examples of Annex D with a full
+  complement; the sixteen rows of its table of the operations on two
+  enhanced sets, with its examples; and the first row of the symmetric
+  difference, whose columns for the set and the flag do not give the
+  result of its example (see "Issues found in the specifications and in
+  other software").
 - `regular-expressions`: examples of each function of the books about
   UTS #18.  The number of code points of each of the thirteen
   compatibility properties, in both variants and in each version, which
@@ -6425,6 +6463,54 @@ points for which the function of the property, such as
 `lowercase-mapping`, gives the value, and those functions were
 compared as said above.
 
+The properties of strings and the character classes with strings
+(`string-classes`) were compared on 2026-12-24 with the regular
+expressions of JavaScript with the flag `v`, in Node 22.23.5, which has
+Unicode 17.0 (ICU 78.3), for 17.0.0, by the program
+`validation/string-classes.js` and the book
+`validation/compare-string-classes`.  For each of the seven properties
+of strings, the code points whose string of one code point has the
+property are the same: 1,193 for `Basic_Emoji` and for `RGI_Emoji`, in
+80 ranges, and none for the five others.  So are 13,800 strings: each
+string of two or more code points of `RGI_Emoji` and four made from it,
+which are often not in the property (without its last code point,
+without its first, with U+FE0F after it, and without each U+FE0F that it
+has).  JavaScript and the library have the same ones in each property:
+5,625 in `RGI_Emoji`, 2,267 in `RGI_Emoji_ZWJ_Sequence`, 1,492 in
+`Basic_Emoji`, 1,330 in `RGI_Emoji_Modifier_Sequence`, 518 in
+`RGI_Emoji_Flag_Sequence`, 12 in `Emoji_Keycap_Sequence` and 6 in
+`RGI_Emoji_Tag_Sequence`.  The book has 25 classes, made with `\q{...}`,
+the properties, the complement, the union, the intersection and the
+difference; JavaScript has neither the full complement nor the
+symmetric difference.  For 21 of them, JavaScript and the library agree
+on which of 51 strings are in the class, and on the first match of the
+class in each of 27 texts, which is that of the regular expression of
+the class (`string-class-expression`) in each of the three named
+orders.  JavaScript rejects the other four, which are valid here:
+`[^\p{RGI_Emoji}]`, `[[^\p{Script=Greek}]&&[^\p{Basic_Emoji}]]`,
+`[^\q{a|bc}]` and `[^[\q{ab}--\q{ab}]]`.  Each has the complement of
+a class that could have strings, which UTS #18, Annex D, lets an
+implementation reject; the last one is such a class by its form, and
+has no string.  JavaScript accepts `[^\q{a}]` and
+`[^[\p{RGI_Emoji}&&\p{Any}]]`.  To repeat the comparison, in ACL2:
+
+```
+(include-book "validation/compare-string-classes")
+(write-string-class-cases (version-v17.0.0) "/tmp/cases.txt" state)
+```
+
+then
+
+```
+node validation/string-classes.js /tmp/cases.txt /tmp/results.lsp
+```
+
+and, in ACL2:
+
+```
+(compare-string-classes (version-v17.0.0) "/tmp/results.lsp" state)
+```
+
 The first match of the three named orders of the library
 (`regular-expression-ordered-search`, with `:passing`, `:ending` and
 `:rejecting`) was compared on 2026-12-23 with that of eight regular
@@ -6973,7 +7059,8 @@ UAX #29 revision 49, UAX #31 revision 45, UAX #44 revision 38, UTS #39
 revision 34, UTS #46 revision 36 and UTS #51 revision 31.
 UTS #55 is at revision 5, of 2024, which has no proposed update.
 UTS #18 is at revision 25, of 2025-01-16, which was the latest one on
-2026-12-10; its items were checked on that day.
+2026-12-24; its items were checked on 2026-12-10, and the item about
+its Annex D on 2026-12-24.
 
 ### In the documents and the data of Unicode
 
@@ -7767,6 +7854,56 @@ UTS #18 is at revision 25, of 2025-01-16, which was the latest one on
   decimals stand for a fraction that does not end, and with an example
   that is in the data.
 
+- UTS #18, Annex D, which resolves a character class that has strings
+  and full complements, has four passages that do not agree with the
+  rest of the document (revision 25, read on 2026-12-24).
+  - In its table of the operations on two enhanced sets, the four rows
+    of the symmetric difference (`A ~~ B`) have, in the columns for the
+    set and the flag of the result, what the four rows of the
+    difference (`A -- B`) have: the difference of the two sets, their
+    intersection, their union with the flag of the full complement, and
+    the difference the other way.  The examples of those rows are the
+    symmetric differences.  For the two sets of the table, which have
+    alpha and beta, and beta and gamma, the example of the first row is
+    alpha and gamma, and the difference of the sets is alpha alone.
+    The symmetric difference of two enhanced sets is the symmetric
+    difference of their sets, full-complemented if exactly one of the
+    two is: this is `enhanced-string-set-symmetric-difference`, and the
+    theorem `enhanced-string-set-contains-p-of-symmetric-difference`
+    says that it has the strings that are in exactly one of the two.
+  - In the same table, the example result of the intersection of two
+    full-complemented sets is written as the set of alpha, beta and
+    gamma, without the sign of the complement.  The columns for the set
+    and the flag are right: the union, with the flag of the full
+    complement.
+  - The list of the unary operations has `\P{expression}` with
+    `[!!expression]`, as making a full-complemented set.  Section 1.2
+    defines `\P{X}` as `[^\p{X}]`, the complement in the set of the code
+    points, and Section 1.3 says that
+    `[\P{Script=Greek}&&\P{Basic_Emoji}]` matches the code points that
+    are neither Greek nor in `Basic_Emoji`.  With the full complement
+    for `\P`, that class resolves to the full complement of a set with
+    strings, which the annex does not allow.
+  - The annex says that a full complement can be allowed inside a class
+    if the outermost class does not resolve to infinitely many strings.
+    It then lists "a full-complemented Character Class with only
+    characters" among the three results of the resolution, and calls
+    `[!!C--S]` allowable, where `C` has no strings and `S` has some.
+    That class has every string but some code points, which is
+    infinitely many, and nothing says what it matches.
+
+  The library takes `\P{...}` and `[^...]` as the complement in the set
+  of the code points, and a class as valid if it resolves to a finite
+  set (`string-class-valid-p`); `string-class-outcome` tells apart the
+  three results of the annex and the fourth, the full complement of a
+  set with strings.  The theorem `string-class-resolve-correct` says
+  that the resolution, with the symmetric difference as above, gives
+  the strings that the operations mean.  The tests `string-classes`
+  have the sixteen rows of the table with their examples, the example
+  of Section 1.3 with each of the two complements, and `[!!C--S]`.
+  Also, in Section 2.2.1, the example with `RGI_Emoji` is written
+  `[p\{RGI_Emoji}--...]`, with the backslash after the `p`.
+
 ### In RFC 5893, which UTS #46 applies
 
 RFC 5893 is a document of the IETF (the Internet Engineering Task Force),
@@ -8353,7 +8490,7 @@ and `grapheme-boundary-rule`, with 14 values and 48 topics each;
 and the ones with fewer values) are under the line and keep the generated
 topics.
 
-With this, the library has about 4,840 topics.  The books of the
+With this, the library has about 4,940 topics.  The books of the
 bidirectional algorithm have some 422 of them: their functions, and
 twenty-seven small types whose generated topics, about fifteen at most for
 one type, are under the line.  The book of the Bidi Rule has 29, the
@@ -8538,10 +8675,10 @@ The tables of the later versions that are written as changes (see "The
 data") are computed when their books are included: computing the 135
 constants of 17.0.0 and 18.0.0 that are written that way takes 0.09
 seconds and allocates 61 MB.  Including `top` takes about 10 seconds, of
-which about 4 go to the data books, and the certificates of the 472 books
+which about 4 go to the data books, and the certificates of the 475 books
 of the library, the tests included, take about 79 MB.
 
-Certifying all the 472 books from scratch, the tests and the generated
+Certifying all the 475 books from scratch, the tests and the generated
 tables included, takes about seventeen minutes with two jobs
 (`cert.pl -j 2`, SBCL).  The slowest books, apart from the tests, take
 about fifteen to thirty seconds each: `nfkc-case-folding` (which checks

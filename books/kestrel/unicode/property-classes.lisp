@@ -192,8 +192,9 @@
      such as @('Simple_Lowercase_Mapping'),
      are in @(see property-string-classes),
      because their values are not written as names.
-     The properties of strings [UTS #18, Section 1.2.1]
-     do not have names here.")
+     The properties of strings [UTS #18, Section 1.2.1],
+     such as @('RGI_Emoji'), are sets of strings,
+     not of code points, and are in @(see string-classes).")
    (xdoc::p
     "@(tsee property-name-ranges) is for a name alone,
      and @(tsee property-value-ranges)

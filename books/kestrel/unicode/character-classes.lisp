@@ -61,7 +61,7 @@
      and @(tsee character-class-contains-p) says
      whether a code point is in the set.
      The character classes with strings
-     [UTS #18, Section 2.2.1] are not here."))
+     [UTS #18, Section 2.2.1] are in @(see string-classes)."))
   :order-subtopics t
   :default-parent t)
 
