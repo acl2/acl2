@@ -976,7 +976,29 @@
       [UAX #44, Section 5.9.1]:
       every property that has values in @('PropertyValueAliases.txt')
       but six binary ones
-      (see @(see property-values-of-the-file)).")
+      (see @(see property-values-of-the-file)).
+      A class can also name @('Numeric_Value') with a number,
+      @('Name') and @('Name_Alias') [UTS #18, Section 2.5],
+      the two properties @('Identifier_Status') and @('Identifier_Type')
+      of [UTS #39],
+      and twelve properties whose values are strings or code points,
+      such as @('Simple_Lowercase_Mapping') and @('NFKC_Casefold')
+      (see @(see property-string-classes)).")
+    (xdoc::li
+     "The character classes with strings [UTS #18, Section 2.2.1],
+      such as @('[a-z\\q{ch|ll|rr}]'),
+      and the seven properties of strings of [UTS #18, Section 2.7]
+      that are sets of emoji, such as @('RGI_Emoji')
+      [UTS #18, Section 1.2.1 and Annex E]:
+      an abstract syntax, the set of the strings of a class,
+      and the regular expression that tries the longer strings first.
+      The two complements of [UTS #18, Annex D]:
+      the complement in the set of the code points,
+      and the full complement, with the enhanced sets
+      that resolve a class that has it,
+      and the proof that the resolution gives the strings
+      that the operations of the class mean:
+      see @(see string-classes).")
     (xdoc::li
      "Regular expressions over code points:
       the concatenation, the choice and the repetition
@@ -1152,7 +1174,15 @@
       and each character the same direction,
       for every line that meets three conditions:
       see @(see source-code-ordering)
-      and @(see isolate-insertion-theorem)."))
+      and @(see isolate-insertion-theorem).")
+    (xdoc::li
+     "The conversion of source code to plain text
+      [UTS #55, Section 5.2]:
+      the algorithm, over lines given as atoms,
+      with what depends on the computer language given with the atoms.
+      What the specification says of the algorithm is not proved:
+      see @(see source-code-plain-text)
+      for what a check on small lines shows."))
    (xdoc::p
     "From [UTS #51], Unicode Emoji:")
    (xdoc::ul
@@ -1578,8 +1608,8 @@
       the order of display for nested languages
       and for literal text with interspersed syntax
       [UTS #55, Sections 4.1.3 and 4.1.4];
-      the conversion to plain text [UTS #55, Section 5.2],
-      which is an algorithm over the atoms of a text;
+      proofs of what [UTS #55, Section 5.2] says
+      of its conversion to plain text;
       the other diagnostics [UTS #55, Sections 5.1.4 and 5.1.6];
       and the rest of that specification,
       which is guidance for the design of programming languages
@@ -1609,20 +1639,12 @@
       and the syntax of properties and of the operations on sets
       [UTS #18, Sections 1.2.4 and 1.3].
       Also not modeled:
-      the names, in character classes, of some properties
-      of [UTS #18, Section 2.7]:
-      eight properties with values that have aliases,
-      such as @('Canonical_Combining_Class') and @('Joining_Group'),
-      and the properties whose values are numbers, strings or code points
-      (see @(see property-classes));
       the requirement that a simple word boundary
       not divide a nonspacing mark from its base character
       [UTS #18, RL1.4];
       the end of a line that is only at the end of the text
       or before a last newline sequence [UTS #18, Section 1.6];
       the matching of canonically equivalent texts [UTS #18, RL2.1];
-      the character classes with strings
-      [UTS #18, Section 2.2.1 and Annex D];
       and the wildcards in the values of properties [UTS #18, RL2.6].
       Of the properties of [UTS #18, RL2.7], the library does not have
       @('Equivalent_Unified_Ideograph')
@@ -1684,6 +1706,19 @@
      which are numerals here;
      it accepts the numbers of the lines of @('PropertyValueAliases.txt')
      only, where this library has every number from 0 to 254.
+     The file @('README.md') has the comparison.")
+   (xdoc::p
+    "Perl 5.38 has the class of a name, @('\\p{na=...}'),
+     for the names and their aliases,
+     and not for the labels of the code points without names
+     nor for @('Name_Alias') as a property of its own,
+     which [UTS #18, Section 2.5] and this library have.
+     It reads a name loosely as this library does,
+     but where an underscore is next to a hyphen
+     that is not between two letters:
+     it takes @('TIBETAN_LETTER_-A') for U+0F68 TIBETAN LETTER A,
+     and this library, like Perl when the name is written with spaces,
+     for U+0F60 TIBETAN LETTER -A.
      The file @('README.md') has the comparison.")
    (xdoc::p
     "[UTS #18] does not say which match a regular expression finds

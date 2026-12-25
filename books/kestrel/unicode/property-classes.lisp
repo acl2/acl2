@@ -16,11 +16,13 @@
 (include-book "blocks")
 (include-book "bidi-brackets")
 (include-book "bidi-class")
+(include-book "code-point-labels")
 (include-book "combining-classes")
 (include-book "decomposition-type")
 (include-book "east-asian-width")
 (include-book "grapheme-cluster-break")
 (include-book "hangul-syllable-type")
+(include-book "identifier-status")
 (include-book "indic-conjunct-break")
 (include-book "indic-positional-category")
 (include-book "indic-syllabic-category")
@@ -163,16 +165,36 @@
       whose short name is @('G').
       It is not one of the properties of [UTS #18, Section 2.7],
       which leaves out the contributory properties.
-      See @(tsee jamo-short-name-value-ranges)."))
+      See @(tsee jamo-short-name-value-ranges).")
+    (xdoc::li
+     "@('Numeric_Value'), whose values are numbers:
+      @('\\p{nv=1/2}') and @('\\p{nv=0.5}') are the code points
+      with the value 1/2, and @('\\p{nv=NaN}') is those with no value.
+      See @(tsee numeric-value-value-ranges).")
+    (xdoc::li
+     "@('Name'), where @('\\p{name=BYTE ORDER MARK}') is the one code point
+      that has that name, alias or label
+      [UTS #18, Section 2.5],
+      and @('Name_Alias') for the aliases alone.
+      See @(tsee name-value-ranges) and @(tsee name-alias-value-ranges).")
+    (xdoc::li
+     "@('Identifier_Status') and @('Identifier_Type'),
+      which are properties of [UTS #39]
+      and are not in the two files of aliases.
+      See @(tsee identifier-status-value-ranges)
+      and @(tsee identifier-type-value-ranges)."))
    (xdoc::p
     "These are all the properties that have values
      in @('PropertyValueAliases.txt'),
      but the six binary properties that the library does not have:
      see @(see property-values-of-the-file).
-     The other properties do not have names here yet:
-     they are the properties whose values are numbers,
-     other than @('Canonical_Combining_Class'),
-     strings or code points, and the properties of strings.")
+     The properties whose values are strings or code points,
+     such as @('Simple_Lowercase_Mapping'),
+     are in @(see property-string-classes),
+     because their values are not written as names.
+     The properties of strings [UTS #18, Section 1.2.1],
+     such as @('RGI_Emoji'), are sets of strings,
+     not of code points, and are in @(see string-classes).")
    (xdoc::p
     "@(tsee property-name-ranges) is for a name alone,
      and @(tsee property-value-ranges)
@@ -1787,6 +1809,230 @@
 
 ;;;;;;;;;;;;;;;;;;;;
 
+(define numeric-value-value-ranges ((value stringp) (ver versionp))
+  :returns (mv (ok booleanp) (ranges range-listp))
+  :short "The ranges of @('\\p{Numeric_Value=value}'),
+          in a version of Unicode."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "The value is a numeral, which stands for a number
+     (see @(tsee numeral-value) and @(see numeric-value-matching)),
+     or it is @('NaN'), matched loosely,
+     which is how the Unicode Character Database writes the value
+     of the code points that have no numeric value
+     [UAX #44, Section 5.1, Table 9].
+     The first result is @('nil') for any other string.
+     A numeral for a number that no code point has, such as @('5/3'),
+     stands for the empty set.
+     A decimal is the number that it writes:
+     @('0.5') is 1/2, and @('0.66666667') is not 2/3."))
+  (b* ((number? (numeral-value value))
+       ((when number?) (mv t (numeric-value-ranges number? ver)))
+       ((when (equal (symbolic-value-loose-key value) "nan"))
+        (mv t (numeric-value-ranges nil ver))))
+    (mv nil nil))
+  :guard-hints (("Goal" :in-theory (enable rational-option-p)))
+  :hooks (:fix)
+
+  ///
+
+  (defret ranges-normalized-p-of-numeric-value-value-ranges
+    (ranges-normalized-p ranges)
+    :hints (("Goal" :in-theory (enable (:e ranges-normalized-p)))))
+
+  (defrule code-point-in-numeric-value-value-ranges-of-numeral
+    (implies (numeral-value value)
+             (equal (code-point-in-ranges-p
+                     cp
+                     (mv-nth 1 (numeric-value-value-ranges value ver)))
+                    (equal (code-point-numeric-value cp ver)
+                           (numeral-value value))))
+    :enable (code-point-in-numeric-value-ranges
+             rational-option-fix
+             rational-option-p)))
+
+;;;;;;;;;;;;;;;;;;;;
+
+(defrulel ranges-normalized-p-of-one-code-point
+  (implies (code-point-p cp)
+           (ranges-normalized-p (list (range cp cp))))
+  :enable (ranges-normalized-p ranges-above-p code-point-p))
+
+(define name-value-ranges ((value stringp) (ver versionp))
+  :returns (mv (ok booleanp) (ranges range-listp))
+  :short "The ranges of @('\\p{Name=value}'), in a version of Unicode."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "This is the one code point whose name, one of whose aliases
+     of the property @('Name_Alias'), or whose label
+     matches the value loosely
+     [UTS #18, Section 2.5] [UAX #44, Section 5.9.2, rule UAX44-LM2]:
+     see @(tsee loose-name-or-alias-code-point)
+     and @(tsee loose-label-code-point).
+     The labels are those of the control, private-use, surrogate
+     and noncharacter code points, such as @('control-0007');
+     the label of a reserved code point, such as @('reserved-0378'),
+     is left out, as [UTS #18, Section 2.5] says.
+     The first result is @('nil') if the value matches
+     no name, no alias and no such label:
+     the values of the property are the names of code points."))
+  (b* ((cp? (loose-name-or-alias-code-point value ver))
+       ((when cp?) (mv t (list (range cp? cp?))))
+       (cp? (loose-label-code-point value ver))
+       ((when (and cp?
+                   (not (basic-type-case (code-point-basic-type cp? ver)
+                                         :reserved))))
+        (mv t (list (range cp? cp?)))))
+    (mv nil nil))
+  :hooks (:fix)
+
+  ///
+
+  (defret ranges-normalized-p-of-name-value-ranges
+    (ranges-normalized-p ranges)
+    :hints (("Goal" :in-theory (enable (:e ranges-normalized-p)
+                                       code-point-option-p)))))
+
+;;;;;;;;;;;;;;;;;;;;
+
+(define name-alias-value-ranges ((value stringp) (ver versionp))
+  :returns (mv (ok booleanp) (ranges range-listp))
+  :short "The ranges of @('\\p{Name_Alias=value}'),
+          in a version of Unicode."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "This is the one code point one of whose aliases
+     matches the value loosely
+     (see @(tsee loose-name-alias-code-point)).
+     The first result is @('nil') if the value matches no alias."))
+  (b* ((cp? (loose-name-alias-code-point value ver))
+       ((when cp?) (mv t (list (range cp? cp?)))))
+    (mv nil nil))
+  :hooks (:fix)
+
+  ///
+
+  (defret ranges-normalized-p-of-name-alias-value-ranges
+    (ranges-normalized-p ranges)
+    :hints (("Goal" :in-theory (enable (:e ranges-normalized-p)
+                                       code-point-option-p)))))
+
+;;;;;;;;;;;;;;;;;;;;
+
+(defsection name-value-ranges-theorems
+  :short "The name, each alias and the label of a code point
+          stand for that code point in a regular expression."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "The name of a code point that has one,
+     and each of its aliases,
+     give the set of that one code point,
+     and so does the label of a code point that has no name
+     and is not a reserved one."))
+
+  (defrule name-value-ranges-of-code-point-name
+    (implies (not (equal (code-point-name cp ver) ""))
+             (equal (name-value-ranges (code-point-name cp ver) ver)
+                    (mv t (list (range cp cp)))))
+    :enable name-value-ranges)
+
+  (defrule name-value-ranges-of-name-alias
+    (implies (member-equal alias (code-point-name-aliases cp ver))
+             (equal (name-value-ranges (name-alias->name alias) ver)
+                    (mv t (list (range cp cp)))))
+    :enable name-value-ranges)
+
+  (defrule name-alias-value-ranges-of-name-alias
+    (implies (member-equal alias (code-point-name-aliases cp ver))
+             (equal (name-alias-value-ranges (name-alias->name alias) ver)
+                    (mv t (list (range cp cp)))))
+    :enable name-alias-value-ranges)
+
+  (defrule name-value-ranges-of-code-point-label
+    (implies (and (equal (code-point-name cp ver) "")
+                  (not (basic-type-case (code-point-basic-type cp ver)
+                                        :reserved)))
+             (equal (name-value-ranges (code-point-label cp ver) ver)
+                    (mv t (list (range cp cp)))))
+    :enable (name-value-ranges
+             loose-name-or-alias-code-point)))
+
+;;;;;;;;;;;;;;;;;;;;
+
+(define identifier-status-value-ranges ((value stringp) (ver versionp))
+  :returns (mv (ok booleanp) (ranges range-listp))
+  :short "The ranges of @('\\p{Identifier_Status=value}'),
+          in a version of Unicode."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "The two values of the property are
+     @('Allowed') and @('Restricted') [UTS #39, Table 1].
+     The names are matched loosely.
+     The first result is @('nil') for any other name."))
+  (b* ((key (symbolic-value-loose-key value))
+       ((when (equal key "allowed"))
+        (mv t (ranges-normalize (identifier-allowed-ranges ver))))
+       ((when (equal key "restricted"))
+        (mv t (ranges-complement (identifier-allowed-ranges ver)))))
+    (mv nil nil))
+  :hooks (:fix)
+
+  ///
+
+  (defret ranges-normalized-p-of-identifier-status-value-ranges
+    (ranges-normalized-p ranges)
+    :hints (("Goal" :in-theory (enable (:e ranges-normalized-p))))))
+
+;;;;;;;;;;;;;;;;;;;;
+
+(define identifier-type-with-key ((key stringp)
+                                  (types identifier-type-listp))
+  :returns (type? (implies type? (identifier-type-p type?)))
+  :short "The first identifier type of a list
+          whose name has a given key for loose matching,
+          or @('nil') if there is none."
+  (b* (((when (endp types)) nil)
+       (type (identifier-type-fix (car types)))
+       ((when (equal (symbolic-value-loose-key (identifier-type-name type))
+                     (acl2::str-fix key)))
+        type))
+    (identifier-type-with-key key (cdr types)))
+  :hooks (:fix))
+
+(define identifier-type-value-ranges ((value stringp) (ver versionp))
+  :returns (mv (ok booleanp) (ranges range-listp))
+  :short "The ranges of @('\\p{Identifier_Type=value}'),
+          in a version of Unicode."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "The value of the property for a code point is a set of types
+     [UTS #39, Table 1], so this is the code points
+     whose set has the type, as for @('Script_Extensions')
+     [UTS #18, Section 1.2.2]:
+     see @(tsee identifier-type-ranges).
+     The names of the twelve types are matched loosely
+     (see @(tsee identifier-type-name)).
+     The first result is @('nil') for any other name."))
+  (b* ((type? (identifier-type-with-key (symbolic-value-loose-key value)
+                                        (identifier-type-values)))
+       ((unless type?) (mv nil nil)))
+    (mv t (ranges-normalize (identifier-type-ranges type? ver))))
+  :hooks (:fix)
+
+  ///
+
+  (defret ranges-normalized-p-of-identifier-type-value-ranges
+    (ranges-normalized-p ranges)
+    :hints (("Goal" :in-theory (enable (:e ranges-normalized-p))))))
+
+;;;;;;;;;;;;;;;;;;;;
+
 (define property-short-name ((name stringp) (ver versionp))
   :returns (short stringp)
   :short "The short name of the property that a name stands for
@@ -1801,11 +2047,16 @@
      in @('PropertyAliases.txt');
      or @('any'), @('ascii') or @('assigned')
      for the three properties of [UTS #18, Section 1.2.5];
+     or @('Identifier_Status') or @('Identifier_Type')
+     for the two properties of [UTS #39, Table 1],
+     which are not in that file and have one name each;
      or the empty string if there is no such property."))
   (b* ((key (symbolic-value-key name))
        (line (alias-line-with-key key (property-alias-lines ver) nil))
        ((when (consp line)) (acl2::str-fix (car line)))
-       ((when (member-equal key '("any" "ascii" "assigned"))) key))
+       ((when (member-equal key '("any" "ascii" "assigned"))) key)
+       ((when (equal key "identifierstatus")) "Identifier_Status")
+       ((when (equal key "identifiertype")) "Identifier_Type"))
     "")
   :hooks (:fix))
 
@@ -1844,6 +2095,10 @@
        ((when (equal short "ea")) (east-asian-width-value-ranges value ver))
        ((when (equal short "GCB"))
         (grapheme-cluster-break-value-ranges value ver))
+       ((when (equal short "Identifier_Status"))
+        (identifier-status-value-ranges value ver))
+       ((when (equal short "Identifier_Type"))
+        (identifier-type-value-ranges value ver))
        ((when (equal short "hst"))
         (hangul-syllable-type-value-ranges value ver))
        ((when (equal short "InCB"))
@@ -1856,6 +2111,8 @@
        ((when (equal short "JSN")) (jamo-short-name-value-ranges value ver))
        ((when (equal short "jt")) (joining-type-value-ranges value ver))
        ((when (equal short "lb")) (line-break-value-ranges value ver))
+       ((when (equal short "na")) (name-value-ranges value ver))
+       ((when (equal short "Name_Alias")) (name-alias-value-ranges value ver))
        ((when (equal short "NFC_QC"))
         (nfc-quick-check-value-ranges value ver))
        ((when (equal short "NFD_QC"))
@@ -1865,6 +2122,7 @@
        ((when (equal short "NFKD_QC"))
         (nfkd-quick-check-value-ranges value ver))
        ((when (equal short "nt")) (numeric-type-value-ranges value ver))
+       ((when (equal short "nv")) (numeric-value-value-ranges value ver))
        ((when (equal short "SB")) (sentence-break-value-ranges value ver))
        ((when (equal short "vo"))
         (vertical-orientation-value-ranges value ver))

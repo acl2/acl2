@@ -10,7 +10,7 @@
 
 (in-package "UNICODE")
 
-(include-book "property-classes")
+(include-book "property-string-classes")
 (include-book "simple-loose-matches")
 
 (local (include-book "std/lists/top" :dir :system)) ; for more DEFLIST theorems
@@ -30,7 +30,9 @@
      that a regular expression gives by listing code points
      and ranges of code points, as in @('[a-z_]');
      by a property, as in @('\\p{Script=Greek}')
-     (see @(see property-classes));
+     (see @(see property-classes)
+     and, for the properties whose values are strings,
+     @(see property-string-classes));
      or by operations on such sets.
      The operations are the complement, as in @('[^a-z]'),
      which is the complement in the set of all the code points
@@ -59,7 +61,7 @@
      and @(tsee character-class-contains-p) says
      whether a code point is in the set.
      The character classes with strings
-     [UTS #18, Section 2.2.1] are not here."))
+     [UTS #18, Section 2.2.1] are in @(see string-classes)."))
   :order-subtopics t
   :default-parent t)
 
@@ -82,6 +84,10 @@
          which is @('\\p{name}');
          a property and a value given by name (@(':property-value')),
          which is @('\\p{name=value}');
+         a property given by name and a value that is a string,
+         that is, a list of code points (@(':property-string')),
+         which is also @('\\p{name=value}'),
+         for a property such as @('Simple_Lowercase_Mapping');
          a compatibility property in one of its two variants
          (@(':compatibility'): see @(see compatibility-properties));
          the complement, the union, the intersection, the difference
@@ -93,6 +99,7 @@
       (:range-list ((ranges range-list)))
       (:property ((name string)))
       (:property-value ((name string) (value string)))
+      (:property-string ((name string) (value code-point-list)))
       (:compatibility ((property compatibility-property)
                        (variant compatibility-variant)))
       (:complement ((class character-class)))
@@ -113,7 +120,8 @@
   :long
   (xdoc::topstring
    (xdoc::p
-    "See @(tsee property-name-ranges) and @(tsee property-value-ranges).
+    "See @(tsee property-name-ranges), @(tsee property-value-ranges)
+     and @(tsee property-string-ranges).
      A regular expression with a name that is not known is in error
      [UTS #18, Section 1.2.4]."))
   (character-class-case
@@ -124,6 +132,10 @@
    :property-value (b* (((mv ok &)
                          (property-value-ranges class.name class.value ver)))
                      ok)
+   :property-string (b* (((mv ok &) (property-string-ranges class.name
+                                                            class.value
+                                                            ver)))
+                      ok)
    :compatibility t
    :complement (character-class-valid-p class.class ver)
    :union (and (character-class-valid-p class.left ver)
@@ -161,6 +173,11 @@
    :property-value (b* (((mv & ranges)
                          (property-value-ranges class.name class.value ver)))
                      ranges)
+   :property-string (b* (((mv & ranges)
+                          (property-string-ranges class.name
+                                                  class.value
+                                                  ver)))
+                      ranges)
    :compatibility (ranges-normalize
                    (compatibility-property-ranges class.property
                                                   class.variant

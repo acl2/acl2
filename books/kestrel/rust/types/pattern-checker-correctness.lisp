@@ -70,6 +70,16 @@
      exactly when a pattern has one (see @(tsee pattern-ranges-valid-p)),
      and the range that it reports has no values.")
    (xdoc::p
+    "So, for a crate with typings (see @(tsee crate-typing-p)),
+     the checker of crates (see @(tsee check-crate-patterns))
+     reports an error exactly when
+     the judgment on its patterns does not hold
+     (see @(tsee crate-patterns-p)):
+     the typings give the patterns of the arms, the @('let')s,
+     and the parameters the types of their scrutinees,
+     and the typing of a pattern depends only on the signatures,
+     not on the locals around it.")
+   (xdoc::p
     "The proof follows the algorithm:
      a matrix is exhaustive exactly when
      the matrices specialized by the constructors
@@ -6081,3 +6091,516 @@
   (iff (check-pattern-ranges pattern)
        (not (pattern-ranges-valid-p pattern)))
   :enable check-pattern-ranges)
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+; The checks of crates.
+
+; The environments of typing keep the items of the crate:
+; they add locals, loops, and the return type of the function.
+
+(defrulel typing-env-items-of-env-add-locals
+  (and (equal (typing-env->sigs (env-add-locals locals env))
+              (typing-env->sigs env))
+       (equal (typing-env->structs (env-add-locals locals env))
+              (typing-env->structs env))
+       (equal (typing-env->enums (env-add-locals locals env))
+              (typing-env->enums env)))
+  :induct (len locals)
+  :enable (env-add-locals (:induction len)))
+
+(defrulel typing-env-items-of-env-enter-breakable
+  (and (equal (typing-env->sigs (env-enter-breakable label kind expected env))
+              (typing-env->sigs env))
+       (equal (typing-env->structs
+               (env-enter-breakable label kind expected env))
+              (typing-env->structs env))
+       (equal (typing-env->enums (env-enter-breakable label kind expected env))
+              (typing-env->enums env)))
+  :enable env-enter-breakable)
+
+(defrulel typing-env-items-of-conditions-env
+  (and (equal (typing-env->sigs (conditions-env conditions typing env))
+              (typing-env->sigs env))
+       (equal (typing-env->structs (conditions-env conditions typing env))
+              (typing-env->structs env))
+       (equal (typing-env->enums (conditions-env conditions typing env))
+              (typing-env->enums env)))
+  :enable conditions-env)
+
+(defrulel typing-env-items-of-statement-list-env
+  (and (equal (typing-env->sigs (statement-list-env stmts env))
+              (typing-env->sigs env))
+       (equal (typing-env->structs (statement-list-env stmts env))
+              (typing-env->structs env))
+       (equal (typing-env->enums (statement-list-env stmts env))
+              (typing-env->enums env)))
+  :induct (statement-list-env stmts env)
+  :enable statement-list-env)
+
+(defrulel typing-env-items-of-function-param-list-env
+  (b* (((mv & new-env) (function-param-list-env params env)))
+    (and (equal (typing-env->sigs new-env) (typing-env->sigs env))
+         (equal (typing-env->structs new-env) (typing-env->structs env))
+         (equal (typing-env->enums new-env) (typing-env->enums env))))
+  :induct (function-param-list-env params env)
+  :enable function-param-list-env)
+
+; The typing of patterns depends only on the signatures of the environment:
+; it is the same in the environment with those signatures and nothing else.
+
+(local
+ (define sigs-env ((sigs signaturesp))
+   :returns (env typing-envp)
+   :short "An environment with some signatures and nothing else."
+   (make-typing-env :sigs sigs
+                    :structs nil
+                    :enums nil
+                    :locals nil
+                    :return-type (type-unit)
+                    :breakables nil
+                    :beyond-r0 nil)))
+
+(defrulel typing-env->sigs-of-sigs-env
+  (equal (typing-env->sigs (sigs-env sigs))
+         (signatures-fix sigs))
+  :enable sigs-env)
+
+(defrulel path-in-expression-item-of-sigs-env
+  (implies (syntaxp (not (and (consp env) (eq (car env) 'sigs-env))))
+           (equal (path-in-expression-item path env)
+                  (path-in-expression-item path
+                                           (sigs-env (typing-env->sigs env)))))
+  :enable (path-in-expression-item env-struct env-variant))
+
+(local
+ (defthm-pattern-binding-types-flag
+   (defthm pattern-binding-types-of-sigs-env
+     (implies (syntaxp (not (and (consp env) (eq (car env) 'sigs-env))))
+              (equal (pattern-binding-types pattern type env)
+                     (pattern-binding-types pattern
+                                            type
+                                            (sigs-env (typing-env->sigs env)))))
+     :flag pattern-binding-types)
+   (defthm pattern-no-top-alt-binding-types-of-sigs-env
+     (implies (syntaxp (not (and (consp env) (eq (car env) 'sigs-env))))
+              (equal (pattern-no-top-alt-binding-types pattern type env)
+                     (pattern-no-top-alt-binding-types
+                      pattern
+                      type
+                      (sigs-env (typing-env->sigs env)))))
+     :flag pattern-no-top-alt-binding-types)
+   (defthm pattern-no-top-alt-option-binding-types-of-sigs-env
+     (implies (syntaxp (not (and (consp env) (eq (car env) 'sigs-env))))
+              (equal (pattern-no-top-alt-option-binding-types pattern? type env)
+                     (pattern-no-top-alt-option-binding-types
+                      pattern?
+                      type
+                      (sigs-env (typing-env->sigs env)))))
+     :flag pattern-no-top-alt-option-binding-types)
+   (defthm tuple-pattern-list-binding-types-of-sigs-env
+     (implies (syntaxp (not (and (consp env) (eq (car env) 'sigs-env))))
+              (equal (tuple-pattern-list-binding-types patterns types env)
+                     (tuple-pattern-list-binding-types
+                      patterns
+                      types
+                      (sigs-env (typing-env->sigs env)))))
+     :flag tuple-pattern-list-binding-types)
+   (defthm slice-pattern-list-binding-types-of-sigs-env
+     (implies (syntaxp (not (and (consp env) (eq (car env) 'sigs-env))))
+              (equal (slice-pattern-list-binding-types patterns
+                                                       elem
+                                                       rest-type
+                                                       env)
+                     (slice-pattern-list-binding-types
+                      patterns
+                      elem
+                      rest-type
+                      (sigs-env (typing-env->sigs env)))))
+     :flag slice-pattern-list-binding-types)
+   (defthm struct-pattern-field-binding-types-of-sigs-env
+     (implies (syntaxp (not (and (consp env) (eq (car env) 'sigs-env))))
+              (equal (struct-pattern-field-binding-types field fields env)
+                     (struct-pattern-field-binding-types
+                      field
+                      fields
+                      (sigs-env (typing-env->sigs env)))))
+     :flag struct-pattern-field-binding-types)
+   (defthm struct-pattern-field-list-binding-types-of-sigs-env
+     (implies (syntaxp (not (and (consp env) (eq (car env) 'sigs-env))))
+              (equal (struct-pattern-field-list-binding-types fields
+                                                              item-fields
+                                                              env)
+                     (struct-pattern-field-list-binding-types
+                      fields
+                      item-fields
+                      (sigs-env (typing-env->sigs env)))))
+     :flag struct-pattern-field-list-binding-types)
+   :hints (("Goal"
+            :in-theory (enable pattern-binding-types
+                               pattern-no-top-alt-binding-types
+                               pattern-no-top-alt-option-binding-types
+                               tuple-pattern-list-binding-types
+                               slice-pattern-list-binding-types
+                               struct-pattern-field-binding-types
+                               struct-pattern-field-list-binding-types)))))
+
+(defrulel pattern-no-top-alt-list-same-binding-types-p-of-sigs-env
+  (implies (syntaxp (not (and (consp env) (eq (car env) 'sigs-env))))
+           (equal (pattern-no-top-alt-list-same-binding-types-p patterns
+                                                                locals
+                                                                type
+                                                                env)
+                  (pattern-no-top-alt-list-same-binding-types-p
+                   patterns
+                   locals
+                   type
+                   (sigs-env (typing-env->sigs env)))))
+  :induct (len patterns)
+  :enable (pattern-no-top-alt-list-same-binding-types-p (:induction len)))
+
+(local
+ (defthm-pattern-typing-flag
+   (defthm pattern-typing-p-of-sigs-env
+     (implies (syntaxp (not (and (consp env) (eq (car env) 'sigs-env))))
+              (equal (pattern-typing-p pattern type env)
+                     (pattern-typing-p pattern
+                                       type
+                                       (sigs-env (typing-env->sigs env)))))
+     :flag pattern-typing-p)
+   (defthm pattern-no-top-alt-typing-p-of-sigs-env
+     (implies (syntaxp (not (and (consp env) (eq (car env) 'sigs-env))))
+              (equal (pattern-no-top-alt-typing-p pattern type env)
+                     (pattern-no-top-alt-typing-p
+                      pattern
+                      type
+                      (sigs-env (typing-env->sigs env)))))
+     :flag pattern-no-top-alt-typing-p)
+   (defthm pattern-no-top-alt-option-typing-p-of-sigs-env
+     (implies (syntaxp (not (and (consp env) (eq (car env) 'sigs-env))))
+              (equal (pattern-no-top-alt-option-typing-p pattern? type env)
+                     (pattern-no-top-alt-option-typing-p
+                      pattern?
+                      type
+                      (sigs-env (typing-env->sigs env)))))
+     :flag pattern-no-top-alt-option-typing-p)
+   (defthm pattern-no-top-alt-list-typing-p-of-sigs-env
+     (implies (syntaxp (not (and (consp env) (eq (car env) 'sigs-env))))
+              (equal (pattern-no-top-alt-list-typing-p patterns type env)
+                     (pattern-no-top-alt-list-typing-p
+                      patterns
+                      type
+                      (sigs-env (typing-env->sigs env)))))
+     :flag pattern-no-top-alt-list-typing-p)
+   (defthm tuple-pattern-list-typing-p-of-sigs-env
+     (implies (syntaxp (not (and (consp env) (eq (car env) 'sigs-env))))
+              (equal (tuple-pattern-list-typing-p patterns types env)
+                     (tuple-pattern-list-typing-p
+                      patterns
+                      types
+                      (sigs-env (typing-env->sigs env)))))
+     :flag tuple-pattern-list-typing-p)
+   (defthm slice-pattern-list-typing-p-of-sigs-env
+     (implies (syntaxp (not (and (consp env) (eq (car env) 'sigs-env))))
+              (equal (slice-pattern-list-typing-p patterns elem env)
+                     (slice-pattern-list-typing-p
+                      patterns
+                      elem
+                      (sigs-env (typing-env->sigs env)))))
+     :flag slice-pattern-list-typing-p)
+   (defthm struct-pattern-field-typing-p-of-sigs-env
+     (implies (syntaxp (not (and (consp env) (eq (car env) 'sigs-env))))
+              (equal (struct-pattern-field-typing-p field fields env)
+                     (struct-pattern-field-typing-p
+                      field
+                      fields
+                      (sigs-env (typing-env->sigs env)))))
+     :flag struct-pattern-field-typing-p)
+   (defthm struct-pattern-field-list-typing-p-of-sigs-env
+     (implies (syntaxp (not (and (consp env) (eq (car env) 'sigs-env))))
+              (equal (struct-pattern-field-list-typing-p fields
+                                                         item-fields
+                                                         env)
+                     (struct-pattern-field-list-typing-p
+                      fields
+                      item-fields
+                      (sigs-env (typing-env->sigs env)))))
+     :flag struct-pattern-field-list-typing-p)
+   :hints (("Goal"
+            :in-theory (enable pattern-typing-p
+                               pattern-no-top-alt-typing-p
+                               pattern-no-top-alt-option-typing-p
+                               pattern-no-top-alt-list-typing-p
+                               tuple-pattern-list-typing-p
+                               slice-pattern-list-typing-p
+                               struct-pattern-field-typing-p
+                               struct-pattern-field-list-typing-p)))))
+
+; The patterns that the typing of a crate gives types to.
+
+(defrulel pattern-list-typing-p-of-match-arm-list-unguarded-patterns
+  (implies (and (match-arm-list-typing-p arms typings env type expected)
+                (equal (typing-env->sigs env) (typing-env->sigs env2)))
+           (pattern-list-typing-p (match-arm-list-unguarded-patterns arms)
+                                  type
+                                  env2))
+  :induct (cdr-cdr-induct arms typings)
+  :enable (match-arm-list-unguarded-patterns pattern-list-typing-p)
+  :expand ((match-arm-list-typing-p arms typings env type expected)
+           (match-arm-typing-p (car arms) (car typings) env type expected)))
+
+(defrulel pattern-list-typing-p-of-pattern-of-no-top-alt
+  (implies (and (pattern-no-top-alt-typing-p pattern type env)
+                (equal (typing-env->sigs env) (typing-env->sigs env2)))
+           (pattern-list-typing-p (list (pattern-of-no-top-alt pattern))
+                                  type
+                                  env2))
+  :enable (pattern-list-typing-p pattern-of-no-top-alt)
+  :expand ((:free (env) (pattern-typing-p (rust$::pattern (rust$::irr-node-info)
+                                                          nil
+                                                          (list pattern))
+                                          type
+                                          env))
+           (:free (env) (pattern-no-top-alt-list-typing-p (list pattern)
+                                                          type
+                                                          env))
+           (:free (env) (pattern-no-top-alt-list-typing-p nil type env))
+           (:free (locals env) (pattern-no-top-alt-list-same-binding-types-p
+                                nil
+                                locals
+                                type
+                                env))))
+
+; The checks of expressions, blocks, and statements, given their typings.
+
+(local
+ (define same-items-env-p ((env1 typing-envp) (env2 typing-envp))
+   :returns (yes/no booleanp)
+   :short "Check if two environments have the same items of the crate."
+   (and (equal (typing-env->sigs env1) (typing-env->sigs env2))
+        (equal (typing-env->structs env1) (typing-env->structs env2))
+        (equal (typing-env->enums env1) (typing-env->enums env2)))))
+
+(local
+ (defthm-expression-typing-flag
+   (defthm check-expression-patterns-iff-not-expression-patterns-p
+     (implies (and (expression-typing-p expr typing env expected)
+                   (same-items-env-p env env2)
+                   (inhabited-adts-correct-p inh (typing-env->sigs env2)))
+              (iff (check-expression-patterns expr
+                                              (node-typing-fix typing)
+                                              env2
+                                              inh)
+                   (not (expression-patterns-p expr
+                                               (node-typing-fix typing)
+                                               env2))))
+     :flag expression-typing-p)
+   (defthm check-expression-list-patterns-iff-not-expression-list-patterns-p
+     (implies (and (expression-list-typing-p exprs typings env expecteds)
+                   (same-items-env-p env env2)
+                   (inhabited-adts-correct-p inh (typing-env->sigs env2)))
+              (iff (check-expression-list-patterns exprs typings env2 inh)
+                   (not (expression-list-patterns-p exprs typings env2))))
+     :flag expression-list-typing-p)
+   (defthm check-expression-list-patterns-when-array-elements
+     (implies (and (array-element-list-typing-p exprs typings env expected hint)
+                   (same-items-env-p env env2)
+                   (inhabited-adts-correct-p inh (typing-env->sigs env2)))
+              (iff (check-expression-list-patterns exprs typings env2 inh)
+                   (not (expression-list-patterns-p exprs typings env2))))
+     :flag array-element-list-typing-p)
+   (defthm check-struct-expr-field-patterns-iff-not-patterns-p
+     (implies (and (struct-expr-field-typing-p field typing env fields)
+                   (same-items-env-p env env2)
+                   (inhabited-adts-correct-p inh (typing-env->sigs env2)))
+              (iff (check-struct-expr-field-patterns field
+                                                     (node-typing-fix typing)
+                                                     env2
+                                                     inh)
+                   (not (struct-expr-field-patterns-p field
+                                                      (node-typing-fix typing)
+                                                      env2))))
+     :flag struct-expr-field-typing-p)
+   (defthm check-struct-expr-field-list-patterns-iff-not-patterns-p
+     (implies (and (struct-expr-field-list-typing-p fields
+                                                    typings
+                                                    env
+                                                    item-fields)
+                   (same-items-env-p env env2)
+                   (inhabited-adts-correct-p inh (typing-env->sigs env2)))
+              (iff (check-struct-expr-field-list-patterns fields
+                                                          typings
+                                                          env2
+                                                          inh)
+                   (not (struct-expr-field-list-patterns-p fields
+                                                           typings
+                                                           env2))))
+     :flag struct-expr-field-list-typing-p)
+   (defthm check-match-arm-patterns-iff-not-match-arm-patterns-p
+     (implies (and (match-arm-typing-p arm typing env scrutinee-type expected)
+                   (same-items-env-p env env2)
+                   (inhabited-adts-correct-p inh (typing-env->sigs env2)))
+              (iff (check-match-arm-patterns arm
+                                             (node-typing-fix typing)
+                                             env2
+                                             inh)
+                   (not (match-arm-patterns-p arm
+                                              (node-typing-fix typing)
+                                              env2))))
+     :flag match-arm-typing-p)
+   (defthm check-match-arm-list-patterns-iff-not-patterns-p
+     (implies (and (match-arm-list-typing-p arms
+                                            typings
+                                            env
+                                            scrutinee-type
+                                            expected)
+                   (same-items-env-p env env2)
+                   (inhabited-adts-correct-p inh (typing-env->sigs env2)))
+              (iff (check-match-arm-list-patterns arms typings env2 inh)
+                   (not (match-arm-list-patterns-p arms typings env2))))
+     :flag match-arm-list-typing-p)
+   (defthm check-conditions-patterns-iff-not-conditions-patterns-p
+     (implies (and (conditions-typing-p conditions typing env)
+                   (same-items-env-p env env2)
+                   (inhabited-adts-correct-p inh (typing-env->sigs env2)))
+              (iff (check-conditions-patterns conditions
+                                              (node-typing-fix typing)
+                                              env2
+                                              inh)
+                   (not (conditions-patterns-p conditions
+                                               (node-typing-fix typing)
+                                               env2))))
+     :flag conditions-typing-p)
+   (defthm check-block-patterns-iff-not-block-patterns-p
+     (implies (and (block-expression-typing-p block typing env expected label)
+                   (same-items-env-p env env2)
+                   (inhabited-adts-correct-p inh (typing-env->sigs env2)))
+              (iff (check-block-patterns block
+                                         (node-typing-fix typing)
+                                         env2
+                                         inh)
+                   (not (block-patterns-p block
+                                          (node-typing-fix typing)
+                                          env2))))
+     :flag block-expression-typing-p)
+   (defthm check-statement-list-patterns-iff-not-patterns-p
+     (implies (and (statement-list-typing-p stmts typings env)
+                   (same-items-env-p env env2)
+                   (inhabited-adts-correct-p inh (typing-env->sigs env2)))
+              (iff (check-statement-list-patterns stmts typings env2 inh)
+                   (not (statement-list-patterns-p stmts typings env2))))
+     :flag statement-list-typing-p)
+   (defthm check-statement-patterns-iff-not-statement-patterns-p
+     (implies (and (statement-typing-p stmt typing env)
+                   (same-items-env-p env env2)
+                   (inhabited-adts-correct-p inh (typing-env->sigs env2)))
+              (iff (check-statement-patterns stmt
+                                             (node-typing-fix typing)
+                                             env2
+                                             inh)
+                   (not (statement-patterns-p stmt
+                                              (node-typing-fix typing)
+                                              env2))))
+     :flag statement-typing-p)
+   :hints (("Goal"
+            :in-theory (enable expression-typing-p
+                               expression-list-typing-p
+                               array-element-list-typing-p
+                               struct-expr-field-typing-p
+                               struct-expr-field-list-typing-p
+                               match-arm-typing-p
+                               match-arm-list-typing-p
+                               conditions-typing-p
+                               block-expression-typing-p
+                               statement-list-typing-p
+                               statement-typing-p
+                               check-expression-patterns
+                               check-expression-list-patterns
+                               check-struct-expr-field-patterns
+                               check-struct-expr-field-list-patterns
+                               check-match-arm-patterns
+                               check-match-arm-list-patterns
+                               check-conditions-patterns
+                               check-block-patterns
+                               check-statement-list-patterns
+                               check-statement-patterns
+                               expression-patterns-p
+                               expression-list-patterns-p
+                               struct-expr-field-patterns-p
+                               struct-expr-field-list-patterns-p
+                               match-arm-patterns-p
+                               match-arm-list-patterns-p
+                               conditions-patterns-p
+                               block-patterns-p
+                               statement-list-patterns-p
+                               statement-patterns-p
+                               pattern-not-covered
+                               pattern-irrefutable-p
+                               same-items-env-p
+                               part-0
+                               part-1))
+           (and stable-under-simplificationp
+                '(:expand ((expression-typing-p expr typing env expected)))))))
+
+; The checks of functions, items, and crates.
+
+(defruledl check-function-param-list-patterns-iff-not-patterns-p
+  (implies (and (mv-nth 0 (function-param-list-env params env))
+                (same-items-env-p env env2)
+                (inhabited-adts-correct-p inh (typing-env->sigs env2)))
+           (iff (check-function-param-list-patterns params env2 inh)
+                (not (function-param-list-patterns-p params env2))))
+  :induct (function-param-list-env params env)
+  :enable (function-param-list-env
+           check-function-param-list-patterns
+           function-param-list-patterns-p
+           pattern-not-covered
+           pattern-irrefutable-p
+           same-items-env-p))
+
+(defruledl check-function-patterns-iff-not-function-patterns-p
+  (implies (and (function-typing-p item typing env)
+                (same-items-env-p env env2)
+                (inhabited-adts-correct-p inh (typing-env->sigs env2)))
+           (iff (check-function-patterns item
+                                         (node-typing-fix typing)
+                                         env2
+                                         inh)
+                (not (function-patterns-p item
+                                          (node-typing-fix typing)
+                                          env2))))
+  :use (:instance check-function-param-list-patterns-iff-not-patterns-p
+        (params (rust$::function->parameters item)))
+  :enable (function-typing-p
+           check-function-patterns
+           function-patterns-p
+           same-items-env-p))
+
+(defruledl check-item-list-patterns-iff-not-item-list-patterns-p
+  (implies (and (item-list-typing-p items typings env)
+                (same-items-env-p env env2)
+                (inhabited-adts-correct-p inh (typing-env->sigs env2)))
+           (iff (check-item-list-patterns items typings env2 inh)
+                (not (item-list-patterns-p items typings env2))))
+  :induct (cdr-cdr-induct items typings)
+  :enable (item-list-typing-p
+           item-typing-p
+           check-item-list-patterns
+           item-list-patterns-p
+           part-0
+           check-function-patterns-iff-not-function-patterns-p))
+
+(defrule check-crate-patterns-iff-not-crate-patterns-p
+  :short "The checker of patterns reports an error for a crate with typings
+          exactly when the judgment on its patterns does not hold."
+  (implies (crate-typing-p crate typings)
+           (iff (check-crate-patterns crate typings)
+                (not (crate-patterns-p crate typings))))
+  :enable (crate-typing-p
+           crate-typing-mode-p
+           check-crate-patterns
+           crate-patterns-p
+           crate-env
+           same-items-env-p
+           signaturesp-when-result-not-error
+           check-item-list-patterns-iff-not-item-list-patterns-p))

@@ -105,6 +105,7 @@
 (include-book "block-comments")
 (include-book "source-code-ordering")
 (include-book "source-code-ordering-theorem")
+(include-book "source-code-plain-text")
 (include-book "name-tables")
 (include-book "jamo-short-names")
 (include-book "names")
@@ -179,8 +180,10 @@
 (include-book "simple-loose-matches")
 (include-book "line-boundaries")
 (include-book "property-classes")
+(include-book "property-string-classes")
 (include-book "character-classes")
 (include-book "regular-expressions")
+(include-book "string-classes")
 (include-book "case-insensitive-matching")
 (include-book "regular-expression-line-variants")
 (include-book "regular-expression-captures")
@@ -421,7 +424,11 @@
       with lines for which the two differ,
       and with the proof that the two are the same
       for every line that meets three conditions:
-      see @(see source-code-ordering).")
+      see @(see source-code-ordering).
+      The conversion of source code to plain text,
+      which puts formatting characters between the atoms
+      and in the comments:
+      see @(see source-code-plain-text).")
     (xdoc::li
      "The four normalization forms, which are
       Normalization Forms D, C, KD and KC (NFD, NFC, NFKD and NFKC),
@@ -749,6 +756,12 @@
       and that a literal matches the strings
       that have the same simple case folding as its own:
       see @(see regular-expressions).")
+    (xdoc::li
+     "The character classes with strings of regular expressions
+      and the properties of strings, such as @('RGI_Emoji'),
+      with the complement in the set of the code points
+      and the full complement:
+      see @(see string-classes).")
     (xdoc::li
      "The bidirectional control characters,
       which a lexer may have to reject or report:
@@ -1150,7 +1163,10 @@
       and the theorems about the isolate insertion,
       which loads @('source-code-ordering')
       and @('bidi-closed-classes')
-      (for @(tsee bidi-closed-classes-p)).")
+      (for @(tsee bidi-closed-classes-p));
+      @('kestrel/unicode/source-code-plain-text')
+      for @(tsee plain-text-conversion-of-lines),
+      which loads @('source-code-ordering').")
     (xdoc::li
      "@('kestrel/unicode/grapheme-clusters')
       for @(tsee grapheme-clusters) and @(tsee grapheme-boundary-p),
@@ -1584,7 +1600,7 @@
       It loads @('jamo-short-names'), @('hangul')
       and @('general-category'),
       and the tables of the names, which are the largest of the library
-      and which only this part and the next two load.
+      and which this part, the next two and the character classes load.
       @('kestrel/unicode/jamo-short-names') for @(tsee jamo-short-name)
       loads the table of the short names of the jamo
       and not those of the names.")
@@ -1630,16 +1646,23 @@
       @(tsee regular-expression-match-ends)
       and @(tsee regular-expression-search);
       it loads @('character-classes') for @(tsee character-class),
-      which loads @('property-classes') and @('simple-loose-matches'),
+      which loads @('property-string-classes'),
+      @('property-classes') and @('simple-loose-matches'),
       and with them the tables of the properties
-      that a character class can name.
+      that a character class can name,
+      those of the names of the code points among them.
       @('kestrel/unicode/case-insensitive-matching')
       for @(tsee regular-expression-case-insensitive);
       it loads @('regular-expressions').
       @('kestrel/unicode/regular-expression-match-orders')
       for @(tsee regular-expression-ordered-search),
       the first match in an order that has a name;
-      it loads @('regular-expressions').")
+      it loads @('regular-expressions').
+      @('kestrel/unicode/string-classes')
+      for @(tsee string-class), the character classes with strings
+      and the properties of strings,
+      and for @(tsee string-class-expression);
+      it loads @('regular-expressions') and @('emoji-sequences').")
     (xdoc::li
      "@('kestrel/unicode/utf-16') and @('kestrel/unicode/utf-32')
       for the encoding forms UTF-16 and UTF-32,
