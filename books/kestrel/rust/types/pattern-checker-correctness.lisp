@@ -6385,15 +6385,18 @@
  (defthm-expression-typing-flag
    (defthm check-expression-patterns-iff-not-expression-patterns-p
      (implies (and (expression-typing-p expr typing env expected)
-                   (node-typingp typing)
                    (same-items-env-p env env2)
                    (inhabited-adts-correct-p inh (typing-env->sigs env2)))
-              (iff (check-expression-patterns expr typing env2 inh)
-                   (not (expression-patterns-p expr typing env2))))
+              (iff (check-expression-patterns expr
+                                              (node-typing-fix typing)
+                                              env2
+                                              inh)
+                   (not (expression-patterns-p expr
+                                               (node-typing-fix typing)
+                                               env2))))
      :flag expression-typing-p)
    (defthm check-expression-list-patterns-iff-not-expression-list-patterns-p
      (implies (and (expression-list-typing-p exprs typings env expecteds)
-                   (node-typing-listp typings)
                    (same-items-env-p env env2)
                    (inhabited-adts-correct-p inh (typing-env->sigs env2)))
               (iff (check-expression-list-patterns exprs typings env2 inh)
@@ -6401,7 +6404,6 @@
      :flag expression-list-typing-p)
    (defthm check-expression-list-patterns-when-array-elements
      (implies (and (array-element-list-typing-p exprs typings env expected hint)
-                   (node-typing-listp typings)
                    (same-items-env-p env env2)
                    (inhabited-adts-correct-p inh (typing-env->sigs env2)))
               (iff (check-expression-list-patterns exprs typings env2 inh)
@@ -6409,18 +6411,21 @@
      :flag array-element-list-typing-p)
    (defthm check-struct-expr-field-patterns-iff-not-patterns-p
      (implies (and (struct-expr-field-typing-p field typing env fields)
-                   (node-typingp typing)
                    (same-items-env-p env env2)
                    (inhabited-adts-correct-p inh (typing-env->sigs env2)))
-              (iff (check-struct-expr-field-patterns field typing env2 inh)
-                   (not (struct-expr-field-patterns-p field typing env2))))
+              (iff (check-struct-expr-field-patterns field
+                                                     (node-typing-fix typing)
+                                                     env2
+                                                     inh)
+                   (not (struct-expr-field-patterns-p field
+                                                      (node-typing-fix typing)
+                                                      env2))))
      :flag struct-expr-field-typing-p)
    (defthm check-struct-expr-field-list-patterns-iff-not-patterns-p
      (implies (and (struct-expr-field-list-typing-p fields
                                                     typings
                                                     env
                                                     item-fields)
-                   (node-typing-listp typings)
                    (same-items-env-p env env2)
                    (inhabited-adts-correct-p inh (typing-env->sigs env2)))
               (iff (check-struct-expr-field-list-patterns fields
@@ -6433,11 +6438,15 @@
      :flag struct-expr-field-list-typing-p)
    (defthm check-match-arm-patterns-iff-not-match-arm-patterns-p
      (implies (and (match-arm-typing-p arm typing env scrutinee-type expected)
-                   (node-typingp typing)
                    (same-items-env-p env env2)
                    (inhabited-adts-correct-p inh (typing-env->sigs env2)))
-              (iff (check-match-arm-patterns arm typing env2 inh)
-                   (not (match-arm-patterns-p arm typing env2))))
+              (iff (check-match-arm-patterns arm
+                                             (node-typing-fix typing)
+                                             env2
+                                             inh)
+                   (not (match-arm-patterns-p arm
+                                              (node-typing-fix typing)
+                                              env2))))
      :flag match-arm-typing-p)
    (defthm check-match-arm-list-patterns-iff-not-patterns-p
      (implies (and (match-arm-list-typing-p arms
@@ -6445,7 +6454,6 @@
                                             env
                                             scrutinee-type
                                             expected)
-                   (node-typing-listp typings)
                    (same-items-env-p env env2)
                    (inhabited-adts-correct-p inh (typing-env->sigs env2)))
               (iff (check-match-arm-list-patterns arms typings env2 inh)
@@ -6453,23 +6461,30 @@
      :flag match-arm-list-typing-p)
    (defthm check-conditions-patterns-iff-not-conditions-patterns-p
      (implies (and (conditions-typing-p conditions typing env)
-                   (node-typingp typing)
                    (same-items-env-p env env2)
                    (inhabited-adts-correct-p inh (typing-env->sigs env2)))
-              (iff (check-conditions-patterns conditions typing env2 inh)
-                   (not (conditions-patterns-p conditions typing env2))))
+              (iff (check-conditions-patterns conditions
+                                              (node-typing-fix typing)
+                                              env2
+                                              inh)
+                   (not (conditions-patterns-p conditions
+                                               (node-typing-fix typing)
+                                               env2))))
      :flag conditions-typing-p)
    (defthm check-block-patterns-iff-not-block-patterns-p
      (implies (and (block-expression-typing-p block typing env expected label)
-                   (node-typingp typing)
                    (same-items-env-p env env2)
                    (inhabited-adts-correct-p inh (typing-env->sigs env2)))
-              (iff (check-block-patterns block typing env2 inh)
-                   (not (block-patterns-p block typing env2))))
+              (iff (check-block-patterns block
+                                         (node-typing-fix typing)
+                                         env2
+                                         inh)
+                   (not (block-patterns-p block
+                                          (node-typing-fix typing)
+                                          env2))))
      :flag block-expression-typing-p)
    (defthm check-statement-list-patterns-iff-not-patterns-p
      (implies (and (statement-list-typing-p stmts typings env)
-                   (node-typing-listp typings)
                    (same-items-env-p env env2)
                    (inhabited-adts-correct-p inh (typing-env->sigs env2)))
               (iff (check-statement-list-patterns stmts typings env2 inh)
@@ -6477,11 +6492,15 @@
      :flag statement-list-typing-p)
    (defthm check-statement-patterns-iff-not-statement-patterns-p
      (implies (and (statement-typing-p stmt typing env)
-                   (node-typingp typing)
                    (same-items-env-p env env2)
                    (inhabited-adts-correct-p inh (typing-env->sigs env2)))
-              (iff (check-statement-patterns stmt typing env2 inh)
-                   (not (statement-patterns-p stmt typing env2))))
+              (iff (check-statement-patterns stmt
+                                             (node-typing-fix typing)
+                                             env2
+                                             inh)
+                   (not (statement-patterns-p stmt
+                                              (node-typing-fix typing)
+                                              env2))))
      :flag statement-typing-p)
    :hints (("Goal"
             :in-theory (enable expression-typing-p
@@ -6541,11 +6560,15 @@
 
 (defruledl check-function-patterns-iff-not-function-patterns-p
   (implies (and (function-typing-p item typing env)
-                (node-typingp typing)
                 (same-items-env-p env env2)
                 (inhabited-adts-correct-p inh (typing-env->sigs env2)))
-           (iff (check-function-patterns item typing env2 inh)
-                (not (function-patterns-p item typing env2))))
+           (iff (check-function-patterns item
+                                         (node-typing-fix typing)
+                                         env2
+                                         inh)
+                (not (function-patterns-p item
+                                          (node-typing-fix typing)
+                                          env2))))
   :use (:instance check-function-param-list-patterns-iff-not-patterns-p
         (params (rust$::function->parameters item)))
   :enable (function-typing-p
@@ -6555,7 +6578,6 @@
 
 (defruledl check-item-list-patterns-iff-not-item-list-patterns-p
   (implies (and (item-list-typing-p items typings env)
-                (node-typing-listp typings)
                 (same-items-env-p env env2)
                 (inhabited-adts-correct-p inh (typing-env->sigs env2)))
            (iff (check-item-list-patterns items typings env2 inh)
@@ -6571,8 +6593,7 @@
 (defrule check-crate-patterns-iff-not-crate-patterns-p
   :short "The checker of patterns reports an error for a crate with typings
           exactly when the judgment on its patterns does not hold."
-  (implies (and (crate-typing-p crate typings)
-                (node-typing-listp typings))
+  (implies (crate-typing-p crate typings)
            (iff (check-crate-patterns crate typings)
                 (not (crate-patterns-p crate typings))))
   :enable (crate-typing-p
