@@ -689,16 +689,11 @@
     (equal (equal (utf-16-encode-scalar-value sv1)
                   (utf-16-encode-scalar-value sv2))
            (scalar-value-equiv sv1 sv2))
-    :hints (("Goal" :cases ((scalar-value-equiv sv1 sv2)))
-            ("Subgoal 1" :expand ((utf-16-encode-scalar-value sv1)
-                                  (utf-16-encode-scalar-value sv2)))
-            ("Subgoal 2"
-             :use ((:instance utf-16-decode-of-utf-16-encode-scalar-value
-                              (sv sv1))
-                   (:instance utf-16-decode-of-utf-16-encode-scalar-value
-                              (sv sv2)))
-             :in-theory (disable
-                         utf-16-decode-of-utf-16-encode-scalar-value)))))
+    :use (:instance equal-of-utf-16-encode
+                    (svs1 (list sv1))
+                    (svs2 (list sv2)))
+    :enable utf-16-encode
+    :disable equal-of-utf-16-encode))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 

@@ -757,6 +757,39 @@
          (four-induct kind rest four ver)
        (list cps cp)))))
 
+; NFC splits where FOUR-SPLIT does.
+
+(defrulel nfc-when-four-split
+  (implies (and (mv-nth 0 (four-split kind cps ver))
+                (kind-p kind)
+                (code-point-listp cps))
+           (equal (nfc cps ver)
+                  (append (nfc (mv-nth 1 (four-split kind cps ver)) ver)
+                          (nfc (cons (mv-nth 2 (four-split kind cps ver))
+                                     (mv-nth 3 (four-split kind cps ver)))
+                               ver))))
+  :use (four-split-parts
+        (:instance nfc-of-append-of-cons-when-four-p
+                   (cp (mv-nth 2 (four-split kind cps ver)))
+                   (cps1 (mv-nth 1 (four-split kind cps ver)))
+                   (cps2 (mv-nth 3 (four-split kind cps ver))))))
+
+(defrulel nfc-of-cons-when-four-split
+  (implies (and (mv-nth 0 (four-split kind cps ver))
+                (kind-p kind)
+                (code-point-listp cps))
+           (equal (nfc (cons cp cps) ver)
+                  (append (nfc (cons cp (mv-nth 1 (four-split kind cps ver)))
+                               ver)
+                          (nfc (cons (mv-nth 2 (four-split kind cps ver))
+                                     (mv-nth 3 (four-split kind cps ver)))
+                               ver))))
+  :use (four-split-parts
+        (:instance nfc-of-append-of-cons-when-four-p
+                   (cp (mv-nth 2 (four-split kind cps ver)))
+                   (cps1 (cons cp (mv-nth 1 (four-split kind cps ver))))
+                   (cps2 (mv-nth 3 (four-split kind cps ver))))))
+
 (defrulel weights-of-nfc-bounds
   (implies (and (kind-p kind)
                 (code-point-listp cps))
@@ -767,24 +800,7 @@
                              (* 3 (+ (weight kind cp)
                                      (weights kind cps)))))))
   :rule-classes nil
-  :induct (four-induct kind cps cp ver)
-  :hints (("Subgoal *1/2"
-           :use ((:instance weights-of-nfc-of-cons-when-four-p)
-                 (:instance four-split-parts)))
-          ("Subgoal *1/1"
-           :use ((:instance four-split-parts)
-                 (:instance nfc-of-append-of-cons-when-four-p
-                            (cp (mv-nth 2 (four-split kind cps ver)))
-                            (cps1 (mv-nth 1 (four-split kind cps ver)))
-                            (cps2 (mv-nth 3 (four-split kind cps ver))))
-                 (:instance nfc-of-append-of-cons-when-four-p
-                            (cp (mv-nth 2 (four-split kind cps ver)))
-                            (cps1 (cons cp (mv-nth 1 (four-split kind
-                                                                 cps
-                                                                 ver))))
-                            (cps2 (mv-nth 3 (four-split kind cps ver))))
-                 (:instance weights-of-nfc-of-cons-when-four-p
-                            (cps (mv-nth 1 (four-split kind cps ver))))))))
+  :induct (four-induct kind cps cp ver))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 

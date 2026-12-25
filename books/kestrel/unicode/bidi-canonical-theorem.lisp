@@ -241,15 +241,19 @@
 ; No canonical decomposition of a code point that is not a separator
 ; has a separator, and canonical order keeps the code points.
 
+(defrulel not-separator-p-when-member-of-decomposition
+  (implies (and (member-equal c (decomposition cp nil ver))
+                (not (separator-p cp ver)))
+           (not (separator-p c ver)))
+  :enable separator-p
+  :use paragraph-separator-when-in-decomposition)
+
 (defrulel no-separators-p-when-subsetp-of-decomposition
   (implies (and (not (separator-p cp ver))
                 (subsetp-equal x (decomposition cp nil ver)))
            (no-separators-p x ver))
   :induct (len x)
-  :enable (len separator-p subsetp-equal)
-  :hints (("Subgoal *1/1"
-           :use (:instance paragraph-separator-when-in-decomposition
-                           (c (car x))))))
+  :enable (len subsetp-equal))
 
 (defrulel decompose-of-cons
   (equal (decompose (cons cp cps) compat ver)
@@ -261,11 +265,7 @@
   (implies (no-separators-p cps ver)
            (no-separators-p (decompose cps nil ver) ver))
   :induct (len cps)
-  :enable (len decompose)
-  :hints (("Subgoal *1/1"
-           :use (:instance no-separators-p-when-subsetp-of-decomposition
-                           (cp (car cps))
-                           (x (decomposition (car cps) nil ver))))))
+  :enable (len decompose))
 
 (defrulel no-separators-p-of-canonical-order-insert
   (implies (and (not (separator-p cp ver))
