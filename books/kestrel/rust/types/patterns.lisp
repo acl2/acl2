@@ -301,11 +301,17 @@
   :returns (yes/no booleanp)
   :short "Check if a type has no constructors:
           @('!'), or an enumeration without variants."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "An enumeration that the signatures do not have
+     is not one without variants:
+     it has no values at all, as a struct that they do not have."))
   (type-case type
              :never t
              :enum (b* ((table (signatures->enums sigs)))
-                     (or (not (omap::assoc type.name table))
-                         (not (consp (omap::lookup type.name table)))))
+                     (and (omap::assoc type.name table)
+                          (not (consp (omap::lookup type.name table)))))
              :otherwise nil))
 
 (define struct-field-types ((name stringp) (sigs signaturesp))
@@ -353,7 +359,10 @@
      of positive length with a field or an element of a type
      that has no values has none either,
      but at another place all the types have values,
-     if no struct or enumeration contains itself.
+     if the signatures have their structs and enumerations
+     and none of these contains itself;
+     a struct or an enumeration that the signatures do not have
+     has no values.
      A @('match') may omit the variants without values,
      which rustc calls empty,
      where the scrutinee is valid,

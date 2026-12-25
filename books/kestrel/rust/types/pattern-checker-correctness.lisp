@@ -50,7 +50,10 @@
      and the algorithm is given the structs and the enumerations
      that have values (see @(tsee inhabited-adts-correct-p)),
      from which @(tsee type-inhabited-p) tells
-     the types that have values (see @(tsee type-has-value-p)).")
+     the types that have values (see @(tsee type-has-value-p)).
+     @(tsee crate-inhabited-adts) finds them from the signatures:
+     each round of its fixpoint adds only types with values,
+     and when a round adds none, every type with a value is among them.")
    (xdoc::p
     "So the checker finds a value of the type of a scrutinee
      that no pattern among some matches (see @(tsee patterns-witness))
@@ -2737,10 +2740,13 @@
                      (enum-variant-list-names (enum-variants enum sigs))))
   :enable (variant-field-types enum-variants enum-variant-list-names))
 
-(defruledl type-without-constructors-p-when-no-variants
+(defruledl type-without-constructors-p-when-enum
   (implies (equal (type-kind type) :enum)
            (equal (type-without-constructors-p type sigs)
-                  (not (consp (enum-variants (type-enum->name type) sigs)))))
+                  (and (omap::assoc (type-enum->name type)
+                                    (signatures->enums sigs))
+                       (not (consp (enum-variants (type-enum->name type)
+                                                  sigs))))))
   :enable (type-without-constructors-p enum-variants))
 
 ;;;;;;;;;;;;;;;;;;;;
@@ -3092,7 +3098,7 @@
         (:instance rows-heads-wild-p-when-no-variants)
         (:instance not-rows-head-matches-p-when-heads-wild
          (v (match-value-invalid)))
-        (:instance type-without-constructors-p-when-no-variants
+        (:instance type-without-constructors-p-when-enum
          (type (column->type column))))
   :enable (column-split
            enum-split
@@ -3328,7 +3334,7 @@
         (:instance not-rows-head-matches-p-of-variant)
         (:instance rows-heads-wild-p-when-no-variants)
         (:instance not-rows-head-matches-p-when-heads-wild)
-        (:instance type-without-constructors-p-when-no-variants
+        (:instance type-without-constructors-p-when-enum
          (type (column->type column))))
   :enable (column-split
            enum-split
@@ -5368,3 +5374,626 @@
                           (scrutinee-valid-p valid type sigs)
                           env)))))
   :enable (patterns-witness matrix-exhaustive-p-of-patterns))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+; The structs and enumerations of a crate that have values.
+
+; The types of the structs and the enumerations of the signatures.
+
+(defrulel member-of-struct-table-types
+  (implies (and (struct-tablep structs)
+                (omap::assoc name structs))
+           (member-equal (type-struct name) (struct-table-types structs)))
+  :induct (struct-table-types structs)
+  :enable struct-table-types)
+
+(defrulel member-of-enum-table-types
+  (implies (and (enum-tablep enums)
+                (omap::assoc name enums))
+           (member-equal (type-enum name) (enum-table-types enums)))
+  :induct (enum-table-types enums)
+  :enable enum-table-types)
+
+; More inhabited structs and enumerations make more types inhabited.
+
+(local
+ (defthm-type-inhabited-flag
+   (defthm type-inhabited-p-when-subtables
+     (implies (and (type-inhabited-p type valid inh)
+                   (subsetp-equal (inhabited-adts->invalid inh)
+                                  (inhabited-adts->invalid inh2))
+                   (or (not valid)
+                       (subsetp-equal (inhabited-adts->valid inh)
+                                      (inhabited-adts->valid inh2))))
+              (type-inhabited-p type valid inh2))
+     :flag type-inhabited-p)
+   (defthm type-list-inhabited-p-when-subtables
+     (implies (and (type-list-inhabited-p types valid inh)
+                   (subsetp-equal (inhabited-adts->invalid inh)
+                                  (inhabited-adts->invalid inh2))
+                   (or (not valid)
+                       (subsetp-equal (inhabited-adts->valid inh)
+                                      (inhabited-adts->valid inh2))))
+              (type-list-inhabited-p types valid inh2))
+     :flag type-list-inhabited-p)
+   :hints (("Goal" :in-theory (enable type-inhabited-p
+                                      type-list-inhabited-p
+                                      inhabited-adts-types)))))
+
+; Tables whose types all have values make only types with values inhabited.
+
+(local
+ (define inhabited-adts-sound-p ((inh inhabited-adtsp) (sigs signaturesp))
+   :returns (yes/no booleanp)
+   :hooks nil
+   :short "Check if the struct and enumeration types
+           that some tables say have values do have them."
+   (and (type-list-has-values-p (inhabited-adts->valid inh) t sigs)
+        (type-list-has-values-p (inhabited-adts->invalid inh) nil sigs))))
+
+(defruledl type-has-value-p-when-member
+  (implies (and (type-list-has-values-p types valid sigs)
+                (member-equal type types))
+           (type-has-value-p type valid sigs))
+  :induct (len types)
+  :enable (type-list-has-values-p (:induction len)))
+
+(defruledl type-has-value-p-of-type-fix
+  (equal (type-has-value-p (type-fix type) valid sigs)
+         (type-has-value-p type valid sigs))
+  :use (type-has-value-p-of-type-fix-and-bool-fix
+        (:instance type-has-value-p-of-type-fix-and-bool-fix
+         (type (type-fix type)))))
+
+(local
+ (defthm-type-inhabited-flag
+   (defthm type-has-value-p-when-type-inhabited-p
+     (implies (and (inhabited-adts-sound-p inh sigs)
+                   (booleanp valid)
+                   (type-inhabited-p type valid inh))
+              (type-has-value-p type valid sigs))
+     :flag type-inhabited-p)
+   (defthm type-list-has-values-p-when-type-list-inhabited-p
+     (implies (and (inhabited-adts-sound-p inh sigs)
+                   (booleanp valid)
+                   (type-list-inhabited-p types valid inh))
+              (type-list-has-values-p types valid sigs))
+     :flag type-list-inhabited-p)
+   :hints (("Goal"
+            :in-theory (enable type-inhabited-p
+                               type-list-inhabited-p
+                               type-list-has-values-p
+                               inhabited-adts-sound-p
+                               inhabited-adts-types
+                               type-has-value-p-when-scalar
+                               type-has-value-p-when-tuple
+                               type-has-value-p-when-array
+                               type-has-value-p-when-reference
+                               type-has-value-p-when-never
+                               type-has-value-p-of-type-fix))
+           (and stable-under-simplificationp
+                '(:use ((:instance type-has-value-p-when-member
+                         (type (type-fix type))
+                         (types (inhabited-adts->valid inh))
+                         (valid t))
+                        (:instance type-has-value-p-when-member
+                         (type (type-fix type))
+                         (types (inhabited-adts->invalid inh))
+                         (valid nil))))))))
+
+; The types that a round finds have values.
+
+(defruledl type-has-value-p-when-struct
+  (implies (equal (type-kind type) :struct)
+           (equal (type-has-value-p type valid sigs)
+                  (b* (((mv found types)
+                        (struct-field-types (type-struct->name type) sigs)))
+                    (and found
+                         (type-list-has-values-p types valid sigs)))))
+  :use ((:instance type-has-value-p-suff
+         (v (match-value-tuple
+             (type-list-some-values
+              (mv-nth 1 (struct-field-types (type-struct->name type) sigs))
+              valid
+              sigs))))
+        (:instance type-list-has-values-p-when-value-list-of-types-p
+         (vs (match-value-tuple->elements
+              (type-has-value-p-witness type valid sigs)))
+         (types (mv-nth 1 (struct-field-types (type-struct->name type)
+                                              sigs)))))
+  :enable (type-has-value-p value-list-of-types-p-of-type-list-some-values))
+
+(defruledl type-has-value-p-when-variant
+  (implies (and (equal (type-kind type) :enum)
+                (mv-nth 0 (variant-field-types (type-enum->name type)
+                                               name
+                                               sigs))
+                (type-list-has-values-p
+                 (mv-nth 1 (variant-field-types (type-enum->name type)
+                                                name
+                                                sigs))
+                 valid
+                 sigs))
+           (type-has-value-p type valid sigs))
+  :use (:instance type-has-value-p-suff
+        (v (match-value-variant
+            name
+            (type-list-some-values
+             (mv-nth 1 (variant-field-types (type-enum->name type) name sigs))
+             valid
+             sigs))))
+  :enable value-list-of-types-p-of-type-list-some-values)
+
+(defruledl type-has-value-p-when-without-constructors
+  (implies (and (not valid)
+                (type-without-constructors-p type sigs))
+           (type-has-value-p type valid sigs))
+  :use (:instance type-has-value-p-suff (v (match-value-invalid)))
+  :expand ((value-of-type-p '(:invalid) type nil sigs)))
+
+(defruledl type-has-value-p-when-variant-names-inhabited-p
+  (implies (and (inhabited-adts-sound-p inh sigs)
+                (booleanp valid)
+                (equal (type-kind type) :enum)
+                (string-listp names)
+                (subsetp-equal names
+                               (enum-variant-list-names
+                                (enum-variants (type-enum->name type) sigs)))
+                (variant-names-inhabited-p names
+                                           (type-enum->name type)
+                                           valid
+                                           inh
+                                           sigs))
+           (type-has-value-p type valid sigs))
+  :induct (len names)
+  :enable (variant-names-inhabited-p
+           variant-types
+           variant-field-types-found-iff-member
+           (:induction len))
+  :hints ((and stable-under-simplificationp
+               '(:use (:instance type-has-value-p-when-variant
+                       (name (car names)))))))
+
+(defruledl type-has-value-p-when-adt-inhabited-step-p
+  (implies (and (inhabited-adts-sound-p inh sigs)
+                (booleanp valid)
+                (adt-inhabited-step-p type valid inh sigs))
+           (type-has-value-p type valid sigs))
+  :use (:instance type-has-value-p-when-variant-names-inhabited-p
+        (names (enum-variant-list-names
+                (enum-variants (type-enum->name type) sigs))))
+  :enable (adt-inhabited-step-p
+           type-has-value-p-when-struct
+           type-has-value-p-when-without-constructors))
+
+(defruledl type-list-has-values-p-of-adts-inhabited-step
+  (implies (and (inhabited-adts-sound-p inh sigs)
+                (booleanp valid))
+           (type-list-has-values-p (adts-inhabited-step types valid inh sigs)
+                                   valid
+                                   sigs))
+  :induct (len types)
+  :enable (adts-inhabited-step
+           type-list-has-values-p
+           type-has-value-p-when-adt-inhabited-step-p
+           (:induction len)))
+
+; Tables closed under rounds make all the types with values inhabited.
+
+(local
+ (defmacro adt-candidates ()
+   '(append (struct-table-types (signatures->structs sigs))
+            (enum-table-types (signatures->enums sigs)))))
+
+(local
+ (define adts-closed-p ((types type-listp)
+                        (valid booleanp)
+                        (inh inhabited-adtsp)
+                        (sigs signaturesp))
+   :returns (yes/no booleanp)
+   :hooks nil
+   :short "Check if some tables have each of some types
+           that a round finds to have values."
+   (or (endp types)
+       (and (implies (adt-inhabited-step-p (car types) valid inh sigs)
+                     (member-equal (type-fix (car types))
+                                   (inhabited-adts-types valid inh)))
+            (adts-closed-p (cdr types) valid inh sigs)))))
+
+(defruledl member-when-adts-closed-p
+  (implies (and (adts-closed-p types valid inh sigs)
+                (member-equal type types)
+                (adt-inhabited-step-p type valid inh sigs))
+           (member-equal (type-fix type) (inhabited-adts-types valid inh)))
+  :induct (len types)
+  :enable (adts-closed-p (:induction len)))
+
+(defrulel consp-when-variant-names-inhabited-p
+  (implies (variant-names-inhabited-p names enum valid inh sigs)
+           (consp names))
+  :rule-classes :forward-chaining
+  :enable variant-names-inhabited-p)
+
+(defruledl member-of-adt-candidates-when-adt-inhabited-step-p
+  (implies (adt-inhabited-step-p type valid inh sigs)
+           (member-equal (type-fix type) (adt-candidates)))
+  :use ((:instance member-of-struct-table-types
+         (name (type-struct->name type))
+         (structs (signatures->structs sigs)))
+        (:instance member-of-enum-table-types
+         (name (type-enum->name type))
+         (enums (signatures->enums sigs))))
+  :enable (adt-inhabited-step-p
+           struct-field-types
+           type-without-constructors-p
+           enum-variants))
+
+(defruledl member-of-inhabited-adts-types-when-adt-inhabited-step-p
+  (implies (and (adts-closed-p (adt-candidates) valid inh sigs)
+                (adt-inhabited-step-p type valid inh sigs))
+           (member-equal (type-fix type) (inhabited-adts-types valid inh)))
+  :use ((:instance member-when-adts-closed-p
+         (type (type-fix type))
+         (types (adt-candidates)))
+        member-of-adt-candidates-when-adt-inhabited-step-p))
+
+(defruledl member-of-inhabited-adts-types-when-closed
+  (implies (and (adts-closed-p (adt-candidates) t inh sigs)
+                (adts-closed-p (adt-candidates) nil inh sigs)
+                (booleanp valid)
+                (adt-inhabited-step-p type valid inh sigs))
+           (member-equal (type-fix type) (inhabited-adts-types valid inh)))
+  :cases ((equal valid t))
+  :enable member-of-inhabited-adts-types-when-adt-inhabited-step-p)
+
+(defruledl variant-names-inhabited-p-when-member
+  (implies (and (member-equal name names)
+                (type-list-inhabited-p (variant-types enum name sigs)
+                                       valid
+                                       inh))
+           (variant-names-inhabited-p names enum valid inh sigs))
+  :induct (len names)
+  :enable (variant-names-inhabited-p (:induction len)))
+
+(defruledl member-of-inhabited-adts-types-when-struct-value
+  (b* (((mv found types) (struct-field-types (type-struct->name type) sigs)))
+    (implies (and (adts-closed-p (adt-candidates) t inh sigs)
+                  (adts-closed-p (adt-candidates) nil inh sigs)
+                  (booleanp valid)
+                  (equal (type-kind type) :struct)
+                  found
+                  (type-list-inhabited-p types valid inh))
+             (member-equal (type-fix type)
+                           (inhabited-adts-types valid inh))))
+  :use member-of-inhabited-adts-types-when-closed
+  :enable adt-inhabited-step-p)
+
+(defruledl member-of-inhabited-adts-types-when-variant-value
+  (b* (((mv found types)
+        (variant-field-types (type-enum->name type) name sigs)))
+    (implies (and (adts-closed-p (adt-candidates) t inh sigs)
+                  (adts-closed-p (adt-candidates) nil inh sigs)
+                  (booleanp valid)
+                  (equal (type-kind type) :enum)
+                  found
+                  (type-list-inhabited-p types valid inh))
+             (member-equal (type-fix type)
+                           (inhabited-adts-types valid inh))))
+  :use (member-of-inhabited-adts-types-when-closed
+        (:instance variant-names-inhabited-p-when-member
+         (name (acl2::str-fix name))
+         (names (enum-variant-list-names
+                 (enum-variants (type-enum->name type) sigs)))
+         (enum (type-enum->name type))))
+  :enable (adt-inhabited-step-p
+           variant-types
+           variant-field-types-found-iff-member))
+
+(defrulel type-kind-when-type-without-constructors-p
+  (implies (type-without-constructors-p type sigs)
+           (or (equal (type-kind type) :never)
+               (equal (type-kind type) :enum)))
+  :rule-classes :forward-chaining
+  :enable type-without-constructors-p)
+
+(defruledl member-of-inhabited-adts-types-when-invalid-value
+  (implies (and (adts-closed-p (adt-candidates) nil inh sigs)
+                (equal (type-kind type) :enum)
+                (type-without-constructors-p type sigs))
+           (member-equal (type-fix type)
+                         (inhabited-adts-types nil inh)))
+  :use (:instance member-of-inhabited-adts-types-when-adt-inhabited-step-p
+        (valid nil))
+  :enable adt-inhabited-step-p)
+
+(local
+ (defthm-value-of-type-flag
+   (defthm type-inhabited-p-when-value-of-type-p
+     (implies (and (adts-closed-p (adt-candidates) t inh sigs)
+                   (adts-closed-p (adt-candidates) nil inh sigs)
+                   (booleanp valid)
+                   (value-of-type-p v type valid sigs))
+              (type-inhabited-p type valid inh))
+     :flag value-of-type-p)
+   (defthm type-list-inhabited-p-when-value-list-of-types-p
+     (implies (and (adts-closed-p (adt-candidates) t inh sigs)
+                   (adts-closed-p (adt-candidates) nil inh sigs)
+                   (booleanp valid)
+                   (value-list-of-types-p vs types valid sigs))
+              (type-list-inhabited-p types valid inh))
+     :flag value-list-of-types-p)
+   (defthm type-inhabited-p-when-value-list-of-type-p
+     (implies (and (adts-closed-p (adt-candidates) t inh sigs)
+                   (adts-closed-p (adt-candidates) nil inh sigs)
+                   (booleanp valid)
+                   (value-list-of-type-p vs type valid sigs)
+                   (consp vs))
+              (type-inhabited-p type valid inh))
+     :flag value-list-of-type-p)
+   :hints (("Goal"
+            :in-theory (enable type-list-inhabited-p)
+            :expand ((:free (valid) (value-of-type-p v type valid sigs))
+                     (:free (valid) (value-list-of-types-p vs types valid sigs))
+                     (:free (valid) (value-list-of-type-p vs type valid sigs))
+                     (:free (valid) (type-inhabited-p type valid inh))))
+           (and stable-under-simplificationp
+                '(:use (member-of-inhabited-adts-types-when-struct-value
+                        (:instance
+                         member-of-inhabited-adts-types-when-variant-value
+                         (name (match-value-variant->name v)))
+                        member-of-inhabited-adts-types-when-invalid-value))))))
+
+; Sound tables closed under rounds are correct.
+
+(defruledl inhabited-adts-correct-p-when-sound-and-closed
+  (implies (and (inhabited-adts-sound-p inh sigs)
+                (adts-closed-p (adt-candidates) t inh sigs)
+                (adts-closed-p (adt-candidates) nil inh sigs))
+           (inhabited-adts-correct-p inh sigs))
+  :use ((:instance type-has-value-p-when-type-inhabited-p
+         (type (mv-nth 0 (inhabited-adts-correct-p-witness inh sigs)))
+         (valid (mv-nth 1 (inhabited-adts-correct-p-witness inh sigs))))
+        (:instance type-inhabited-p-when-value-of-type-p
+         (v (type-has-value-p-witness
+             (mv-nth 0 (inhabited-adts-correct-p-witness inh sigs))
+             (mv-nth 1 (inhabited-adts-correct-p-witness inh sigs))
+             sigs))
+         (type (mv-nth 0 (inhabited-adts-correct-p-witness inh sigs)))
+         (valid (mv-nth 1 (inhabited-adts-correct-p-witness inh sigs)))))
+  :enable (inhabited-adts-correct-p type-has-value-p))
+
+; Each round finds the types that the one before found, and more,
+; until it finds no more.
+
+(defruledl variant-names-inhabited-p-when-subtables
+  (implies (and (variant-names-inhabited-p names enum valid inh sigs)
+                (subsetp-equal (inhabited-adts->invalid inh)
+                               (inhabited-adts->invalid inh2))
+                (or (not valid)
+                    (subsetp-equal (inhabited-adts->valid inh)
+                                   (inhabited-adts->valid inh2))))
+           (variant-names-inhabited-p names enum valid inh2 sigs))
+  :induct (len names)
+  :enable (variant-names-inhabited-p (:induction len)))
+
+(defruledl adt-inhabited-step-p-when-subtables
+  (implies (and (adt-inhabited-step-p type valid inh sigs)
+                (subsetp-equal (inhabited-adts->invalid inh)
+                               (inhabited-adts->invalid inh2))
+                (or (not valid)
+                    (subsetp-equal (inhabited-adts->valid inh)
+                                   (inhabited-adts->valid inh2))))
+           (adt-inhabited-step-p type valid inh2 sigs))
+  :enable (adt-inhabited-step-p variant-names-inhabited-p-when-subtables))
+
+(defruledl adts-inhabited-step-when-subtables
+  (implies (and (subsetp-equal (inhabited-adts->valid inh)
+                               (inhabited-adts->valid inh2))
+                (subsetp-equal (inhabited-adts->invalid inh)
+                               (inhabited-adts->invalid inh2)))
+           (b* ((step (adts-inhabited-step types valid inh sigs))
+                (step2 (adts-inhabited-step types valid inh2 sigs)))
+             (and (subsetp-equal step step2)
+                  (<= (len step) (len step2))
+                  (implies (equal (len step) (len step2))
+                           (equal step step2)))))
+  :induct (len types)
+  :enable (adts-inhabited-step
+           adt-inhabited-step-p-when-subtables
+           (:induction len)))
+
+(defrulel len-of-adts-inhabited-step-bound
+  (<= (len (adts-inhabited-step types valid inh sigs))
+      (len types))
+  :rule-classes :linear
+  :induct (len types)
+  :enable (adts-inhabited-step (:induction len)))
+
+(defruledl adts-closed-p-when-step-in-tables
+  (implies (subsetp-equal (adts-inhabited-step types valid inh sigs)
+                          (inhabited-adts-types valid inh))
+           (adts-closed-p types valid inh sigs))
+  :induct (len types)
+  :enable (adts-closed-p adts-inhabited-step (:induction len)))
+
+(defrulel inhabited-adts-types-of-inhabited-adts-with
+  (equal (inhabited-adts-types valid1 (inhabited-adts-with valid types inh))
+         (if (iff valid1 valid)
+             (type-list-fix types)
+           (inhabited-adts-types valid1 inh)))
+  :enable (inhabited-adts-types inhabited-adts-with))
+
+(defrulel inhabited-adts-accessors-of-inhabited-adts-with
+  (and (equal (inhabited-adts->valid (inhabited-adts-with valid types inh))
+              (if valid
+                  (type-list-fix types)
+                (inhabited-adts->valid inh)))
+       (equal (inhabited-adts->invalid (inhabited-adts-with valid types inh))
+              (if valid
+                  (inhabited-adts->invalid inh)
+                (type-list-fix types))))
+  :enable inhabited-adts-with)
+
+(local
+ (define adts-loop-invariant-p ((types type-listp)
+                                (valid booleanp)
+                                (inh inhabited-adtsp)
+                                (sigs signaturesp)
+                                (fuel true-listp))
+   :returns (yes/no booleanp)
+   :hooks nil
+   :short "The invariant of @(tsee adts-inhabited-loop):
+           the tables are sound,
+           the next round finds at least the types they have,
+           more of them unless it finds the same,
+           and the fuel is enough for the types that it may add."
+   (b* ((x (inhabited-adts-types valid inh))
+        (step (adts-inhabited-step types valid inh sigs)))
+     (and (inhabited-adts-sound-p inh sigs)
+          (subsetp-equal x step)
+          (<= (len x) (len step))
+          (implies (equal (len x) (len step))
+                   (equal x step))
+          (<= (len x) (len types))
+          (< (- (len types) (len x)) (len fuel))))))
+
+(defrulel consp-when-adts-loop-invariant-p
+  (implies (adts-loop-invariant-p types valid inh sigs fuel)
+           (consp fuel))
+  :rule-classes :forward-chaining
+  :enable adts-loop-invariant-p)
+
+(defrulel inhabited-adts-sound-p-when-adts-loop-invariant-p
+  (implies (adts-loop-invariant-p types valid inh sigs fuel)
+           (inhabited-adts-sound-p inh sigs))
+  :enable adts-loop-invariant-p)
+
+(defrulel inhabited-adts-sound-p-of-inhabited-adts-fix
+  (equal (inhabited-adts-sound-p (inhabited-adts-fix inh) sigs)
+         (inhabited-adts-sound-p inh sigs))
+  :enable inhabited-adts-sound-p)
+
+(defruledl adts-loop-invariant-p-of-inhabited-adts-with
+  (b* ((step (adts-inhabited-step types valid inh sigs)))
+    (implies (and (booleanp valid)
+                  (adts-loop-invariant-p types valid inh sigs fuel)
+                  (not (equal step (inhabited-adts-types valid inh))))
+             (adts-loop-invariant-p types
+                                    valid
+                                    (inhabited-adts-with valid step inh)
+                                    sigs
+                                    (cdr fuel))))
+  :use (:instance adts-inhabited-step-when-subtables
+        (inh2 (inhabited-adts-with valid
+                                   (adts-inhabited-step types valid inh sigs)
+                                   inh)))
+  :enable (adts-loop-invariant-p
+           inhabited-adts-sound-p
+           type-list-has-values-p-of-adts-inhabited-step
+           inhabited-adts-types))
+
+(defruledl adts-inhabited-loop-sound-and-closed
+  (b* ((new-inh (adts-inhabited-loop types valid inh sigs fuel)))
+    (implies (and (booleanp valid)
+                  (adts-loop-invariant-p types valid inh sigs fuel))
+             (and (inhabited-adts-sound-p new-inh sigs)
+                  (adts-closed-p types valid new-inh sigs)
+                  (equal (inhabited-adts-types (not valid) new-inh)
+                         (inhabited-adts-types (not valid) inh)))))
+  :induct (adts-inhabited-loop types valid inh sigs fuel)
+  :enable (adts-inhabited-loop
+           adts-loop-invariant-p-of-inhabited-adts-with)
+  :hints ((and stable-under-simplificationp
+               '(:use (:instance adts-closed-p-when-step-in-tables
+                       (inh (inhabited-adts-fix inh)))))))
+
+(defruledl adts-loop-invariant-p-when-none
+  (implies (and (inhabited-adts-sound-p inh sigs)
+                (not (consp (inhabited-adts-types valid inh))))
+           (adts-loop-invariant-p types valid inh sigs (cons nil types)))
+  :enable adts-loop-invariant-p)
+
+; Where the place is not known to be valid,
+; the types with values at valid places do not matter.
+
+(defruledl adts-closed-p-when-same-invalid
+  (implies (and (adts-closed-p types nil inh sigs)
+                (equal (inhabited-adts->invalid inh2)
+                       (inhabited-adts->invalid inh)))
+           (adts-closed-p types nil inh2 sigs))
+  :induct (len types)
+  :enable (adts-closed-p inhabited-adts-types (:induction len))
+  :hints ((and stable-under-simplificationp
+               '(:use (:instance adt-inhabited-step-p-when-subtables
+                       (type (car types))
+                       (valid nil)
+                       (inh inh2)
+                       (inh2 inh))))))
+
+;;;;;;;;;;;;;;;;;;;;
+
+; The theorem.
+
+(local
+ (defmacro first-tables ()
+   '(adts-inhabited-loop (adt-candidates)
+                         nil
+                         (make-inhabited-adts :valid nil :invalid nil)
+                         sigs
+                         (cons nil (adt-candidates)))))
+
+(local
+ (defmacro final-tables ()
+   '(adts-inhabited-loop (adt-candidates)
+                         t
+                         (first-tables)
+                         sigs
+                         (cons nil (adt-candidates)))))
+
+(defruledl first-tables-sound-and-closed
+  (and (inhabited-adts-sound-p (first-tables) sigs)
+       (adts-closed-p (adt-candidates) nil (first-tables) sigs)
+       (equal (inhabited-adts->valid (first-tables)) nil))
+  :use ((:instance adts-loop-invariant-p-when-none
+         (types (adt-candidates))
+         (valid nil)
+         (inh (make-inhabited-adts :valid nil :invalid nil)))
+        (:instance adts-inhabited-loop-sound-and-closed
+         (types (adt-candidates))
+         (valid nil)
+         (inh (make-inhabited-adts :valid nil :invalid nil))
+         (fuel (cons nil (adt-candidates)))))
+  :enable inhabited-adts-types
+  :expand ((inhabited-adts-sound-p '((valid) (invalid)) sigs)
+           (type-list-has-values-p nil t sigs)
+           (type-list-has-values-p nil nil sigs)))
+
+(defruledl final-tables-sound-and-closed
+  (and (inhabited-adts-sound-p (final-tables) sigs)
+       (adts-closed-p (adt-candidates) t (final-tables) sigs)
+       (adts-closed-p (adt-candidates) nil (final-tables) sigs))
+  :use (first-tables-sound-and-closed
+        (:instance adts-loop-invariant-p-when-none
+         (types (adt-candidates))
+         (valid t)
+         (inh (first-tables)))
+        (:instance adts-inhabited-loop-sound-and-closed
+         (types (adt-candidates))
+         (valid t)
+         (inh (first-tables))
+         (fuel (cons nil (adt-candidates))))
+        (:instance adts-closed-p-when-same-invalid
+         (types (adt-candidates))
+         (inh (first-tables))
+         (inh2 (final-tables))))
+  :enable inhabited-adts-types)
+
+(defrule inhabited-adts-correct-p-of-crate-inhabited-adts
+  :short "The checker of patterns finds the struct and enumeration types
+          that have values, at places known to be valid and at others."
+  (inhabited-adts-correct-p (crate-inhabited-adts sigs) sigs)
+  :use (final-tables-sound-and-closed
+        (:instance inhabited-adts-correct-p-when-sound-and-closed
+         (inh (final-tables))))
+  :enable crate-inhabited-adts)
