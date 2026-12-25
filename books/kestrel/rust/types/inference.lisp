@@ -322,7 +322,10 @@
        (rust$::array-elements-option-case
         expr.elements
         :none
-        (b* (((mv var ist1) (istate-fresh-var (var-kind-general) ist)))
+        (b* (((unless (expectation-array-p expected ist))
+              (reterr (list :outside-r0 span
+                            "an empty array without an expected array type")))
+             ((mv var ist1) (istate-fresh-var (var-kind-general) ist)))
           (retok (make-ityping (make-ity-array :type var :length 0)
                                nil
                                nil
