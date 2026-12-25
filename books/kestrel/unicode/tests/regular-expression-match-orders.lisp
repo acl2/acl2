@@ -395,7 +395,8 @@
               (regular-expression-repeat y 1 nil t))))))
 
 ; No repetition of (ab|a){1,2}b* repeats a part that can match
-; the empty stretch: the ends are the same list in the three orders.
+; the empty stretch (regular-expression-repeated-parts-nonempty-p):
+; the ends are the same list in the three orders, as the theorem says.
 
 (assert-in-all-versions
  (b* ((a (regular-expression-literal '(#x61)))
@@ -406,7 +407,8 @@
                1 2 t)
               (regular-expression-repeat b 0 nil t)))
       (text '(#x61 #x62 #x61 #x62 #x62)))
-   (and (equal (regular-expression-match-ends regex text 0 ver)
+   (and (regular-expression-repeated-parts-nonempty-p regex)
+        (equal (regular-expression-match-ends regex text 0 ver)
                '(5 4 5 4 3 2 2 1))
         (equal (regular-expression-ending-match-ends regex text 0 ver)
                '(5 4 5 4 3 2 2 1))
@@ -443,3 +445,54 @@
         (equal (first-match *passing* regex4 text ver) '(0 2))
         (equal (first-match *ending* regex4 text ver) '(0 2))
         (equal (first-match *rejecting* regex4 text ver) '(0 2)))))
+
+; That check asks more than regular-expression-repetitions-nonempty-p.
+; Y? above, as a repetition with numbers, passes that one and not this one,
+; and its first match in the :rejecting order is not that of the two others.
+; As a choice between Y and the empty regular expression it passes both.
+; The check is not needed for the orders to agree:
+; (a|^){2}b above does not pass it.
+
+(assert-event
+ (b* ((a (regular-expression-literal '(#x61)))
+      (b (regular-expression-literal '(#x62)))
+      (y (regular-expression-alt (regular-expression-empty) a))
+      (x (regular-expression-alt a (regular-expression-start-of-text))))
+   (and (regular-expression-repetitions-nonempty-p
+         (regular-expression-repeat y 0 1 t))
+        (not (regular-expression-repeated-parts-nonempty-p
+              (regular-expression-repeat y 0 1 t)))
+        (regular-expression-repeated-parts-nonempty-p
+         (regular-expression-optional y))
+        (not (regular-expression-repeated-parts-nonempty-p
+              (regular-expression-concat
+               (regular-expression-repeat x 2 2 t) b)))
+        (regular-expression-repeated-parts-nonempty-p
+         (regular-expression-repeat a 0 nil nil))
+        (regular-expression-repeated-parts-nonempty-p
+         (regular-expression-plus (regular-expression-group 1 a) t))
+        (not (regular-expression-repeated-parts-nonempty-p
+              (regular-expression-plus y t))))))
+
+; A search finds the same match in the three orders
+; for a regular expression that passes the check:
+; (ab|a){1,2}?b* in a space and ababb, with a lazy repetition.
+
+(assert-in-all-versions
+ (b* ((a (regular-expression-literal '(#x61)))
+      (b (regular-expression-literal '(#x62)))
+      (regex (regular-expression-concat
+              (regular-expression-repeat
+               (regular-expression-alt (regular-expression-concat a b) a)
+               1 2 nil)
+              (regular-expression-repeat b 0 nil t)))
+      (text '(#x20 #x61 #x62 #x61 #x62 #x62)))
+   (and (regular-expression-repeated-parts-nonempty-p regex)
+        (equal (first-match *passing* regex text ver) '(1 3))
+        (equal (first-match *ending* regex text ver) '(1 3))
+        (equal (first-match *rejecting* regex text ver) '(1 3))
+        (mv-let (found start end)
+            (regular-expression-search regex text ver)
+          (and found
+               (equal start 1)
+               (equal end 3))))))

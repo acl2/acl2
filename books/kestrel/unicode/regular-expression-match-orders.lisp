@@ -76,9 +76,16 @@
     "The three orders have the same matches
      (see @(see regular-expression-ending-match-theorems)
      and @(see regular-expression-rejecting-match-theorems)).
-     The first two are the same order when no repetition repeats
-     a part that can match the empty stretch
+     The first two are the same order when no @('X+') repeats
+     a part that can match the empty stretch,
+     in the regular expression whose repetitions with numbers
+     are taken as what they stand for
      (see @(tsee regular-expression-repetitions-nonempty-p)).
+     The three are the same order when no repetition,
+     with numbers or not, repeats such a part
+     (see @(tsee regular-expression-repeated-parts-nonempty-p)):
+     then the ends are the same list in the three,
+     and a search finds the same match.
      For example, let @('X') be a choice between a position
      that is not a boundary of a class and the letter a of that class.
      In the text of two letters a, the first match of @('X+')
@@ -1641,6 +1648,395 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
+; Where no repetition, with numbers or not, repeats a part
+; that can match an empty stretch,
+; the :rejecting order is the :passing order.
+; The proof shows that the ends that the counts give are, as a list,
+; the ends for the regular expression that the repetition stands for.
+
+; The ends of the matches from a start are from the start,
+; and after it for a regular expression that matches no empty stretch.
+
+(local
+ (define mid-outside (mids start strict bound)
+   :verify-guards nil
+   ;; A list of one position of MIDS that MIDS-FROM leaves out, if any.
+   (cond ((atom mids) nil)
+         ((and (if strict
+                   (< (nfix start) (nfix (car mids)))
+                 (<= (nfix start) (nfix (car mids))))
+               (<= (nfix (car mids)) (nfix bound)))
+          (mid-outside (cdr mids) start strict bound))
+         (t (list (car mids))))))
+
+(defrulel mids-from-of-nfix-start
+  (equal (mids-from mids (nfix start) strict bound)
+         (mids-from mids start strict bound))
+  :induct (len mids)
+  :enable len
+  :expand ((:free (start strict) (mids-from mids start strict bound))))
+
+(defrulel mids-from-when-not-mid-outside
+  (implies (and (nat-listp mids)
+                (not (mid-outside mids start strict bound)))
+           (equal (mids-from mids start strict bound)
+                  mids))
+  :induct (len mids)
+  :enable (len nat-listp)
+  :expand ((:free (strict) (mids-from mids start strict bound))
+           (:free (strict) (mid-outside mids start strict bound))))
+
+(defruledl mid-outside-is-member-and-outside
+  (b* ((outside (mid-outside mids start strict bound))
+       (mid (car outside)))
+    (implies outside
+             (and (member-equal mid mids)
+                  (or (< (nfix mid) (nfix start))
+                      (and strict
+                           (equal (nfix mid) (nfix start)))
+                      (< (nfix bound) (nfix mid))))))
+  :induct (len mids)
+  :enable (len member-equal)
+  :expand ((:free (strict) (mid-outside mids start strict bound))))
+
+(defruledl bounds-when-member-equal-of-regular-expression-match-ends
+  (implies (and (member-equal mid
+                              (regular-expression-match-ends regex cps start
+                                                             ver))
+                (or (not strict)
+                    (not (regular-expression-nullable-p regex))))
+           (and (not (< (nfix mid) (nfix start)))
+                (not (and strict
+                          (equal (nfix mid) (nfix start))))
+                (not (< (len cps) (nfix mid)))))
+  :use (:instance bounds-when-regular-expression-match-p (end mid)))
+
+(defrulel mids-from-of-regular-expression-match-ends-when-inside
+  (implies (or (not strict)
+               (not (regular-expression-nullable-p regex)))
+           (equal (mids-from (regular-expression-match-ends regex cps start
+                                                            ver)
+                             start strict (len cps))
+                  (regular-expression-match-ends regex cps start ver)))
+  :disable member-equal-of-regular-expression-match-ends
+  :use ((:instance mid-outside-is-member-and-outside
+                   (mids (regular-expression-match-ends regex cps start ver))
+                   (bound (len cps)))
+        (:instance bounds-when-member-equal-of-regular-expression-match-ends
+                   (mid (car (mid-outside
+                              (regular-expression-match-ends regex cps start
+                                                             ver)
+                              start strict (len cps)))))))
+
+; The ends of X+, when X matches no empty stretch,
+; are the ends of X* from the ends of X.
+
+(defrulel regular-expression-loop-match-ends-after-when-not-nullable
+  (implies (and (not (regular-expression-nullable-p sub))
+                (booleanp greedy))
+           (equal (regular-expression-loop-match-ends-after
+                   mids (regular-expression-plus sub greedy) cps start ver)
+                  (regular-expression-match-ends-after
+                   (mids-from mids start t (len cps))
+                   (if greedy
+                       (regular-expression-star sub)
+                     (regular-expression-lazy-star sub))
+                   cps ver)))
+  :induct (len mids)
+  :enable (len
+           regular-expression-star
+           regular-expression-lazy-star)
+  :expand ((mids-from mids start t (len cps))
+           (:free (greedy)
+                  (regular-expression-loop-match-ends-after
+                   mids (regular-expression-plus sub greedy) cps start ver))
+           (:free (mid mids regex)
+                  (regular-expression-match-ends-after (cons mid mids)
+                                                       regex cps ver))))
+
+(defruledl regular-expression-match-ends-of-plus-when-not-nullable
+  (implies (and (not (regular-expression-nullable-p sub))
+                (booleanp greedy)
+                (<= (nfix start) (len cps)))
+           (equal (regular-expression-match-ends
+                   (regular-expression-plus sub greedy) cps start ver)
+                  (regular-expression-match-ends-after
+                   (regular-expression-match-ends sub cps start ver)
+                   (if greedy
+                       (regular-expression-star sub)
+                     (regular-expression-lazy-star sub))
+                   cps ver)))
+  :expand ((regular-expression-match-ends
+            (regular-expression-plus sub greedy) cps start ver)))
+
+; The ends for the regular expression that a repetition stands for,
+; in the form of the counts, when what is repeated
+; matches no empty stretch.
+
+(local
+ (define rep-greedy ((regex regular-expression-p))
+   :verify-guards nil
+   (regular-expression-case
+    regex
+    :plus regex.greedy
+    :repeat regex.greedy
+    :otherwise nil)))
+
+(defruledl regular-expression-match-ends-of-rep-exp-when-min-0-and-max
+  (implies (and (or (regular-expression-case regex :plus)
+                    (regular-expression-case regex :repeat))
+                (posp max)
+                (<= (nfix start) (len cps)))
+           (equal (regular-expression-match-ends (rep-exp regex 0 max)
+                                                 cps start ver)
+                  (b* ((more (regular-expression-match-ends-after
+                              (regular-expression-match-ends (rep-sub regex)
+                                                             cps start ver)
+                              (rep-exp regex 0 (- max 1))
+                              cps ver)))
+                    (if (rep-greedy regex)
+                        (append more (list (nfix start)))
+                      (cons (nfix start) more)))))
+  :enable (rep-exp
+           rep-sub
+           rep-greedy
+           regular-expression-repeat-expansion
+           regular-expression-repeat-between
+           regular-expression-optional
+           regular-expression-lazy-optional
+           nfix
+           fix
+           posp)
+  :expand ((:free (sub) (regular-expression-repeat-exactly sub 0))
+           (:free (sub greedy)
+                  (regular-expression-repeat-at-most sub max greedy))))
+
+(defruledl regular-expression-match-ends-of-rep-exp-when-min-0-and-no-max
+  (implies (and (or (regular-expression-case regex :plus)
+                    (regular-expression-case regex :repeat))
+                (not (regular-expression-nullable-p (rep-sub regex)))
+                (<= (nfix start) (len cps)))
+           (equal (regular-expression-match-ends (rep-exp regex 0 nil)
+                                                 cps start ver)
+                  (b* ((more (regular-expression-match-ends-after
+                              (regular-expression-match-ends (rep-sub regex)
+                                                             cps start ver)
+                              (rep-exp regex 0 nil)
+                              cps ver)))
+                    (if (rep-greedy regex)
+                        (append more (list (nfix start)))
+                      (cons (nfix start) more)))))
+  :enable (rep-exp
+           rep-sub
+           rep-greedy
+           regular-expression-repeat-expansion
+           regular-expression-repeat-at-least
+           regular-expression-star
+           regular-expression-lazy-star
+           regular-expression-match-ends-of-plus-when-not-nullable)
+  :disable regular-expression-plus-of-fields)
+
+(defruledl regular-expression-match-ends-of-rep-exp-when-min-1-and-no-max
+  (implies (and (or (regular-expression-case regex :plus)
+                    (regular-expression-case regex :repeat))
+                (not (regular-expression-nullable-p (rep-sub regex)))
+                (<= (nfix start) (len cps)))
+           (equal (regular-expression-match-ends (rep-exp regex 1 nil)
+                                                 cps start ver)
+                  (regular-expression-match-ends-after
+                   (regular-expression-match-ends (rep-sub regex)
+                                                  cps start ver)
+                   (rep-exp regex 0 nil)
+                   cps ver)))
+  :enable (rep-exp
+           rep-sub
+           regular-expression-repeat-expansion
+           regular-expression-repeat-at-least
+           regular-expression-match-ends-of-plus-when-not-nullable)
+  :disable regular-expression-plus-of-fields
+  :expand ((:free (sub) (regular-expression-repeat-exactly sub 0))))
+
+(defruledl regular-expression-match-ends-of-rep-exp-when-not-nullable
+  (implies (and (or (regular-expression-case regex :plus)
+                    (regular-expression-case regex :repeat))
+                (not (regular-expression-nullable-p (rep-sub regex)))
+                (natp min)
+                (acl2::maybe-natp max)
+                (<= (nfix start) (len cps)))
+           (equal (regular-expression-match-ends (rep-exp regex min max)
+                                                 cps start ver)
+                  (b* (((when (equal max 0)) (list (nfix start)))
+                       (more (regular-expression-match-ends-after
+                              (regular-expression-match-ends (rep-sub regex)
+                                                             cps start ver)
+                              (rep-exp regex
+                                       (if (equal min 0) 0 (- min 1))
+                                       (and max (- max 1)))
+                              cps ver))
+                       ((unless (equal min 0)) more))
+                    (if (rep-greedy regex)
+                        (append more (list (nfix start)))
+                      (cons (nfix start) more)))))
+  :enable (regular-expression-match-ends-of-rep-exp-when-min-0-and-max
+           regular-expression-match-ends-of-rep-exp-when-min-0-and-no-max
+           regular-expression-match-ends-of-rep-exp-when-min-1-and-no-max
+           natp
+           posp
+           acl2::maybe-natp)
+  :disable (regular-expression-match-ends-of-rep-exp-of-plus
+            regular-expression-match-ends-of-rep-exp-of-repeat)
+  :cases ((equal max 0)
+          (and (posp max) (posp min))
+          (and (posp max) (equal min 0))
+          (and (not max) (equal min 0))
+          (and (not max) (equal min 1))
+          (and (not max) (< 1 min))))
+
+; The helper of the repetitions, when the ends for what is repeated
+; are those of the :passing order, as a list,
+; and what is repeated matches no empty stretch.
+
+(local
+ (defun-sk rejecting-same-p (regex cps ver)
+   (forall (start)
+           (equal (regular-expression-rejecting-match-ends regex cps start
+                                                           ver)
+                  (regular-expression-match-ends regex cps start ver)))
+   :rewrite :direct))
+
+(local (in-theory (disable rejecting-same-p)))
+
+(local
+ (defthm-regular-expression-rejecting-match-ends-flag
+   (defthm rejecting-match-ends-same-lemma
+     t
+     :rule-classes nil
+     :flag regular-expression-rejecting-match-ends)
+   (defthm rejecting-match-ends-after-same-lemma
+     t
+     :rule-classes nil
+     :flag regular-expression-rejecting-match-ends-after)
+   (defthm rejecting-repeat-match-ends-same-lemma
+     (implies (and (or (regular-expression-case regex :plus)
+                       (regular-expression-case regex :repeat))
+                   (rejecting-same-p (rep-sub regex) cps ver)
+                   (not (regular-expression-nullable-p (rep-sub regex)))
+                   (natp min)
+                   (acl2::maybe-natp max))
+              (equal (regular-expression-rejecting-repeat-match-ends
+                      regex cps start min max ver)
+                     (regular-expression-match-ends (rep-exp regex min max)
+                                                    cps start ver)))
+     :flag regular-expression-rejecting-repeat-match-ends)
+   (defthm rejecting-repeat-match-ends-after-same-lemma
+     (implies (and (or (regular-expression-case regex :plus)
+                       (regular-expression-case regex :repeat))
+                   (rejecting-same-p (rep-sub regex) cps ver)
+                   (not (regular-expression-nullable-p (rep-sub regex)))
+                   (natp min)
+                   (acl2::maybe-natp max))
+              (equal (regular-expression-rejecting-repeat-match-ends-after
+                      mids regex cps start min max ver)
+                     (regular-expression-match-ends-after
+                      (mids-from mids start (equal min 0) (len cps))
+                      (rep-exp regex
+                               (if (equal min 0) 0 (- min 1))
+                               (and max (if (equal max 0) 0 (- max 1))))
+                      cps ver)))
+     :rule-classes nil
+     :flag regular-expression-rejecting-repeat-match-ends-after)
+   :hints (("Goal"
+            :in-theory
+            (e/d (rep-sub
+                  rep-greedy
+                  natp
+                  acl2::maybe-natp
+                  regular-expression-match-ends-of-rep-exp-when-not-nullable)
+                 (regular-expression-match-ends-of-rep-exp-of-plus
+                  regular-expression-match-ends-of-rep-exp-of-repeat
+                  regular-expression-match-ends-of-rep-exp-when-max-0
+                  regular-expression-match-ends-of-rep-exp-when-min-not-0))
+            :expand ((:free (min max)
+                            (regular-expression-rejecting-repeat-match-ends
+                             regex cps start min max ver))
+                     (:free
+                      (min max)
+                      (regular-expression-rejecting-repeat-match-ends-after
+                       mids regex cps start min max ver))
+                     (:free (strict)
+                            (mids-from mids start strict (len cps)))
+                     (:free (mid mids regex)
+                            (regular-expression-match-ends-after
+                             (cons mid mids) regex cps ver)))))))
+
+(defrulel regular-expression-rejecting-repeat-match-ends-of-plus-when-same
+  (implies (and (regular-expression-case regex :plus)
+                (rejecting-same-p (regular-expression-plus->sub regex)
+                                  cps ver)
+                (not (regular-expression-nullable-p
+                      (regular-expression-plus->sub regex))))
+           (equal (regular-expression-rejecting-repeat-match-ends
+                   regex cps start 1 nil ver)
+                  (regular-expression-match-ends regex cps start ver)))
+  :enable rep-sub)
+
+(defrulel regular-expression-rejecting-repeat-match-ends-of-repeat-when-same
+  (implies (and (regular-expression-case regex :repeat)
+                (rejecting-same-p (regular-expression-repeat->sub regex)
+                                  cps ver)
+                (not (regular-expression-nullable-p
+                      (regular-expression-repeat->sub regex))))
+           (equal (regular-expression-rejecting-repeat-match-ends
+                   regex cps start
+                   (regular-expression-repeat->min regex)
+                   (regular-expression-repeat->max regex)
+                   ver)
+                  (regular-expression-match-ends regex cps start ver)))
+  :enable rep-sub
+  :disable (regular-expression-match-ends-of-rep-exp-when-max-0
+            regular-expression-match-ends-of-rep-exp-when-min-not-0))
+
+; The helper of the concatenation.
+
+(defrulel regular-expression-rejecting-match-ends-after-when-same
+  (implies (rejecting-same-p regex cps ver)
+           (equal (regular-expression-rejecting-match-ends-after mids regex
+                                                                 cps ver)
+                  (regular-expression-match-ends-after mids regex cps ver)))
+  :induct (len mids)
+  :enable len
+  :expand ((regular-expression-rejecting-match-ends-after mids regex cps
+                                                          ver)
+           (regular-expression-match-ends-after mids regex cps ver)))
+
+; By induction on the regular expression.
+
+(defrulel rejecting-same-p-when-repeated-parts-nonempty
+  (implies (regular-expression-repeated-parts-nonempty-p regex)
+           (rejecting-same-p regex cps ver))
+  :induct (regex-ind regex)
+  :expand ((rejecting-same-p regex cps ver)
+           (regular-expression-repeated-parts-nonempty-p regex)
+           (:free (start)
+                  (regular-expression-rejecting-match-ends regex cps start
+                                                           ver))
+           (:free (start)
+                  (regular-expression-match-ends regex cps start ver))))
+
+(defrule regular-expression-rejecting-match-ends-when-repeated-parts-nonempty
+  :parents (regular-expression-rejecting-match-theorems
+            regular-expression-repeated-parts-nonempty-p)
+  :short "The @(':rejecting') order is the @(':passing') order
+          for a regular expression in which no repetition,
+          with numbers or not, repeats a part that can match
+          an empty stretch, as far as its form says."
+  (implies (regular-expression-repeated-parts-nonempty-p regex)
+           (equal (regular-expression-rejecting-match-ends regex cps start
+                                                           ver)
+                  (regular-expression-match-ends regex cps start ver))))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
 (define regular-expression-ordered-match-ends ((order match-order-p)
                                                (regex regular-expression-p)
                                                (cps code-point-listp)
@@ -1660,11 +2056,14 @@
      and @(tsee regular-expression-rejecting-match-ends)
      for the @(':rejecting') order.
      The theorems say that the positions of the result
-     are the ends of the matches, whatever the order,
-     and that the @(':passing') order and the @(':ending') order
-     are the same
-     where what a repetition repeats cannot match an empty stretch,
-     as far as its form says."))
+     are the ends of the matches, whatever the order;
+     that the @(':passing') order and the @(':ending') order
+     are the same where what an @('X+') repeats
+     cannot match an empty stretch, as far as its form says
+     (see @(tsee regular-expression-repetitions-nonempty-p));
+     and that the three orders are the same
+     where this holds of the repetitions with numbers too
+     (see @(tsee regular-expression-repeated-parts-nonempty-p))."))
   (match-order-case
    order
    :passing (regular-expression-match-ends regex cps start ver)
@@ -1684,6 +2083,12 @@
   (defrule regular-expression-ordered-match-ends-when-repetitions-nonempty
     (implies (and (regular-expression-repetitions-nonempty-p regex)
                   (not (match-order-case order :rejecting)))
+             (equal (regular-expression-ordered-match-ends order regex cps
+                                                           start ver)
+                    (regular-expression-match-ends regex cps start ver))))
+
+  (defrule regular-expression-ordered-match-ends-when-repeated-parts-nonempty
+    (implies (regular-expression-repeated-parts-nonempty-p regex)
              (equal (regular-expression-ordered-match-ends order regex cps
                                                            start ver)
                     (regular-expression-match-ends regex cps start ver)))))
@@ -1829,6 +2234,15 @@
                                                             start ver)
                     (regular-expression-search-from regex cps start ver)))
     :induct (regular-expression-search-from regex cps start ver)
+    :enable regular-expression-search-from)
+
+  (defruled
+    regular-expression-ordered-search-from-when-repeated-parts-nonempty
+    (implies (regular-expression-repeated-parts-nonempty-p regex)
+             (equal (regular-expression-ordered-search-from order regex cps
+                                                            start ver)
+                    (regular-expression-search-from regex cps start ver)))
+    :induct (regular-expression-search-from regex cps start ver)
     :enable regular-expression-search-from))
 
 ;;;;;;;;;;;;;;;;;;;;
@@ -1858,10 +2272,14 @@
     "The theorems say that the result is a match,
      that no match starts before it,
      that this is @(tsee regular-expression-search)
-     for the @(':passing') order,
-     and that it is the same for the @(':ending') order
-     where what a repetition repeats cannot match an empty stretch,
-     as far as its form says."))
+     for the @(':passing') order;
+     that it is the same for the @(':ending') order
+     where what an @('X+') repeats cannot match an empty stretch,
+     as far as its form says
+     (see @(tsee regular-expression-repetitions-nonempty-p));
+     and that it is the same for the three orders
+     where this holds of the repetitions with numbers too
+     (see @(tsee regular-expression-repeated-parts-nonempty-p))."))
   (regular-expression-ordered-search-from order regex cps 0 ver)
   :hooks (:fix)
 
@@ -1900,4 +2318,12 @@
                     (regular-expression-search regex cps ver)))
     :enable
     (regular-expression-search
-     regular-expression-ordered-search-from-when-repetitions-nonempty)))
+     regular-expression-ordered-search-from-when-repetitions-nonempty))
+
+  (defrule regular-expression-ordered-search-when-repeated-parts-nonempty
+    (implies (regular-expression-repeated-parts-nonempty-p regex)
+             (equal (regular-expression-ordered-search order regex cps ver)
+                    (regular-expression-search regex cps ver)))
+    :enable
+    (regular-expression-search
+     regular-expression-ordered-search-from-when-repeated-parts-nonempty)))
