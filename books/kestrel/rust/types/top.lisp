@@ -16,6 +16,7 @@
 (include-book "type-checker-correctness")
 (include-book "elaboration")
 (include-book "inference")
+(include-book "inference-correctness")
 (include-book "patterns")
 (include-book "pattern-checker")
 (include-book "pattern-checker-correctness")
@@ -54,6 +55,14 @@
      with a rule for each construct.
      The @(see type-checker) computes the typings,
      and @(see type-checker-correctness) proves it sound and complete
+     for the judgment.")
+   (xdoc::p
+    "What rustc infers is specified by the judgment of inference
+     (see @(tsee crate-inference-p)),
+     with a rule for each construct after rustc's checking.
+     @(see inference) computes the typings with variables
+     to which the judgment relates a crate,
+     and @(see inference-correctness) proves it sound and complete
      for the judgment.")
    (xdoc::p
     "The patterns of a well-typed elaborated crate must also be
