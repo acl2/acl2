@@ -13,7 +13,8 @@
 #
 # Usage: php first-matches.php < PATTERNS > RESULTS
 #
-# See first-matches.pl for the two files.
+# See first-matches.pl for the two files, and for the stretches
+# of the capturing groups after the two positions of a match.
 
 while (($line = fgets(STDIN)) !== false) {
     $fields = explode("\t", rtrim($line, "\n"));
@@ -23,7 +24,8 @@ while (($line = fgets(STDIN)) !== false) {
     $results = [];
     for ($i = 2; $i < count($fields); $i++) {
         $text = substr($fields[$i], 1);
-        $found = @preg_match($regex, $text, $match, PREG_OFFSET_CAPTURE);
+        $found = @preg_match($regex, $text, $match,
+                             PREG_OFFSET_CAPTURE | PREG_UNMATCHED_AS_NULL);
         if ($found === false) {
             $results = [":rejected"];
             break;
@@ -31,7 +33,17 @@ while (($line = fgets(STDIN)) !== false) {
         if ($found) {
             $start = $match[0][1];
             $end = $start + strlen($match[0][0]);
-            $results[] = "($start $end)";
+            $groups = "";
+            for ($k = 1; $k < count($match); $k++) {
+                if ($match[$k][0] === null) {
+                    $groups .= " nil";
+                } else {
+                    $from = $match[$k][1];
+                    $to = $from + strlen($match[$k][0]);
+                    $groups .= " ($from $to)";
+                }
+            }
+            $results[] = "($start $end$groups)";
         } else {
             $results[] = "nil";
         }
