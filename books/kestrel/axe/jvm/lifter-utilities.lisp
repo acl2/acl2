@@ -20,7 +20,7 @@
 (include-book "kestrel/jvm/jvm" :dir :system) ;for JVM::CALL-STACK-SIZE
 (include-book "kestrel/jvm/method-designator-strings" :dir :system)
 (include-book "kestrel/utilities/quote" :dir :system)
-(local (include-book "kestrel/sequences/defforall" :dir :system))
+(include-book "kestrel/sequences/defforall" :dir :system)
 (local (include-book "kestrel/lists-light/len" :dir :system))
 
 ;;These rules just get rid of all branches with exception/error states (totally
@@ -557,13 +557,7 @@
                   (local-vars-for-pc pc (rest local-variable-table))))
         (local-vars-for-pc pc (rest local-variable-table))))))
 
-;todo: this must already exist somewhere
-(defun reflect-alist (alist)
-  (declare (xargs :guard (alistp alist)))
-  (if (endp alist)
-      nil
-    (let ((entry (first alist)))
-      (acons (cdr entry) (car entry) (reflect-alist (rest alist))))))
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 (defund assumptions-that-classes-are-initialized (class-names state-var)
   (if (endp class-names)
@@ -576,6 +570,8 @@
            (pseudo-term-listp (assumptions-that-classes-are-initialized class-names state-var)))
   :hints (("Goal" :in-theory (enable assumptions-that-classes-are-initialized))))
 
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
 (defund assumptions-that-classes-are-uninitialized (class-names state-var)
   (if (endp class-names)
       nil
@@ -587,125 +583,10 @@
            (pseudo-term-listp (assumptions-that-classes-are-uninitialized class-names state-var)))
   :hints (("Goal" :in-theory (enable assumptions-that-classes-are-uninitialized))))
 
-(defun add-stack-pops-for-parameters-above (parameter-types-above ;; these are in parameter order (early ones correspond to deeper stack items)
-                                            stack-term)
-  (declare (xargs :guard (and (jvm::all-typep parameter-types-above)
-                              (true-listp parameter-types-above))))
-  (if (endp parameter-types-above)
-      stack-term
-    (let* ((parameter-type-just-above (first parameter-types-above))
-           (stack-term (if (member-eq parameter-type-just-above jvm::*two-slot-types*)
-                           `(jvm::pop-long ,stack-term)
-                         `(jvm::pop-operand ,stack-term))))
-      (add-stack-pops-for-parameters-above (rest parameter-types-above) stack-term))))
-
-;;(add-stack-pops-for-parameters-above '(:long :int :int) 'foo) = (JVM::POP-OPERAND (JVM::POP-OPERAND (JVM::POP-LONG FOO)))
-
-(defthm pseudo-termp-of-add-stack-pops-for-parameters-above
-  (implies (and (jvm::all-typep parameter-types-above)
-                (true-listp parameter-types-above)
-                (pseudo-termp stack-term))
-           (pseudo-termp (add-stack-pops-for-parameters-above parameter-types-above stack-term))))
-
-(defun stack-item-term (type ;the type of this stack item
-                        parameter-types-above ;; these are in parameter order (early ones correspond to deeper stack items)
-                        stack-term)
-  (declare (xargs :guard (and (jvm::all-typep parameter-types-above)
-                              (true-listp parameter-types-above)
-                              (jvm::typep type))))
-  (if (member-eq type jvm::*two-slot-types*)
-      `(jvm::top-long ,(add-stack-pops-for-parameters-above parameter-types-above stack-term))
-    `(jvm::top-operand ,(add-stack-pops-for-parameters-above parameter-types-above stack-term))))
-
-(defthm pseudo-termp-of-stack-item-term
-  (implies (and (jvm::all-typep parameter-types-above)
-                (true-listp parameter-types-above)
-                (jvm::typep type)
-                (pseudo-termp stack-term))
-           (pseudo-termp (stack-item-term type parameter-types-above stack-term))))
-
-;; TODO: Compare to parameter-assumptions-aux
-(defund assumptions-about-parameters-on-stack (parameter-types
-                                               slot
-                                               param-slot-to-name-alist array-length-alist th state-var)
-  ;;  (declare (xargs :guard (true-listp parameter-types))) ; todo: uncomment and extend
-  (if (endp parameter-types)
-      nil
-    (let* ((type (first parameter-types))
-           (parameter-types-above (rest parameter-types))
-           (stack-term `(jvm::stack (jvm::thread-top-frame ,th ,state-var))) ;todo: don't repeatedly make this?
-           (stack-item-term (stack-item-term type parameter-types-above stack-term))
-           (parameter-name (lookup slot param-slot-to-name-alist))
-           (assumptions (if (member-eq type jvm::*primitive-types*)
-                            (type-assumptions-for-param ;-type
-                             type stack-item-term) ;todo: may want to expand things like java-short-as-intp
-                          (if (and (jvm::is-one-dim-array-typep type)
-                                   (member-eq (farg1 type) jvm::*bv-types*))
-                              ;;todo: handle other types
-                              ;; but first add support for more types
-                              ;; in array-refp If it's an 1-d array
-                              ;; type of a handled type (and we
-                              ;; know the length), we generate an
-                              ;; array-refp hyp for the local
-                              (let* ((len (lookup-eq parameter-name array-length-alist))
-                                     (array-dims (if len
-                                                     `',(list len) ;need a constant here, not something like (cons '55 'nil)
-                                                   (prog2$ (cw "(Note: Array parameter with unknown length: ~x0.)~%" parameter-name)
-                                                           ;;todo: I had a call of array-contents here and it didn't get expanded (does the simplifier assume terms coming from assumptions are already simplified?!)
-                                                           `(cons (len (get-field ,stack-item-term '("ARRAY" "contents" . "dummy-descriptor") (jvm::heap ,state-var)))
-                                                                  'nil))))
-                                     (component-type (farg1 type)))
-                                `((array-refp ,stack-item-term
-                                              ,array-dims
-                                              ',component-type
-                                              (jvm::heap ,state-var))))
-                            ;;TODO: Handle params that are refs to instances:
-                            (cw  "(Note: Unhandled parameter type (generating no assumptions): ~x0.)~%" type)))))
-      (append assumptions
-              (assumptions-about-parameters-on-stack (rest parameter-types)
-                                                     (+ slot (jvm::type-slot-count type))
-                                                     param-slot-to-name-alist array-length-alist th state-var)))))
-
-
-;only used by compositional lifters
-(defun make-poised-assumptions (staticp method-class method-name method-descriptor parameter-types state-var)
-  (let* ((specialp (equal "<init>" method-name) ;;todo: what about super calls that use invokespecial? always make 2 theorems, one for invokespecial and one for invokevirtual
-                   )
-         (invoke-opcode (if staticp
-                            :invokestatic
-                          (if specialp
-                              :invokespecial
-                            :invokevirtual)))
-         (interface-args (if (or staticp specialp)
-                             (list nil) ;fixme: this assumes all static and special methods are from classes, not interfaces!
-                           nil)))
-    ;;TODO add 1 for "this" if it's an instance method? or not?  I think not..
-    `((equal (lookup-equal (jvm::pc (jvm::thread-top-frame (th) ,state-var))
-                           ;; what's the normal form here?
-                           (jvm::method-program (jvm::method-info (jvm::thread-top-frame (th) ,state-var))))
-             '(,invoke-opcode
-               ,method-class ,method-name ,method-descriptor ,parameter-types ,@interface-args))
-      ,@(if (not staticp)
-            `((addressp (jvm::top-operand ,(jvm::pop-items-off-stack  ; todo: test this with a non-empty list of params!  may need to unroll this (now or when assumptions are simplified)
-                                            parameter-types
-                                            '(jvm::stack (jvm::thread-top-frame (th) s0))))))
-          nil))))
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 (defforall-simple method-designator-stringp)
 (verify-guards all-method-designator-stringp)
-
-(defun param-slot-to-stack-item-alist (parameter-types slot th state-var)
-  (if (endp parameter-types)
-      nil
-    (let* ((type (first parameter-types))
-           (parameter-types-above (rest parameter-types))
-           (stack-term `(jvm::stack (jvm::thread-top-frame ,th ,state-var))) ;todo: don't repeatedly make this?
-           (stack-item-term (stack-item-term type parameter-types-above stack-term)))
-      (acons slot stack-item-term
-             (param-slot-to-stack-item-alist (rest parameter-types)
-                                             (+ slot (jvm::type-slot-count type))
-                                             th
-                                             state-var)))))
 
 (defforall-simple alistp)
 (verify-guards all-alistp)
@@ -789,3 +670,46 @@
           (print-dag-with-elided-method-info-aux dag t indent)
           (cw ")") ; recently removed a newline here
           ))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+;todo: this must already exist somewhere
+(defun reflect-alist (alist)
+  (declare (xargs :guard (alistp alist)))
+  (if (endp alist)
+      nil
+    (let ((entry (first alist)))
+      (acons (cdr entry) (car entry) (reflect-alist (rest alist))))))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+;; An array-length-alist maps arrays (indicated by symbol names) to their types.
+;; TODO: Should the keys in array-length-alist be strings?
+;; TODO: Also, throw an error if an invalid key is given (the set of valid names depends on whether we have debugging info?)
+(defund array-length-alistp (alist)
+  (declare (xargs :guard t))
+  (and (symbol-alistp alist)
+       (all-natp (strip-cdrs alist))))
+
+(defthm array-length-alistp-forward-to-alistp
+  (implies (array-length-alistp alist)
+           (alistp alist))
+  :hints (("Goal" :in-theory (enable array-length-alistp))))
+
+;; (defthm natp-of-cdr-of-assoc-equal-when-array-length-alistp
+;;   (implies (array-length-alistp alist)
+;;            (iff (natp (cdr (assoc-equal name alist)))
+;;                 (assoc-equal name alist)))
+;;   :hints (("Goal" :in-theory (enable array-length-alistp strip-cdrs all-natp lookup-equal assoc-equal symbol-alistp))))
+
+(defthm natp-of-lookup-equal-when-array-length-alistp
+  (implies (array-length-alistp alist)
+           (iff (natp (lookup-equal name alist))
+                (lookup-equal name alist)))
+  :hints (("Goal" :induct (assoc-equal name alist)
+           :in-theory (enable assoc-equal lookup-equal ARRAY-LENGTH-ALISTP))))
+
+(defthmd symbol-listp-of-strip-cars-when-array-length-alistp
+  (implies (array-length-alistp alist)
+           (symbol-listp (strip-cars alist)))
+  :hints (("Goal" :in-theory (enable array-length-alistp))))

@@ -193,6 +193,7 @@
                                          (not (eq type :boolean)) ; exclude for now, since we need to think about packed booleans (see baload)
                                          )
                                     ;; array of BVs:
+                                    ;; fixme: try without this, since we the unroller as called by the tester put in vars for array elements:
                                     (list `(true-listp ,parameter-name)
                                           `(all-unsigned-byte-p ',(jvm::size-of-array-element component-type) ,parameter-name)
                                           ;; can't put in anything about the length, since we don't know it
@@ -209,7 +210,7 @@
 
 ;; todo: compare to parameter-assumptions-aux
 ;; Returns a list of terms.
-(defund parameter-var-assumptions (method-info ; array-length-alist
+(defund param-var-assumptions (method-info ; array-length-alist
                                    param-slot-to-name-alist)
   (declare (xargs :guard (and (jvm::method-infop method-info)
                               ;;(array-length-alistp array-length-alist)
@@ -238,7 +239,7 @@
 ;;        (method-info (lookup-equal method-id method-info-alist))
 ;;        (param-slot-to-name-alist (make-param-slot-to-name-alist method-info nil ;param-names
 ;;                                                                 ))
-;;        (param-var-assumptions (parameter-var-assumptions method-info param-slot-to-name-alist))
+;;        (param-var-assumptions (param-var-assumptions method-info param-slot-to-name-alist))
 ;;        (defconst-name (pack$ '*lifted-program- method-name '-*))
 ;;        )
 ;;     `(progn
@@ -535,7 +536,7 @@
               (cw "(Will try to show that no asserts are triggered.)~%")
             (cw "(Will try to show that it returns true.)~%")))
        (param-slot-to-name-alist (make-param-slot-to-name-alist method-info :auto))
-       (param-var-assumptions (parameter-var-assumptions method-info param-slot-to-name-alist)) ; only used for the tactic prover ; todo: compare to the function parameter-assumptions
+       (param-var-assumptions (param-var-assumptions method-info param-slot-to-name-alist)) ; only used for the tactic prover ; todo: compare to the function parameter-assumptions
        (output-indicator (if (eq variant :assert)
                              :all
                            :return-value))

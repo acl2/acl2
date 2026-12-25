@@ -112,37 +112,6 @@
 ;;     (:int 32)
 ;;     (:long 64)))
 
-;; An array-length-alist maps arrays (indicated by symbol names) to their types.
-;; TODO: Should the keys in array-length-alist be strings?
-;; TODO: Also, throw an error if an invalid key is given (the set of valid names depends on whether we have debugging info?)
-(defund array-length-alistp (alist)
-  (declare (xargs :guard t))
-  (and (symbol-alistp alist)
-       (all-natp (strip-cdrs alist))))
-
-(defthm array-length-alistp-forward-to-alistp
-  (implies (array-length-alistp alist)
-           (alistp alist))
-  :hints (("Goal" :in-theory (enable array-length-alistp))))
-
-;; (defthm natp-of-cdr-of-assoc-equal-when-array-length-alistp
-;;   (implies (array-length-alistp alist)
-;;            (iff (natp (cdr (assoc-equal name alist)))
-;;                 (assoc-equal name alist)))
-;;   :hints (("Goal" :in-theory (enable array-length-alistp strip-cdrs all-natp lookup-equal assoc-equal symbol-alistp))))
-
-(defthm natp-of-lookup-equal-when-array-length-alistp
-  (implies (array-length-alistp alist)
-           (iff (natp (lookup-equal name alist))
-                (lookup-equal name alist)))
-  :hints (("Goal" :induct (assoc-equal name alist)
-           :in-theory (enable assoc-equal lookup-equal ARRAY-LENGTH-ALISTP))))
-
-(defthmd symbol-listp-of-strip-cars-when-array-length-alistp
-  (implies (array-length-alistp alist)
-           (symbol-listp (strip-cars alist)))
-  :hints (("Goal" :in-theory (enable array-length-alistp))))
-
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 ;move
@@ -206,11 +175,9 @@
                                                  (let ((array-ref `(get-field ,parameter-name '("java.lang.String" "value" :array :char) ,heap-term))
                                                        (contents-var (pack-in-package-of-symbol parameter-name parameter-name ".CONTENTS")))
                                                    `((set::in ,array-ref (rkeys ,heap-term)) ; drop?
-                                                     ;; todo: also specify the type of the backing array?
                                                      (not (null-refp ,array-ref)) ; drop?
-                                                     ;; (equal (get-field (get-field ,parameter-name '("java.lang.String" "value" :array :char) ,heap-term)
-                                                     ;;                   '(:special-data . :class)
-                                                     ;;                   ,heap-term)
+                                                     ;; implied by array-refp?:
+                                                     ;; (equal (get-field ,array-ref '(:special-data . :class) ,heap-term)
                                                      ;;        (jvm::make-one-dim-array-type ':char))
                                                      (array-refp ,array-ref
                                                                  (cons (len ,contents-var)
@@ -223,6 +190,7 @@
                                                      (all-unsigned-byte-p '16 ,contents-var)))))
                                       `((address-or-nullp ,parameter-name)
                                         (has-class-or-nullp ,parameter-name ',type ,heap-term))))
+                            ;; Must be an array-type:
                             (if (jvm::is-one-dim-array-typep type)
                                 ;; One-dimensional array (TODO: Consider if we get NULL -- should it be an option to assume non-null?):
                                 (let ((component-type (jvm::get-array-component-type type))
@@ -241,10 +209,12 @@
                                           ;; One-dimensional array of BVs of known (constant) length:
                                           (append (if (eq t vars-for-array-elements)
                                                       ;; Puts in a var for each element (byte, int, etc.) of the array:
+                                                      ;; todo: add type assumptions for each var?
                                                       `((equal ,contents-term
                                                                ,(symbolic-array parameter-name maybe-len (jvm::size-of-array-element component-type))))
                                                     (if (eq :bits vars-for-array-elements)
                                                         ;; Puts in a var for each bit of each element (byte, int, etc.) of the array:
+                                                        ;; todo: add type assumptions for each bit var?
                                                         `((equal ,contents-term
                                                                  ,(let ((element-size (jvm::size-of-array-element component-type)))
                                                                     (if (= 1 element-size)
@@ -279,11 +249,11 @@
                                         ;; One-dimensional array of floats/doubles:
                                         (if maybe-len
                                             ;; One-dimensional array of floats/doubles of known (constant) length:
-                                            (append (if vars-for-array-elements ;fixme: what about arrays of floats and doubles!
+                                            (append (if vars-for-array-elements
+                                                        ;; todo: add support for this:
                                                         (prog2$ (er hard? 'parameter-assumptions-aux "Unsupported case: float array param with known length and vars-for-array-elements requested.")
                                                                 nil
-                                                        ;; `((equal ,contents-term
-                                                                ;;          ,(symbolic-array parameter-name maybe-len (jvm::size-of-array-element component-type))))
+                                                                ;; `((equal ,contents-term ,(symbolic-array parameter-name maybe-len (jvm::size-of-array-element component-type))))
                                                                 )
                                                       ;; Don't put in individual vars for array elements:
                                                       `((equal ,contents-term ,parameter-name)
@@ -294,6 +264,7 @@
                                                                   (cons ',maybe-len 'nil) ;; here we use the constant known length
                                                                   ',component-type
                                                                   ,heap-term)))
+                                          ;; todo: print a warning like the above
                                           ;; One-dimensional array of floats/doubles of unknown length:
                                           `((equal ,contents-term ,parameter-name) ;; replaces the array contents with the var
                                             (true-listp ,parameter-name) ;todo: add all-floatp or something?
@@ -353,6 +324,7 @@
          (staticp (jvm::method-staticp method-info))
          (first-param-slot (if staticp 0 1)) ;skip a slot for "this" if it's an instance method
          ;; If it's an instance method, we assume that "this" is an address (and in particular is not null):
+         ;; todo: should we say what the class is (what if it's a subclass?)?
          (assumptions-about-this (if staticp nil `((addressp (jvm::nth-local '0 ,locals-term))
                                                    ;; This actually follows from the above, but the rule to show that can cause loops:
                                                    (not (null-refp (jvm::nth-local '0 ,locals-term)))))))
