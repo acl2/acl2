@@ -213,7 +213,9 @@
 
 ;; todo: compare to parameter-assumptions-aux
 ;; Returns a list of terms.
-;; Only used when calling the tactic-prover, not for lifting.
+;; Only used when calling the tactic-prover, not for lifting, so this only
+;; generates type-like information about the vars that parameter-assumptions puts in
+;; for the parameters.
 (defund param-var-assumptions (method-info ; array-length-alist
                                    param-slot-to-name-alist)
   (declare (xargs :guard (and (jvm::method-infop method-info)

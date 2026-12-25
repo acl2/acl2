@@ -4553,7 +4553,8 @@
                   (input-indicatorp source)))
            (input-source-alistp (rest alist))))))
 
-;; TODO; Compare to parameter-assumptions-aux.  only used in lift-java-code-segment-fn?
+;; TODO: Deprecate.  Only used in lift-java-code-segment-fn.
+;; TODO; Compare to parameter-assumptions-aux.
 (defun make-input-assumptions (input-source-alist state-term)
   (declare (xargs :guard (input-source-alistp input-source-alist)))
   (if (endp input-source-alist)
