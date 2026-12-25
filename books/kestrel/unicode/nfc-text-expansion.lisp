@@ -768,11 +768,10 @@
                           (nfc (cons (mv-nth 2 (four-split kind cps ver))
                                      (mv-nth 3 (four-split kind cps ver)))
                                ver))))
-  :use (four-split-parts
-        (:instance nfc-of-append-of-cons-when-four-p
-                   (cp (mv-nth 2 (four-split kind cps ver)))
-                   (cps1 (mv-nth 1 (four-split kind cps ver)))
-                   (cps2 (mv-nth 3 (four-split kind cps ver))))))
+  :use (:instance nfc-of-append-of-cons-when-four-p
+                  (cp (mv-nth 2 (four-split kind cps ver)))
+                  (cps1 (mv-nth 1 (four-split kind cps ver)))
+                  (cps2 (mv-nth 3 (four-split kind cps ver)))))
 
 (defrulel nfc-of-cons-when-four-split
   (implies (and (mv-nth 0 (four-split kind cps ver))
@@ -784,11 +783,10 @@
                           (nfc (cons (mv-nth 2 (four-split kind cps ver))
                                      (mv-nth 3 (four-split kind cps ver)))
                                ver))))
-  :use (four-split-parts
-        (:instance nfc-of-append-of-cons-when-four-p
-                   (cp (mv-nth 2 (four-split kind cps ver)))
-                   (cps1 (cons cp (mv-nth 1 (four-split kind cps ver))))
-                   (cps2 (mv-nth 3 (four-split kind cps ver))))))
+  :use (:instance nfc-of-append-of-cons-when-four-p
+                  (cp (mv-nth 2 (four-split kind cps ver)))
+                  (cps1 (cons cp (mv-nth 1 (four-split kind cps ver))))
+                  (cps2 (mv-nth 3 (four-split kind cps ver)))))
 
 (defrulel weights-of-nfc-bounds
   (implies (and (kind-p kind)
