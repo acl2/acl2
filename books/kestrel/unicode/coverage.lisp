@@ -1174,7 +1174,15 @@
       and each character the same direction,
       for every line that meets three conditions:
       see @(see source-code-ordering)
-      and @(see isolate-insertion-theorem)."))
+      and @(see isolate-insertion-theorem).")
+    (xdoc::li
+     "The conversion of source code to plain text
+      [UTS #55, Section 5.2]:
+      the algorithm, over lines given as atoms,
+      with what depends on the computer language given with the atoms.
+      What the specification says of the algorithm is not proved:
+      see @(see source-code-plain-text)
+      for what a check on small lines shows."))
    (xdoc::p
     "From [UTS #51], Unicode Emoji:")
    (xdoc::ul
@@ -1600,8 +1608,8 @@
       the order of display for nested languages
       and for literal text with interspersed syntax
       [UTS #55, Sections 4.1.3 and 4.1.4];
-      the conversion to plain text [UTS #55, Section 5.2],
-      which is an algorithm over the atoms of a text;
+      proofs of what [UTS #55, Section 5.2] says
+      of its conversion to plain text;
       the other diagnostics [UTS #55, Sections 5.1.4 and 5.1.6];
       and the rest of that specification,
       which is guidance for the design of programming languages

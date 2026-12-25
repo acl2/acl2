@@ -105,6 +105,7 @@
 (include-book "block-comments")
 (include-book "source-code-ordering")
 (include-book "source-code-ordering-theorem")
+(include-book "source-code-plain-text")
 (include-book "name-tables")
 (include-book "jamo-short-names")
 (include-book "names")
@@ -423,7 +424,11 @@
       with lines for which the two differ,
       and with the proof that the two are the same
       for every line that meets three conditions:
-      see @(see source-code-ordering).")
+      see @(see source-code-ordering).
+      The conversion of source code to plain text,
+      which puts formatting characters between the atoms
+      and in the comments:
+      see @(see source-code-plain-text).")
     (xdoc::li
      "The four normalization forms, which are
       Normalization Forms D, C, KD and KC (NFD, NFC, NFKD and NFKC),
@@ -1158,7 +1163,10 @@
       and the theorems about the isolate insertion,
       which loads @('source-code-ordering')
       and @('bidi-closed-classes')
-      (for @(tsee bidi-closed-classes-p)).")
+      (for @(tsee bidi-closed-classes-p));
+      @('kestrel/unicode/source-code-plain-text')
+      for @(tsee plain-text-conversion-of-lines),
+      which loads @('source-code-ordering').")
     (xdoc::li
      "@('kestrel/unicode/grapheme-clusters')
       for @(tsee grapheme-clusters) and @(tsee grapheme-boundary-p),
