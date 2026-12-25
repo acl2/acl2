@@ -135,30 +135,26 @@
     :flag desugar-params-in-assumption-terms-to-stack-items)
   :skip-others t)
 
-(DEFTHM-FLAG-DESUGAR-PARAMS-IN-ASSUMPTION-TERM-TO-STACK-ITEMS
-  (DEFTHM pseudo-termp-of-DESUGAR-PARAMS-IN-ASSUMPTION-TERM-TO-STACK-ITEMS
-    (IMPLIES (and (pseudo-termp term)
+(defthm-flag-desugar-params-in-assumption-term-to-stack-items
+  (defthm pseudo-termp-of-desugar-params-in-assumption-term-to-stack-items
+    (implies (and (pseudo-termp term)
                   (symbol-alistp param-name-to-slot-alist)
                   (alistp param-slot-to-stack-item-alist)
-                  (PSEUDO-TERM-LISTP (STRIP-CDRS PARAM-SLOT-TO-STACK-ITEM-ALIST)))
-             (pseudo-termp (DESUGAR-PARAMS-IN-ASSUMPTION-TERM-TO-STACK-ITEMS
-                            TERM PARAM-NAME-TO-SLOT-ALIST
-                            PARAM-SLOT-TO-STACK-ITEM-ALIST)))
-    :FLAG DESUGAR-PARAMS-IN-ASSUMPTION-TERM-TO-STACK-ITEMS)
-  (DEFTHM pseudo-term-listp-of-DESUGAR-PARAMS-IN-ASSUMPTION-TERMS-TO-STACK-ITEMS
-    (IMPLIES (and (pseudo-term-listp terms)
+                  (pseudo-term-listp (strip-cdrs param-slot-to-stack-item-alist)))
+             (pseudo-termp (desugar-params-in-assumption-term-to-stack-items term param-name-to-slot-alist param-slot-to-stack-item-alist)))
+    :flag desugar-params-in-assumption-term-to-stack-items)
+  (defthm pseudo-term-listp-of-desugar-params-in-assumption-terms-to-stack-items
+    (implies (and (pseudo-term-listp terms)
                   (symbol-alistp param-name-to-slot-alist)
                   (alistp param-slot-to-stack-item-alist)
-                  (PSEUDO-TERM-LISTP (STRIP-CDRS PARAM-SLOT-TO-STACK-ITEM-ALIST)))
-             (pseudo-term-listp (DESUGAR-PARAMS-IN-ASSUMPTION-TERMS-TO-STACK-ITEMS
-                                 TERMS PARAM-NAME-TO-SLOT-ALIST
-                                 PARAM-SLOT-TO-STACK-ITEM-ALIST)))
-    :FLAG DESUGAR-PARAMS-IN-ASSUMPTION-TERMS-TO-STACK-ITEMS))
+                  (pseudo-term-listp (strip-cdrs param-slot-to-stack-item-alist)))
+             (pseudo-term-listp (desugar-params-in-assumption-terms-to-stack-items terms param-name-to-slot-alist param-slot-to-stack-item-alist)))
+    :flag desugar-params-in-assumption-terms-to-stack-items))
 
-
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 ;these are little alists
-(defun get-all-lifted-methods-from-table (wrld)
+(defund get-all-lifted-methods-from-table (wrld)
   (declare (xargs :guard (plist-worldp wrld)))
   (let ((table-alist (table-alist 'compositional-lifter-table wrld)))
     (if (not (symbol-alistp table-alist)) ;for guards
@@ -169,11 +165,12 @@
           all-lifted-methods)))))
 
 (defthm all-alistp-of-get-all-lifted-methods-from-table
-  (all-alistp (get-all-lifted-methods-from-table wrld)))
+  (all-alistp (get-all-lifted-methods-from-table wrld))
+  :hints (("Goal" :in-theory (enable get-all-lifted-methods-from-table))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(defun add-stack-pops-for-parameters-above (parameter-types-above ;; these are in parameter order (early ones correspond to deeper stack items)
+(defund add-stack-pops-for-parameters-above (parameter-types-above ;; these are in parameter order (early ones correspond to deeper stack items)
                                             stack-term)
   (declare (xargs :guard (and (jvm::all-typep parameter-types-above)
                               (true-listp parameter-types-above))))
@@ -191,7 +188,8 @@
   (implies (and (jvm::all-typep parameter-types-above)
                 (true-listp parameter-types-above)
                 (pseudo-termp stack-term))
-           (pseudo-termp (add-stack-pops-for-parameters-above parameter-types-above stack-term))))
+           (pseudo-termp (add-stack-pops-for-parameters-above parameter-types-above stack-term)))
+  :hints (("Goal" :in-theory (enable add-stack-pops-for-parameters-above))))
 
 (defund stack-item-term (type ;the type of this stack item
                         parameter-types-above ;; these are in parameter order (early ones correspond to deeper stack items)
