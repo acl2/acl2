@@ -11,12 +11,10 @@
 (in-package "UNICODE")
 
 (include-book "name-tables")
+(include-book "jamo-short-names")
 (include-book "hangul")
 (include-book "versions")
 (include-book "general-category")
-(include-book "data/v16.0.0/jamo")
-(include-book "data/v17.0.0/jamo")
-(include-book "data/v18.0.0/jamo")
 (include-book "data/v16.0.0/derived-name")
 (include-book "data/v17.0.0/derived-name")
 (include-book "data/v18.0.0/derived-name")
@@ -121,52 +119,6 @@
   :default-parent t)
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-
-(define jamo-short-names ((ver versionp))
-  :returns (map name-mapp)
-  :short "The map from the conjoining jamo of the Hangul syllables
-          to their short names, in a version of Unicode."
-  :long
-  (xdoc::topstring
-   (xdoc::p
-    "The Unicode Standard promises that
-     the @('Jamo_Short_Name') of a character does not change
-     [Stability, Property Value Stability].
-     The theorem says that the map is the same
-     in every supported version."))
-  (version-case ver
-                :v16.0.0 *jamo-short-names-v16.0.0*
-                :v17.0.0 *jamo-short-names-v17.0.0*
-                :v18.0.0 *jamo-short-names-v18.0.0*)
-  :hooks (:fix)
-
-  ///
-
-  (defrule jamo-short-names-same-in-all-versions
-    (equal (jamo-short-names ver1)
-           (jamo-short-names ver2))
-    :rule-classes nil))
-
-;;;;;;;;;;;;;;;;;;;;
-
-(define jamo-short-name ((cp code-point-p) (ver versionp))
-  :returns (name stringp)
-  :short "The @('Jamo_Short_Name') of a code point,
-          in a version of Unicode."
-  :long
-  (xdoc::topstring
-   (xdoc::p
-    "The property has a value for the 67 conjoining jamo
-     of which the Hangul syllables are composed:
-     19 leading consonants, 21 vowels and 27 trailing consonants
-     [Unicode, Section 3.12].
-     The values are one to three capital letters,
-     and for U+110B HANGUL CHOSEONG IEUNG the empty string.
-     The result is the empty string for every other code point too."))
-  (name-map-lookup cp (jamo-short-names ver))
-  :hooks (:fix))
-
-;;;;;;;;;;;;;;;;;;;;
 
 (define jamos-short-name ((jamos code-point-listp) (ver versionp))
   :returns (name stringp)

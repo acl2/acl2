@@ -12,6 +12,7 @@
 
 (include-book "versions")
 (include-book "maps")
+(include-book "map-value-ranges")
 
 (include-book "data/v16.0.0/derived-combining-class")
 (include-book "data/v17.0.0/derived-combining-class")
@@ -138,3 +139,34 @@
     (implies (< (code-point-fix cp) #x300)
              (starter-p cp ver))
     :enable canonical-combining-class-when-below-300))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(define canonical-combining-class-ranges ((ccc natp) (ver versionp))
+  :returns (ranges range-listp)
+  :short "The ranges of the code points
+          that have a given @('Canonical_Combining_Class'),
+          in a version of Unicode."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "The ranges are in normal form.
+     They are computed from the whole map at each call
+     (see @(tsee map-value-ranges)).
+     The list is empty for a class that no code point has,
+     and so for a number above 254."))
+  (map-value-ranges (lnfix ccc) 0 (canonical-combining-class-map ver))
+  :hooks (:fix)
+
+  ///
+
+  (defret ranges-normalized-p-of-canonical-combining-class-ranges
+    (ranges-normalized-p ranges))
+
+  (defruled code-point-in-canonical-combining-class-ranges
+    (equal (code-point-in-ranges-p
+            cp (canonical-combining-class-ranges ccc ver))
+           (equal (canonical-combining-class cp ver)
+                  (nfix ccc)))
+    :enable (canonical-combining-class
+             combining-class-map-lookup)))

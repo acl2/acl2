@@ -99,6 +99,17 @@
 (test (equal (jamo-short-name #x0041 *v16*) "")) ; not a jamo
 (test (equal (jamo-short-name #x1113 *v16*) "")) ; a jamo of no syllable
 
+; The code points with a given short name, as ranges.
+; Two jamo have the short name G.
+; The code points with the empty short name
+; are all but the 66 jamo whose short name is not empty.
+
+(test (equal (jamo-short-name-ranges "G" *v16*)
+             (list (range #x1100 #x1100) (range #x11A8 #x11A8))))
+(test (equal (jamo-short-name-ranges "X" *v16*) nil))
+(test (equal (range-list-size (jamo-short-name-ranges "" *v16*))
+             (- #x110000 66)))
+
 ; The first and the last syllable,
 ; the example of the Unicode Standard [Unicode, Section 3.12],
 ; and a syllable whose leading consonant has the empty short name.

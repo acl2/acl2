@@ -14,12 +14,15 @@
 ; The first part has examples of the type and of the value of code points.
 ; The second part counts the code points of each type,
 ; for each supported version.
+; The third part checks that no code point has the value 5/3.
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 (in-package "UNICODE")
 
 (include-book "../numeric")
+
+(include-book "kestrel/data/tmap/rlookup" :dir :system)
 
 (acl2::controlled-configuration)
 
@@ -151,3 +154,18 @@
 (test-counts *v16* 1112110 760 128 1114)
 (test-counts *v17* 1112089 770 128 1125)
 (test-counts *v18* 1111764 770 128 1450)
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+; The example of a repeating fraction of rule UAX44-LM1
+; (UAX #44, Section 5.9.1) is 5/3: no code point has that value.
+; U+2154 VULGAR FRACTION TWO THIRDS has the value 2/3.
+
+(defmacro test-no-five-thirds (ver)
+  `(progn
+     (test (tset::emptyp (tmap::rlookup 5/3 (numeric-values ,ver))))
+     (test (tset::in #x2154 (tmap::rlookup 2/3 (numeric-values ,ver))))))
+
+(test-no-five-thirds *v16*)
+(test-no-five-thirds *v17*)
+(test-no-five-thirds *v18*)

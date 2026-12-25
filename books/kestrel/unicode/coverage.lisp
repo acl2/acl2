@@ -969,8 +969,14 @@
       @('Age') [UTS #18, Section 1.2.7],
       @('Block') [UTS #18, Section 1.2.8],
       the binary properties,
-      and thirteen enumerated properties,
-      such as @('Line_Break') and @('Word_Break').")
+      the enumerated properties,
+      such as @('Line_Break') and @('Word_Break'),
+      and @('Canonical_Combining_Class'),
+      whose values can be written as numbers
+      [UAX #44, Section 5.9.1]:
+      every property that has values in @('PropertyValueAliases.txt')
+      but six binary ones
+      (see @(see property-values-of-the-file)).")
     (xdoc::li
      "Regular expressions over code points:
       the concatenation, the choice and the repetition
@@ -1666,6 +1672,19 @@
      The library has the versions listed in @(see versions);
      an implementation that uses an earlier version
      is not covered, whatever properties it uses.")
+   (xdoc::p
+    "[UAX #44, Section 5.9.1] does not say which strings are numerals
+     for the values of the numeric properties
+     (see @(see numeric-value-matching)).
+     Perl 5.38 does not read them as this library does:
+     for the class of the code points with a combining class,
+     it accepts a plus sign, a space before the number
+     and an underscore between digits, which are not numerals here,
+     and it does not accept @('230.0') or @('460/2') for the class 230,
+     which are numerals here;
+     it accepts the numbers of the lines of @('PropertyValueAliases.txt')
+     only, where this library has every number from 0 to 254.
+     The file @('README.md') has the comparison.")
    (xdoc::p
     "[UTS #18] does not say which match a regular expression finds
      when it matches several stretches of a text.
