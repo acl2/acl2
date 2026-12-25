@@ -62,7 +62,7 @@
      with a rule for each construct after rustc's checking.
      @(see inference) computes the typings with variables
      to which the judgment relates a crate,
-     and @(see inference-correctness) proves it sound
+     and @(see inference-correctness) proves it sound and complete
      for the judgment.")
    (xdoc::p
     "The patterns of a well-typed elaborated crate must also be

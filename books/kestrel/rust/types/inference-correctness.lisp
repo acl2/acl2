@@ -24,10 +24,16 @@
   :long
   (xdoc::topstring
    (xdoc::p
-    "Inference is sound for the judgment of inference:
+    "Inference is sound and complete for the judgment of inference
+     (see @(tsee crate-inference-p)):
      when it returns the typings of a crate,
-     the judgment relates the crate to them
-     (see @(tsee crate-inference-p))."))
+     in a version and an edition,
+     the judgment relates the crate to them;
+     and when the judgment relates a crate to typings,
+     inference returns them.
+     So the judgment relates each crate,
+     in a version and an edition,
+     to at most one list of typings."))
   :order-subtopics t
   :default-parent t)
 
@@ -341,6 +347,258 @@
                                               ist))
                           (infer-expression expr env expected ist))))))
 
+; The span that inference is given goes only into its errors.
+; The judgment has no span, so its induction keeps the span of inference
+; as it is, while inference passes the span of the construct;
+; these rules turn both into nil.
+
+(local
+ (defthm-infer-expressions-flag
+   (defthm infer-struct-expr-field-span-to-nil
+     (implies (syntaxp (not (equal span ''nil)))
+              (b* (((mv erp typing new-ist)
+                    (infer-struct-expr-field field env item-fields span ist))
+                   ((mv erp0 typing0 new-ist0)
+                    (infer-struct-expr-field field env item-fields nil ist)))
+                (and (iff erp erp0)
+                     (equal typing typing0)
+                     (equal new-ist new-ist0))))
+     :flag infer-struct-expr-field)
+   (defthm infer-struct-expr-fields-span-to-nil
+     (implies (syntaxp (not (equal span ''nil)))
+              (b* (((mv erp typings new-ist)
+                    (infer-struct-expr-fields fields env item-fields span ist))
+                   ((mv erp0 typings0 new-ist0)
+                    (infer-struct-expr-fields fields env item-fields nil ist)))
+                (and (iff erp erp0)
+                     (equal typings typings0)
+                     (equal new-ist new-ist0))))
+     :flag infer-struct-expr-fields)
+   (defthm infer-match-arm-span-to-nil
+     (implies (syntaxp (not (equal span ''nil)))
+              (b* (((mv erp typing new-coerce new-ist)
+                    (infer-match-arm arm env expected coerce span ist))
+                   ((mv erp0 typing0 new-coerce0 new-ist0)
+                    (infer-match-arm arm env expected coerce nil ist)))
+                (and (iff erp erp0)
+                     (equal typing typing0)
+                     (equal new-coerce new-coerce0)
+                     (equal new-ist new-ist0))))
+     :flag infer-match-arm)
+   (defthm infer-match-arms-span-to-nil
+     (implies (syntaxp (not (equal span ''nil)))
+              (b* (((mv erp typings new-coerce new-ist)
+                    (infer-match-arms arms
+                                      localss
+                                      env
+                                      expected
+                                      coerce
+                                      span
+                                      ist))
+                   ((mv erp0 typings0 new-coerce0 new-ist0)
+                    (infer-match-arms arms
+                                      localss
+                                      env
+                                      expected
+                                      coerce
+                                      nil
+                                      ist)))
+                (and (iff erp erp0)
+                     (equal typings typings0)
+                     (equal new-coerce new-coerce0)
+                     (equal new-ist new-ist0))))
+     :flag infer-match-arms)
+   (defthm infer-conditions-span-to-nil
+     (implies (syntaxp (not (equal span ''nil)))
+              (b* (((mv erp typing new-env)
+                    (infer-conditions conditions env span ist))
+                   ((mv erp0 typing0 new-env0)
+                    (infer-conditions conditions env nil ist)))
+                (and (iff erp erp0)
+                     (equal typing typing0)
+                     (equal new-env new-env0))))
+     :flag infer-conditions)
+   :skip-others t
+   :hints (("Goal" :in-theory (enable infer-struct-expr-field
+                                      infer-struct-expr-fields
+                                      infer-match-arm
+                                      infer-match-arms
+                                      infer-conditions)))))
+
+; Completeness is stated with mv-nth, not as an equality with (mv nil ...):
+; as a hypothesis of an induction step, an equality between two calls
+; is used to replace the larger term by the smaller,
+; which would replace (mv nil ...) by the call of inference.
+; What a judgment returns besides its truth is equated, as in soundness,
+; to what inference returns, so that neither rewrites back to the other.
+
+(defthm-expression-inference-flag
+  (defthm infer-expression-complete
+    (implies (expression-inference-p expr typing env expected ist)
+             (b* (((mv erp typing1) (infer-expression expr env expected ist)))
+               (and (not erp)
+                    (equal typing1 (inode-typing-fix typing)))))
+    :flag expression-inference-p)
+  (defthm infer-arguments-complete
+    (b* (((mv okp ist1)
+          (argument-list-inference exprs typings env params ist))
+         ((mv erp typings2 ist2) (infer-arguments exprs env params ist)))
+      (implies okp
+               (and (not erp)
+                    (equal typings2 (inode-typing-list-fix typings))
+                    (equal ist1 ist2))))
+    :flag argument-list-inference)
+  (defthm infer-tuple-elements-complete
+    (b* (((mv okp types1 ist1)
+          (tuple-element-list-inference exprs
+                                        typings
+                                        env
+                                        fields
+                                        version
+                                        ist))
+         ((mv erp typings2 types2 ist2)
+          (infer-tuple-elements exprs env fields version ist)))
+      (implies okp
+               (and (not erp)
+                    (equal typings2 (inode-typing-list-fix typings))
+                    (equal types1 types2)
+                    (equal ist1 ist2))))
+    :flag tuple-element-list-inference)
+  (defthm infer-array-elements-complete
+    (b* (((mv okp coerce1 ist1)
+          (array-element-list-inference exprs
+                                        typings
+                                        env
+                                        target
+                                        coerce
+                                        ist))
+         ((mv erp typings2 coerce2 ist2)
+          (infer-array-elements exprs env target coerce ist)))
+      (implies okp
+               (and (not erp)
+                    (equal typings2 (inode-typing-list-fix typings))
+                    (equal coerce1 coerce2)
+                    (equal ist1 ist2))))
+    :flag array-element-list-inference)
+  (defthm infer-struct-expr-field-complete
+    (b* (((mv okp ist1)
+          (struct-expr-field-inference field typing env item-fields ist))
+         ((mv erp typing2 ist2)
+          (infer-struct-expr-field field env item-fields span ist)))
+      (implies okp
+               (and (not erp)
+                    (equal typing2 (inode-typing-fix typing))
+                    (equal ist1 ist2))))
+    :flag struct-expr-field-inference)
+  (defthm infer-struct-expr-fields-complete
+    (b* (((mv okp ist1)
+          (struct-expr-field-list-inference fields
+                                            typings
+                                            env
+                                            item-fields
+                                            ist))
+         ((mv erp typings2 ist2)
+          (infer-struct-expr-fields fields env item-fields span ist)))
+      (implies okp
+               (and (not erp)
+                    (equal typings2 (inode-typing-list-fix typings))
+                    (equal ist1 ist2))))
+    :flag struct-expr-field-list-inference)
+  (defthm infer-match-arm-complete
+    (b* (((mv okp coerce1 ist1)
+          (match-arm-inference arm typing env expected coerce ist))
+         ((mv erp typing2 coerce2 ist2)
+          (infer-match-arm arm env expected coerce span ist)))
+      (implies okp
+               (and (not erp)
+                    (equal typing2 (inode-typing-fix typing))
+                    (equal coerce1 coerce2)
+                    (equal ist1 ist2))))
+    :flag match-arm-inference)
+  (defthm infer-match-arms-complete
+    (b* (((mv okp coerce1 ist1)
+          (match-arm-list-inference arms
+                                    localss
+                                    typings
+                                    env
+                                    expected
+                                    coerce
+                                    ist))
+         ((mv erp typings2 coerce2 ist2)
+          (infer-match-arms arms localss env expected coerce span ist)))
+      (implies okp
+               (and (not erp)
+                    (equal typings2 (inode-typing-list-fix typings))
+                    (equal coerce1 coerce2)
+                    (equal ist1 ist2))))
+    :flag match-arm-list-inference)
+  (defthm infer-conditions-complete
+    (b* (((mv okp env1) (conditions-inference conditions typing env ist))
+         ((mv erp typing2 env2) (infer-conditions conditions env span ist)))
+      (implies okp
+               (and (not erp)
+                    (equal typing2 (inode-typing-fix typing))
+                    (equal env1 env2))))
+    :flag conditions-inference)
+  (defthm infer-block-complete
+    (implies (block-inference-p block typing env expected label ist)
+             (b* (((mv erp typing1)
+                   (infer-block block env expected label ist)))
+               (and (not erp)
+                    (equal typing1 (inode-typing-fix typing)))))
+    :flag block-inference-p)
+  (defthm infer-statement-list-complete
+    (b* (((mv okp env1 ist1)
+          (statement-list-inference stmts typings env ist))
+         ((mv erp typings2 env2 ist2) (infer-statement-list stmts env ist)))
+      (implies okp
+               (and (not erp)
+                    (equal typings2 (inode-typing-list-fix typings))
+                    (equal env1 env2)
+                    (equal ist1 ist2))))
+    :flag statement-list-inference)
+  (defthm infer-statement-complete
+    (b* (((mv okp env1) (statement-inference stmt typing env ist))
+         ((mv erp typing2 env2) (infer-statement stmt env ist)))
+      (implies okp
+               (and (not erp)
+                    (equal typing2 (inode-typing-fix typing))
+                    (equal env1 env2))))
+    :flag statement-inference)
+  :hints (("Goal" :in-theory (enable infer-expression
+                                     infer-arguments
+                                     infer-tuple-elements
+                                     infer-array-elements
+                                     infer-struct-expr-field
+                                     infer-struct-expr-fields
+                                     infer-match-arm
+                                     infer-match-arms
+                                     infer-conditions
+                                     infer-block
+                                     infer-statement-list
+                                     infer-statement
+                                     infer-block-finish
+                                     expression-inference-p
+                                     argument-list-inference
+                                     tuple-element-list-inference
+                                     array-element-list-inference
+                                     struct-expr-field-inference
+                                     struct-expr-field-list-inference
+                                     match-arm-inference
+                                     match-arm-list-inference
+                                     conditions-inference
+                                     block-inference-p
+                                     statement-list-inference
+                                     statement-inference
+                                     inode-typing-list-first))
+          (and stable-under-simplificationp
+               '(:expand ((expression-inference-p expr
+                                                  typing
+                                                  env
+                                                  expected
+                                                  ist)
+                          (infer-expression expr env expected ist))))))
+
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 ; Items.
@@ -351,10 +609,24 @@
              (function-inference-p item typing env)))
   :enable (infer-function function-inference-p inode-typing-list-first))
 
+(defrule infer-function-complete
+  (implies (function-inference-p item typing env)
+           (b* (((mv erp typing1) (infer-function item env)))
+             (and (not erp)
+                  (equal typing1 (inode-typing-fix typing)))))
+  :enable (infer-function function-inference-p inode-typing-list-first))
+
 (defrule infer-item-sound
   (b* (((mv erp typing) (infer-item item env)))
     (implies (not erp)
              (item-inference-p item typing env)))
+  :enable (infer-item item-inference-p))
+
+(defrule infer-item-complete
+  (implies (item-inference-p item typing env)
+           (b* (((mv erp typing1) (infer-item item env)))
+             (and (not erp)
+                  (equal typing1 (inode-typing-fix typing)))))
   :enable (infer-item item-inference-p))
 
 (defrule infer-item-list-sound
@@ -362,6 +634,14 @@
     (implies (not erp)
              (item-list-inference-p items typings env)))
   :induct (infer-item-list items env)
+  :enable (infer-item-list item-list-inference-p))
+
+(defrule infer-item-list-complete
+  (implies (item-list-inference-p items typings env)
+           (b* (((mv erp typings1) (infer-item-list items env)))
+             (and (not erp)
+                  (equal typings1 (inode-typing-list-fix typings)))))
+  :induct (item-list-inference-p items typings env)
   :enable (infer-item-list item-list-inference-p))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -376,3 +656,24 @@
     (implies (not erp)
              (crate-inference-p crate version edition typings)))
   :enable (infer-crate crate-inference-p))
+
+(defrule infer-crate-complete
+  :short "Inference is complete:
+          when the judgment of inference relates a crate to typings,
+          inference returns them."
+  (implies (crate-inference-p crate version edition typings)
+           (equal (infer-crate crate version edition)
+                  (mv nil (inode-typing-list-fix typings))))
+  :enable (infer-crate crate-inference-p))
+
+(defrule crate-inference-unique
+  :short "The judgment of inference relates a crate,
+          in a version and an edition,
+          to at most one list of typings."
+  (implies (and (crate-inference-p crate version edition typings1)
+                (crate-inference-p crate version edition typings2))
+           (equal (inode-typing-list-fix typings1)
+                  (inode-typing-list-fix typings2)))
+  :rule-classes nil
+  :use ((:instance infer-crate-complete (typings typings1))
+        (:instance infer-crate-complete (typings typings2))))
