@@ -174,6 +174,11 @@
                                                       acc)
                                               acc)))))
 
+(local
+ (defthm pseudo-termp-when-symbolp
+   (implies (symbolp x)
+            (pseudo-termp x))))
+
 (defund param-var-assumptions-aux (slot parameter-types param-slot-to-name-alist
                                         ;; array-length-alist ;the array lengths may be assumed by tests in the code, so we may not have this
                                         )

@@ -17,11 +17,13 @@
 (include-book "../priorities")
 (include-book "../dags")
 ;(include-book "../jvm/heap0")
-(include-book "kestrel/jvm/jvm" :dir :system) ;for JVM::CALL-STACK-SIZE
+(include-book "kestrel/jvm/jvm" :dir :system) ; for jvm::current-inst
+(include-book "kestrel/jvm/call-stacks" :dir :system)
 (include-book "kestrel/jvm/method-designator-strings" :dir :system)
 (include-book "kestrel/utilities/quote" :dir :system)
 (include-book "kestrel/sequences/defforall" :dir :system)
 (local (include-book "kestrel/lists-light/len" :dir :system))
+;(local (include-book "kestrel/lists-light/member-equal" :dir :system)) ; needed without kestrel/jvm/jvm
 
 ;;These rules just get rid of all branches with exception/error states (totally
 ;;unsound, but helpful to guess an invariant to be checked later). ffffffixme:
@@ -289,10 +291,10 @@
 ;;  Make an assumption about term
 ;TODO Flesh out (support floats, etc.)
 ;TODO: Does this exist elsewhere?
-;; ;see also descriptor-to-predicate
 ;; TODO: Rename, as this only supports scalar types
-(defun type-assumptions-for-param (type term)
-  (declare (xargs :guard (jvm::primitive-typep type))) ;todo: gen? perhaps use addressp.
+(defund type-assumptions-for-param (type term)
+  (declare (xargs :guard (and (jvm::primitive-typep type) ;todo: gen? perhaps use addressp.
+                              (pseudo-termp term))))
   (if (member-eq type '(:byte :boolean :char :short :int))
       ;; We can't say anything tighter for any of these (e.g.,
       ;; acl2::java-char-as-int-p), since they are represented as ints and we
@@ -305,6 +307,11 @@
         (if (eq type :double)
             `((jvm::java-doublep ,term))
           (er hard 'type-assumptions-for-param "Unrecognized type: ~x0." type))))))
+
+(defthm pseudo-term-listp-of-type-assumptions-for-param
+  (implies (pseudo-termp term)
+           (pseudo-term-listp (type-assumptions-for-param type term)))
+  :hints (("Goal" :in-theory (enable type-assumptions-for-param))))
 
 ;; Sort vars by putting all vars that are also in guide-vars first (in
 ;; the same order as in guide-vars), then the order used by symbol<.
@@ -603,11 +610,14 @@
 (defthm natp-of-call-stack-size
   (natp (jvm::call-stack-size jvm::stack)))
 
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
 ;a variant of step that we always open
 (defun jvm::step-always-open (jvm::th s)
   (declare (xargs :guard (and (jvm::thread-designatorp jvm::th)
                               (jvm::jvm-statep s))
-                  :verify-guards nil))
+                  :verify-guards nil ; because of do-inst
+                  ))
   (let ((jvm::inst (jvm::current-inst jvm::th s)))
     (jvm::do-inst (jvm::instruction-opcode jvm::inst)
                   jvm::inst jvm::th s)))

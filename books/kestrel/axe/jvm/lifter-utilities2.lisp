@@ -261,7 +261,9 @@
                               (jvm::all-typep parameter-types)
                               (natp slot)
                               (param-slot-to-name-alistp param-slot-to-name-alist)
-                              (array-length-alistp array-length-alist))))
+                              (array-length-alistp array-length-alist)
+                              (pseudo-termp th)
+                              (symbolp state-var))))
   (if (endp parameter-types)
       nil
     (let* ((type (first parameter-types))

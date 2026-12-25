@@ -22,13 +22,13 @@
 ;; information and others not have it?).
 
 (include-book "unroller-common")
+(include-book "std/system/fresh-namep" :dir :system) ; todo
 (include-book "nice-output-indicators")
 (include-book "kestrel/utilities/redundancy" :dir :system)
 (include-book "kestrel/utilities/defmacrodoc" :dir :system)
 (include-book "kestrel/utilities/check-boolean" :dir :system)
 (include-book "kestrel/utilities/rational-printing" :dir :system)
 (include-book "kestrel/lists-light/contains-anyp-eq" :dir :system)
-(include-book "std/system/untranslate-dollar" :dir :system)
 (include-book "../make-term-into-dag-basic")
 (include-book "rewriter")
 (include-book "../make-evaluator") ; for make-acons-nest, todo
@@ -39,7 +39,7 @@
 (include-book "../prune-dag-precisely") ;brings in rewriter-basic
 (include-book "../dag-info")
 (include-book "kestrel/strings-light/strings-starting-with" :dir :system)
-(include-book "kestrel/terms-light/termp-simple" :dir :system)
+(include-book "kestrel/terms-light/termp-simple" :dir :system) ; for term-listp-simple
 (local (include-book "kestrel/utilities/acl2-count" :dir :system))
 (local (include-book "kestrel/typed-lists-light/pseudo-term-listp" :dir :system))
 (local (include-book "kestrel/typed-lists-light/string-listp" :dir :system))
@@ -55,30 +55,6 @@
 (defttag invariant-risk)
 (set-register-invariant-risk nil) ;potentially dangerous but needed for execution speed
 
-(defconst *incomplete-run-fns*
-  '(run-until-return-from-stack-height
-    jvm::run-n-steps
-    jvm::do-inst))
-
-;; Returns a boolean
-(defund dag-ok-after-symbolic-executionp (dag assumptions error-on-incomplete-runsp state)
-  (declare (xargs :guard (and (pseudo-dagp dag)
-                              (true-listp assumptions)
-                              (booleanp error-on-incomplete-runsp))
-                  :stobjs state))
-  (let ((dag-fns (dag-fns dag)))
-    (if (or (acl2::contains-anyp-eq *incomplete-run-fns* dag-fns) ;todo: pass in a set of functions to look for?
-            (member-eq 'jvm::error-state dag-fns))
-        (progn$ (if (dag-or-quotep-size-less-thanp! dag 10000)
-                    (progn$ (cw "(Result Term:~%")
-                            (cw "~X01" (untranslate$ (dag2term dag) nil state) nil)
-                            (cw ")~%"))
-                  (cw "(Result DAG: ~x0)~%" dag))
-                (cw "(Assumptions were: ~x0)~%" assumptions)
-                (and error-on-incomplete-runsp
-                     ;; todo: pass in ctx:
-                     (er hard? 'unroll-java-code-fn "ERROR: Symbolic simulation did not seem to finish (see DAG and assumptions above).")))
-      t)))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 

@@ -17,18 +17,22 @@
 (include-book "rules-in-rule-lists-jvm")
 (include-book "../utilities") ;; for symbolic-array and bit-blasted-symbolic-array
 (include-book "../math-rules")
-(include-book "lifter-utilities") ; for field-pair-okayp, etc
+(include-book "lifter-utilities") ; for param-slot-to-name-alistp, etc
 (include-book "../step-increments")
-(include-book "std/system/fresh-namep" :dir :system)
+(include-book "../dag-size-fast")
+(include-book "../dag-to-term")
+;(include-book "std/system/fresh-namep" :dir :system)
 (include-book "kestrel/jvm/method-designator-strings" :dir :system)
 (include-book "kestrel/jvm/symbolic-execution" :dir :system)
 (include-book "kestrel/utilities/progn" :dir :system)
 (include-book "kestrel/bv/rules2" :dir :system) ; for sbvlt-of-bvsx-and-0
 (include-book "kestrel/utilities/strip-stars-from-name" :dir :system)
-(include-book "kestrel/utilities/system/fresh-names" :dir :system)
-(include-book "kestrel/alists-light/assoc-equal" :dir :system)
+;(include-book "kestrel/utilities/system/fresh-names" :dir :system)
+;(include-book "kestrel/alists-light/assoc-equal" :dir :system)
 (include-book "kestrel/jvm/read-class" :dir :system) ; convenient to have, if not strictly needed
 (include-book "kestrel/jvm/read-jar" :dir :system) ; convenient to have, if not strictly needed
+(include-book "kestrel/lists-light/contains-anyp-eq" :dir :system)
+(include-book "std/system/untranslate-dollar" :dir :system)
 (local (include-book "kestrel/utilities/acl2-count" :dir :system))
 
 (local (in-theory (enable member-equal-becomes-memberp))) ;todo
@@ -379,3 +383,29 @@
 ;; parameter-assumptions could return a map from the names of params to their
 ;; expressions.  then the user could specify that an additional input of
 ;; interest is (:field ... x)
+
+
+(defconst *incomplete-run-fns*
+  '(run-until-return-from-stack-height
+    jvm::run-n-steps
+    jvm::do-inst))
+
+;; Returns a boolean
+(defund dag-ok-after-symbolic-executionp (dag assumptions error-on-incomplete-runsp state)
+  (declare (xargs :guard (and (pseudo-dagp dag)
+                              (true-listp assumptions)
+                              (booleanp error-on-incomplete-runsp))
+                  :stobjs state))
+  (let ((dag-fns (dag-fns dag)))
+    (if (or (acl2::contains-anyp-eq *incomplete-run-fns* dag-fns) ;todo: pass in a set of functions to look for?
+            (member-eq 'jvm::error-state dag-fns))
+        (progn$ (if (dag-or-quotep-size-less-thanp! dag 10000)
+                    (progn$ (cw "(Result Term:~%")
+                            (cw "~X01" (untranslate$ (dag2term dag) nil state) nil)
+                            (cw ")~%"))
+                  (cw "(Result DAG: ~x0)~%" dag))
+                (cw "(Assumptions were: ~x0)~%" assumptions)
+                (and error-on-incomplete-runsp
+                     ;; todo: pass in ctx:
+                     (er hard? 'unroll-java-code-fn "ERROR: Symbolic simulation did not seem to finish (see DAG and assumptions above).")))
+      t)))
