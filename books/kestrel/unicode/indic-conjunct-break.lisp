@@ -267,4 +267,60 @@
                   (indic-conjunct-break-extend))
            (code-point-in-ranges-p
             cp (indic-conjunct-break-extend-ranges ver)))
+    :enable code-point-indic-conjunct-break)
+
+  (defruled indic-conjunct-break-none-iff
+    (equal (equal (code-point-indic-conjunct-break cp ver)
+                  (indic-conjunct-break-none))
+           (not (or (code-point-in-ranges-p
+                     cp (indic-conjunct-break-linker-ranges ver))
+                    (code-point-in-ranges-p
+                     cp (indic-conjunct-break-consonant-ranges ver))
+                    (code-point-in-ranges-p
+                     cp (indic-conjunct-break-extend-ranges ver)))))
     :enable code-point-indic-conjunct-break))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(define indic-conjunct-break-ranges ((value indic-conjunct-break-p)
+                                     (ver versionp))
+  :returns (ranges range-listp)
+  :short "The ranges of the code points
+          that have a given @('Indic_Conjunct_Break'),
+          in a version of Unicode."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "For @('None') they are the code points
+     that are in none of the three lists of ranges of the other values."))
+  (indic-conjunct-break-case
+   value
+   :linker (indic-conjunct-break-linker-ranges ver)
+   :consonant (indic-conjunct-break-consonant-ranges ver)
+   :extend (indic-conjunct-break-extend-ranges ver)
+   :none (ranges-complement
+          (ranges-union
+           (indic-conjunct-break-linker-ranges ver)
+           (ranges-union (indic-conjunct-break-consonant-ranges ver)
+                         (indic-conjunct-break-extend-ranges ver)))))
+  :hooks (:fix)
+
+  ///
+
+  (defruled code-point-in-indic-conjunct-break-ranges
+    (equal (code-point-in-ranges-p
+            cp (indic-conjunct-break-ranges value ver))
+           (equal (code-point-indic-conjunct-break cp ver)
+                  (indic-conjunct-break-fix value)))
+    :enable (indic-conjunct-break-linker-iff
+             indic-conjunct-break-consonant-iff
+             indic-conjunct-break-extend-iff
+             indic-conjunct-break-none-iff
+             indic-conjunct-break-fix-when-linker
+             indic-conjunct-break-fix-when-consonant
+             indic-conjunct-break-fix-when-extend
+             indic-conjunct-break-fix-when-none)
+    :disable ((:e indic-conjunct-break-linker)
+              (:e indic-conjunct-break-consonant)
+              (:e indic-conjunct-break-extend)
+              (:e indic-conjunct-break-none))))

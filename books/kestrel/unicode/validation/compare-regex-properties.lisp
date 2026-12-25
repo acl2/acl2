@@ -46,6 +46,13 @@
 ;   and the others are counted for each property,
 ;   with the names that are alone counted apart;
 ; - the names that neither accepts.
+;
+; A third function compares in the same way the entries that the program
+; perl-properties.pl of this directory writes for Perl.
+; The tables of Perl are of an earlier version of Unicode
+; than those of this library,
+; so only the code points that were assigned in that version or before it
+; are compared: the function takes that version as a value of Age.
 
 (program)
 
@@ -130,14 +137,15 @@
     (cons (range (car (car pairs)) (cdr (car pairs)))
           (compare-regex-properties-ranges (cdr pairs)))))
 
-; What this library gives for a name: the ranges are without the
-; surrogates.
+; What this library gives for a name: the ranges are those of the code
+; points that are compared, which are the scalar values, or the scalar
+; values that were assigned in an earlier version.
 
-(defun compare-regex-properties-ours (name value ver)
+(defun compare-regex-properties-ours (name value within ver)
   (b* (((mv ok ranges) (if value
                            (property-value-ranges name value ver)
                          (property-name-ranges name ver))))
-    (mv ok (ranges-intersection ranges (scalar-value-ranges)))))
+    (mv ok (ranges-intersection ranges within))))
 
 ; A name as it is printed: the name alone, or the name and the value.
 
@@ -175,7 +183,7 @@
 ; accepts, the counts of the other names that only this library accepts,
 ; and the number of names that neither accepts.
 
-(defun compare-regex-properties-entries (entries ver same different
+(defun compare-regex-properties-entries (entries within ver same different
                                                  theirs binary ours neither)
   (b* (((when (endp entries))
         (mv same different theirs binary ours neither))
@@ -183,36 +191,45 @@
        (name (first entry))
        (value (second entry))
        (rejected (equal (cddr entry) '(:rejected)))
-       ((mv ok ranges) (compare-regex-properties-ours name value ver))
+       ((mv ok ranges)
+        (compare-regex-properties-ours name value within ver))
        (printed (compare-regex-properties-printed name value))
        ((when (and rejected (not ok)))
         (compare-regex-properties-entries
-         (cdr entries) ver same different theirs binary ours (1+ neither)))
+         (cdr entries) within ver same different theirs binary ours
+         (1+ neither)))
        ((when (and rejected
                    (compare-regex-properties-binary-with-value-p
                     name value ver)))
         (compare-regex-properties-entries
-         (cdr entries) ver same different theirs (1+ binary) ours neither))
+         (cdr entries) within ver same different theirs (1+ binary) ours
+         neither))
        ((when rejected)
         (compare-regex-properties-entries
-         (cdr entries) ver same different theirs binary
+         (cdr entries) within ver same different theirs binary
          (compare-regex-properties-count
           (compare-regex-properties-key name value ver) ours)
          neither))
        ((unless ok)
         (compare-regex-properties-entries
-         (cdr entries) ver same different (cons printed theirs)
+         (cdr entries) within ver same different (cons printed theirs)
          binary ours neither))
-       (their-ranges (ranges-normalize
-                      (compare-regex-properties-ranges (cddr entry))))
+       (their-ranges (ranges-intersection
+                      (compare-regex-properties-ranges (cddr entry))
+                      within))
        ((when (equal their-ranges ranges))
         (compare-regex-properties-entries
-         (cdr entries) ver (1+ same) different theirs binary ours neither))
+         (cdr entries) within ver (1+ same) different theirs binary ours
+         neither))
        (- (and (< different 10)
-               (cw "Different: ~x0: ~x1 ranges there, ~x2 here.~%"
-                   printed (len their-ranges) (len ranges)))))
+               (cw "Different: ~x0: ~x1 ranges there, ~x2 here; there and ~
+                    not here: ~x3; here and not there: ~x4.~%"
+                   printed (len their-ranges) (len ranges)
+                   (take 3 (ranges-difference their-ranges ranges))
+                   (take 3 (ranges-difference ranges their-ranges))))))
     (compare-regex-properties-entries
-     (cdr entries) ver same (1+ different) theirs binary ours neither)))
+     (cdr entries) within ver same (1+ different) theirs binary ours
+     neither)))
 
 ; The sum of the counts.
 
@@ -222,10 +239,9 @@
     (+ (cdr (car counts))
        (compare-regex-properties-total (cdr counts)))))
 
-; Compare the entries of a file.  For example:
-;   (compare-regex-properties (version-v16.0.0) "/tmp/properties.lsp" state)
+; Compare the entries of a file, on the code points of a list of ranges.
 
-(defun compare-regex-properties (ver filename state)
+(defun compare-regex-properties-within (within ver filename state)
   (declare (xargs :stobjs state))
   (b* (((mv entries state) (acl2::read-file-objects filename state))
        ((unless (and (consp entries)
@@ -233,7 +249,8 @@
         (prog2$ (cw "Cannot read the entries from ~s0.~%" filename)
                 state))
        ((mv same different theirs binary ours neither)
-        (compare-regex-properties-entries entries ver 0 0 nil 0 nil 0))
+        (compare-regex-properties-entries entries within ver
+                                          0 0 nil 0 nil 0))
        (- (cw "~x0 names are names here and there: ~x1 with the same code ~
                points, ~x2 with different ones.~%"
               (+ same different) same different))
@@ -246,3 +263,30 @@
               (+ binary others) binary others ours))
        (- (cw "~x0 names are names neither here nor there.~%" neither)))
     state))
+
+; Compare the entries of the crate.  For example:
+;   (compare-regex-properties (version-v16.0.0) "/tmp/properties.lsp" state)
+
+(defun compare-regex-properties (ver filename state)
+  (declare (xargs :stobjs state))
+  (compare-regex-properties-within (scalar-value-ranges) ver filename
+                                   state))
+
+; Compare the entries of Perl, on the scalar values that were assigned
+; in the version of Unicode of its tables or before it.  For example:
+;   (compare-perl-properties "15.0" (version-v16.0.0)
+;                            "/tmp/perl-properties.lsp" state)
+
+(defun compare-perl-properties (age-name ver filename state)
+  (declare (xargs :stobjs state))
+  (b* (((mv found age) (age-with-name age-name (age-versions)))
+       ((unless (and found
+                     (age<= age (version-age ver))))
+        (prog2$ (cw "~x0 is not a version of Unicode up to that of the ~
+                     tables.~%"
+                    age-name)
+                state)))
+    (compare-regex-properties-within
+     (ranges-intersection (age-at-most-ranges age ver)
+                          (scalar-value-ranges))
+     ver filename state)))

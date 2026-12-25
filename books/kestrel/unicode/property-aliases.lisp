@@ -205,6 +205,155 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
+(defxdoc numeric-value-matching
+  :parents (property-aliases unspecified-behavior)
+  :short "The matching of the values of the numeric properties
+          [UAX #44, Section 5.9.1, rule UAX44-LM1]."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "The values of a numeric property,
+     such as @('Canonical_Combining_Class') and @('Numeric_Value'),
+     are to be compared as numbers.
+     The rule is to apply numeric equivalences,
+     and the rest of it is two examples:
+     @('01.00') is equivalent to @('1');
+     and @('1.666667'), as a repeating fraction
+     of the Unicode Character Database,
+     is equivalent to @('10/6') and to @('5/3').")
+   (xdoc::p
+    "The rule does not say which strings are numerals.
+     These definitions are so of a behavior
+     that the Unicode specifications do not address
+     (see @(see unspecified-behavior)):
+     nothing says whether a plus sign, white space,
+     an underscore between digits or an exponent
+     may be in a numeral.
+     An implementation has to choose,
+     and two that follow [UAX #44] can accept different strings.
+     This library has the forms in which
+     the files of the Unicode Character Database
+     and the examples of the rule write numbers, and no other:
+     see @(tsee numeral-value).
+     Two numerals match when they stand for the same number:
+     see @(tsee numerals-match-p).")
+   (xdoc::p
+    "The second example is about a decimal
+     that stands for a fraction that does not end.
+     It is not an equivalence of numbers,
+     and the rule does not say with how many digits
+     a decimal stands for a fraction.
+     This library has no definition for it:
+     here @('1.666667') is the number that it writes,
+     which is not 5/3.
+     No code point has the numeric value 5/3
+     in the supported versions.")))
+
+;;;;;;;;;;;;;;;;;;;;
+
+(define numeral-digits ((chars character-listp) (value natp) (count natp))
+  :returns (mv (new-value natp :rule-classes :type-prescription)
+               (new-count natp :rule-classes :type-prescription)
+               (rest character-listp :hyp (character-listp chars)))
+  :parents (numeric-value-matching)
+  :short "Read the decimal digits at the start of a list of characters."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "The results are the number that the digits write,
+     after the digits that were read before,
+     whose number and count are the second and the third argument;
+     the count of the digits; and the characters after them.
+     See @(tsee numeral-value)."))
+  (b* (((when (endp chars)) (mv (lnfix value) (lnfix count) nil))
+       (code (char-code (acl2::char-fix (car chars))))
+       ((unless (and (<= 48 code) (<= code 57)))
+        (mv (lnfix value) (lnfix count) chars)))
+    (numeral-digits (cdr chars)
+                    (+ (* 10 (lnfix value)) (- code 48))
+                    (+ 1 (lnfix count))))
+  :guard-hints (("Goal" :in-theory (enable natp nfix)))
+  :hooks nil)
+
+;;;;;;;;;;;;;;;;;;;;
+
+(define numeral-value ((numeral stringp))
+  :returns (value? (or (rationalp value?)
+                       (null value?))
+                   :rule-classes :type-prescription)
+  :parents (numeric-value-matching)
+  :short "The number that a numeral stands for."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "The values of a numeric property are to be compared as numbers:
+     @('01.00') is equivalent to @('1')
+     [UAX #44, Section 5.9.1, rule UAX44-LM1].
+     The rule gives examples and no syntax for the numerals
+     (see @(see numeric-value-matching)).
+     Here a numeral is in one of the forms
+     in which the Unicode Character Database
+     and the examples of the rule write numbers:
+     decimal digits; decimal digits, a full stop and decimal digits;
+     or decimal digits, a slash and decimal digits that are not all zeros,
+     for a fraction;
+     each with or without a hyphen-minus before it, for a negative number.
+     The result is @('nil') for any other string.
+     No white space, underscore or hyphen is ignored in a numeral:
+     that is for symbolic values
+     (see @(tsee symbolic-value-loose-key)).")
+   (xdoc::p
+    "The rule also says that @('1.666667'), which is how a file writes
+     a repeating fraction, is equivalent to @('5/3').
+     That is about the property @('Numeric_Value')
+     and is not part of this function,
+     for which @('1.666667') is the number that it writes."))
+  (b* ((chars (coerce (acl2::str-fix numeral) 'list))
+       (negative (and (consp chars)
+                      (equal (car chars) #\-)))
+       (chars (if negative (cdr chars) chars))
+       ((mv whole count rest) (numeral-digits chars 0 0))
+       ((when (equal count 0)) nil)
+       (magnitude
+        (cond ((not (consp rest)) whole)
+              ((equal (car rest) #\.)
+               (b* (((mv fraction count rest)
+                     (numeral-digits (cdr rest) 0 0)))
+                 (and (not (equal count 0))
+                      (not (consp rest))
+                      (+ whole (/ fraction (expt 10 count))))))
+              ((equal (car rest) #\/)
+               (b* (((mv denominator count rest)
+                     (numeral-digits (cdr rest) 0 0)))
+                 (and (not (equal count 0))
+                      (not (consp rest))
+                      (not (equal denominator 0))
+                      (/ whole denominator))))
+              (t nil)))
+       ((unless magnitude) nil))
+    (if negative (- magnitude) magnitude))
+  :hooks (:fix))
+
+;;;;;;;;;;;;;;;;;;;;
+
+(define numerals-match-p ((x stringp) (y stringp))
+  :returns (yes/no booleanp)
+  :parents (numeric-value-matching)
+  :short "Check if two numerals stand for the same number
+          [UAX #44, Section 5.9.1, rule UAX44-LM1]."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "See @(tsee numeral-value).
+     A string that is not a numeral matches nothing."))
+  (b* ((x-value (numeral-value x))
+       (y-value (numeral-value y)))
+    (and x-value
+         (equal x-value y-value)))
+  :hooks (:fix))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
 (define property-alias-lines ((ver versionp))
   :returns (lines alias-line-listp)
   :short "The lines of @('PropertyAliases.txt'), in a version of Unicode."
