@@ -80,6 +80,7 @@
    :range-list (character-class-case-closure class)
    :property (character-class-case-closure class)
    :property-value (character-class-case-closure class)
+   :property-string (character-class-case-closure class)
    :compatibility (character-class-case-closure class)
    :complement (character-class-complement
                 (character-class-case-insensitive class.class))
@@ -121,6 +122,7 @@
    :range-list nil
    :property nil
    :property-value nil
+   :property-string nil
    :compatibility nil
    :complement (character-class-case-closed-p class.class)
    :union (and (character-class-case-closed-p class.left)

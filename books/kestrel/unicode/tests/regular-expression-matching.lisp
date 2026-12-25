@@ -499,6 +499,280 @@
             (character-class-property-value "JSN" "X")
             ver))))
 
+;;;;;;;;;;;;;;;;;;;;
+
+; Numeric_Value [UTS #18, Section 2.7].
+; U+00BD VULGAR FRACTION ONE HALF has the value 1/2,
+; U+0F33 TIBETAN DIGIT HALF ZERO the value -1/2,
+; U+2154 VULGAR FRACTION TWO THIRDS the value 2/3, and U+0031 the value 1.
+; A value is named by a numeral [UAX #44, Section 5.9.1];
+; NaN is the code points that have no value.
+; No code point has the value 5/3, and 0.66666667 is not 2/3.
+; "+1" and "1e2" are not numerals.
+
+(assert-in-all-versions
+ (and (in-class-p (character-class-property-value "nv" "1/2") #xBD ver)
+      (in-class-p (character-class-property-value "nv" "0.5") #xBD ver)
+      (in-class-p (character-class-property-value "nv" "2/4") #xBD ver)
+      (in-class-p (character-class-property-value "Numeric_Value" "0.50")
+                  #xBD
+                  ver)
+      (in-class-p (character-class-property-value "nv" "-1/2") #x0F33 ver)
+      (in-class-p (character-class-property-value "nv" "4/6") #x2154 ver)
+      (in-class-p (character-class-property-value "nv" "01") #x31 ver)
+      (not (in-class-p (character-class-property-value "nv" "1") #xBD ver))
+      (not (in-class-p (character-class-property-value "nv" "1") #x61 ver))
+      (in-class-p (character-class-property-value "nv" "NaN") #x61 ver)
+      (in-class-p (character-class-property-value "nv" "nan") #x61 ver)
+      (not (in-class-p (character-class-property-value "nv" "NaN") #x31 ver))
+      (character-class-valid-p (character-class-property-value "nv" "5/3")
+                               ver)
+      (equal (character-class-ranges
+              (character-class-property-value "nv" "5/3")
+              ver)
+             nil)
+      (equal (character-class-ranges
+              (character-class-property-value "nv" "0.66666667")
+              ver)
+             nil)
+      (not (character-class-valid-p
+            (character-class-property-value "nv" "+1")
+            ver))
+      (not (character-class-valid-p
+            (character-class-property-value "nv" "1e2")
+            ver))
+      (not (character-class-valid-p
+            (character-class-property-value "nv" "one")
+            ver))))
+
+;;;;;;;;;;;;;;;;;;;;
+
+; Name and Name_Alias [UTS #18, Sections 2.5 and 2.7].
+; The examples of [UTS #18, Section 2.5]:
+; a name, a name matched loosely, two aliases, a computed name,
+; an alias of a control code and the name of a symbol,
+; and the labels of four code points that have no name.
+; The label of a reserved code point is not a value,
+; and neither is a string that is no name.
+
+(assert-in-all-versions
+ (and (equal (character-class-ranges
+              (character-class-property-value "name"
+                                              "ZERO WIDTH NO-BREAK SPACE")
+              ver)
+             (list (range #xFEFF #xFEFF)))
+      (equal (character-class-ranges
+              (character-class-property-value "name"
+                                              "zerowidthno breakspace")
+              ver)
+             (list (range #xFEFF #xFEFF)))
+      (equal (character-class-ranges
+              (character-class-property-value "name" "BYTE ORDER MARK")
+              ver)
+             (list (range #xFEFF #xFEFF)))
+      (equal (character-class-ranges
+              (character-class-property-value "na" "BOM")
+              ver)
+             (list (range #xFEFF #xFEFF)))
+      (equal (character-class-ranges
+              (character-class-property-value "name" "HANGUL SYLLABLE GAG")
+              ver)
+             (list (range #xAC01 #xAC01)))
+      (equal (character-class-ranges
+              (character-class-property-value "name" "BEL")
+              ver)
+             (list (range #x7 #x7)))
+      (equal (character-class-ranges
+              (character-class-property-value "name" "BELL")
+              ver)
+             (list (range #x1F514 #x1F514)))
+      (equal (character-class-ranges
+              (character-class-property-value "name" "private-use-E000")
+              ver)
+             (list (range #xE000 #xE000)))
+      (equal (character-class-ranges
+              (character-class-property-value "name" "surrogate-D800")
+              ver)
+             (list (range #xD800 #xD800)))
+      (equal (character-class-ranges
+              (character-class-property-value "name" "noncharacter-FDD0")
+              ver)
+             (list (range #xFDD0 #xFDD0)))
+      (equal (character-class-ranges
+              (character-class-property-value "name" "control-0007")
+              ver)
+             (list (range #x7 #x7)))
+      (not (character-class-valid-p
+            (character-class-property-value "name" "reserved-0378")
+            ver))
+      (not (character-class-valid-p
+            (character-class-property-value "name" "NO SUCH NAME")
+            ver))
+      (equal (character-class-ranges
+              (character-class-property-value "Name_Alias" "BOM")
+              ver)
+             (list (range #xFEFF #xFEFF)))
+      (not (character-class-valid-p
+            (character-class-property-value "Name_Alias"
+                                            "ZERO WIDTH NO-BREAK SPACE")
+            ver))))
+
+;;;;;;;;;;;;;;;;;;;;
+
+; Identifier_Status and Identifier_Type [UTS #18, Section 2.7],
+; which are properties of [UTS #39] with one name each.
+; U+0061 is allowed and recommended; U+0020 is restricted and not XID;
+; U+00B7 MIDDLE DOT is allowed, with the type Inclusion.
+
+(assert-in-all-versions
+ (and (in-class-p (character-class-property-value "Identifier_Status"
+                                                  "Allowed")
+                  #x61
+                  ver)
+      (in-class-p (character-class-property-value "identifier status"
+                                                  "restricted")
+                  #x20
+                  ver)
+      (not (in-class-p (character-class-property-value "Identifier_Status"
+                                                       "Restricted")
+                       #x61
+                       ver))
+      (in-class-p (character-class-property-value "Identifier_Type"
+                                                  "Recommended")
+                  #x61
+                  ver)
+      (in-class-p (character-class-property-value "Identifier_Type"
+                                                  "Not_XID")
+                  #x20
+                  ver)
+      (in-class-p (character-class-property-value "identifier-type"
+                                                  "inclusion")
+                  #xB7
+                  ver)
+      (in-class-p (character-class-property-value "Identifier_Status"
+                                                  "Allowed")
+                  #xB7
+                  ver)
+      (not (character-class-valid-p
+            (character-class-property-value "Identifier_Status" "Yes")
+            ver))
+      (not (character-class-valid-p
+            (character-class-property-value "Identifier_Type" "Allowed")
+            ver))))
+
+;;;;;;;;;;;;;;;;;;;;
+
+; Properties whose values are strings or code points
+; [UTS #18, Sections 1.2.2 and 2.7].
+; The code points whose Simple_Lowercase_Mapping is U+0061 are
+; U+0041 and U+0061, and so are those whose Simple_Uppercase_Mapping
+; is U+0041; three code points fold to U+006B, with U+212A KELVIN SIGN;
+; three have the titlecase U+01C5.
+; U+0130 LATIN CAPITAL LETTER I WITH DOT ABOVE is the one code point
+; whose Lowercase_Mapping is U+0069 U+0307;
+; NFKC_Casefold maps U+00AD SOFT HYPHEN to the empty string.
+; The Bidi_Mirroring_Glyph of U+0029 is U+0028, and so is
+; its Bidi_Paired_Bracket; the empty string is the value
+; of the code points that have none.
+; A value of two code points is no Simple_Lowercase_Mapping.
+
+(assert-in-all-versions
+ (and (equal (character-class-ranges
+              (character-class-property-string "slc" (list #x61))
+              ver)
+             (list (range #x41 #x41) (range #x61 #x61)))
+      (equal (character-class-ranges
+              (character-class-property-string "Simple_Uppercase_Mapping"
+                                               (list #x41))
+              ver)
+             (list (range #x41 #x41) (range #x61 #x61)))
+      (equal (character-class-ranges
+              (character-class-property-string "scf" (list #x6B))
+              ver)
+             (list (range #x4B #x4B) (range #x6B #x6B) (range #x212A #x212A)))
+      (equal (character-class-ranges
+              (character-class-property-string "sfc" (list #x6B))
+              ver)
+             (list (range #x4B #x4B) (range #x6B #x6B) (range #x212A #x212A)))
+      (equal (character-class-ranges
+              (character-class-property-string "stc" (list #x1C5))
+              ver)
+             (list (range #x1C4 #x1C6)))
+      (equal (character-class-ranges
+              (character-class-property-string "lc" (list #x69 #x307))
+              ver)
+             (list (range #x130 #x130)))
+      (in-class-p (character-class-property-string "NFKC_CF" nil) #xAD ver)
+      (not (in-class-p (character-class-property-string "NFKC_CF" nil)
+                       #x61
+                       ver))
+      (in-class-p (character-class-property-string "NFKC_Casefold"
+                                                   (list #x61))
+                  #xFF21
+                  ver)
+      (in-class-p (character-class-property-string "NFKC_SCF" (list #x61))
+                  #xFF21
+                  ver)
+      (equal (character-class-ranges
+              (character-class-property-string "bmg" (list #x28))
+              ver)
+             (list (range #x29 #x29)))
+      (equal (character-class-ranges
+              (character-class-property-string "Bidi_Paired_Bracket"
+                                               (list #x28))
+              ver)
+             (list (range #x29 #x29)))
+      (in-class-p (character-class-property-string "bmg" nil) #x61 ver)
+      (not (in-class-p (character-class-property-string "bmg" nil) #x28 ver))
+      (in-class-p (character-class-property-string "bpb" nil) #x61 ver)
+      (not (in-class-p (character-class-property-string "bpb" nil) #x28 ver))
+      (character-class-valid-p
+       (character-class-property-string "slc" (list #x61 #x62))
+       ver)
+      (equal (character-class-ranges
+              (character-class-property-string "slc" (list #x61 #x62))
+              ver)
+             nil)
+      (not (character-class-valid-p
+            (character-class-property-string "gc" (list #x4C))
+            ver))
+      (not (character-class-valid-p
+            (character-class-property-string "na" (list #x41))
+            ver))
+      (not (character-class-valid-p
+            (character-class-property-value "slc" "a")
+            ver))))
+
+;;;;;;;;;;;;;;;;;;;;
+
+; U+00DF LATIN SMALL LETTER SHARP S has the Uppercase_Mapping U+0053 U+0053
+; and the Titlecase_Mapping U+0053 U+0073,
+; and it and U+1E9E LATIN CAPITAL LETTER SHARP S fold to U+0073 U+0073.
+; In Unicode 18.0.0 so does the new U+1DF95
+; LATIN SMALL LIGATURE LONG S WITH DESCENDER S.
+
+(defmacro assert-sharp-s-classes (ver new)
+  `(assert-event
+    (let ((ver ,ver))
+      (and (equal (character-class-ranges
+                   (character-class-property-string "uc" (list #x53 #x53))
+                   ver)
+                  (cons (range #xDF #xDF) ,new))
+           (equal (character-class-ranges
+                   (character-class-property-string "tc" (list #x53 #x73))
+                   ver)
+                  (cons (range #xDF #xDF) ,new))
+           (equal (character-class-ranges
+                   (character-class-property-string "cf" (list #x73 #x73))
+                   ver)
+                  (list* (range #xDF #xDF) (range #x1E9E #x1E9E) ,new))))))
+
+(assert-sharp-s-classes (version-v16.0.0) nil)
+(assert-sharp-s-classes (version-v17.0.0) nil)
+(assert-sharp-s-classes (version-v18.0.0) (list (range #x1DF95 #x1DF95)))
+
+;;;;;;;;;;;;;;;;;;;;
+
 ; A name that is not known gives the empty set, and the class is not valid.
 
 (assert-in-all-versions

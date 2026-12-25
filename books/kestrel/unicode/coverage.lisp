@@ -976,7 +976,14 @@
       [UAX #44, Section 5.9.1]:
       every property that has values in @('PropertyValueAliases.txt')
       but six binary ones
-      (see @(see property-values-of-the-file)).")
+      (see @(see property-values-of-the-file)).
+      A class can also name @('Numeric_Value') with a number,
+      @('Name') and @('Name_Alias') [UTS #18, Section 2.5],
+      the two properties @('Identifier_Status') and @('Identifier_Type')
+      of [UTS #39],
+      and twelve properties whose values are strings or code points,
+      such as @('Simple_Lowercase_Mapping') and @('NFKC_Casefold')
+      (see @(see property-string-classes)).")
     (xdoc::li
      "Regular expressions over code points:
       the concatenation, the choice and the repetition
@@ -1609,11 +1616,8 @@
       and the syntax of properties and of the operations on sets
       [UTS #18, Sections 1.2.4 and 1.3].
       Also not modeled:
-      the names, in character classes, of some properties
-      of [UTS #18, Section 2.7]:
-      eight properties with values that have aliases,
-      such as @('Canonical_Combining_Class') and @('Joining_Group'),
-      and the properties whose values are numbers, strings or code points
+      the names, in character classes, of the properties of strings
+      of [UTS #18, Section 2.7], such as @('RGI_Emoji')
       (see @(see property-classes));
       the requirement that a simple word boundary
       not divide a nonspacing mark from its base character
@@ -1684,6 +1688,19 @@
      which are numerals here;
      it accepts the numbers of the lines of @('PropertyValueAliases.txt')
      only, where this library has every number from 0 to 254.
+     The file @('README.md') has the comparison.")
+   (xdoc::p
+    "Perl 5.38 has the class of a name, @('\\p{na=...}'),
+     for the names and their aliases,
+     and not for the labels of the code points without names
+     nor for @('Name_Alias') as a property of its own,
+     which [UTS #18, Section 2.5] and this library have.
+     It reads a name loosely as this library does,
+     but where an underscore is next to a hyphen
+     that is not between two letters:
+     it takes @('TIBETAN_LETTER_-A') for U+0F68 TIBETAN LETTER A,
+     and this library, like Perl when the name is written with spaces,
+     for U+0F60 TIBETAN LETTER -A.
      The file @('README.md') has the comparison.")
    (xdoc::p
     "[UTS #18] does not say which match a regular expression finds

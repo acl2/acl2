@@ -47,6 +47,9 @@
 ;   with the names that are alone counted apart;
 ; - the names that neither accepts.
 ;
+; A second function for names, write-numeric-value-names, writes the
+; names of the values of Numeric_Value, which are numbers.
+
 ; A third function compares in the same way the entries that the program
 ; perl-properties.pl of this directory writes for Perl.
 ; The tables of Perl are of an earlier version of Unicode
@@ -121,6 +124,45 @@
 (defun write-regex-property-names (ver filename state)
   (declare (xargs :stobjs state))
   (b* ((lines (compare-regex-properties-names ver))
+       ((mv channel state) (open-output-channel filename :character state))
+       ((unless channel)
+        (prog2$ (cw "Cannot write ~s0.~%" filename) state))
+       (state (compare-regex-properties-write-lines lines channel state))
+       (state (close-output-channel channel state)))
+    (prog2$ (cw "~x0 names written to ~s1.~%" (len lines) filename)
+            state)))
+
+; The numbers that are the Numeric_Value of the code points of a list,
+; each once, before those of an accumulator.
+
+(defun compare-regex-properties-numeric-values (cps ver values)
+  (b* (((when (endp cps)) values)
+       (value (code-point-numeric-value (car cps) ver)))
+    (compare-regex-properties-numeric-values
+     (cdr cps) ver
+     (if (member-equal value values) values (cons value values)))))
+
+; The lines of the values of Numeric_Value, which has no values in
+; PropertyValueAliases.txt: the name nv with each number, written as an
+; integer or as a fraction in lowest terms.
+
+(defun compare-regex-properties-numerals (values)
+  (if (endp values)
+      nil
+    (cons (compare-regex-properties-pair
+           "nv" (coerce (explode-atom (car values) 10) 'string))
+          (compare-regex-properties-numerals (cdr values)))))
+
+; Write a file of names for Numeric_Value: the name nv with NaN and with
+; each number that is the value of a code point.  For example:
+;   (write-numeric-value-names (version-v16.0.0) "/tmp/nv-names.txt" state)
+
+(defun write-numeric-value-names (ver filename state)
+  (declare (xargs :stobjs state))
+  (b* ((values (compare-regex-properties-numeric-values
+                (map-key-list (numeric-values ver)) ver nil))
+       (lines (cons (compare-regex-properties-pair "nv" "NaN")
+                    (compare-regex-properties-numerals (reverse values))))
        ((mv channel state) (open-output-channel filename :character state))
        ((unless channel)
         (prog2$ (cw "Cannot write ~s0.~%" filename) state))

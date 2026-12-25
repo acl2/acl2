@@ -179,6 +179,7 @@
 (include-book "simple-loose-matches")
 (include-book "line-boundaries")
 (include-book "property-classes")
+(include-book "property-string-classes")
 (include-book "character-classes")
 (include-book "regular-expressions")
 (include-book "case-insensitive-matching")
@@ -1584,7 +1585,7 @@
       It loads @('jamo-short-names'), @('hangul')
       and @('general-category'),
       and the tables of the names, which are the largest of the library
-      and which only this part and the next two load.
+      and which this part, the next two and the character classes load.
       @('kestrel/unicode/jamo-short-names') for @(tsee jamo-short-name)
       loads the table of the short names of the jamo
       and not those of the names.")
@@ -1630,9 +1631,11 @@
       @(tsee regular-expression-match-ends)
       and @(tsee regular-expression-search);
       it loads @('character-classes') for @(tsee character-class),
-      which loads @('property-classes') and @('simple-loose-matches'),
+      which loads @('property-string-classes'),
+      @('property-classes') and @('simple-loose-matches'),
       and with them the tables of the properties
-      that a character class can name.
+      that a character class can name,
+      those of the names of the code points among them.
       @('kestrel/unicode/case-insensitive-matching')
       for @(tsee regular-expression-case-insensitive);
       it loads @('regular-expressions').

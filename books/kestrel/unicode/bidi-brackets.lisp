@@ -237,6 +237,37 @@
 
 ;;;;;;;;;;;;;;;;;;;;
 
+(define code-point-bidi-paired-bracket ((cp code-point-p) (ver versionp))
+  :returns (partner? code-point-option-p)
+  :short "The @('Bidi_Paired_Bracket') of a code point,
+          in a version of Unicode."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "This is the other bracket of the pair of a paired bracket,
+     and @('nil') for a code point that is not a paired bracket,
+     for which the property has no value [UAX #44, Section 4.2.10].
+     See @(tsee code-point-bidi-bracket),
+     which also gives the type of the bracket."))
+  (b* ((bracket? (code-point-bidi-bracket cp ver))
+       ((unless bracket?) nil))
+    (bidi-bracket-case bracket?
+                       :open bracket?.partner
+                       :close bracket?.partner))
+  :hooks (:fix)
+
+  ///
+
+  (defruled code-point-bidi-paired-bracket-when-not-in-map
+    (implies (not (tset::in (code-point-fix cp)
+                            (tmap::keys (bidi-brackets ver))))
+             (equal (code-point-bidi-paired-bracket cp ver)
+                    nil))
+    :enable (code-point-bidi-bracket
+             bidi-bracket-map-lookup)))
+
+;;;;;;;;;;;;;;;;;;;;
+
 (define code-points-with-bidi-paired-bracket-type
   ((cps true-listp)
    (type bidi-paired-bracket-type-p)
