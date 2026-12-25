@@ -1238,6 +1238,29 @@
            0))
   :enable (array-view-values nfix))
 
+(defruledl array-view-values-when-full
+  (implies (equal (+ (nfix prefix) (nfix suffix)) (len vs))
+           (equal (array-view-values vs prefix suffix)
+                  (match-value-list-fix vs)))
+  :enable (array-view-values nfix))
+
+(defruledl take-of-array-view-values
+  (implies (and (natp n)
+                (<= n (nfix prefix))
+                (<= (+ (nfix prefix) (nfix suffix)) (len vs)))
+           (equal (take n (array-view-values vs prefix suffix))
+                  (take n (match-value-list-fix vs))))
+  :enable (array-view-values nfix))
+
+(defruledl nthcdr-of-array-view-values
+  (implies (and (integerp n)
+                (<= (nfix prefix) n)
+                (<= (+ (nfix prefix) (nfix suffix)) (len vs)))
+           (equal (nthcdr n (array-view-values vs prefix suffix))
+                  (nthcdr (+ n (- (len vs) (+ (nfix prefix) (nfix suffix))))
+                          (match-value-list-fix vs))))
+  :enable (array-view-values nfix))
+
 (defruledl dpat-list-matches-p-of-array-view
   (implies (and (match-value-listp elems)
                 (natp p)
@@ -1256,18 +1279,10 @@
                                             (nthcdr (- (len elems)
                                                        (len suffix))
                                                     elems)))))
-  :cases ((equal (+ p s) (len elems)))
-  :hints (("Subgoal 2"
-           :use (:instance dpat-list-matches-p-of-array-view-same-length
-                 (arity (+ p s))
-                 (vs (append (take p elems)
-                             (nthcdr (- (len elems) s) elems))))
-           :in-theory (enable array-view-values nfix))
-          ("Subgoal 1"
-           :use (:instance dpat-list-matches-p-of-array-view-same-length
-                 (arity (+ p s))
-                 (vs elems))
-           :in-theory (enable array-view-values))))
+  :enable (dpat-list-matches-p-of-array-view-same-length
+           array-view-values-when-full
+           take-of-array-view-values
+           nthcdr-of-array-view-values))
 
 (defrulel not-consp-of-nthcdr-of-len
   (not (consp (nthcdr (len x) x))))
@@ -1971,9 +1986,10 @@
                   (integer-value-of-type-p n type)
                   (integerp b)
                   (member-equal b (rows-range-bounds rows)))
-             (equal (<= b n) (<= b rep))))
+             (equal (< rep b) (< n b))))
   :use (bound-agrees-with-floor bound-agrees-with-least-point)
-  :enable integer-list-representative)
+  :enable integer-list-representative
+  :cases ((< n b)))
 
 (defruledl bounds-agree-p-of-representative
   (implies (and (integerp n)
@@ -1986,10 +2002,7 @@
                             n
                             (type-split-points rows type))))
   :induct (len bounds)
-  :enable (bounds-agree-p (:induction len))
-  :hints (("Subgoal *1/1"
-           :use (:instance bound-agrees-with-representative
-                 (b (car bounds))))))
+  :enable (bounds-agree-p bound-agrees-with-representative (:induction len)))
 
 (defrulel bounds-agree-p-of-append
   (equal (bounds-agree-p (append bounds1 bounds2) n rep)
