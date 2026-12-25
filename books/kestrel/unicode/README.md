@@ -347,6 +347,7 @@ the crate has to add.
 | `block-comments` | The check of the extent of block comments of UTS #55, Section 5.1.5 (`block-comment-warning-p`): whether, for some comment content atom of the text of a comment, the skeleton of the end delimiter of the comment is a contiguous part of the bidirectional skeleton of the atom, in the direction of its first strong character.  The atoms are the parts of the text between its hard line breaks, which are the code points whose `Line_Break` is `BK`, `CR`, `LF` or `NL`; the proof that these are the code points that are a newline sequence by themselves in UTS #18 (`newline-character-p-in-terms-of-line-break`), so that the atoms are the lines of `logical-lines`; and the two examples of UTS #55. |
 | `source-code-ordering` | The order in which a line of source code is displayed, of UTS #55, Section 4.1, for a line given as a list of atoms (`source-atom`), each with its code points and its kind (`source-atom-kind`: whitespace, comment content, numeric, other); how a computer language cuts its text into atoms is not in the library.  The basic ordering of Section 4.1.2 (`basic-ordering-display`, `basic-ordering-order`, `basic-ordering-levels`): the atoms from left to right or from right to left (`atom-order`), each displayed by the Unicode Bidirectional Algorithm as a paragraph of its own, whose direction is that of the atoms, left to right for a numeric atom, and that of the first strong character for a comment content atom (`source-atom-direction`).  The equivalent isolate insertion of Section 4.1.2.1 (`basic-ordering-with-isolates`) and the order in which the algorithm displays the line with the isolates (`basic-ordering-with-isolates-order`), with the levels that it gives (`basic-ordering-with-isolates-levels`) and the check that two lists of levels give each character the same direction (`source-levels-same-directions-p`).  The two lines that UTS #55 gives as examples, for which the two orders are the same (`basic-ordering-examples`), and seven lines for which they differ (`basic-ordering-with-isolates-differences`).  Nested languages (Section 4.1.3) and literal text with interspersed syntax (Section 4.1.4) are not modeled. |
 | `source-code-ordering-theorem` | The proofs that the Unicode Bidirectional Algorithm, after the equivalent isolate insertion of UTS #55, Section 4.1.2.1, displays the characters of a line in the order of the basic ordering, and each character in the same direction, for every line that meets three conditions (`isolate-insertion-conditions-p`, `basic-ordering-with-isolates-order-when-conditions`, `basic-ordering-with-isolates-levels-when-conditions`).  The first two are on each atom displayed alone, as a paragraph (`isolate-insertion-closed-atoms-p`).  The embeddings, the overrides and the isolates of the atom end in it (`bidi-closed-code-points-p`): an embedding or an override may end with the atom, an isolate has its `PDI` in the atom, each `PDI` of the atom closes an isolate of the atom, the atom has no character of the class `B`, and no character that starts an embedding, an override or an isolate is at an embedding level above 119.  And the white space and the isolate formatting characters at the end of the atom have its paragraph embedding level as their explicit level: they are in no embedding, override or isolate of the atom (`bidi-white-end-at-paragraph-level-p`).  The third condition: for each atom in which rule L1 gives the paragraph embedding level of the line to a character (`bidi-reset-by-rule-l1-p`), that level is the paragraph embedding level of the atom displayed alone and the level of the order of the atoms.  An atom may have characters that rule X9 removes, such as U+200C ZERO WIDTH NON-JOINER and U+200D ZERO WIDTH JOINER, of the class `BN`.  The second theorem says that each character has, in the two displays, levels that are both even or both odd, or no level in both (`source-levels-same-directions-p`): it is displayed in the same direction, and with a mirrored glyph in both or in neither.  The theorems hold for both orders of the atoms, for the three directions of the paragraph and in each version.  Another theorem gives the paragraph embedding level of the line with the isolates, for every line whose atoms meet the first two conditions (`isolate-insertion-paragraph-level`, `bidi-paragraph-embedding-level-of-basic-ordering-with-isolates`).  The two lines that UTS #55 gives as examples meet the conditions, and so do a line with U+200D in an identifier and two lines whose comment has two Hebrew letters in an embedding or in an isolate with its `PDI`; the seven lines of `basic-ordering-with-isolates-differences` do not; and a line whose comment has an isolate without its `PDI` does not meet them and has the same two orders (`isolate-insertion-conditions-of-examples`).  A check that is run by hand gives evidence on wider conditions (`tools/isolate-insertion-check`, see "Validation").  A line no atom of which has an explicit directional formatting character or a paragraph separator (`isolate-insertion-unformatted-atoms-p`) meets the first two conditions, so that for such a line the two theorems need only the third (`isolate-insertion-reset-condition-p`, `basic-ordering-with-isolates-order-when-unformatted`, `basic-ordering-with-isolates-levels-when-unformatted`); the paragraph separators are U+000A, U+000D, U+001C to U+001E, U+0085 and U+2029 in each version (`bidi-class-is-paragraph-separator`). |
+| `source-code-plain-text` | The conversion of source code to plain text of UTS #55, Section 5.2 (`plain-text-conversion-of-lines`, `plain-text-conversion-of-atoms`): the algorithm that takes U+200E LEFT-TO-RIGHT MARK and U+200F RIGHT-TO-LEFT MARK out of the whitespace atoms, puts a U+200E after an atom that ends with a character written from right to left, at the first place where it can be put, puts U+2068 FIRST STRONG ISOLATE at the start of a comment that starts with such a character, ends the isolates, the embeddings and the overrides that a comment leaves open, and reports the lines that it cannot convert.  A line is a list of atoms, each with whether a mark can be put before it without a change of the meaning of the program (`conversion-atom`), and the character that ends the line (`conversion-line`), since both depend on the computer language.  The tests of the algorithm on an atom are functions of their own (`atom-starts-right-to-left-p`, `atom-ends-right-to-left-p`, `unmatched-embedding-initiators`, `plain-text-conversion-of-comment`).  What UTS #55 says of the algorithm is not proved; a check that is run by hand evaluates it on small lines (`tools/plain-text-conversion-check`, see "Validation"), and two kinds of lines are converted without an error and are not displayed in the basic ordering as plain text (see "Issues found in the specifications and in other software"). |
 | `bidi-trailing-classes`, `bidi-closed-explicit`, `bidi-sequence-levels`, `bidi-isolated-blocks`, `bidi-closed-blocks`, `source-code-ordering-segments`, `source-code-ordering-closed-blocks` | The steps of that proof, which `source-code-ordering-theorem` includes locally: white space and isolate formatting characters at the end of an isolating run sequence get the embedding level when eos has its direction; rules X1 to X8 give each character of a closed text inside an isolate its explicit level in the text alone plus an even number; the levels after rule X10 of the characters of a level that has only white space and isolate formatting characters, of a range of characters whose isolates are matched in it, between lower levels, and of the white space at the end of a paragraph; the definitions of a line made of an isolate initiator, blocks that are each in an isolate, and a `PDI`; the levels that the algorithm gives to such a line when the contents of the blocks are closed, in terms of the characters that rule X9 keeps; the comparison, on each pair of those characters, of the order of display of the line with the basic ordering of its blocks, and the same comparison for the levels; and the order and the levels of all the characters of the line, from those of the characters that rule X9 keeps. |
 | `grapheme-clusters` | The rules of UAX #29, Section 3.1.1, for the boundaries of grapheme clusters (`grapheme-boundary-rule-at`, `grapheme-boundary-p`), with the form of rule GB9c of each version, and the extended grapheme clusters of a list of code points (`grapheme-clusters`), with the proofs that no cluster is empty, that the clusters put together are the list, and that the clusters are the pieces between the positions whose rules make a boundary (`grapheme-pieces`).  The legacy grapheme clusters (`legacy-grapheme-boundary-p`, `legacy-grapheme-clusters`), whose rules leave out GB9a, GB9b and GB9c, with the proof that every boundary of the extended clusters is a boundary of the legacy ones. |
 | `grapheme-clusters-normalization` | The grapheme clusters of canonically equivalent lists (UAX #29, Section 3): the proof that for a list without U+21AE the clusters of its NFD form are the NFD forms of its clusters, for the extended clusters (`grapheme-clusters-of-nfd`) and the legacy ones (`legacy-grapheme-clusters-of-nfd`), so that canonical equivalents without U+21AE have clusters that are canonical equivalents one by one, and a list with U+21AE for which that fails.  The features of UAX #29, Section 6.1: no boundary between two nonspacing marks, nor between a base character and a nonspacing mark after it, in both variants. |
@@ -422,7 +423,7 @@ the crate has to add.
 | `joining-control-contexts` | The conditions A1, A2 and B of UTS #39, Section 3.1.1.1, on the joining controls ZWNJ and ZWJ in identifiers (`zwnj-rule-a1-p`, `zwnj-rule-a2-p`, `zwj-rule-b-p`, and `joining-controls-allowed-p` for a list of code points), with A1 as each revision for a supported version gives it; the rules CONTEXTJ of RFC 5892, Appendix A (`contextj-p`); the proofs that A1 implies them and that, under B, they hold exactly when the code point before the ZWJ has the class Virama; identifiers that satisfy A2 or B and not the rules CONTEXTJ; and the examples of the specification. |
 | `bidi-controls` | `Bidi_Control`, and the explicit directional formatting characters with their `Bidi_Class`. |
 | `bidi-class` | `Bidi_Class` in full (`code-point-bidi-class`), and the proof that it agrees with the table of the explicit formatting classes of `bidi-controls`. |
-| `bidi-brackets` | `Bidi_Paired_Bracket_Type` and `Bidi_Paired_Bracket` (`code-point-bidi-bracket`), with the proof that each paired bracket is the partner of its partner.  `Bidi_Paired_Bracket_Type` alone, for every code point, as a type of three values (`code-point-bidi-paired-bracket-type`), and the ranges of the code points of a value (`bidi-paired-bracket-type-ranges`). |
+| `bidi-brackets` | `Bidi_Paired_Bracket_Type` and `Bidi_Paired_Bracket` (`code-point-bidi-bracket`), with the proof that each paired bracket is the partner of its partner.  `Bidi_Paired_Bracket_Type` alone, for every code point, as a type of three values (`code-point-bidi-paired-bracket-type`), and the ranges of the code points of a value (`bidi-paired-bracket-type-ranges`); `Bidi_Paired_Bracket` alone, the other bracket of the pair (`code-point-bidi-paired-bracket`). |
 | `bidi-mirroring` | `Bidi_Mirrored` (`bidi-mirrored-p`) and `Bidi_Mirroring_Glyph` (`code-point-bidi-mirroring-glyph`), and the replacement of a code point by its mirroring glyph, if it has one, which is how `bidi-display` applies rule L4 of UAX #9 (`bidi-mirror-code-point`, `bidi-mirror-code-points`), with the proofs that the mirroring glyph of a mirroring glyph is the first code point, that the partner of a paired bracket is its mirroring glyph, that a mirroring glyph is a scalar value, that a code point with a mirroring glyph, its mirroring glyph and every paired bracket have `Bidi_Mirrored`, that a code point with `Bidi_Mirrored` has the bidirectional class `ON` and is assigned, and that an assigned code point has `Bidi_Mirrored` in a later version exactly when it has it in the earlier one. |
 | `bidirectional-algorithm` | The Unicode Bidirectional Algorithm of UAX #9: the resolved levels of a list of code points (`bidi-levels`), the order in which it is displayed (`bidi-display-order`), and the whole text as it is displayed (`bidi-display`).  It loads the seven books of the rules and the five books of theorems, below. |
 | `bidi-characters` | What the algorithm looks at in a character (the type `bidi-char`), the direction of a paragraph, and rules P2 and P3.  The proof that every paired bracket has the class `ON`. |
@@ -464,7 +465,7 @@ the crate has to add.
 | `collation` | The Unicode Collation Algorithm, UTS #10: the options (`collation-options`); the collation elements of a string in NFD, with the longest contiguous and the discontiguous matches of the contractions (`collation-element-array`) and the implicit weights (`implicit-collation-elements`); the options for the variable collation elements (`collation-element-weights`); the sort keys, with a maximum level, the backward secondary weights and the identical level (`collation-sort-key`); and their comparison (`sort-key-compare`, `collation-compare`).  The proofs that the comparison of sort keys is a total order, that canonical equivalents compare as equal and that with the identical level only they do (`collation-theorems`), and the check that each mapping of the DUCET whose code points are not in NFD has the collation elements of their NFD (`ducet-consistent-with-nfd`).  The examples of UTS #10, Figure 3 and Tables 5 and 12, and the backward secondary weights of strings with U+FFFE, which UCA 18.0 changed (`collation-examples`). |
 | `emoji` | `Emoji`, `Emoji_Presentation`, `Emoji_Modifier`, `Emoji_Modifier_Base`, `Emoji_Component`, `Extended_Pictographic` and `Regional_Indicator`, with how they contain each other. |
 | `decimal-digits` | The decimal digits and their values (`decimal-digit-value`), with the proof that the digits of a system are ten consecutive code points with the values 0 to 9. |
-| `numeric` | `Numeric_Type` (`code-point-numeric-type`) and `Numeric_Value` (`code-point-numeric-value`, a rational number or `nil`), from `extracted/DerivedNumericType.txt` and `extracted/DerivedNumericValues.txt`.  The proofs that a code point has a value exactly when its type is not `None`, that the type is `Decimal` exactly for the decimal digits, with the same value, that the value of a `Digit` is a whole number from 0 to 9, that a code point whose `General_Category` is `Nd`, `Nl` or `No` has a type other than `None`, that the code points of `Digit` are the same in every version, and that a code point whose type is not `None` keeps its type in later versions, and its value but for U+5146. |
+| `numeric` | `Numeric_Type` (`code-point-numeric-type`) and `Numeric_Value` (`code-point-numeric-value`, a rational number or `nil`), from `extracted/DerivedNumericType.txt` and `extracted/DerivedNumericValues.txt`.  The proofs that a code point has a value exactly when its type is not `None`, that the type is `Decimal` exactly for the decimal digits, with the same value, that the value of a `Digit` is a whole number from 0 to 9, that a code point whose `General_Category` is `Nd`, `Nl` or `No` has a type other than `None`, that the code points of `Digit` are the same in every version, and that a code point whose type is not `None` keeps its type in later versions, and its value but for U+5146.  Also the ranges of the code points that have a given value, or that have none (`numeric-value-ranges`). |
 | `blocks` | `Block` (`code-point-block`), with the proof that a block is one range and that a block of a version is the same block in every later version. |
 | `jamo-short-names` | `Jamo_Short_Name` (`jamo-short-name`), from `Jamo.txt`: the short names of the 67 conjoining jamo, which are the same in the three versions, and the ranges of the code points that have a short name (`jamo-short-name-ranges`).  A book of its own, so that a book that needs this property does not load the tables of the names. |
 | `names` | `Name` (`code-point-name`): the names that are listed one by one, the names of the Hangul syllables, which are made from `Jamo_Short_Name` (book `jamo-short-names`), and the names that end in the code point.  The code point with a given name (`name-code-point`).  The loose matching of names of UAX #44 (`name-loose-key`, `loose-name-code-point`).  The proofs that the two functions between code points and names undo each other, that no two names match loosely, that a name is made of capital letters, digits, spaces and hyphens, that the code points without a name are those whose `General_Category` is `Cc`, `Cs`, `Co` or `Cn`, and that a name is the same in every later version. |
@@ -508,10 +509,12 @@ the crate has to add.
 | `compatibility-properties` | The compatibility properties of regular expressions (UTS #18, Annex C): the thirteen classes `alpha`, `lower`, `upper`, `punct`, `digit`, `xdigit`, `alnum`, `space`, `blank`, `cntrl`, `graph`, `print` and `word`, in the Standard and in the POSIX Compatible variants, as a predicate (`has-compatibility-property-p`) and as ranges (`compatibility-property-ranges`), with the proof that the two agree.  The relations that POSIX requires among its classes (`compatibility-properties-exclusive-p`, `compatibility-property-included-p`), proved of both variants; the ASCII characters of each property (`compatibility-property-ascii-ranges`), which in the POSIX Compatible variant are the classes of the POSIX locale; the longer formulation of `blank`; and the class of the word characters of the simple word boundaries (UTS #18, RL1.4: `simple-word-character-p`). |
 | `simple-loose-matches` | The simple loose matches of UTS #18, RL1.5: the code points that match a code point without regard to case (`simple-case-equivalent-p`, `simple-case-equivalents`), at most four in the supported versions; the strings that match (`simple-loose-match-p`); the closure of a set of code points under case (`ranges-simple-case-closure`, `simple-case-closed-p`); and the proofs that eleven of the thirteen compatibility properties are closed in both variants, that `lower` and `upper` are not, and that the example of UTS #18, Section 1.5, a set of 133 code points whose closure has 140, holds in the supported versions. |
 | `line-boundaries` | The newline sequences and the logical lines of UTS #18, Section 1.6: the seven code points that are a newline sequence by themselves (`newline-character-p`), the newline sequence at the start of a text, in which a carriage return followed by a line feed is one sequence (`newline-sequence-length`), their number in a text (`newline-sequence-count`) and the lines between them (`logical-lines`).  It loads no table. |
-| `property-classes` | The sets of code points that a character class of a regular expression gives by the name of a property (UTS #18, Section 1.2.4 and RL1.2): a value of `General_Category` or one of its groups (`general-category-value-ranges`), a value of `Script` or of `Script_Extensions` (`script-value-ranges`), the 67 binary properties of `PropertyAliases.txt` that the library has, and `Any`, `ASCII` and `Assigned` (`binary-property-ranges`), a value of `Age`, which stands for the code points of that version or of an older one (UTS #18, Section 1.2.7; `age-value-ranges`), a value of `Block` (UTS #18, Section 1.2.8; `block-value-ranges`), a value of one of twenty enumerated properties: `Bidi_Class`, `Bidi_Paired_Bracket_Type`, `Decomposition_Type`, `East_Asian_Width`, `Grapheme_Cluster_Break`, `Hangul_Syllable_Type`, `Indic_Conjunct_Break`, `Indic_Positional_Category`, `Indic_Syllabic_Category`, `Joining_Group`, `Joining_Type`, `Line_Break`, the four quick checks of normalization from `NFC_Quick_Check` to `NFKD_Quick_Check`, `Numeric_Type`, `Sentence_Break`, `Vertical_Orientation` and `Word_Break` (for example `line-break-value-ranges`; one macro, `def-property-value-names`, defines the functions and the theorems of each from the type of the values, without a table of its own, also when several properties have one type, as the quick checks have), a value of `Canonical_Combining_Class`, which is a number from 0 to 254 written as a numeral, such as `230`, `0230` and `230.0`, or a symbolic alias of the file, such as `Above` (`canonical-combining-class-value-ranges`), and a value of `Jamo_Short_Name` (`jamo-short-name-value-ranges`); `\p{name}` (`property-name-ranges`) and `\p{name=value}` (`property-value-ranges`).  The names match loosely, by the aliases of `property-aliases`.  Theorems: the binary properties of the file are those 67 and six that the library does not have (`binary-properties-of-the-file`); the name of a version gives the code points of `age-at-most-p`; the name of a value of one of the twenty properties gives the code points that have the value (for the line breaking class `HH` and the joining group `Thin_Noon`, from 17.0.0 on; for the ten joining groups whose names start with `Crown`, in 18.0.0; and not for the value `Maybe` of the quick checks of the two decompositions, which the file does not have), and the four values of `Grapheme_Cluster_Break` and of `Word_Break` that are in the file and that no code point has give the empty set; a numeral for a number from 0 to 254 gives the code points of that combining class, and every symbolic alias of a line of the file for `ccc` stands for the number of the line (`canonical-combining-class-lines-have-classes`); the values of `Jamo_Short_Name` in the file are the short names of the jamo that are not empty, and each gives the code points that have it (`jamo-short-names-and-values`, `jamo-short-name-value-ranges-of-name`); the values of `Block` in the file are the blocks of `blocks` and `No_Block` (`blocks-and-values`); no alias of a property, of a value of `General_Category` or of a value of `Script` can be read in two ways when it is alone (`no-ambiguous-property-names`); and `property-value-ranges` knows the property and the value of every line of `PropertyValueAliases.txt` but thirteen, which are the value `Unassigned` of `Age` and the two values of each of the six binary properties that the library does not have (`property-value-lines-without-ranges`), so that every property with values in the file but those six has names in classes. |
-| `character-classes` | The character classes of regular expressions (UTS #18, Sections 0.1.1, 1.2.4 and 1.3): an abstract syntax (`character-class`) with lists of ranges, properties by name, the compatibility properties of UTS #18, Annex C, in their two variants, the complement, the union, the intersection, the difference, the symmetric difference and the closure under case; the set of a class as ranges in normal form (`character-class-ranges`) and as a predicate (`character-class-contains-p`), with one theorem for each kind of class; and whether the names in a class are known (`character-class-valid-p`). |
+| `property-classes` | The sets of code points that a character class of a regular expression gives by the name of a property (UTS #18, Section 1.2.4 and RL1.2): a value of `General_Category` or one of its groups (`general-category-value-ranges`), a value of `Script` or of `Script_Extensions` (`script-value-ranges`), the 67 binary properties of `PropertyAliases.txt` that the library has, and `Any`, `ASCII` and `Assigned` (`binary-property-ranges`), a value of `Age`, which stands for the code points of that version or of an older one (UTS #18, Section 1.2.7; `age-value-ranges`), a value of `Block` (UTS #18, Section 1.2.8; `block-value-ranges`), a value of one of twenty enumerated properties: `Bidi_Class`, `Bidi_Paired_Bracket_Type`, `Decomposition_Type`, `East_Asian_Width`, `Grapheme_Cluster_Break`, `Hangul_Syllable_Type`, `Indic_Conjunct_Break`, `Indic_Positional_Category`, `Indic_Syllabic_Category`, `Joining_Group`, `Joining_Type`, `Line_Break`, the four quick checks of normalization from `NFC_Quick_Check` to `NFKD_Quick_Check`, `Numeric_Type`, `Sentence_Break`, `Vertical_Orientation` and `Word_Break` (for example `line-break-value-ranges`; one macro, `def-property-value-names`, defines the functions and the theorems of each from the type of the values, without a table of its own, also when several properties have one type, as the quick checks have), a value of `Canonical_Combining_Class`, which is a number from 0 to 254 written as a numeral, such as `230`, `0230` and `230.0`, or a symbolic alias of the file, such as `Above` (`canonical-combining-class-value-ranges`), a value of `Jamo_Short_Name` (`jamo-short-name-value-ranges`), a value of `Numeric_Value`, which is a number written as a numeral, such as `1/2` and `0.5`, or `NaN` for the code points without a value (`numeric-value-value-ranges`), a name, an alias or a label of a code point for `Name`, as UTS #18, Section 2.5, has it, and an alias for `Name_Alias` (`name-value-ranges`, `name-alias-value-ranges`), and a value of `Identifier_Status` or of `Identifier_Type`, the two properties of UTS #39, which are not in the files of aliases (`identifier-status-value-ranges`, `identifier-type-value-ranges`); `\p{name}` (`property-name-ranges`) and `\p{name=value}` (`property-value-ranges`).  The names match loosely, by the aliases of `property-aliases`.  Theorems: the binary properties of the file are those 67 and six that the library does not have (`binary-properties-of-the-file`); the name of a version gives the code points of `age-at-most-p`; the name of a value of one of the twenty properties gives the code points that have the value (for the line breaking class `HH` and the joining group `Thin_Noon`, from 17.0.0 on; for the ten joining groups whose names start with `Crown`, in 18.0.0; and not for the value `Maybe` of the quick checks of the two decompositions, which the file does not have), and the four values of `Grapheme_Cluster_Break` and of `Word_Break` that are in the file and that no code point has give the empty set; a numeral for a number from 0 to 254 gives the code points of that combining class, and every symbolic alias of a line of the file for `ccc` stands for the number of the line (`canonical-combining-class-lines-have-classes`); the values of `Jamo_Short_Name` in the file are the short names of the jamo that are not empty, and each gives the code points that have it (`jamo-short-names-and-values`, `jamo-short-name-value-ranges-of-name`); the values of `Block` in the file are the blocks of `blocks` and `No_Block` (`blocks-and-values`); no alias of a property, of a value of `General_Category` or of a value of `Script` can be read in two ways when it is alone (`no-ambiguous-property-names`); and `property-value-ranges` knows the property and the value of every line of `PropertyValueAliases.txt` but thirteen, which are the value `Unassigned` of `Age` and the two values of each of the six binary properties that the library does not have (`property-value-lines-without-ranges`), so that every property with values in the file but those six has names in classes; a numeral gives the code points that have its number as their `Numeric_Value`; and the name of a code point, each of its aliases, and its label if it has no name and is not a reserved code point, give the set of that one code point (`name-value-ranges-of-code-point-name`, `name-value-ranges-of-name-alias`, `name-value-ranges-of-code-point-label`).  The properties whose values are strings are in `property-string-classes`. |
+| `property-string-classes` | The sets of code points that have a given string, that is, a list of code points, as the value of a property (UTS #18, Sections 1.2.2 and 2.7), for twelve of the string properties of `PropertyAliases.txt`: the four simple case mappings and foldings and `Bidi_Mirroring_Glyph` and `Bidi_Paired_Bracket`, whose values are code points, and `Lowercase_Mapping`, `Titlecase_Mapping`, `Uppercase_Mapping`, `Case_Folding`, `NFKC_Casefold` and `NFKC_Simple_Casefold`, whose values are strings.  For example the code points whose `Simple_Case_Folding` is U+006B are U+004B, U+006B and U+212A KELVIN SIGN.  One macro, `def-property-string-ranges`, defines for each property the ranges of a value (for example `simple-lowercase-mapping-ranges`), from the maps of the property and its default value, which is the code point itself for ten properties and no value for the last two, with the theorem that a code point is in the ranges exactly when it has the value; `property-string-ranges` chooses by the name of the property, and a theorem says that the twelve short names are those of `PropertyAliases.txt`.  Every string is a value, and gives the empty set if no code point has it.  Not here: `Decomposition_Mapping`, `FC_NFKC_Closure`, `Equivalent_Unified_Ideograph` and `cjkCompatibilityVariant`. |
+| `character-classes` | The character classes of regular expressions (UTS #18, Sections 0.1.1, 1.2.4 and 1.3): an abstract syntax (`character-class`) with lists of ranges, properties by name, with a value that is a name or a number or with a value that is a string, the compatibility properties of UTS #18, Annex C, in their two variants, the complement, the union, the intersection, the difference, the symmetric difference and the closure under case; the set of a class as ranges in normal form (`character-class-ranges`) and as a predicate (`character-class-contains-p`), with one theorem for each kind of class; and whether the names in a class are known (`character-class-valid-p`). |
 | `regular-expressions` | Regular expressions over code points (UTS #18): an abstract syntax (`regular-expression`) with character classes, concatenation, choice, repetition one or more times, greedy or lazy, repetition with numbers, the start and the end of the text, and tests of the code point before a position and at a position; the stretches of a text that a regular expression matches (`regular-expression-match-p`); the ends of the matches that start at a position, in the order in which a backtracking matcher finds them (`regular-expression-match-ends`), with the proof that the two agree (`member-equal-of-regular-expression-match-ends`); `X*`, `X?`, the repetitions with numbers `X{n}`, `X{n,}` and `X{n,m}`, and the lazy form of each, as regular expressions made of `X+`, of the choice and of the concatenation (`regular-expression-star`, `regular-expression-optional`, `regular-expression-repeat-exactly`, `regular-expression-repeat-at-least`, `regular-expression-repeat-between`, `regular-expression-lazy-star`, `regular-expression-lazy-optional`), with the proofs that `X+?`, `X*?` and `X??` match the stretches that `X+`, `X*` and `X?` match; the regular expression of that kind that a repetition with numbers of the abstract syntax stands for (`regular-expression-repeat-expansion`), which is what it means for the matches, for this order and for the captures; literals (`regular-expression-literal`), with the proof that a literal matches the stretches that are its string; the boundaries of a class, which are the simple word boundaries when the class is that of the word characters (`regular-expression-class-boundary`), the positions where the code points of a class start and where they end (`regular-expression-class-start`, `regular-expression-class-end`), and the start and the end of a line of UTS #18, Section 1.6 (`regular-expression-start-of-line`, `regular-expression-end-of-line`), with the proofs of the positions at which each matches; groups, which are regular expressions with a number and match what the regular expression in them matches; the search for the first match (`regular-expression-search`), with the proofs that it finds a match and that no match starts before it; and three checks of the form of a regular expression: that it can match an empty stretch (`regular-expression-nullable-p`), that no `X+` repeats a part that can, when the repetitions with numbers are taken as what they stand for (`regular-expression-repetitions-nonempty-p`), and that no repetition, with numbers or not, repeats such a part (`regular-expression-repeated-parts-nonempty-p`), with the proofs that a regular expression that fails the first matches no empty stretch and that the third implies the second. |
 | `case-insensitive-matching` | Matching of regular expressions without regard to case (UTS #18, RL1.5): the regular expression in which each list of ranges and each property of each class is under a closure under case (`regular-expression-case-insensitive`, `character-class-case-insensitive`); the proofs that such a class does not tell apart two code points that have the same simple case folding (`character-class-contains-p-when-case-closed-and-equivalent`), that such a regular expression matches the same stretches of two texts that have the same simple case folding (`regular-expression-match-p-when-case-closed-and-loose-match`), and that a literal matched without regard to case matches the stretches that have the same simple case folding as its string (`regular-expression-match-p-of-case-insensitive-literal`). |
+| `string-classes` | The character classes with strings of regular expressions and the properties of strings (UTS #18, Sections 1.2.1 and 2.2.1 and Annexes D and E): an abstract syntax (`string-class`) with a class of code points, a list of strings (`\q{...}`), a property of strings by name, the complement in the set of the code points (`[^...]` and `\P{...}`), the full complement (`[!!...]`), the union, the intersection, the difference and the symmetric difference; sets of strings (`string-set`) and their operations; the seven properties of strings that are sets of emoji, such as `RGI_Emoji` (`string-property-set`); the strings of a class (`string-class-contains-p`); the enhanced sets of Annex D (`enhanced-string-set`) and the resolution of a class with them (`string-class-resolve`), with the proof that the result has the strings of the class; the classes that are valid, which are those that resolve to a finite set (`string-class-valid-p`, `string-class-outcome`); and the regular expression of a class, which tries the longer strings first as Section 2.2.1 describes (`string-class-expression`), with the proof that it matches the stretches of a text that are strings of the class. |
 | `regular-expression-line-variants` | A nonconforming behavior (see "Definitions that are not from the specifications").  The line boundaries of regular expression engines that have fewer line terminators than UTS #18, Section 1.6: lines that end with U+000A only (`regular-expression-start-of-lf-line`, `regular-expression-end-of-lf-line`), and lines that end with U+000D U+000A, U+000D or U+000A (`regular-expression-start-of-crlf-line`, `regular-expression-end-of-crlf-line`), with the proofs of the positions at which each matches. |
 | `regular-expression-captures` | An unspecified behavior (see "Definitions that are not from the specifications").  The stretches that the groups of a regular expression match: the matches that start at a position, each with its end and the captures of the groups, in the order of `regular-expression-match-ends` (`regular-expression-capture-matches`), with the proof that their ends are the ends that that function lists, in the same order; the first match of a search with its captures (`regular-expression-search-captures`), with the proof that it is the match of `regular-expression-search`; and the capture of a group in a list of captures (`group-capture-with-index`). |
 | `regular-expression-match-orders` | An unspecified behavior (see "Definitions that are not from the specifications").  Three orders of the matches of a regular expression, each with a name (the type `match-order`): `:passing`, which is the order of `regular-expression-match-ends`; `:ending`, in which a match of the empty stretch by what a repetition repeats ends the repetition wherever it comes (`regular-expression-ending-match-ends`); and `:rejecting`, in which a repetition with numbers has a count of the repetitions that are still to be made and of those that can still be made, and a match of the empty stretch by what it repeats is taken while some are still to be made and rejected afterwards (`regular-expression-rejecting-match-ends`); the proofs that the ends of the second order and those of the third are the ends of the matches (`member-equal-of-regular-expression-ending-match-ends`, `member-equal-of-regular-expression-rejecting-match-ends`), so that the three orders list the same positions; the proof that the first two are the same order where what an `X+` repeats cannot match the empty stretch, with the repetitions with numbers taken as what they stand for (`regular-expression-ending-match-ends-when-repetitions-nonempty`); the proof that the three are the same order where no repetition, with numbers or not, repeats a part that can match the empty stretch (`regular-expression-rejecting-match-ends-when-repeated-parts-nonempty`); and the ends and the first match in the order that has a given name (`regular-expression-ordered-match-ends`, `regular-expression-ordered-search`), with the proofs that the search finds a match, that no match starts before it, that it is `regular-expression-search` for `:passing`, and that it is `regular-expression-search` for the three orders under the condition of the proof before (`regular-expression-ordered-search-when-repeated-parts-nonempty`). |
@@ -562,7 +565,7 @@ the crate has to add.
 | `data/tests/` | **Generated**: the files of four conformance tests of every supported version, as Unicode publishes them, in tar files compressed with xz, which the tests read when they are certified: `NormalizationTest.txt`, `BidiTest.txt`, `BidiCharacterTest.txt`, and the two SHORT files of `CollationTest.zip` of UTS #10. |
 | `data/names/` | **Generated**: the names of the Hangul syllables as `DerivedName.txt` lists them, which are the same for all the supported versions.  Only a test loads it. |
 | `tests/` | Tests that run when certified, including the whole of `NormalizationTest.txt`, `BidiTest.txt`, `BidiCharacterTest.txt`, `GraphemeBreakTest.txt`, `WordBreakTest.txt`, `SentenceBreakTest.txt`, `LineBreakTest.txt`, `IdnaTestV2.txt` and the two SHORT files of `CollationTest.zip`, the sample grapheme clusters of UAX #29, Table 1a, the regular expressions of the grapheme clusters against the rules, examples of emoji sequences and variation sequences, examples of the identifiers of UAX #31, examples of the compatibility properties, of the simple loose matches and of the logical lines of UTS #18, examples of the character classes and of the matching of regular expressions, and the examples of the encoding forms and schemes in Chapter 3 of the Standard. |
-| `tools/` | The generator of the data books, and the pinned SHA-256 of its inputs.  A check, run by hand, of the display of source code on small lines (`isolate-insertion-check`, see "Validation"). |
+| `tools/` | The generator of the data books, and the pinned SHA-256 of its inputs.  Two checks, run by hand, on small lines of source code: of their display (`isolate-insertion-check`) and of their conversion to plain text (`plain-text-conversion-check`); see "Validation". |
 | `validation/` | Tools to compare the library, on every code point, with other implementations, to compare the displayed text of random strings with ICU, to compare the grapheme clusters and the words of random strings with the Rust crate `unicode-segmentation` and with ICU, to compare the break opportunities of random strings with ICU4X and with ICU, to compare ToUnicode and ToASCII of random domain names with ICU, to compare the conversions of random strings to lowercase and to uppercase with the standard library of Rust, with Python and with ICU, and to titlecase with ICU, to compare the conversions tailored for a language and the case foldings for Turkic languages with ICU, to compare toNFKC_Casefold of random strings with ICU, to compare the RGI emoji sets with ICU, to compare the sets of code points of the identifiers of UAX #31 with ICU and the identifiers of random strings with Python, to compare the compatibility properties of UTS #18, the code points that match without regard to case and the lines of random texts with ICU, and three classes of the regular expressions of Python with what they are in terms of the properties, to compare the encoders and decoders of UTF-16 and UTF-32 with the codecs of Python, to compare the UTF-8 decoder with Python and with the standard library of Rust, to compare the first matches of random regular expressions with the Rust crate `regex`, and to compare the first matches of the two named orders with eight regular expression engines. |
 
 What is not modeled is listed, specification by specification, in the
@@ -1246,6 +1249,22 @@ About the regular expressions of UTS #18:
   of the part says; the first two orders already when this holds of the
   `X+` of the regular expression whose repetitions with numbers are
   taken as what they stand for.
+- `string-class-resolve-correct`: the enhanced set that a character
+  class with strings resolves to, by the rules of UTS #18, Annex D, has
+  the strings that the operations of the class mean, for every class
+  and every version; the proof is by induction on the class.  There is
+  a theorem of this kind for each operation on enhanced sets, such as
+  `enhanced-string-set-contains-p-of-symmetric-difference`.
+  `regular-expression-match-p-of-string-set-expression` and
+  `regular-expression-match-p-of-string-class-expression`: the regular
+  expression of a set of strings, and that of a class that does not
+  resolve to a full complement, match the stretches of a text that are
+  strings of the set or of the class.
+  `string-list-longest-first-p-of-string-list-sort-by-length`: in that
+  regular expression no string comes after a shorter one.
+  `string-property-set-of-rgi-emoji` and six more: the sets of the
+  seven properties of strings are those of the predicates of the emoji
+  sequences, such as `rgi-emoji-p`.
 - `character-class-contains-p-when-case-closed-and-equivalent` and
   `regular-expression-match-p-when-case-closed-and-loose-match`: a
   class whose lists of ranges and properties are under closures under
@@ -2803,7 +2822,7 @@ supported version, and nothing else of this library.
 | `code-point-label`, `code-point-name-or-label`, `label-code-point`, `loose-label-code-point` | `code-point-labels` | `name-aliases`, `code-point-types`, and the books that those load | the tables of `name-aliases` and of `code-point-types` |
 | `emoji-p`, `emoji-presentation-p`, `emoji-modifier-p`, `emoji-modifier-base-p`, `emoji-component-p`, `extended-pictographic-p`, `regional-indicator-p` | `emoji` | `code-points`, `versions`, `ranges`, `range-trees` | `emoji-data`, `prop-list` |
 | `decimal-digit-value`, `decimal-digit-p`, `decimal-digit-zero` | `decimal-digits` | `code-points`, `versions`, `ranges`, `maps` | `unicode-data` |
-| `code-point-numeric-type`, `numeric-type-ranges`, `code-point-numeric-value`; the type `numeric-type` | `numeric` | `numeric-type-tables`, `maps`, `decimal-digits`, `general-category`, and the books that those load | `numeric`, `unicode-data`, `derived-general-category` |
+| `code-point-numeric-type`, `numeric-type-ranges`, `code-point-numeric-value`, `numeric-value-ranges`; the type `numeric-type` | `numeric` | `numeric-type-tables`, `maps`, `map-value-ranges`, `decimal-digits`, `general-category`, and the books that those load | `numeric`, `unicode-data`, `derived-general-category` |
 | `code-point-decomposition-type`, `decomposition-type-ranges`, `decomposition-type-tag`; the type `decomposition-type` | `decomposition-type` | `decomposition-type-tables`, `decompositions`, `general-category`, and the books that those load | `decomposition-type`, `unicode-data`, `derived-general-category` |
 | `named-sequence-code-points`, `loose-named-sequence-code-points`, `named-sequence-name`, `named-sequence-table`; the type `named-sequence` | `named-sequences` | `name-aliases`, and the books that it loads | `named-sequences`, and the tables of `name-aliases` |
 | `case-pair-p` | `case-pairs` | `case-mappings`, `general-category`, and the books that those load | the tables of those books |
@@ -2838,6 +2857,7 @@ supported version, and nothing else of this library.
 | `block-comment-warning-p`, `block-comment-atom-warning-p` | `block-comments` | `bidi-skeleton`, `line-boundaries`, `line-break`, and the books that those load | the tables of those books |
 | `basic-ordering-display`, `basic-ordering-order`, `basic-ordering-with-isolates`, `basic-ordering-with-isolates-order`; the types `source-atom`, `source-atom-kind`, `atom-order` | `source-code-ordering` | `bidi-display`, `line-boundaries`, and the books that those load | the tables of those books |
 | `isolate-insertion-conditions-p`, `isolate-insertion-closed-atoms-p`, `bidi-closed-code-points-p`, `bidi-white-end-at-paragraph-level-p`, `bidi-reset-by-rule-l1-p`; the theorems `basic-ordering-with-isolates-order-when-conditions` and `basic-ordering-with-isolates-levels-when-conditions` | `source-code-ordering-theorem` | `source-code-ordering`, `bidi-closed-classes`, and the books that those load | the tables of those books |
+| `plain-text-conversion-of-lines`, `plain-text-conversion-of-atoms`, `plain-text-conversion-of-comment`, `atom-starts-right-to-left-p`, `atom-ends-right-to-left-p`, `unmatched-embedding-initiators`; the types `conversion-atom` and `conversion-line` | `source-code-plain-text` | `source-code-ordering`, and the books that it loads | the tables of those books |
 | `bidi-closed-classes-p`, `bidi-white-end-at-level-p` | `bidi-closed-classes` | `bidi-explicit-levels`, and the books that it loads | the tables of those books |
 | `bidi-lowest-level-between`, `bidi-displayed-before-p` | `bidi-reordering-pairs` | `bidi-rearrangement`, and the books that it loads | the tables of those books |
 | `bidi-remove-boundary-neutrals`, `bidi-restore-boundary-neutrals`, `bidi-positions-without-boundary-neutrals`, `bidi-original-positions`; the theorems of `bidi-boundary-neutrals-theorems` | `bidi-boundary-neutrals` | `bidi-reordering`, and the books that it loads | the tables of those books |
@@ -2925,7 +2945,7 @@ supported version, and nothing else of this library.
 | `default-ignorable-p`, `remove-default-ignorable` | `default-ignorable` | `code-points`, `versions`, `ranges` | `derived-core-properties` |
 | `variation-selector-p`, `join-control-p`, `noncharacter-p`, `deprecated-p`, `prepended-concatenation-mark-p` | `variation-selectors`, `join-controls`, `noncharacters`, `deprecated`, `prepended-concatenation-marks` (one book each) | `code-points`, `versions`, `ranges` | `prop-list` |
 | `bidi-control-p`, `bidi-explicit-formatting-p`, `bidi-explicit-formatting-class` | `bidi-controls` | `code-points`, `versions`, `ranges`, `maps` | `prop-list`, `derived-bidi-class` |
-| `code-point-bidi-bracket`, `code-point-bidi-paired-bracket-type`, `bidi-paired-bracket-type-ranges`; the types `bidi-bracket` and `bidi-paired-bracket-type` | `bidi-brackets` | `versions`, `maps`, `map-value-ranges`, and the books that those load | `bidi-brackets` |
+| `code-point-bidi-bracket`, `code-point-bidi-paired-bracket-type`, `code-point-bidi-paired-bracket`, `bidi-paired-bracket-type-ranges`; the types `bidi-bracket` and `bidi-paired-bracket-type` | `bidi-brackets` | `versions`, `maps`, `map-value-ranges`, and the books that those load | `bidi-brackets` |
 | `bidi-mirrored-p`, `bidi-mirrored-ranges`, `code-point-bidi-mirroring-glyph`, `bidi-mirror-code-point`, `bidi-mirror-code-points` | `bidi-mirroring` | `bidi-brackets`, `bidi-class`, `general-category`, `range-trees`, and the books that those load | `bidi-brackets`, `bidi-mirroring`, and the tables of `bidi-class` and of `general-category` |
 | `bidi-levels`, `bidi-display-order`, `bidi-display`, `bidi-arrange`, `bidi-paragraph-levels`, `bidi-paragraph-embedding-level`; the types `bidi-char`, `paragraph-direction` and `bidi-shown-char`; `bidi-confined-p`, `bidi-guarded-segments-p`, `bidi-self-contained-segments-p`; the theorems about the algorithm | `bidirectional-algorithm` | `bidi-display` and the six other books of the rules, `bidi-rearrangement`, `right-to-left-free`, `bidi-left-to-right`, `bidi-confinement`, `bidi-guarded-theorem`, `bidi-self-contained`, `bidi-class`, `bidi-brackets`, `bidi-mirroring`, `decompositions`, `general-category`, `kestrel/lists-light/perm`, `std/lists/flatten`, and the books that those load | `derived-bidi-class`, `bidi-brackets`, `bidi-mirroring`, `unicode-data`, `derived-general-category` |
 | `nfd`, `nfc`, `nfkd`, `nfkc`; `nfd-memberp` and the other three; `canonical-equivalent-p`, `compatibility-equivalent-p` | `normalization` | `code-points`, `versions`, `ranges`, `range-trees`, `maps`, `hangul`, `combining-classes`, `decompositions`, `compositions` | `unicode-data`, `derived-combining-class`, `derived-normalization-props` |
@@ -2942,10 +2962,12 @@ supported version, and nothing else of this library.
 | `has-compatibility-property-p`, `compatibility-property-ranges`, `compatibility-property-ascii-ranges`, `simple-word-character-p`; the types `compatibility-property` and `compatibility-variant` | `compatibility-properties` | `alphabetic`, `lowercase`, `uppercase`, `white-space`, `hex-digits`, `join-controls`, `general-category`, `range-operations`, and the books that those load | the tables of those books |
 | `simple-case-equivalent-p`, `simple-case-equivalents`, `simple-loose-match-p`, `ranges-simple-case-closure`, `simple-case-closed-p` | `simple-loose-matches` | `case-folding`, `compatibility-properties`, `blocks`, and the books that those load | the tables of those books |
 | `newline-character-p`, `newline-sequence-length`, `newline-sequence-count`, `logical-lines` | `line-boundaries` | `code-points` | none |
-| `property-name-ranges`, `property-value-ranges`, `general-category-value-ranges`, `script-value-ranges`, `binary-property-ranges`, `age-value-ranges`, `block-value-ranges`, the functions such as `line-break-value-ranges` of twenty enumerated properties, `canonical-combining-class-value-ranges` and `jamo-short-name-value-ranges` | `property-classes` | `property-aliases`, `scripts`, `age`, `blocks`, the books of the twenty enumerated properties (from `bidi-brackets` to `word-break`), `combining-classes`, `jamo-short-names`, `range-operations`, the 34 books of the binary properties (from `alphabetic` to `variation-selectors`), and the books that those load | the tables of those books |
-| `character-class-ranges`, `character-class-contains-p`, `character-class-valid-p`, `character-class-of-code-point`; the type `character-class` | `character-classes` | `property-classes`, `simple-loose-matches`, and the books that those load | the tables of those books |
+| `property-name-ranges`, `property-value-ranges`, `general-category-value-ranges`, `script-value-ranges`, `binary-property-ranges`, `age-value-ranges`, `block-value-ranges`, the functions such as `line-break-value-ranges` of twenty enumerated properties, `canonical-combining-class-value-ranges`, `jamo-short-name-value-ranges`, `numeric-value-value-ranges`, `name-value-ranges`, `name-alias-value-ranges`, `identifier-status-value-ranges` and `identifier-type-value-ranges` | `property-classes` | `property-aliases`, `scripts`, `age`, `blocks`, the books of the twenty enumerated properties (from `bidi-brackets` to `word-break`), `combining-classes`, `jamo-short-names`, `code-point-labels`, `identifier-status`, `range-operations`, the 34 books of the binary properties (from `alphabetic` to `variation-selectors`), and the books that those load | the tables of those books |
+| `property-string-ranges`, and the functions such as `simple-lowercase-mapping-ranges` of twelve properties | `property-string-classes` | `property-classes`, `case-mappings`, `case-folding`, and the books that those load | the tables of those books |
+| `character-class-ranges`, `character-class-contains-p`, `character-class-valid-p`, `character-class-of-code-point`; the type `character-class` | `character-classes` | `property-string-classes`, `simple-loose-matches`, and the books that those load | the tables of those books |
 | `regular-expression-match-p`, `regular-expression-match-ends`, `regular-expression-search`, `regular-expression-search-p`, `regular-expression-literal`, `regular-expression-star`, `regular-expression-optional`, `regular-expression-lazy-star`, `regular-expression-lazy-optional`, `regular-expression-repeat-exactly`, `regular-expression-repeat-at-least`, `regular-expression-repeat-at-most`, `regular-expression-repeat-between`, `regular-expression-class-boundary`, `regular-expression-not-class-boundary`, `regular-expression-class-start`, `regular-expression-class-end`, `regular-expression-start-of-line`, `regular-expression-end-of-line`, `regular-expression-nullable-p`, `regular-expression-repetitions-nonempty-p`, `regular-expression-repeated-parts-nonempty-p`; the type `regular-expression` | `regular-expressions` | `character-classes`, `line-boundaries`, and the books that those load | the tables of those books |
 | `regular-expression-case-insensitive`, `regular-expression-case-closed-p`, `character-class-case-insensitive`, `character-class-case-closed-p` | `case-insensitive-matching` | `regular-expressions`, and the books that it loads | the tables of those books |
+| `string-class-contains-p`, `string-class-valid-p`, `string-class-outcome`, `string-class-resolve`, `string-class-set`, `string-class-expression`, `string-property-set`, `string-set-contains-p`; the types `string-class`, `string-set` and `enhanced-string-set` | `string-classes` | `regular-expressions`, `emoji-sequences`, and the books that those load | the tables of those books |
 | `regular-expression-start-of-lf-line`, `regular-expression-end-of-lf-line`, `regular-expression-start-of-crlf-line`, `regular-expression-end-of-crlf-line` | `regular-expression-line-variants` | `regular-expressions`, and the books that it loads | the tables of those books |
 | `regular-expression-capture-matches`, `regular-expression-search-captures`, `group-capture-with-index`; the types `group-capture` and `capture-match` | `regular-expression-captures` | `regular-expressions`, and the books that it loads | the tables of those books |
 | `regular-expression-ordered-match-ends`, `regular-expression-ordered-search`, `regular-expression-ending-match-ends`, `regular-expression-rejecting-match-ends`; the type `match-order` | `regular-expression-match-orders` | `regular-expressions`, and the books that it loads | the tables of those books |
@@ -4220,6 +4242,26 @@ takes time quadratic in the length of the text.
   four normalization forms and the two case foldings, with the
   equivalent and the filtered identifiers; the case conversions of
   identifiers, with U+0345; and an example of UAX #31, Table 8.
+- `source-code-plain-text`: examples of the conversion of source code to
+  plain text.  The statement of UTS #55, Section 5.2, in which the
+  algorithm puts U+200E after two Hebrew letters, and which a second
+  conversion does not change; the statement with a sum of the same
+  section, which is displayed in the basic ordering as plain text after
+  the conversion and not before; a block comment with Hebrew letters,
+  which gets U+2068 and U+2069; a comment to the end of a line, which
+  gets U+2069 when U+2028 ends the line and not when U+000A does; the
+  characters that end an embedding of a comment; a string literal with
+  an escape sequence between Hebrew letters and one with an isolate that
+  it does not end, which cannot be converted; two lines, where the mark
+  goes to the start of the second line when U+2028 ends the first.
+  Three lines that are converted without an error and are not displayed
+  in the basic ordering as plain text: an identifier that ends with
+  U+0661 ARABIC-INDIC DIGIT ONE, an atom that starts with U+202E
+  RIGHT-TO-LEFT OVERRIDE, and the string with an unpaired parenthesis
+  of Section 5.2.1; for the first two, a variant of the algorithm that
+  converts the first as needed and reports the second.  And the block
+  comment displayed with each atom alone, where the conversion moves a
+  space from the left of the letters to their right.
 - `string-display-width`: the empty string and 36 strings, with their
   widths outside an East Asian context and in one, in each version: one
   for each kind of sequence whose width is not the sum of the widths of
@@ -4261,8 +4303,17 @@ takes time quadratic in the length of the text.
   values of `Bidi_Paired_Bracket_Type`, of `Indic_Conjunct_Break` and
   of `Joining_Group`, with the group that has two names and the groups
   that are names from 17.0.0 and from 18.0.0 on; the two jamo with the
-  short name `G`, and the empty short name, which is not a value; the
-  operations on classes;
+  short name `G`, and the empty short name, which is not a value;
+  numeric values by numerals (`1/2`, `0.5`, `2/4`), `NaN`, a number
+  that no code point has, and strings that are not numerals; the
+  examples of names of UTS #18, Section 2.5, with aliases, a computed
+  name and labels, the label of a reserved code point and a string
+  that is no name; `Identifier_Status` and `Identifier_Type`; the
+  twelve properties whose values are strings, with the three code
+  points that fold to U+006B, the empty string as the value of the
+  code points without a mirroring glyph, a string that no code point
+  has, and the mappings of U+00DF, which U+1DF95 has too from 18.0.0
+  on; the operations on classes;
   `a(b|c)*d` on a text and the search for it; the order of the
   ends for a choice, a repetition and an optional part, with repetitions
   of a part that matches the empty stretch, where `X+` and `X X*` differ;
@@ -4315,6 +4366,26 @@ takes time quadratic in the length of the text.
   on it, and for three more regular expressions; and the search for
   `(ab|a){1,2}?b*` in a space and `ababb`, which finds the same match in
   the three orders and with `regular-expression-search`.
+- `string-classes`: examples of the character classes with strings.
+  The class `[a-m\q{ch|chh|rr|}...]` of UTS #18, Section 2.2.1, with a
+  range of Greek letters: its strings, its regular expression, which is
+  the alternation that the section gives, and its first match in `chhx`,
+  which is `chh` in the three named orders, where `(ch|chh)` finds `ch`;
+  a string of one code point in `\q{...}`, which is that code point; the
+  order of the strings by length.  The seven properties of strings:
+  strings that each has and has not, names that match loosely, a name
+  that is not known, `RGI_Emoji` without three flags,
+  `[\p{Basic_Emoji}&&\p{any}]`, and the first match of `\p{RGI_Emoji}`
+  in a text with a family of five code points, which is the five and
+  not the first.  The complement: `[^\p{RGI_Emoji}]`, which has `a` and
+  not `ab`, and the example `[\P{Script=Greek}&&\P{Basic_Emoji}]` of
+  UTS #18, Section 1.3, which with the full complement in the place of
+  `\P` is not valid.  The five examples of Annex D with a full
+  complement; the sixteen rows of its table of the operations on two
+  enhanced sets, with its examples; and the first row of the symmetric
+  difference, whose columns for the set and the flag do not give the
+  result of its example (see "Issues found in the specifications and in
+  other software").
 - `regular-expressions`: examples of each function of the books about
   UTS #18.  The number of code points of each of the thirteen
   compatibility properties, in both variants and in each version, which
@@ -5290,8 +5361,7 @@ The `Age` property was compared on 2026-12-22 with the classes
 16.0, the scalar values of the class are those of `age-at-most-ranges`:
 the code points that were assigned in V or before it.  A class of the
 crate has no surrogate code point, so the comparison leaves those out.
-`Indic_Positional_Category` was not compared with another
-implementation.  To repeat the comparison:
+To repeat the comparison:
 
 ```
 cert.pl validation/compare-ages
@@ -5305,6 +5375,50 @@ and then, in ACL2:
 (include-book "validation/compare-ages")
 (in-package "UNICODE")
 (compare-ages (version-v16.0.0) "/tmp/ages.lsp" state)
+```
+
+`Indic_Positional_Category` was compared on 2026-12-24 with the
+classes `\p{InPC=...}` of Perl 5.38.2, whose tables are those of Unicode
+15.0.0, by the program `validation/perl-properties.pl` and the function
+`compare-perl-properties` of the book
+`validation/compare-regex-properties`, on the scalar values that were
+assigned in 15.0 or before it.  The names are those of
+`write-regex-property-names` for the property: its short name with
+each alias of each of its sixteen values, and its long name with the
+long name of each value.  For 16.0.0 that is 48 names; Perl accepts
+them all, and 42 have the same code points.  The 6 others are the
+names of `Bottom` and of `Right`: U+0D41 and U+0D42, two vowel signs
+of Malayalam, are `Right` in Perl and `Bottom` here.  For 17.0.0 and
+for 18.0.0, Perl accepts 46 of the 48 names, all but the two with
+`Not_Applicable`, which is the long name of the value `NA` from 17.0.0
+on; 36 have the same code points, and the 10 others are the names of
+`Bottom` and `Right`, with the same two code points, and of `NA` and
+`Top`: U+11A3A ZANABAZAR SQUARE CLUSTER-INITIAL LETTER RA is `Top` in
+Perl and `NA` here.  These are changes of the data and not differences
+of the implementations: the file `IndicPositionalCategory.txt` of
+15.0.0 has U+0D41 and U+0D42 under `Right` and that of 16.0.0 under
+`Bottom`, the files of 15.0.0 and 16.0.0 have U+11A3A under `Top` and
+that of 17.0.0 does not list it, and the 48 classes of Perl are those
+of the file of 15.0.0, each on all the scalar values.  To repeat the
+comparison, in ACL2:
+
+```
+(include-book "validation/compare-regex-properties")
+(write-regex-property-names (version-v16.0.0) "/tmp/names.txt" state)
+```
+
+then
+
+```
+perl validation/perl-properties.pl InPC Indic_Positional_Category \
+  < /tmp/names.txt > /tmp/perl-inpc.lsp
+```
+
+and, in ACL2:
+
+```
+(compare-perl-properties "15.0" (version-v16.0.0) "/tmp/perl-inpc.lsp"
+                         state)
 ```
 
 The two labels of the tests that satisfy the Bidi Rule and are displayed
@@ -6333,6 +6447,135 @@ and then, in ACL2:
                          "/tmp/perl-properties.lsp" state)
 ```
 
+The values of `Numeric_Value` and the names of the code points were
+compared with Perl 5.38.2 in the same way, on 2026-12-24.
+
+For `Numeric_Value`, the function `write-numeric-value-names` of the
+book `validation/compare-regex-properties` writes 145 names: `nv`
+with `NaN` and with each of the 144 numbers that are the value of a
+code point in 16.0.0.  Perl accepts 143 of them.  On the scalar values
+that were assigned in 15.0 or before it, 135 have the same code points
+and 8 do not: `NaN`, 0, 2, 7, 9, 200, 1000000 and 1000000000000.  They
+differ by ideographs that have a numeric value in 16.0.0 and had none
+in 15.0.0, such as U+4E24, whose value is 2, and by U+5146, whose
+value went from 1000000000000 to 1000000: in the file
+`extracted/DerivedNumericValues.txt` of Unicode 15.0.0 these code
+points have no value, or the earlier one.  The 2 numbers that Perl
+does not accept, 1000000000 and 10000000000000000, are the value of no
+code point in that file.  To repeat the comparison, in ACL2, after
+including the book:
+
+```
+(write-numeric-value-names (version-v16.0.0) "/tmp/nv-names.txt" state)
+```
+
+then
+
+```
+perl validation/perl-properties.pl nv < /tmp/nv-names.txt > /tmp/perl-nv.lsp
+```
+
+and, in ACL2:
+
+```
+(compare-perl-properties "15.0" (version-v16.0.0) "/tmp/perl-nv.lsp" state)
+```
+
+For `Name`, the book `validation/compare-perl-names` and the program
+`validation/perl-names.pl` compare the code point that a string stands
+for in `\p{na=...}`.  The function `write-perl-names` takes the code
+points that were assigned in 15.0 or before it and whose names the
+Unicode Character Database lists one by one, those that have aliases,
+and every 199th code point, for the names that follow a pattern; for
+each name and each alias it writes four strings: the name, the name in
+small letters with underscores for the spaces, the name in small
+letters without the spaces, and the name without its last character,
+which is often not a name.  That is 136,020 strings.  For each, the
+program says whether Perl accepts the class and whether the class is
+the code point of this library and neither of the two next to it.
+The results: 106,085 strings are the same code point here and in Perl;
+29,902 are a code point neither here nor in Perl; 28 are a code point
+here and Perl does not accept them; 5 are a code point here and
+another one in Perl; and Perl accepts none that is no code point
+here.  The 33 strings that differ all have an underscore next to a
+hyphen that is not between two letters, such as `tibetan_letter_-a`:
+see "Issues found in the specifications and in other software".
+Perl has no class for the label of a code point, such as
+`\p{na=control-0007}`, and none for `Name_Alias` as a property of its
+own; this library has both, as UTS #18, Section 2.5, describes them.
+To repeat the comparison, in ACL2, after including the book:
+
+```
+(write-perl-names "15.0" (version-v16.0.0) "/tmp/names.txt" state)
+```
+
+then
+
+```
+perl validation/perl-names.pl < /tmp/names.txt > /tmp/perl-names.lsp
+```
+
+and, in ACL2:
+
+```
+(compare-perl-names "15.0" (version-v16.0.0) "/tmp/perl-names.lsp" state)
+```
+
+The ranges of the twelve properties whose values are strings
+(`property-string-classes`) were not compared with another engine:
+Perl 5.38.2 has no classes for them.  Each is proved to be the code
+points for which the function of the property, such as
+`lowercase-mapping`, gives the value, and those functions were
+compared as said above.
+
+The properties of strings and the character classes with strings
+(`string-classes`) were compared on 2026-12-24 with the regular
+expressions of JavaScript with the flag `v`, in Node 22.23.5, which has
+Unicode 17.0 (ICU 78.3), for 17.0.0, by the program
+`validation/string-classes.js` and the book
+`validation/compare-string-classes`.  For each of the seven properties
+of strings, the code points whose string of one code point has the
+property are the same: 1,193 for `Basic_Emoji` and for `RGI_Emoji`, in
+80 ranges, and none for the five others.  So are 13,800 strings: each
+string of two or more code points of `RGI_Emoji` and four made from it,
+which are often not in the property (without its last code point,
+without its first, with U+FE0F after it, and without each U+FE0F that it
+has).  JavaScript and the library have the same ones in each property:
+5,625 in `RGI_Emoji`, 2,267 in `RGI_Emoji_ZWJ_Sequence`, 1,492 in
+`Basic_Emoji`, 1,330 in `RGI_Emoji_Modifier_Sequence`, 518 in
+`RGI_Emoji_Flag_Sequence`, 12 in `Emoji_Keycap_Sequence` and 6 in
+`RGI_Emoji_Tag_Sequence`.  The book has 25 classes, made with `\q{...}`,
+the properties, the complement, the union, the intersection and the
+difference; JavaScript has neither the full complement nor the
+symmetric difference.  For 21 of them, JavaScript and the library agree
+on which of 51 strings are in the class, and on the first match of the
+class in each of 27 texts, which is that of the regular expression of
+the class (`string-class-expression`) in each of the three named
+orders.  JavaScript rejects the other four, which are valid here:
+`[^\p{RGI_Emoji}]`, `[[^\p{Script=Greek}]&&[^\p{Basic_Emoji}]]`,
+`[^\q{a|bc}]` and `[^[\q{ab}--\q{ab}]]`.  Each has the complement of
+a class that could have strings, which UTS #18, Annex D, lets an
+implementation reject; the last one is such a class by its form, and
+has no string.  JavaScript accepts `[^\q{a}]` and
+`[^[\p{RGI_Emoji}&&\p{Any}]]`.  To repeat the comparison, in ACL2:
+
+```
+(include-book "validation/compare-string-classes")
+(write-string-class-cases (version-v17.0.0) "/tmp/cases.txt" state)
+```
+
+then
+
+```
+node validation/string-classes.js /tmp/cases.txt /tmp/results.lsp
+```
+
+and, in ACL2:
+
+```
+(compare-string-classes (version-v17.0.0) "/tmp/results.lsp" state)
+```
+
 The first match of the three named orders of the library
 (`regular-expression-ordered-search`, with `:passing`, `:ending` and
 `:rejecting`) was compared on 2026-12-23 with that of eight regular
@@ -6867,6 +7110,94 @@ book is certified, it runs the first check on 14,496 of the cases and the
 second check on 5,832 cases with a first atom of two characters, in
 18.0.0.
 
+### A check of the conversion of source code to plain text (`tools/`)
+
+UTS #55, Section 5.2, says three things of its conversion to plain text
+(`plain-text-conversion-of-atoms`): that it is idempotent; that the
+converted text has the same appearance as the text when both are
+displayed as Section 4.1 says; and that a text converted without an error
+is displayed in that order as plain text, each line as a paragraph from
+left to right, but for the lines of Section 5.2.1.  None is proved.  The
+book `tools/plain-text-conversion-check` defines two checks, run by hand,
+that evaluate the three on small lines, with the atoms from left to
+right.  The display of Section 4.1 is taken in two ways: with the
+equivalent isolate insertion (`basic-ordering-with-isolates-order`), and
+with each atom displayed alone (`basic-ordering-order`), for which rule
+L1 applies at the end of each atom.  Two displays are compared as the
+characters from left to right, each with the parity of its level,
+without the characters that are not seen.
+
+```
+(include-book "kestrel/unicode/tools/plain-text-conversion-check"
+              :dir :system)
+(unicode::plain-text-conversion-check (unicode::version-v18.0.0))
+(unicode::plain-text-conversion-check-digits nil (unicode::version-v18.0.0))
+(unicode::plain-text-conversion-check-digits t (unicode::version-v18.0.0))
+```
+
+The first check is on the 66,564 lines of two atoms among 258: whitespace
+atoms, numeric atoms, comment content atoms and other atoms of one or
+two characters, over the letter `a`, U+05D0, the space, the tab, the
+digit `1`, the plus sign, U+200E, U+202B RIGHT-TO-LEFT EMBEDDING, U+202C,
+U+2067 RIGHT-TO-LEFT ISOLATE and U+2069 (the comments of the book say
+which characters each kind of atom has).  Each line is taken as ended
+by U+000A, as ended by U+2028 and as the end of the text.  The counts
+are the same for 16.0.0, 17.0.0 and 18.0.0:
+
+| Cases | Count |
+|-------|-------|
+| All | 199,692 |
+| With an error | 91,826 |
+| Whose converted line a second conversion changes | 0 |
+| In which an atom has a `PDI` that matches no isolate initiator of the atom | 66,129 |
+| Of the others, with a different appearance after the conversion, with the isolates | 180 |
+| Of those, in which no comment content atom ends with white space | 0 |
+| Of the others without an error, displayed in another order as plain text than with the isolates | 0 |
+| Of the others, with a different appearance after the conversion, with each atom alone | 3,771 |
+| Of the others without an error, displayed in another order as plain text than with each atom alone | 846 |
+
+So on these lines the conversion is idempotent, and a line converted
+without an error is displayed as plain text in the order of the
+equivalent isolate insertion.  The 180 cases are lines such as a
+comment content atom with U+05D0 and a space, followed by a space to
+the end of the line: before the conversion rule L1 puts the space of
+the comment at the level of the paragraph, and after it the U+200E that
+the algorithm puts after the comment is in the way.  With each atom
+displayed alone the appearance changes more often, because the comment
+is then a paragraph from right to left before the conversion and one
+from left to right, with an isolate, after it, and rule L1 puts the
+white space at its end at another level: the tests have a block
+comment for which this moves a space.  A line in which an atom has a
+`PDI` that matches no isolate initiator of the atom is one that the
+equivalent isolate insertion does not display in the basic ordering
+(`basic-ordering-with-isolates-differences`); of those 66,129 cases, the
+appearance with the isolates changes in 123, and 69 are displayed in
+another order as plain text.
+
+The second check is on the 24,389 lines of three atoms among 29, ended
+by U+000A, with two more kinds of characters: U+0661 ARABIC-INDIC DIGIT
+ONE, of the class `AN`, and the overrides U+202D and U+202E.  With `nil`
+the algorithm is that of UTS #55; with `t` it is a variant in which the
+test of the end of an atom also stops at a character of the class `AN`,
+and the two tests of the start of an atom also stop at an override.
+The counts are the same for the three versions:
+
+| Cases | UTS #55 | Variant |
+|-------|---------|---------|
+| All | 24,389 | 24,389 |
+| With an error | 8,470 | 12,350 |
+| Whose converted line a second conversion changes | 0 | 0 |
+| With a different appearance after the conversion | 0 | 0 |
+| Without an error, displayed in another order as plain text | 2,603 | 0 |
+
+The 2,603 lines are converted without an error and are not displayed
+in the basic ordering as plain text; with the two changes there is no
+such line, and 3,880 more lines are reported as errors.  A run of the
+first check takes about five seconds for a version, and a run of the
+second about two.  When the book is certified, it runs the first check
+on the 3,072 cases whose atoms have one character, and the second on
+the 841 lines of two atoms, with `nil` and with `t`, in 18.0.0.
+
 ## Issues found in the specifications and in other software
 
 The proofs, the checks of the tables and the comparisons with other
@@ -6881,7 +7212,8 @@ UAX #29 revision 49, UAX #31 revision 45, UAX #44 revision 38, UTS #39
 revision 34, UTS #46 revision 36 and UTS #51 revision 31.
 UTS #55 is at revision 5, of 2024, which has no proposed update.
 UTS #18 is at revision 25, of 2025-01-16, which was the latest one on
-2026-12-10; its items were checked on that day.
+2026-12-24; its items were checked on 2026-12-10, and the item about
+its Annex D on 2026-12-24.
 
 ### In the documents and the data of Unicode
 
@@ -7667,11 +7999,118 @@ UTS #18 is at revision 25, of 2025-01-16, which was the latest one on
   `numerals-match-p`), as an unspecified behavior (topic
   `numeric-value-matching`); every number from 0 to 254 is a combining
   class (`canonical-combining-class-with-name`), so that `\p{ccc=2}` is
-  the empty set.  The library has no names in classes for `Numeric_Value`
-  yet, and so no reading of the second example.  The rule would be
+  the empty set.  For `Numeric_Value` the library takes a decimal as
+  the number that it writes (`numeric-value-value-ranges`), so that
+  `\p{nv=0.5}` is the code points with the value 1/2 and
+  `\p{nv=0.66666667}` is the empty set.  The rule would be
   complete with a syntax of the numerals, with a statement of which
   decimals stand for a fraction that does not end, and with an example
   that is in the data.
+
+- UTS #18, Annex D, which resolves a character class that has strings
+  and full complements, has four passages that do not agree with the
+  rest of the document (revision 25, read on 2026-12-24).
+  - In its table of the operations on two enhanced sets, the four rows
+    of the symmetric difference (`A ~~ B`) have, in the columns for the
+    set and the flag of the result, what the four rows of the
+    difference (`A -- B`) have: the difference of the two sets, their
+    intersection, their union with the flag of the full complement, and
+    the difference the other way.  The examples of those rows are the
+    symmetric differences.  For the two sets of the table, which have
+    alpha and beta, and beta and gamma, the example of the first row is
+    alpha and gamma, and the difference of the sets is alpha alone.
+    The symmetric difference of two enhanced sets is the symmetric
+    difference of their sets, full-complemented if exactly one of the
+    two is: this is `enhanced-string-set-symmetric-difference`, and the
+    theorem `enhanced-string-set-contains-p-of-symmetric-difference`
+    says that it has the strings that are in exactly one of the two.
+  - In the same table, the example result of the intersection of two
+    full-complemented sets is written as the set of alpha, beta and
+    gamma, without the sign of the complement.  The columns for the set
+    and the flag are right: the union, with the flag of the full
+    complement.
+  - The list of the unary operations has `\P{expression}` with
+    `[!!expression]`, as making a full-complemented set.  Section 1.2
+    defines `\P{X}` as `[^\p{X}]`, the complement in the set of the code
+    points, and Section 1.3 says that
+    `[\P{Script=Greek}&&\P{Basic_Emoji}]` matches the code points that
+    are neither Greek nor in `Basic_Emoji`.  With the full complement
+    for `\P`, that class resolves to the full complement of a set with
+    strings, which the annex does not allow.
+  - The annex says that a full complement can be allowed inside a class
+    if the outermost class does not resolve to infinitely many strings.
+    It then lists "a full-complemented Character Class with only
+    characters" among the three results of the resolution, and calls
+    `[!!C--S]` allowable, where `C` has no strings and `S` has some.
+    That class has every string but some code points, which is
+    infinitely many, and nothing says what it matches.
+
+  The library takes `\P{...}` and `[^...]` as the complement in the set
+  of the code points, and a class as valid if it resolves to a finite
+  set (`string-class-valid-p`); `string-class-outcome` tells apart the
+  three results of the annex and the fourth, the full complement of a
+  set with strings.  The theorem `string-class-resolve-correct` says
+  that the resolution, with the symmetric difference as above, gives
+  the strings that the operations mean.  The tests `string-classes`
+  have the sixteen rows of the table with their examples, the example
+  of Section 1.3 with each of the two complements, and `[!!C--S]`.
+  Also, in Section 2.2.1, the example with `RGI_Emoji` is written
+  `[p\{RGI_Emoji}--...]`, with the backslash after the `p`.
+
+- UTS #55, Section 5.2, says that a text that its conversion to plain
+  text converts without an error is displayed in the order of Section
+  4.1 as plain text, each line as a paragraph from left to right, but
+  for the strings with brackets of Section 5.2.1.  Two kinds of lines
+  are converted without an error and are displayed in another order
+  (revision 5).
+  - A line with a character of the bidirectional class `AN`, Arabic
+    Number.  The algorithm asks for a U+200E LEFT-TO-RIGHT MARK after an
+    atom when the last character of the atom of the classes `L`, `R`,
+    `AL`, `PDF` and `PDI` is not of the class `L`; `AN` is not in the
+    list.  In the line that is `a`, U+0661 ARABIC-INDIC DIGIT ONE, a
+    space, `=`, a space, U+05D0 and `;`, where the identifier is the
+    letter `a` and the digit, that character is the letter, and no
+    mark is put after the identifier.  As plain text, the digit, the
+    spaces and the equals sign are then displayed from right to left
+    with the Hebrew letter: the line is displayed as `a`, U+05D0, `=`,
+    U+0661, `;`, with the digit of the first identifier after the
+    second.  U+0661 has `XID_Continue`, so it can end an identifier of
+    a language that follows UAX #31.
+  - A line with an override at the start of an atom before which no
+    mark can be put.  When a mark is needed and cannot be put, the
+    algorithm reports an error if the first character of the atom of
+    ten classes is not of the class `L`; the ten have `LRE` and `RLE`,
+    of the embeddings, and not `LRO` and `RLO`, of the overrides.  For
+    an atom that is U+202E RIGHT-TO-LEFT OVERRIDE, `a` and U+202C after
+    U+05D0, that character is the letter `a`: there is no error, and
+    as plain text the letter `a` is displayed before the Hebrew
+    letter.  The list of the test of the start of a comment has no
+    override either.
+
+  With `AN` in the first list and the two overrides in the two others,
+  no line of the second check of `tools/plain-text-conversion-check`
+  is converted without an error and displayed in another order (see
+  "A check of the conversion of source code to plain text"), and the
+  tests `source-code-plain-text` have the two lines above.  Three more
+  things about the same section.  Its listing has thirteen `if` and
+  twelve `end if`: the test of whether a mark can be put before the
+  atom is not closed, and the lines after its `else` are indented as
+  if they were outside it.  It says that the characters `PDI` and
+  `PDF` are put after a comment content atom, and then tests whether
+  the atom has an isolate initiator without its `PDI`: the test is an
+  error for every comment that leaves an isolate open unless the
+  characters just put are part of the atom, which is how the library
+  takes them (`plain-text-conversion-of-atoms`).  And it says that the
+  converted text has the same appearance as the text when both are
+  displayed as Section 4.1 says: on the lines of the first check this
+  holds with the equivalent isolate insertion, but for white space at
+  the end of a comment, and it does not hold with each atom displayed
+  alone, where rule L1 applies at the end of each atom, for a comment
+  written from right to left that ends with white space, such as a
+  block comment with a space before its closing delimiter (the item
+  above about Section 4.1.2.1 says that UTS #55 does not say where
+  rule L1 applies).  The statement that the algorithm is idempotent
+  holds on all the lines of the two checks.
 
 ### In RFC 5893, which UTS #46 applies
 
@@ -8116,6 +8555,25 @@ the Python Language Reference documents the language Python.
   was closed on 2024-03-21, and there is nothing to report.  The program
   `validation/perl-properties.pl` so matches a class against one
   character at a time, without a repetition.
+- Perl 5.38.2 and an underscore next to a hyphen in the name of a
+  character.  Rule UAX44-LM2 of UAX #44 has a name matched without
+  regard to case, white space, underscores and medial hyphens.  The
+  hyphen of U+0F60 TIBETAN LETTER -A is not a medial one, and the name
+  differs by it from that of U+0F68 TIBETAN LETTER A.  Perl takes
+  `\p{na=TIBETAN LETTER -A}` for U+0F60, and `\p{na=TIBETAN_LETTER_-A}`
+  for U+0F68; it accepts `\p{na=TIBETAN MARK TSA -PHRU}`, the name of
+  U+0F39, and not `\p{na=TIBETAN_MARK_TSA_-PHRU}`.  The function
+  `charnames::vianame` with the option `:loose` does the same.  The
+  module `_charnames.pm` of Perl 5.38.2 takes the underscores out
+  first, then the hyphens that are between two characters other than
+  spaces, then the spaces, so that a hyphen after an underscore counts
+  as a medial one.  This library keeps a hyphen that is next to a space
+  or to an underscore (`name-loose-key`).  In the comparison of
+  136,020 strings (see "Comparison with independent implementations"),
+  the 33 on which Perl and the library differ are all of this kind: 28
+  that Perl does not accept and 5 that it takes for another character.
+  Two searches of the issues of Perl on 2026-12-24 found no report of
+  it.  Later versions of Perl were not tried.
 - Python and the empty text.  In Python 3.13.18, the assertion `\B` of
   the module `re`, for a position that is not a word boundary, does not
   hold in the empty text, where `\b` does not hold either.  This is
@@ -8240,7 +8698,7 @@ and `grapheme-boundary-rule`, with 14 values and 48 topics each;
 and the ones with fewer values) are under the line and keep the generated
 topics.
 
-With this, the library has about 4,790 topics.  The books of the
+With this, the library has about 4,980 topics.  The books of the
 bidirectional algorithm have some 422 of them: their functions, and
 twenty-seven small types whose generated topics, about fifteen at most for
 one type, are under the line.  The book of the Bidi Rule has 29, the
@@ -8425,10 +8883,10 @@ The tables of the later versions that are written as changes (see "The
 data") are computed when their books are included: computing the 135
 constants of 17.0.0 and 18.0.0 that are written that way takes 0.09
 seconds and allocates 61 MB.  Including `top` takes about 10 seconds, of
-which about 4 go to the data books, and the certificates of the 470 books
+which about 4 go to the data books, and the certificates of the 478 books
 of the library, the tests included, take about 79 MB.
 
-Certifying all the 470 books from scratch, the tests and the generated
+Certifying all the 478 books from scratch, the tests and the generated
 tables included, takes about seventeen minutes with two jobs
 (`cert.pl -j 2`, SBCL).  The slowest books, apart from the tests, take
 about fifteen to thirty seconds each: `nfkc-case-folding` (which checks

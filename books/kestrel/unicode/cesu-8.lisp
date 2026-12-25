@@ -632,16 +632,21 @@
                 (chunk-ok chunk)))
   :rule-classes nil)
 
+(defrulel chunk-ok-when-not-one-to-three-bytes
+  (implies (and (not (equal (len chunk) 1))
+                (not (equal (len chunk) 2))
+                (not (equal (len chunk) 3)))
+           (chunk-ok chunk))
+  :enable (chunk-ok
+           cesu-8-decode-code-unit
+           cesu-8-length-of-first-byte))
+
 (defrulel chunk-ok-when-ubyte8-listp
   (implies (acl2::ubyte8-listp chunk)
            (chunk-ok chunk))
   :cases ((equal (len chunk) 1)
           (equal (len chunk) 2)
           (equal (len chunk) 3))
-  :hints (("Subgoal 4" :in-theory (enable chunk-ok
-                                          cesu-8-decode-code-unit
-                                          cesu-8-length-of-first-byte)))
-  :enable (acl2::ubyte8-listp len)
   :use (:instance chunk-ok-when-equal-of-list
                   (byte1 (car chunk))
                   (byte2 (cadr chunk))
