@@ -15,7 +15,10 @@
 # See generate.py for the lines of PATTERNS.  RESULTS has, for each
 # line, one ACL2 object (number result ... result), where each result
 # is nil, for no match, or (start end), the positions of the first
-# match.  The object is (number :rejected) for a pattern that Perl
+# match.  If the pattern has capturing groups, the two positions are
+# followed by one item for each group, in the order of their numbers:
+# (start end) for the stretch that the group has, or nil if it has
+# none.  The object is (number :rejected) for a pattern that Perl
 # does not accept.
 
 use strict;
@@ -32,7 +35,11 @@ while (my $line = <STDIN>) {
     for my $field (@texts) {
         my $text = substr($field, 1);
         if ($text =~ $regex) {
-            push @results, "($-[0] $+[0])";
+            my $groups = "";
+            for my $k (1 .. $#+) {
+                $groups .= defined $-[$k] ? " ($-[$k] $+[$k])" : " nil";
+            }
+            push @results, "($-[0] $+[0]$groups)";
         } else {
             push @results, "nil";
         }

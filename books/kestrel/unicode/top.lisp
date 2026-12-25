@@ -188,6 +188,7 @@
 (include-book "regular-expression-line-variants")
 (include-book "regular-expression-captures")
 (include-book "regular-expression-match-orders")
+(include-book "regular-expression-ordered-captures")
 (include-book "variation-sequences")
 (include-book "emoji-sequences")
 (include-book "emoji-qualification")
@@ -1658,6 +1659,11 @@
       for @(tsee regular-expression-ordered-search),
       the first match in an order that has a name;
       it loads @('regular-expressions').
+      @('kestrel/unicode/regular-expression-ordered-captures')
+      for @(tsee regular-expression-ordered-search-captures),
+      that match with the stretches of the groups;
+      it loads @('regular-expression-captures')
+      and @('regular-expression-match-orders').
       @('kestrel/unicode/string-classes')
       for @(tsee string-class), the character classes with strings
       and the properties of strings,
@@ -2178,7 +2184,11 @@
     (xdoc::li
      "The groups of regular expressions and their captures:
       see @(see regular-expression-captures).
-      [UTS #18] says nothing about groups.")
+      [UTS #18] says nothing about groups.
+      The captures in each of the three named orders,
+      where the third order starts each repetition
+      without the captures of the repeated part, as [ECMA-262] says:
+      see @(see regular-expression-ordered-captures).")
     (xdoc::li
      "The strings that are numerals
       for the values of the numeric properties,

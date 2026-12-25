@@ -12,7 +12,8 @@ regular expression and each text of the file that generate.py writes.
 
 Usage: python3 first-matches.py < PATTERNS > RESULTS
 
-See first-matches.pl for the two files.
+See first-matches.pl for the two files, and for the stretches
+of the capturing groups after the two positions of a match.
 """
 
 import re
@@ -32,7 +33,11 @@ def main():
         for field in fields[2:]:
             match = regex.search(field[1:])
             if match:
-                results.append("(%d %d)" % match.span())
+                groups = ""
+                for k in range(1, regex.groups + 1):
+                    span = match.span(k)
+                    groups += " nil" if span[0] < 0 else " (%d %d)" % span
+                results.append("(%d %d%s)" % (match.span() + (groups,)))
             else:
                 results.append("nil")
         print("(%s %s)" % (number, " ".join(results)))

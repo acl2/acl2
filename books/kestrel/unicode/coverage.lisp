@@ -1754,6 +1754,39 @@
      (see @(tsee regular-expression-repeated-parts-nonempty-p)),
      and the eight implementations have the first match of that order
      on every such text of the comparison.")
+   (xdoc::p
+    "[UTS #18] says nothing about the groups of a regular expression.
+     For each of the three orders the library has the stretches
+     that the groups match
+     (see @(see regular-expression-ordered-captures)),
+     with two rules for a group in a repeated part:
+     the capture of the group stays until the group matches again,
+     or each repetition starts without it.
+     The stretches were compared with those of four implementations,
+     on random regular expressions with groups
+     that the file @('README.md') describes.
+     JavaScript, in Node 22, has the first match
+     and the stretches of the @(':rejecting') order,
+     whose rule is the second one and is from [ECMA-262],
+     on every text of the comparison.
+     PCRE2 10.42 and 10.47 have those of the @(':ending') order,
+     whose rule is the first one, on every text but two,
+     in which PCRE2 finds no match:
+     it takes a regular expression that starts with a choice
+     repeated zero times as one that matches at the start of the text only,
+     when the second alternative of the choice
+     starts with the start of the text.
+     The module @('re') of Python 3.13 has those of the @(':ending') order
+     on all but 7 of the 160,000 texts.
+     In those, the first repetition of a part
+     that is repeated once or more matches the empty stretch:
+     the repetition goes on in Python,
+     and it ends in PCRE2 and in the @(':ending') order.
+     Perl 5.38 has the first match of the @(':ending') order
+     on every text, and other stretches on about one text in a hundred:
+     it keeps the capture of a group across the repetitions
+     in some regular expressions and not in others,
+     and the library has no model of that.")
 
    (xdoc::h4 "C")
    (xdoc::ul
