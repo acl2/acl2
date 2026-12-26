@@ -76,6 +76,30 @@
 (assert-event
  (unify-fails-p (ity-var 1) (ity-tuple (list (ity-var 1))) *ist3*))
 
+; A variable that the first elements of two tuples bind
+; is replaced in the second ones, which may bind another variable,
+; or fail: for a variable in the type that would replace it,
+; and for the kind of a variable.
+
+(assert-event
+ (b* (((mv okp ist) (unify-types (ity-tuple (list (ity-var 1) (ity-var 1)))
+                                 (ity-tuple (list (ity-var 2) (ity-bool)))
+                                 *ist3*))
+      (vars (infer-state->vars ist)))
+   (and okp
+        (equal (ity-resolve (ity-var 1) vars) (ity-bool))
+        (equal (ity-resolve (ity-var 2) vars) (ity-bool)))))
+
+(assert-event
+ (unify-fails-p (ity-tuple (list (ity-var 1) (ity-var 1)))
+                (ity-tuple (list (ity-var 2) (ity-tuple (list (ity-var 2)))))
+                *ist3*))
+
+(assert-event
+ (unify-fails-p (ity-tuple (list (ity-var 1) (ity-var 1)))
+                (ity-tuple (list (ity-var 0) (ity-bool)))
+                *ist3*))
+
 ; The fallback: i32 for an integer literal;
 ; () or ! for a diverging expression;
 ; none for a general variable.
