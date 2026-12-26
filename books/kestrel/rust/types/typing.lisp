@@ -638,9 +638,18 @@
 (define enum-variant-list-fieldless-p ((variants enum-variant-listp))
   :returns (yes/no booleanp)
   :short "Check if variants have no fields."
-  (or (endp variants)
-      (and (fields-case (enum-variant->fields (car variants)) :unit)
-           (enum-variant-list-fieldless-p (cdr variants)))))
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "As rustc's @('is_payloadfree'), a variant without fields is
+     @('A'), @('A()'), or @('A {}')."))
+  (b* (((when (endp variants)) t)
+       (fields (enum-variant->fields (car variants))))
+    (and (fields-case fields
+                      :named (endp fields.fields)
+                      :tuple (endp fields.types)
+                      :unit t)
+         (enum-variant-list-fieldless-p (cdr variants)))))
 
 (define enum-cast-library-p ((from typep) (to typep) (env typing-envp))
   :returns (yes/no booleanp)
