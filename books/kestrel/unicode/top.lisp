@@ -93,6 +93,7 @@
 (include-book "bidi-lines")
 (include-book "bidi-boundary-neutrals")
 (include-book "bidi-bracket-pair-directions")
+(include-book "bidi-plain-bracket-pairs")
 (include-book "mixed-scripts")
 (include-book "confusable-kinds")
 (include-book "bidi-confusable-kinds")
@@ -1556,7 +1557,12 @@
       @('kestrel/unicode/bidi-bracket-pair-directions')
       for @(tsee bidi-paragraph-directed-pairs),
       which loads the rules of the algorithm up to the resolved levels
-      (@('bidi-resolved-levels')) and not the rest.")
+      (@('bidi-resolved-levels')) and not the rest.
+      @('kestrel/unicode/bidi-plain-bracket-pairs')
+      for the two theorems about those pairs in a plain paragraph
+      (see @(see bidi-plain-bracket-pairs)),
+      which loads @('bidi-bracket-pair-directions')
+      and @('bidi-confinement').")
     (xdoc::li
      "@('kestrel/unicode/normalization') for @(tsee nfd), @(tsee nfc),
       @(tsee nfkd) and @(tsee nfkc),

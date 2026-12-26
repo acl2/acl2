@@ -14,6 +14,9 @@
 (include-book "source-code-plain-text-theorem")
 (include-book "bidi-self-contained")
 
+(local (include-book "bidi-plain-bracket-pairs"))
+(local (include-book "bidi-guarded-brackets"))
+
 (local (include-book "std/lists/top" :dir :system))
 (local (include-book "arithmetic/top" :dir :system))
 
@@ -206,11 +209,12 @@
      of self-contained segments
      (see @(see bidi-self-contained-segments)),
      for the atoms of the line as segments.
-     For such a line the check is the negation of
+     For a plain line the check is the negation of
      @(tsee plain-text-bracket-error-p),
-     which finds the bracket pairs in each isolating run sequence:
-     the tests of the library and a check that is run by hand
-     compare the two, and that they agree is not proved.
+     which finds the bracket pairs in each isolating run sequence
+     and then the atoms of the two brackets of each pair:
+     see the fourth theorem of
+     @(see corrected-plain-text-conversion-display).
      This function is this library's own."))
   (b* ((segments (conversion-atom-list-segments atoms))
        (chars (code-points-to-bidi-chars
@@ -601,6 +605,264 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
+; The check of the bracket pairs of a plain line
+; and the conditions on the bracket pairs of its atoms as segments.
+;
+; The check goes through the pairs,
+; and finds the atoms of the two brackets of each pair.
+; The conditions go through the segments,
+; and look at every pair for each segment.
+; The two functions below are the two conditions for one pair.
+
+(local
+ (define pair-closed-p ((open natp)
+                        (close natp)
+                        (atoms conversion-atom-listp)
+                        (start natp)
+                        (ver versionp))
+   :returns (yes/no booleanp)
+   (b* (((when (endp atoms)) t)
+        (cps (source-atom->code-points (conversion-atom->atom (car atoms))))
+        (start (lnfix start))
+        (end (+ start (len cps))))
+     (and (or (right-to-left-free-p cps ver)
+              (< open start)
+              (<= end open)
+              (< close end))
+          (pair-closed-p open close (cdr atoms) end ver)))
+   :hooks nil))
+
+(local
+ (define pair-opened-p ((open natp)
+                        (close natp)
+                        (atoms conversion-atom-listp)
+                        (start natp)
+                        (ver versionp))
+   :returns (yes/no booleanp)
+   (b* (((when (endp atoms)) t)
+        (cps (source-atom->code-points (conversion-atom->atom (car atoms))))
+        (start (lnfix start))
+        (end (+ start (len cps))))
+     (and (or (right-to-left-free-p cps ver)
+              (< close start)
+              (<= end close)
+              (<= start open))
+          (pair-opened-p open close (cdr atoms) end ver)))
+   :hooks nil))
+
+; The conditions for a list of pairs are the conditions for each pair.
+
+(defrulel bidi-segments-closed-from-p-when-not-consp-pairs
+  (implies (not (consp pairs))
+           (bidi-segments-closed-from-p segments start pairs ver))
+  :induct (bidi-segments-closed-from-p segments start pairs ver)
+  :enable (bidi-segments-closed-from-p
+           bidi-bracket-pairs-closed-p))
+
+(defrulel bidi-segments-opened-from-p-when-not-consp-pairs
+  (implies (not (consp pairs))
+           (bidi-segments-opened-from-p segments start pairs ver))
+  :induct (bidi-segments-opened-from-p segments start pairs ver)
+  :enable (bidi-segments-opened-from-p
+           bidi-bracket-pairs-opened-p))
+
+(defrulel bidi-segments-closed-from-p-when-consp-pairs
+  (implies (and (consp pairs)
+                (natp start))
+           (equal (bidi-segments-closed-from-p
+                   (conversion-atom-list-segments atoms)
+                   start
+                   pairs
+                   ver)
+                  (and (pair-closed-p (bracket-pair->open (car pairs))
+                                      (bracket-pair->close (car pairs))
+                                      atoms
+                                      start
+                                      ver)
+                       (bidi-segments-closed-from-p
+                        (conversion-atom-list-segments atoms)
+                        start
+                        (cdr pairs)
+                        ver))))
+  :induct (segments-induction atoms start)
+  :expand ((conversion-atom-list-segments atoms)
+           (:free (open close) (pair-closed-p open close atoms start ver))
+           (:free (segments pairs)
+            (bidi-segments-closed-from-p segments start pairs ver))
+           (:free (end) (bidi-bracket-pairs-closed-p pairs start end)))
+  :enable (nfix natp))
+
+(defrulel bidi-segments-opened-from-p-when-consp-pairs
+  (implies (and (consp pairs)
+                (natp start))
+           (equal (bidi-segments-opened-from-p
+                   (conversion-atom-list-segments atoms)
+                   start
+                   pairs
+                   ver)
+                  (and (pair-opened-p (bracket-pair->open (car pairs))
+                                      (bracket-pair->close (car pairs))
+                                      atoms
+                                      start
+                                      ver)
+                       (bidi-segments-opened-from-p
+                        (conversion-atom-list-segments atoms)
+                        start
+                        (cdr pairs)
+                        ver))))
+  :induct (segments-induction atoms start)
+  :expand ((conversion-atom-list-segments atoms)
+           (:free (open close) (pair-opened-p open close atoms start ver))
+           (:free (segments pairs)
+            (bidi-segments-opened-from-p segments start pairs ver))
+           (:free (end) (bidi-bracket-pairs-opened-p pairs start end)))
+  :enable (nfix natp))
+
+; One pair and the segments after its opening bracket,
+; or after its closing bracket.
+
+(defrulel pair-closed-p-when-opens-before
+  (implies (and (natp start)
+                (< open start))
+           (pair-closed-p open close atoms start ver))
+  :induct (segments-induction atoms start)
+  :expand (pair-closed-p open close atoms start ver)
+  :enable (nfix natp))
+
+(defrulel pair-opened-p-when-closes-before
+  (implies (and (natp start)
+                (< close start))
+           (pair-opened-p open close atoms start ver))
+  :induct (segments-induction atoms start)
+  :expand (pair-opened-p open close atoms start ver)
+  :enable (nfix natp))
+
+; One pair that opens before the segments and closes in one of them:
+; the condition is on the atom of the closing bracket.
+
+(defrulel pair-opened-p-when-opens-before
+  (implies (and (natp start)
+                (natp close)
+                (< open start)
+                (<= start close))
+           (equal (pair-opened-p open close atoms start ver)
+                  (not (position-in-right-to-left-atom-p (- close start)
+                                                         atoms
+                                                         ver))))
+  :induct (segments-induction atoms start)
+  :expand ((pair-opened-p open close atoms start ver)
+           (:free (position)
+            (position-in-right-to-left-atom-p position atoms ver)))
+  :enable (nfix natp))
+
+; One pair that opens in a segment:
+; the two conditions are on the atoms of the two brackets.
+
+(defrulel pair-closed-p-when-opens-inside
+  (implies (and (natp start)
+                (natp open)
+                (natp close)
+                (<= start open)
+                (< open close))
+           (equal (pair-closed-p open close atoms start ver)
+                  (or (positions-in-one-atom-p (- open start)
+                                               (- close start)
+                                               atoms)
+                      (not (position-in-right-to-left-atom-p (- open start)
+                                                             atoms
+                                                             ver)))))
+  :induct (segments-induction atoms start)
+  :expand ((pair-closed-p open close atoms start ver)
+           (:free (first second)
+            (positions-in-one-atom-p first second atoms))
+           (:free (position)
+            (position-in-right-to-left-atom-p position atoms ver)))
+  :enable (nfix natp))
+
+(defrulel pair-opened-p-when-opens-inside
+  (implies (and (natp start)
+                (natp open)
+                (natp close)
+                (<= start open)
+                (< open close))
+           (equal (pair-opened-p open close atoms start ver)
+                  (or (positions-in-one-atom-p (- open start)
+                                               (- close start)
+                                               atoms)
+                      (not (position-in-right-to-left-atom-p (- close start)
+                                                             atoms
+                                                             ver)))))
+  :induct (segments-induction atoms start)
+  :expand ((pair-opened-p open close atoms start ver)
+           (:free (first second)
+            (positions-in-one-atom-p first second atoms))
+           (:free (position)
+            (position-in-right-to-left-atom-p position atoms ver)))
+  :enable (nfix natp))
+
+; The opening bracket of a bracket pair is before its closing bracket.
+
+(local
+ (define pairs-ordered-p ((pairs bracket-pair-listp))
+   :returns (yes/no booleanp)
+   (or (endp pairs)
+       (and (< (bracket-pair->open (car pairs))
+               (bracket-pair->close (car pairs)))
+            (pairs-ordered-p (cdr pairs))))
+   :hooks nil))
+
+(defruledl pairs-ordered-p-when-bidi-pairs-sound-p
+  (implies (bidi-pairs-sound-p pairs classes roles)
+           (pairs-ordered-p pairs))
+  :induct (len pairs)
+  :enable (len
+           pairs-ordered-p
+           bidi-pairs-sound-p
+           bidi-pair-sound-p))
+
+; The rule above has the variables CLASSES and ROLES in its hypothesis only.
+
+(defrulel pairs-ordered-p-of-bidi-bracket-pairs
+  (pairs-ordered-p (bidi-bracket-pairs classes roles))
+  :enable pairs-ordered-p-when-bidi-pairs-sound-p
+  :restrict ((pairs-ordered-p-when-bidi-pairs-sound-p
+              ((classes classes) (roles roles)))))
+
+; The check on the atoms of the two brackets of each pair
+; is the negation of the two conditions on the segments.
+
+(defruledl directed-pairs-in-right-to-left-atoms-p-of-across-atoms
+  (implies (pairs-ordered-p (directed-bracket-pair-list-pairs dpairs))
+           (equal (directed-pairs-in-right-to-left-atoms-p
+                   (directed-pairs-across-atoms dpairs atoms)
+                   atoms
+                   ver)
+                  (b* ((segments (conversion-atom-list-segments atoms))
+                       (pairs (directed-bracket-pair-list-pairs dpairs)))
+                    (not (and (bidi-segments-closed-from-p segments
+                                                           0
+                                                           pairs
+                                                           ver)
+                              (bidi-segments-opened-from-p segments
+                                                           0
+                                                           pairs
+                                                           ver))))))
+  :induct (len dpairs)
+  :enable (len
+           directed-pairs-across-atoms
+           directed-pairs-in-right-to-left-atoms-p
+           directed-bracket-pair-list-pairs
+           pairs-ordered-p
+           fix))
+
+; The type of the result of the search, for the type reasoning.
+
+(defrulel booleanp-of-bidi-bracket-pairs-overflow-p-as-type
+  (booleanp (bidi-bracket-pairs-overflow-p classes roles))
+  :rule-classes :type-prescription)
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
 (defsection corrected-plain-text-conversion-display
   :parents (corrected-plain-text-conversion)
   :short "A line of source code without explicit directional formatting
@@ -614,7 +876,7 @@
      that its algorithm converts without an error
      is displayed as plain text, in a paragraph from left to right,
      in the order of [UTS #55, Section 4.1].
-     The three theorems here are about that statement
+     The five theorems here are about that statement
      for the conversion with the changes
      (see @(see corrected-plain-text-conversion)),
      and for a line that is plain after the conversion
@@ -660,7 +922,29 @@
      "@('plain-text-display-after-corrected-conversion')
       puts the two together:
       under those conditions the converted line
-      is displayed as plain text in the basic ordering."))
+      is displayed as plain text in the basic ordering.")
+    (xdoc::li
+     "@('plain-text-bracket-error-p-when-plain')
+      says that, for a plain line,
+      the check of the bracket pairs that the conversion makes
+      (see @(tsee plain-text-bracket-error-p))
+      is the negation of the condition on the bracket pairs
+      of the second theorem.
+      It is disabled.")
+    (xdoc::li
+     "@('plain-text-display-after-corrected-conversion-of-line')
+      is the third theorem for the conversion of a line
+      (see @(tsee corrected-plain-text-conversion-of-line)),
+      whose error is that of the loop over the atoms
+      or that of the check of the bracket pairs.
+      With the fourth theorem, the condition on the bracket pairs
+      is no longer a hypothesis:
+      a line that is converted without an error,
+      that is plain after the conversion,
+      and each of whose converted atoms with a character
+      from right to left asks for a mark after it,
+      is displayed as plain text in the basic ordering,
+      when its comment content atoms are paragraphs from left to right."))
    (xdoc::p
     "The proof of the second theorem is by induction on the atoms.
      It shows what the variable @('Needs_LRM') of the algorithm stands for:
@@ -675,12 +959,24 @@
      Those are the first two conditions of the guarded segments
      (see @(see bidi-guarded-segments)).")
    (xdoc::p
-    "Three things are not proved.
-     The conditions on the bracket pairs are an assumption
-     of the second theorem, in the form of
-     @(tsee conversion-atoms-brackets-apart-p):
-     that @(tsee plain-text-bracket-error-p) checks the same
-     for a plain line is tested and not proved.
+    "The check of the bracket pairs and the condition
+     of the second theorem are stated in two ways.
+     The check finds the bracket pairs with the functions
+     that follow the algorithm through its isolating run sequences
+     (see @(see bidi-bracket-pair-directions)),
+     and then goes through the pairs,
+     looking for the atoms of the two brackets of each.
+     The condition takes the bracket pairs of the line as one sequence,
+     and goes through the atoms, looking at every pair for each atom.
+     The fourth theorem rests on two facts:
+     a plain line is one isolating run sequence,
+     whose bracket pairs are those of its characters as they are at first
+     (see @(see bidi-plain-bracket-pairs));
+     and the opening bracket of a pair is before its closing bracket,
+     so that a pair has a bracket in an atom and the other bracket
+     outside it exactly when the two brackets are not in the same atom.")
+   (xdoc::p
+    "Two things are not proved.
      An atom with a character from right to left
      whose last letter is from left to right
      is outside the second theorem,
@@ -742,4 +1038,42 @@
                        (conversion-atom-list-atoms new-atoms)
                        (atom-order-left-to-right)
                        ver))))
-    :enable plain-text-display-when-self-contained-atoms-lemma))
+    :enable plain-text-display-when-self-contained-atoms-lemma)
+
+  (defruled plain-text-bracket-error-p-when-plain
+    (implies (bidi-plain-p (conversion-atom-list-code-points atoms) ver)
+             (equal (plain-text-bracket-error-p atoms ver)
+                    (not (conversion-atoms-brackets-apart-p atoms ver))))
+    :enable (plain-text-bracket-error-p
+             plain-text-bracket-overflow-p
+             plain-text-directed-bracket-pairs
+             conversion-atoms-brackets-apart-p
+             bracket-pairs-of-bidi-paragraph-directed-pairs-when-plain
+             bidi-paragraph-bracket-overflow-p-when-plain
+             directed-pairs-in-right-to-left-atoms-p-of-across-atoms))
+
+  (defrule plain-text-display-after-corrected-conversion-of-line
+    (b* (((mv error new-atoms &)
+          (corrected-plain-text-conversion-of-line atoms
+                                                   terminator
+                                                   needs-mark
+                                                   ver)))
+      (implies (and (conversion-atoms-regular-p atoms ver)
+                    (not error)
+                    (bidi-plain-p (conversion-atom-list-code-points new-atoms)
+                                  ver)
+                    (conversion-atoms-end-right-to-left-p new-atoms ver)
+                    (comment-atoms-left-to-right-p new-atoms ver))
+               (equal (bidi-display
+                       (conversion-atom-list-code-points new-atoms)
+                       (paragraph-direction-left-to-right)
+                       ver)
+                      (basic-ordering-display
+                       (conversion-atom-list-atoms new-atoms)
+                       (atom-order-left-to-right)
+                       ver))))
+    :enable (corrected-plain-text-conversion-of-line
+             plain-text-bracket-error-p-when-plain
+             corrected-conversion-guards-classes
+             bidi-self-contained-segments-p-of-conversion-atom-list-segments
+             plain-text-display-when-self-contained-atoms-lemma)))

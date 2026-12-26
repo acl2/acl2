@@ -1368,6 +1368,17 @@
   :enable (bidi-bracket-pairs
            bidi-current-bracket-roles-when-bidi-roles-neutral-p))
 
+; The same for whether the search for the pairs gives up.
+
+(defrule bidi-bracket-pairs-overflow-p-of-bidi-resolve-weak-types
+  (implies (bidi-roles-neutral-p roles classes)
+           (equal (bidi-bracket-pairs-overflow-p
+                   (bidi-resolve-weak-types classes sos)
+                   roles)
+                  (bidi-bracket-pairs-overflow-p classes roles)))
+  :enable (bidi-bracket-pairs-overflow-p
+           bidi-current-bracket-roles-when-bidi-roles-neutral-p))
+
 ; The pairs that close in the second of three parts of a sequence
 ; are the pairs of that part alone, moved to its position.
 

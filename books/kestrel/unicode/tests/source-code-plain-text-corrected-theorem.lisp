@@ -136,13 +136,44 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
+; The conditions of the theorem
+; plain-text-display-after-corrected-conversion-of-line,
+; which is about the conversion of a line with its check
+; of the bracket pairs: the five conditions above
+; without the one on the bracket pairs,
+; and the error is that of the conversion of the line.
+
+(defun line-conditions (atoms ver)
+  (b* (((mv error new &)
+        (corrected-plain-text-conversion-of-line atoms #xA nil ver)))
+    (list (conversion-atoms-regular-p atoms ver)
+          (not error)
+          (bidi-plain-p (conversion-atom-list-code-points new) ver)
+          (conversion-atoms-end-right-to-left-p new ver)
+          (comment-atoms-left-to-right-p new ver))))
+
+; The two lines that meet the six conditions meet these five.
+; The call with a string is an error of the conversion of the line:
+; the check of the bracket pairs reports it.
+; The string with a letter from right to left and then the letter a
+; does not meet the fourth condition.
+
+(assert-in-all-versions
+ (and (equal (line-conditions *statement* ver) '(t t t t t))
+      (equal (line-conditions *digit* ver) '(t t t t t))
+      (equal (line-conditions *call-with-string* ver) '(t nil t t t))
+      (equal (line-conditions *mixed-string* ver) '(t t t nil t))))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
 ; A count on the lines of two atoms.  The result is the list of:
 ; the lines; those without an error; of those, the ones
 ; whose converted line is plain; of those, the ones for which
 ; the condition on the bracket pairs of the theorem
 ; (conversion-atoms-brackets-apart-p) is the negation of the check
-; of the conversion (plain-text-bracket-error-p); the lines
-; that meet the six conditions; and, of those, the ones
+; of the conversion (plain-text-bracket-error-p),
+; which the theorem plain-text-bracket-error-p-when-plain says of all;
+; the lines that meet the six conditions; and, of those, the ones
 ; that are displayed in the basic ordering.
 
 (defun count-line (atoms ver totals)
