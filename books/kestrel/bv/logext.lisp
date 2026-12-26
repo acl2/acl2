@@ -874,3 +874,76 @@
                            (expt 2 size))
                       (+ (logext size x) (logext size y))))))
   :hints (("Goal" :in-theory (enable logext-cases getbit-of-+-new bvchop-of-sum-cases))))
+
+(defthmd <-of-logext-arg1
+  (implies (posp size)
+           (equal (< (logext size x) y)
+                  (if (<= (expt 2 (+ -1 size)) y)
+                      t
+                    (if (<= y (- (expt 2 (+ -1 size))))
+                        nil
+                      (if (<= y 0)
+                          (and (<= (expt 2 (+ -1 size)) (loghead size x))
+                               (< (loghead size x) (+ (expt 2 size) y)))
+                        (or (< (loghead size x) y)
+                            (<= (expt 2 (+ -1 size)) (loghead size x))))))))
+  :hints (("Goal"
+           :use ((:instance split-bv
+                            (x (bvchop size x))
+                            (n size)
+                            (m (+ -1 size))))
+           :in-theory (enable logext-cases bvcat logapp getbit))))
+
+;; much of the RHS gets evaluated since K is a constant
+(defthmd <-of-logext-and-constant-arg1
+  (implies (and (syntaxp (and (quotep k)
+                              (quotep size)))
+                (posp size))
+           (equal (< (logext size x) k)
+                  (if (<= (expt 2 (+ -1 size)) k)
+                      t
+                    (if (<= k (- (expt 2 (+ -1 size))))
+                        nil
+                      (if (<= k 0)
+                          (and (<= (expt 2 (+ -1 size)) (loghead size x))
+                               (< (loghead size x) (+ (expt 2 size) k)))
+                        (or (< (loghead size x) k)
+                            (<= (expt 2 (+ -1 size)) (loghead size x))))))))
+  :hints (("Goal" :use (:instance <-of-logext-arg1 (y k)))))
+
+(defthmd <-of-logext-arg2
+  (implies (posp size)
+           (equal (< y (logext size x))
+                  (if (<= (+ -1 (expt 2 (+ -1 size))) y)
+                      nil
+                    (if (< y (- (expt 2 (+ -1 size))))
+                        t
+                      (if (<= -1 y)
+                          (and (< y (loghead size x))
+                               (< (loghead size x) (expt 2 (+ -1 size))))
+                        (or (< (loghead size x) (expt 2 (+ -1 size)))
+                            (< (+ y (expt 2 size)) (loghead size x))))))))
+  :hints (("Goal"
+           :use ((:instance split-bv
+                            (x (bvchop size x))
+                            (n size)
+                            (m (+ -1 size))))
+           :in-theory (e/d (logext-cases bvcat logapp getbit)
+                           (equal-of-bvchop-and-bvchop-same equal-of-bvchop-and-bvchop-one-wider)))))
+
+;; much of the RHS gets evaluated since K is a constant
+(defthmd <-of-logext-and-constant-arg2
+  (implies (and (syntaxp (and (quotep k)
+                              (quotep size)))
+                (posp size))
+           (equal (< k (logext size x))
+                  (if (<= (+ -1 (expt 2 (+ -1 size))) k)
+                      nil
+                    (if (< k (- (expt 2 (+ -1 size))))
+                        t
+                      (if (<= -1 k)
+                          (and (< k (loghead size x))
+                               (< (loghead size x) (expt 2 (+ -1 size))))
+                        (or (< (loghead size x) (expt 2 (+ -1 size)))
+                            (< (+ k (expt 2 size)) (loghead size x))))))))
+  :hints (("Goal" :use (:instance <-of-logext-arg2 (y k)))))
