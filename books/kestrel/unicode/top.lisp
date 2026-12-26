@@ -92,6 +92,7 @@
 (include-book "bidi-reordering-pairs")
 (include-book "bidi-lines")
 (include-book "bidi-boundary-neutrals")
+(include-book "bidi-bracket-pair-directions")
 (include-book "mixed-scripts")
 (include-book "confusable-kinds")
 (include-book "bidi-confusable-kinds")
@@ -108,6 +109,7 @@
 (include-book "source-code-nested-ordering")
 (include-book "source-code-plain-text")
 (include-book "source-code-plain-text-theorem")
+(include-book "source-code-plain-text-brackets")
 (include-book "multiple-visual-forms")
 (include-book "name-tables")
 (include-book "jamo-short-names")
@@ -440,7 +442,8 @@
       which puts formatting characters between the atoms
       and in the comments,
       with the proof that it is idempotent
-      on the lines whose atoms meet three conditions:
+      on the lines whose atoms meet three conditions,
+      and the check of the bracket pairs of the converted lines:
       see @(see source-code-plain-text).")
     (xdoc::li
      "The four normalization forms, which are
@@ -1188,6 +1191,10 @@
       @('kestrel/unicode/source-code-plain-text-theorem')
       for the theorems about that conversion,
       which loads @('source-code-plain-text');
+      @('kestrel/unicode/source-code-plain-text-brackets')
+      for @(tsee plain-text-bracket-warning-p),
+      which loads @('source-code-plain-text')
+      and @('bidi-bracket-pair-directions');
       @('kestrel/unicode/multiple-visual-forms')
       for @(tsee multiple-visual-forms-p),
       which loads @('normalization').")
@@ -1528,7 +1535,11 @@
       for the theorems that the algorithm displays a name
       that satisfies @(tsee bidi-rule-wide-p)
       as @(tsee bidi-name-display) says,
-      which loads the whole algorithm.")
+      which loads the whole algorithm.
+      @('kestrel/unicode/bidi-bracket-pair-directions')
+      for @(tsee bidi-paragraph-directed-pairs),
+      which loads the rules of the algorithm up to the resolved levels
+      (@('bidi-resolved-levels')) and not the rest.")
     (xdoc::li
      "@('kestrel/unicode/normalization') for @(tsee nfd), @(tsee nfc),
       @(tsee nfkd) and @(tsee nfkc),

@@ -1211,6 +1211,13 @@
       see @(see source-code-plain-text)
       for what a check on small lines shows.")
     (xdoc::li
+     "The check of the bracket pairs of a converted line
+      that are in two atoms [UTS #55, Section 5.2.1],
+      with the example of the specification
+      and a line that the check passes
+      and that is displayed in another order as plain text:
+      see @(see plain-text-bracket-check).")
+    (xdoc::li
      "The check for an entity that is referred to
       by identifiers of several visual forms
       [UTS #55, Section 5.1.4],
@@ -1648,8 +1655,6 @@
       which depend on the computer language;
       proofs of what [UTS #55, Section 5.2] says
       of the display of the text that its conversion gives;
-      the check of the bracket pairs
-      that [UTS #55, Section 5.2.1] suggests after the conversion;
       and the rest of that specification,
       which is guidance for the design of programming languages
       and of the tools that show their source code.")

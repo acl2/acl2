@@ -145,7 +145,21 @@
      that matches no isolate initiator of the atom
      (see @(see basic-ordering-with-isolates-differences)),
      and for some of those in which a comment content atom
-     ends with white space."))
+     ends with white space.")
+   (xdoc::p
+    "The lines of [UTS #55, Section 5.2.1] are those in which
+     rule N0 of the Unicode Bidirectional Algorithm pairs a bracket
+     of a delimiter with a bracket of the text before it.
+     The section gives a check for them:
+     see @(see plain-text-bracket-check).
+     The lines of the check above have no bracket.
+     Another check of the same book, on some 600,000 lines
+     of two atoms with brackets,
+     finds lines that are converted without an error,
+     that are displayed in another order as plain text,
+     and that the check of that section passes:
+     a bracket pair has its two brackets in two atoms,
+     and rule N0 sets the two to @('L')."))
   :order-subtopics t
   :default-parent t)
 

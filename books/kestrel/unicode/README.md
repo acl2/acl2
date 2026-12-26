@@ -356,8 +356,9 @@ the crate has to add.
 | `source-code-ordering` | The order in which a line of source code is displayed, of UTS #55, Section 4.1, for a line given as a list of atoms (`source-atom`), each with its code points and its kind (`source-atom-kind`: whitespace, comment content, numeric, other); how a computer language cuts its text into atoms is not in the library.  The basic ordering of Section 4.1.2 (`basic-ordering-display`, `basic-ordering-order`, `basic-ordering-levels`): the atoms from left to right or from right to left (`atom-order`), each displayed by the Unicode Bidirectional Algorithm as a paragraph of its own, whose direction is that of the atoms, left to right for a numeric atom, and that of the first strong character for a comment content atom (`source-atom-direction`).  The equivalent isolate insertion of Section 4.1.2.1 (`basic-ordering-with-isolates`) and the order in which the algorithm displays the line with the isolates (`basic-ordering-with-isolates-order`), with the levels that it gives (`basic-ordering-with-isolates-levels`) and the check that two lists of levels give each character the same direction (`source-levels-same-directions-p`).  The two lines that UTS #55 gives as examples, for which the two orders are the same (`basic-ordering-examples`), and seven lines for which they differ (`basic-ordering-with-isolates-differences`).  Nested languages (Section 4.1.3) and literal text with interspersed syntax (Section 4.1.4) are not modeled. |
 | `source-code-ordering-theorem` | The proofs that the Unicode Bidirectional Algorithm, after the equivalent isolate insertion of UTS #55, Section 4.1.2.1, displays the characters of a line in the order of the basic ordering, and each character in the same direction, for every line that meets three conditions (`isolate-insertion-conditions-p`, `basic-ordering-with-isolates-order-when-conditions`, `basic-ordering-with-isolates-levels-when-conditions`).  The first two are on each atom displayed alone, as a paragraph (`isolate-insertion-closed-atoms-p`).  The embeddings, the overrides and the isolates of the atom end in it (`bidi-closed-code-points-p`): an embedding or an override may end with the atom, an isolate has its `PDI` in the atom, each `PDI` of the atom closes an isolate of the atom, the atom has no character of the class `B`, and no character that starts an embedding, an override or an isolate is at an embedding level above 119.  And the white space and the isolate formatting characters at the end of the atom have its paragraph embedding level as their explicit level: they are in no embedding, override or isolate of the atom (`bidi-white-end-at-paragraph-level-p`).  The third condition: for each atom in which rule L1 gives the paragraph embedding level of the line to a character (`bidi-reset-by-rule-l1-p`), that level is the paragraph embedding level of the atom displayed alone and the level of the order of the atoms.  An atom may have characters that rule X9 removes, such as U+200C ZERO WIDTH NON-JOINER and U+200D ZERO WIDTH JOINER, of the class `BN`.  The second theorem says that each character has, in the two displays, levels that are both even or both odd, or no level in both (`source-levels-same-directions-p`): it is displayed in the same direction, and with a mirrored glyph in both or in neither.  The theorems hold for both orders of the atoms, for the three directions of the paragraph and in each version.  Another theorem gives the paragraph embedding level of the line with the isolates, for every line whose atoms meet the first two conditions (`isolate-insertion-paragraph-level`, `bidi-paragraph-embedding-level-of-basic-ordering-with-isolates`).  The two lines that UTS #55 gives as examples meet the conditions, and so do a line with U+200D in an identifier and two lines whose comment has two Hebrew letters in an embedding or in an isolate with its `PDI`; the seven lines of `basic-ordering-with-isolates-differences` do not; and a line whose comment has an isolate without its `PDI` does not meet them and has the same two orders (`isolate-insertion-conditions-of-examples`).  A check that is run by hand gives evidence on wider conditions (`tools/isolate-insertion-check`, see "Validation").  A line no atom of which has an explicit directional formatting character or a paragraph separator (`isolate-insertion-unformatted-atoms-p`) meets the first two conditions, so that for such a line the two theorems need only the third (`isolate-insertion-reset-condition-p`, `basic-ordering-with-isolates-order-when-unformatted`, `basic-ordering-with-isolates-levels-when-unformatted`); the paragraph separators are U+000A, U+000D, U+001C to U+001E, U+0085 and U+2029 in each version (`bidi-class-is-paragraph-separator`). |
 | `source-code-nested-ordering` | The display of a line of source code with nested computer languages (UTS #55, Section 4.1.3) and the ordering for literal text with interspersed syntax (Section 4.1.4), for a line given with its structure, which the library does not compute.  The text of a line, or of a part of a line, in one computer language (`nested-text`) is a list of atoms, for a language in the basic ordering, or a list of runs (`nested-run`), each literal text or a syntactic element, with the direction of the text if the language gives one; an atom (`nested-atom`) is an atom of the basic ordering or has a text in a nested language; a syntactic element is a list of atoms.  The equivalent isolate insertion of Section 4.1.2.1 with its step for an atom in a nested language, and that of Section 4.1.4.1 (`nested-text-with-isolates`); the order and the levels that the Unicode Bidirectional Algorithm then gives the characters of the line (`nested-ordering-with-isolates-order`, `nested-ordering-with-isolates-levels`); and the order described without isolates where UTS #55 does so (`nested-ordering-order`): an atom with a nested text in the basic ordering is displayed as the atoms of that text, and literal text with interspersed syntax by its isolate insertion.  For a line of atoms of the basic ordering these are the functions of `source-code-ordering`, and the insertion inserts characters and changes nothing else; both are proved.  Nothing is proved about when the two orders are the same; the tests have the examples of the two sections, which are displayed in the order in which the HTML of the specification displays them. |
-| `source-code-plain-text` | The conversion of source code to plain text of UTS #55, Section 5.2 (`plain-text-conversion-of-lines`, `plain-text-conversion-of-atoms`): the algorithm that takes U+200E LEFT-TO-RIGHT MARK and U+200F RIGHT-TO-LEFT MARK out of the whitespace atoms, puts a U+200E after an atom that ends with a character written from right to left, at the first place where it can be put, puts U+2068 FIRST STRONG ISOLATE at the start of a comment that starts with such a character, ends the isolates, the embeddings and the overrides that a comment leaves open, and reports the lines that it cannot convert.  A line is a list of atoms, each with whether a mark can be put before it without a change of the meaning of the program (`conversion-atom`), and the character that ends the line (`conversion-line`), since both depend on the computer language.  The tests of the algorithm on an atom are functions of their own (`atom-starts-right-to-left-p`, `atom-ends-right-to-left-p`, `unmatched-embedding-initiators`, `plain-text-conversion-of-comment`).  The diagnostic of Section 5.1.6 (`directional-formatting-warning-p`): whether some atom of a line that is followed by a character that is not a paragraph separator has an isolate initiator without a matching `PDI`, or an embedding initiator, in no isolate, without a matching `PDF`; this is the condition of two errors of the algorithm.  That the algorithm is idempotent is proved in `source-code-plain-text-theorem`.  What UTS #55 says of the display of the converted text is not proved; a check that is run by hand evaluates it on small lines (`tools/plain-text-conversion-check`, see "Validation"), and two kinds of lines are converted without an error and are not displayed in the basic ordering as plain text (see "Issues found in the specifications and in other software"). |
+| `source-code-plain-text` | The conversion of source code to plain text of UTS #55, Section 5.2 (`plain-text-conversion-of-lines`, `plain-text-conversion-of-atoms`): the algorithm that takes U+200E LEFT-TO-RIGHT MARK and U+200F RIGHT-TO-LEFT MARK out of the whitespace atoms, puts a U+200E after an atom that ends with a character written from right to left, at the first place where it can be put, puts U+2068 FIRST STRONG ISOLATE at the start of a comment that starts with such a character, ends the isolates, the embeddings and the overrides that a comment leaves open, and reports the lines that it cannot convert.  A line is a list of atoms, each with whether a mark can be put before it without a change of the meaning of the program (`conversion-atom`), and the character that ends the line (`conversion-line`), since both depend on the computer language.  The tests of the algorithm on an atom are functions of their own (`atom-starts-right-to-left-p`, `atom-ends-right-to-left-p`, `unmatched-embedding-initiators`, `plain-text-conversion-of-comment`).  The diagnostic of Section 5.1.6 (`directional-formatting-warning-p`): whether some atom of a line that is followed by a character that is not a paragraph separator has an isolate initiator without a matching `PDI`, or an embedding initiator, in no isolate, without a matching `PDF`; this is the condition of two errors of the algorithm.  That the algorithm is idempotent is proved in `source-code-plain-text-theorem`.  What UTS #55 says of the display of the converted text is not proved; a check that is run by hand evaluates it on small lines (`tools/plain-text-conversion-check`, see "Validation"), and three kinds of lines are converted without an error and are not displayed in the basic ordering as plain text (see "Issues found in the specifications and in other software"). |
 | `source-code-plain-text-theorem` | Three theorems about that conversion, for the lines each of whose atoms has a code point, has no paragraph separator, and, if it is a whitespace atom, can have a mark put before it (`conversion-atom-regular-p`, `conversion-atoms-regular-p`, `conversion-lines-regular-p`).  The conversion of a converted line gives the same atoms and the same value of the variable `Needs_LRM` after the line (`plain-text-conversion-of-atoms-idempotent`); the conversion of converted lines gives the same lines (`plain-text-conversion-of-lines-idempotent`); and a line that is converted without an error has, after the conversion, no atom for which the diagnostic of Section 5.1.6 warns (`no-directional-formatting-warning-after-conversion`).  The tests have, for each of the three conditions, a line that meets the two others and for which the first theorem does not hold. |
+| `source-code-plain-text-brackets` | The check of UTS #55, Section 5.2.1, for a line of source code that is displayed as plain text (`plain-text-bracket-warning-p`): whether a bracket pair that rule N0 of the Unicode Bidirectional Algorithm sets to `R`, in the line as a paragraph from left to right, has its two brackets in two atoms (`plain-text-directed-bracket-pairs`, `directed-pairs-across-atoms`, `positions-in-one-atom-p`).  The section gives the check for the lines in which a delimiter with a closing bracket, before which no mark can be put, is paired with an opening bracket of the text before it: the conversion emits no error for them, and they are displayed in another order as plain text.  Nothing is proved about the check.  A check that is run by hand counts the lines of two small atoms with brackets that are displayed in another order as plain text and that the check passes (`tools/plain-text-conversion-check`, see "Validation" and "Issues found in the specifications and in other software"). |
 | `bidi-trailing-classes`, `bidi-closed-explicit`, `bidi-sequence-levels`, `bidi-isolated-blocks`, `bidi-closed-blocks`, `source-code-ordering-segments`, `source-code-ordering-closed-blocks` | The steps of that proof, which `source-code-ordering-theorem` includes locally: white space and isolate formatting characters at the end of an isolating run sequence get the embedding level when eos has its direction; rules X1 to X8 give each character of a closed text inside an isolate its explicit level in the text alone plus an even number; the levels after rule X10 of the characters of a level that has only white space and isolate formatting characters, of a range of characters whose isolates are matched in it, between lower levels, and of the white space at the end of a paragraph; the definitions of a line made of an isolate initiator, blocks that are each in an isolate, and a `PDI`; the levels that the algorithm gives to such a line when the contents of the blocks are closed, in terms of the characters that rule X9 keeps; the comparison, on each pair of those characters, of the order of display of the line with the basic ordering of its blocks, and the same comparison for the levels; and the order and the levels of all the characters of the line, from those of the characters that rule X9 keeps. |
 | `grapheme-clusters` | The rules of UAX #29, Section 3.1.1, for the boundaries of grapheme clusters (`grapheme-boundary-rule-at`, `grapheme-boundary-p`), with the form of rule GB9c of each version, and the extended grapheme clusters of a list of code points (`grapheme-clusters`), with the proofs that no cluster is empty, that the clusters put together are the list, and that the clusters are the pieces between the positions whose rules make a boundary (`grapheme-pieces`).  The legacy grapheme clusters (`legacy-grapheme-boundary-p`, `legacy-grapheme-clusters`), whose rules leave out GB9a, GB9b and GB9c, with the proof that every boundary of the extended clusters is a boundary of the legacy ones. |
 | `grapheme-clusters-normalization` | The grapheme clusters of canonically equivalent lists (UAX #29, Section 3): the proof that for a list without U+21AE the clusters of its NFD form are the NFD forms of its clusters, for the extended clusters (`grapheme-clusters-of-nfd`) and the legacy ones (`legacy-grapheme-clusters-of-nfd`), so that canonical equivalents without U+21AE have clusters that are canonical equivalents one by one, and a list with U+21AE for which that fails.  The features of UAX #29, Section 6.1: no boundary between two nonspacing marks, nor between a base character and a nonspacing mark after it, in both variants. |
@@ -447,6 +448,7 @@ the crate has to add.
 | `bidi-rearrangement` | The proof that the order of display is a permutation of the positions of the characters that have a level. |
 | `bidi-reordering-pairs` | Rule L2 for two characters at a time: of two characters that have a level, the first one in the text is displayed before the other one exactly when the lowest level from the one to the other is even (`bidi-lowest-level-between`, `bidi-displayed-before-p`, `bidi-displayed-before-p-of-bidi-order-of-levels`). |
 | `bidi-boundary-neutrals` | The characters of the bidirectional class `BN` (Boundary Neutral), such as U+200C ZERO WIDTH NON-JOINER and U+200D ZERO WIDTH JOINER, do not change what the algorithm does with the other characters.  Rule X9 removes them, and the rules before it see them; the theorems say that the paragraph embedding level of a paragraph is that of the paragraph without them (`bidi-remove-boundary-neutrals`), that each other character has the same level in both (`bidi-restore-boundary-neutrals`), and that the order of display is the order of the shorter paragraph with each position replaced by the position of the same character (`bidi-positions-without-boundary-neutrals`, `bidi-original-positions`).  The same is proved for a text of several paragraphs, for a text that is a part of a longer one, and for a list of code points (`bidi-boundary-neutrals-theorems`). |
+| `bidi-bracket-pair-directions` | The bracket pairs of a paragraph, each by the positions of its two brackets in the paragraph and with the direction that rule N0 gives it, `L`, `R` or none (`bidi-paragraph-directed-pairs`; the type `directed-bracket-pair`).  UAX #9 does not define these functions, which are this library's own.  They follow the functions of the algorithm step by step, up to rule N0: the direction of one pair (`bidi-n0-pair-direction`), with the theorem that `bidi-n0-pair` gives that direction to the two brackets or changes nothing (`bidi-n0-pair-in-terms-of-direction`); the pairs of one isolating run sequence (`bidi-sequence-directed-pairs`); and the positions of the characters that rule X9 keeps (`bidi-kept-positions`).  The tests compare the directions with the levels that the algorithm gives the brackets, on 111,111 small paragraphs.  UTS #55, Section 5.2.1, uses the pairs that the rule sets to `R` (`source-code-plain-text-brackets`). |
 | `bidi-closed-classes` | The paragraphs whose embeddings, overrides and isolates end in the paragraph, given as lists of bidirectional classes (`bidi-closed-classes-p`): rules X1 to X8 find no character of the class `B`, find each character that starts an embedding, an override or an isolate at the embedding level 119 or lower, find for each `PDI` an isolate of the paragraph that it closes, and leave no isolate open at the end.  And the check that the white space and the isolate formatting characters at the end of a paragraph have a given level (`bidi-white-end-at-level-p`).  These are the first two conditions of the theorems of `source-code-ordering-theorem`. |
 | `right-to-left-free` | The code points that can make text be displayed from right to left (`right-to-left-code-point-p`), and the lists that have none (`right-to-left-free-p`).  It loads only `bidi-class`. |
 | `bidi-left-to-right` | The proofs that a list that satisfies `right-to-left-free-p`, in a paragraph that is not set from right to left, gets only even levels and is displayed as it is stored.  And the proof that a paragraph in which no level is odd is displayed as it is stored, whatever the levels are. |
@@ -2925,6 +2927,8 @@ supported version, and nothing else of this library.
 | `plain-text-conversion-of-lines`, `plain-text-conversion-of-atoms`, `plain-text-conversion-of-comment`, `atom-starts-right-to-left-p`, `atom-ends-right-to-left-p`, `unmatched-embedding-initiators`, `directional-formatting-warning-p`; the types `conversion-atom` and `conversion-line` | `source-code-plain-text` | `source-code-ordering`, and the books that it loads | the tables of those books |
 | `conversion-atom-regular-p`, `conversion-atoms-regular-p`, `conversion-lines-regular-p`; the theorems `plain-text-conversion-of-atoms-idempotent`, `plain-text-conversion-of-lines-idempotent` and `no-directional-formatting-warning-after-conversion` | `source-code-plain-text-theorem` | `source-code-plain-text`, and the books that it loads | the tables of those books |
 | `nested-text-with-isolates`, `nested-ordering-with-isolates-order`, `nested-ordering-with-isolates-levels`, `nested-ordering-order`, `nested-text-code-points`, `text-isolate`; the types `nested-text`, `nested-atom`, `nested-run` and `paragraph-direction-option` | `source-code-nested-ordering` | `source-code-ordering`, and the books that it loads | the tables of those books |
+| `plain-text-bracket-warning-p`, `plain-text-directed-bracket-pairs`, `directed-pairs-across-atoms`, `directed-pairs-with-direction-p`, `positions-in-one-atom-p` | `source-code-plain-text-brackets` | `source-code-plain-text`, `bidi-bracket-pair-directions`, and the books that those load | the tables of those books |
+| `bidi-paragraph-directed-pairs`, `bidi-n0-pair-direction`, `bidi-sequence-directed-pairs`, `bidi-kept-positions`; the type `directed-bracket-pair`; the theorem `bidi-n0-pair-in-terms-of-direction` | `bidi-bracket-pair-directions` | `bidi-resolved-levels`, and the books that it loads | the tables of those books |
 | `multiple-visual-forms-p` | `multiple-visual-forms` | `normalization`, and the books that it loads | the tables of those books |
 | `bidi-closed-classes-p`, `bidi-white-end-at-level-p` | `bidi-closed-classes` | `bidi-explicit-levels`, and the books that it loads | the tables of those books |
 | `bidi-lowest-level-between`, `bidi-displayed-before-p` | `bidi-reordering-pairs` | `bidi-rearrangement`, and the books that it loads | the tables of those books |
@@ -4347,6 +4351,32 @@ takes time quadratic in the length of the text.
   for which the conversion reports an error; and an isolate open at the
   end of a line, which has an effect after its atom when U+2028 ends
   the line and not when U+000A does.
+- `source-code-plain-text-brackets`: the check of UTS #55, Section 5.2.1.
+  The string of that section, delimited by a quotation mark and a
+  parenthesis, whose text has an opening parenthesis after a Hebrew
+  letter: the conversion emits no error, rule N0 sets the pair of that
+  parenthesis and the one of the closing delimiter to `R`, the check
+  fails, and the line is displayed in another order as plain text.  The
+  call `f(a)`, whose parentheses are in two atoms and are set to `L`,
+  and a string with a pair of parentheses among Hebrew letters, set to
+  `R` in one atom: the check passes, and both are displayed in the
+  basic ordering.  And the call whose argument is a string that is
+  U+05D0, a closing parenthesis and U+05D1: the conversion emits no
+  error, the check passes, and as plain text the two letters are
+  displayed in the opposite order.  Positions of a line in one atom, in
+  two, and after the line.
+- `bidi-bracket-pair-directions`: the bracket pairs of ten paragraphs,
+  with their directions: the three cases of rule N0, a paragraph from
+  right to left, a pair inside another, a closing bracket that ends an
+  outer pair, a character that rule X9 removes before a pair, and pairs
+  inside an isolate and around one.  And a comparison with the levels
+  of the algorithm: each bracket of a pair to which the rule gives a
+  direction is at an odd level if the direction is `R` and at an even
+  one if it is `L`.  It runs on the 11,111 paragraphs of at most four
+  characters among ten (the letter `a`, U+05D0, the parentheses, the
+  square brackets, the digit `1`, U+2067, U+2069 and U+202B) in each
+  version, and on the 111,111 of at most five in 18.0.0, each in the
+  two directions: none fails, and the latter have 28,892 bracket pairs.
 - `source-code-nested-ordering`: the examples of UTS #55, Sections 4.1.3
   and 4.1.4.  Each is given as a text of the library, with its atoms,
   runs and syntactic elements, and as the HTML of the specification
@@ -7356,9 +7386,10 @@ left to right, but for the lines of Section 5.2.1.  The first is proved
 for the lines whose atoms meet three conditions
 (`plain-text-conversion-of-atoms-idempotent`, in
 `source-code-plain-text-theorem`); the two others are not proved.  The
-book `tools/plain-text-conversion-check` defines two checks, run by hand,
-that evaluate the three on small lines, with the atoms from left to
-right.  The display of Section 4.1 is taken in two ways: with the
+book `tools/plain-text-conversion-check` defines three checks, run by
+hand.  The first two evaluate the three on small lines, with the atoms
+from left to right; the third, below, is about the lines of Section
+5.2.1.  The display of Section 4.1 is taken in two ways: with the
 equivalent isolate insertion (`basic-ordering-with-isolates-order`), and
 with each atom displayed alone (`basic-ordering-order`), for which rule
 L1 applies at the end of each atom.  Two displays are compared as the
@@ -7371,6 +7402,7 @@ without the characters that are not seen.
 (unicode::plain-text-conversion-check (unicode::version-v18.0.0))
 (unicode::plain-text-conversion-check-digits nil (unicode::version-v18.0.0))
 (unicode::plain-text-conversion-check-digits t (unicode::version-v18.0.0))
+(unicode::plain-text-conversion-check-brackets (unicode::version-v18.0.0))
 ```
 
 The first check is on the 66,564 lines of two atoms among 258: whitespace
@@ -7431,11 +7463,51 @@ The counts are the same for the three versions:
 
 The 2,603 lines are converted without an error and are not displayed
 in the basic ordering as plain text; with the two changes there is no
-such line, and 3,880 more lines are reported as errors.  A run of the
-first check takes about five seconds for a version, and a run of the
-second about two.  When the book is certified, it runs the first check
-on the 3,072 cases whose atoms have one character, and the second on
-the 841 lines of two atoms, with `nil` and with `t`, in 18.0.0.
+such line, and 3,880 more lines are reported as errors.
+
+The third check is about UTS #55, Section 5.2.1.  That section says
+that a line in which a delimiter has a closing bracket can be converted
+without an error and be displayed in another order as plain text, and
+that an implementation may signal an error for such a line: after the
+conversion, the two brackets of every bracket pair that rule N0 of the
+Unicode Bidirectional Algorithm sets to `R` are to be in the same atom
+(`plain-text-bracket-warning-p`).  The check is on the 600,625 lines of
+two atoms among 775, ended by U+000A: a space, and the other atoms and
+the comment content atoms of one to three characters among the letter
+`a`, U+05D0, the parentheses and the square brackets.  The counts are
+the same for the three versions:
+
+| Lines | Count |
+|-------|-------|
+| All | 600,625 |
+| With an error | 48,024 |
+| Without an error, displayed in another order as plain text than with the isolates | 1,674 |
+| Without an error, for which the test of Section 5.2.1 fails | 392 |
+| Of those, displayed in the same order | 0 |
+| Displayed in another order, for which that test passes | 1,282 |
+| Without an error, with a bracket pair in two atoms whose direction is not that of one of its brackets in its atom alone | 1,674 |
+| Of those, displayed in the same order | 0 |
+| Displayed in another order, without such a pair | 0 |
+
+The test of Section 5.2.1 fails for no line that is displayed in the
+basic ordering, and it passes 1,282 of the 1,674 lines that are not.
+In each of those 1,282 lines rule N0 pairs two brackets that are in two
+atoms and sets them to `L`, and one of the two is displayed from right
+to left when its atom is displayed alone.  The smallest are an opening
+parenthesis followed by an atom that is U+05D0, a closing parenthesis
+and U+05D0.  The last three rows are for a condition that is not in
+UTS #55: a bracket pair to which rule N0 gives a direction has its two
+brackets in two atoms, and one of the two is at a level of the other
+direction in the basic ordering (`basic-ordering-levels`).  On these
+lines it holds of the lines that are displayed in another order and of
+no other.
+
+A run of the first check takes about five seconds for a version, a
+run of the second about two, and a run of the third about twenty.
+When the book is certified, it runs the first check on the 3,072 cases
+whose atoms have one character, the second on the 841 lines of two
+atoms, with `nil` and with `t`, and the third on the 13,924 lines whose
+atoms have U+05D0 and the parentheses only, in 18.0.0.
 
 ## Issues found in the specifications and in other software
 
@@ -8397,6 +8469,36 @@ its Annex D on 2026-12-24.
   specification displays them, each element with the attribute `dir`
   being an isolate (the tests `source-code-nested-ordering`).
 
+- UTS #55, Section 5.2.1 (revision 5), is about the lines that the
+  conversion to plain text of Section 5.2 converts without an error and
+  that are displayed in another order because of a bracket.  It
+  describes them as the lines in which a delimiter has a closing
+  bracket, such as a string delimited by a quotation mark and a
+  parenthesis, and it says that an implementation can find them by
+  checking, after the conversion, that the two brackets of every
+  bracket pair that rule N0 sets to `R` are in the same atom.  Both are
+  too narrow.  Take the call `f("<U+05D0>)<U+05D1>")`, whose argument
+  is a string literal with a closing parenthesis between two Hebrew
+  letters.  No delimiter has a bracket, and the conversion emits no
+  error: it puts U+200E after the string.  As plain text, rule N0 pairs
+  the parenthesis that opens the arguments with the one of the string,
+  and sets the two to `L`, since the letter `f` before them is `L`.
+  The parenthesis of the string is then at an even level between the
+  two letters, which are displayed in the opposite order; in the basic
+  ordering the text of the string is displayed from right to left as a
+  whole.  The pair is not set to `R`, so that the check passes.  Among
+  the 600,625 lines of the third check of
+  `tools/plain-text-conversion-check` (see "A check of the conversion
+  of source code to plain text"), 1,674 are converted without an error
+  and are displayed in another order as plain text: the check of
+  Section 5.2.1 fails for 392 of them and passes the 1,282 others.  A
+  condition that holds of those 1,674 lines and of no other line of
+  that check: a bracket pair to which rule N0 gives a direction, `L` or
+  `R`, has its two brackets in two atoms, and one of the two does not
+  have that direction when its atom is displayed alone.  The tests
+  `source-code-plain-text-brackets` have the call above and the example
+  of the section.
+
 ### In RFC 5893, which UTS #46 applies
 
 RFC 5893 is a document of the IETF (the Internet Engineering Task Force),
@@ -9005,8 +9107,8 @@ and `grapheme-boundary-rule`, with 14 values and 48 topics each;
 and the ones with fewer values) are under the line and keep the generated
 topics.
 
-With this, the library has about 5,090 topics.  The books of the
-bidirectional algorithm have some 422 of them: their functions, and
+With this, the library has about 5,120 topics.  The books of the
+bidirectional algorithm have some 446 of them: their functions, and
 twenty-seven small types whose generated topics, about fifteen at most for
 one type, are under the line.  The book of the Bidi Rule has 29, the
 books of the display of names 39, the books of the grapheme clusters,
@@ -9190,10 +9292,10 @@ The tables of the later versions that are written as changes (see "The
 data") are computed when their books are included: computing the 135
 constants of 17.0.0 and 18.0.0 that are written that way takes 0.09
 seconds and allocates 61 MB.  Including `top` takes about 10 seconds, of
-which about 4 go to the data books, and the certificates of the 487 books
-of the library, the tests included, take about 81 MB.
+which about 4 go to the data books, and the certificates of the 491 books
+of the library, the tests included, take about 82 MB.
 
-Certifying all the 487 books from scratch, the tests and the generated
+Certifying all the 491 books from scratch, the tests and the generated
 tables included, takes about seventeen minutes with two jobs
 (`cert.pl -j 2`, SBCL).  The slowest books, apart from the tests, take
 about fifteen to thirty seconds each: `nfkc-case-folding` (which checks

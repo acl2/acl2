@@ -252,6 +252,7 @@
                     bidi-reordering
                     bidi-lines
                     bidi-displayed-text
+                    bidi-bracket-pair-directions
                     bidi-rearrangement
                     bidi-reordering-pairs
                     bidi-boundary-neutrals
