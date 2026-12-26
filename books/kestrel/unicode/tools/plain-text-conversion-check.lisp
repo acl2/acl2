@@ -11,7 +11,7 @@
 (in-package "UNICODE")
 
 (include-book "../source-code-plain-text")
-(include-book "../source-code-plain-text-brackets")
+(include-book "../source-code-plain-text-corrected")
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -111,15 +111,14 @@
 ;   (unicode::plain-text-conversion-check-digits t
 ;                                                (unicode::version-v18.0.0))
 ;
-; With nil the algorithm is that of UTS #55.  With t it is a variant
-; that differs in the lists of bidirectional classes of three tests:
-; - the test of the start of an atom before which no mark can be put,
-;   and the test of the start of a comment content atom,
-;   also stop at LRO and RLO, which are not L;
-; - the test of the end of an atom also stops at AN, which is not L.
-; The variant is not in UTS #55: it is here to show that the cases
-; counted under :plain for the algorithm of UTS #55 come from those lists.
-; The result has the same keys.
+; With nil the algorithm is that of UTS #55.  With t it is the loop
+; over the atoms of the conversion with the changes, which is not
+; in UTS #55 (function corrected-plain-text-conversion-of-atoms
+; of the book ../source-code-plain-text-corrected): the test of the end
+; of an atom also stops at AN, the test of the start of an atom
+; before which no mark can be put also stops at LRO and RLO,
+; and such an atom is an error if it starts with a nonspacing mark
+; or a European terminator.  The result has the same keys.
 ;
 ; The third check is on lines with brackets.  UTS #55, Section 5.2.1,
 ; says that a line with a bracket in a delimiter can be converted
@@ -164,17 +163,88 @@
 ;                      those that are not counted under :mismatches.
 ;   :mismatched-same   Of the lines counted under :mismatches,
 ;                      those that are not counted under :plain.
+;   :bracket-errors    Of the lines without an error, those for which
+;                      the conversion with the changes reports an error
+;                      for a bracket pair (function
+;                      plain-text-bracket-error-p): a bracket of an atom
+;                      with a character from right to left is paired
+;                      with a bracket of another atom.
+;   :plain-unreported  Of the lines counted under :plain,
+;                      those that are not counted under :bracket-errors.
+;   :reported-same     Of the lines counted under :bracket-errors,
+;                      those that are not counted under :plain.
 ;
-; and, under :examples, up to four lines counted under :plain-unwarned.
+; and, under :examples, up to four lines counted under :plain-unwarned
+; and up to four counted under :plain-unmatched.
 ; The condition of :mismatches is not in UTS #55: it is here to show
 ; what the lines that the test of Section 5.2.1 passes have in common.
+; It holds of the lines counted under :plain and of no other on these
+; lines, and not on lines with longer atoms: the same counts
+; are taken on 312,400 lines whose first atom has one or two characters
+; among the letter a, U+05D0 and the two opening brackets, and whose
+; second atom has one to five among U+05D0 and the four brackets,
+; each before which a mark can be put or not:
+;
+;   (unicode::plain-text-conversion-check-long-brackets
+;    (unicode::version-v18.0.0))
+;
+; The fourth check has a character of each bidirectional class
+; but B, and no bracket.  The lines are those of two atoms, each ended
+; by U+000A.  An atom is a whitespace atom that is a space, a tab
+; or U+200E; or another atom of one or two characters among the 22
+; of *plain-text-conversion-check-class-alphabet*, before which a mark
+; can be put or not; or a comment content atom of one or two
+; of those characters.  That is 1,521 atoms and 2,313,441 lines.
+;
+;   (unicode::plain-text-conversion-check-classes nil
+;                                                 (unicode::version-v18.0.0))
+;   (unicode::plain-text-conversion-check-classes t
+;                                                 (unicode::version-v18.0.0))
+;
+; With nil the algorithm is that of UTS #55 and with t the conversion
+; with the changes, as for the second check.  A run takes
+; about two minutes.  The result is a list of pairs of a keyword
+; and a number:
+;
+;   :cases             The lines.
+;   :errors            Those for which the algorithm emits an error.
+;   :not-idempotent    Those whose converted line is changed
+;                      by a second conversion.
+;   :plain-isolates    Of the lines without an error, those in which
+;                      the converted line as plain text differs from
+;                      the converted line displayed with the isolates.
+;   :plain-alone       The same, for the converted line displayed
+;                      with each atom alone.
+;   :plain-both        Of the lines without an error, those in which
+;                      it differs from both.
+;   :plain-isolates-other  Of the lines counted under :plain-isolates,
+;                      those in which no atom has a PDI that matches
+;                      no isolate initiator of the atom.
+;   :plain-alone-other Of the lines counted under :plain-alone, those
+;                      in which no comment content atom ends
+;                      with white space.
+;   :appearance-other  Of the lines without an error in which no atom
+;                      has such a PDI and no comment content atom ends
+;                      with white space, those in which the line
+;                      and the converted line differ when they are
+;                      displayed with the isolates inserted.
+;
+; and, under :examples, up to four lines counted under :plain-both.
+; The same counts are taken on the 328,509 lines of three atoms
+; of one character, for which a run takes about fifteen seconds:
+;
+;   (unicode::plain-text-conversion-check-classes-of-three
+;    nil (unicode::version-v18.0.0))
+;   (unicode::plain-text-conversion-check-classes-of-three
+;    t (unicode::version-v18.0.0))
 ;
 ; The counts for each supported version are in the section "Validation"
 ; of ../README.md.  When this book is certified, the first check runs
 ; on the lines whose atoms have one character, 3,072 cases,
 ; the second on the lines of two atoms, 841 cases, both ways,
-; and the third on the 13,924 lines whose atoms have U+05D0
-; and the parentheses only.
+; the third on the 13,924 lines whose atoms have U+05D0
+; and the parentheses only, and the fourth on the 4,761 lines
+; whose atoms have one character, both ways.
 
 (program)
 
@@ -240,119 +310,14 @@
      (bidi-levels cps direction ver)
      ver)))
 
-;;;;;;;;;;;;;;;;;;;; the variant of the algorithm
+;;;;;;;;;;;;;;;;;;;; the two algorithms
 
-; The test of the start of an atom, with LRO and RLO.
-
-(defun plain-text-conversion-check-starts (cps numbers ver)
-  (b* (((when (endp cps)) nil)
-       (kind (bidi-class-kind (code-point-bidi-class (car cps) ver))))
-    (cond ((eq kind :left-to-right) nil)
-          ((member-eq kind '(:right-to-left
-                             :arabic-letter
-                             :left-to-right-embedding
-                             :right-to-left-embedding
-                             :left-to-right-override
-                             :right-to-left-override
-                             :left-to-right-isolate
-                             :right-to-left-isolate
-                             :first-strong-isolate))
-           t)
-          ((and numbers (member-eq kind '(:european-number :arabic-number)))
-           t)
-          (t (plain-text-conversion-check-starts (cdr cps) numbers ver)))))
-
-; The test of the end of an atom, with AN.  The third argument
-; is the kind of the last character of the six classes so far.
-
-(defun plain-text-conversion-check-ends (cps ver last)
-  (b* (((when (endp cps)) (and last (not (eq last :left-to-right))))
-       (kind (bidi-class-kind (code-point-bidi-class (car cps) ver))))
-    (plain-text-conversion-check-ends
-     (cdr cps)
-     ver
-     (if (member-eq kind '(:left-to-right
-                           :right-to-left
-                           :arabic-letter
-                           :arabic-number
-                           :pop-directional-format
-                           :pop-directional-isolate))
-         kind
-       last))))
-
-; The functions plain-text-conversion-of-comment
-; and plain-text-conversion-of-atoms with those two tests.
-
-(defun plain-text-conversion-check-comment (cps close ver)
-  (b* ((cps (if (and (not (and (consp cps)
-                               (equal (car cps) #x2068)))
-                     (plain-text-conversion-check-starts cps nil ver))
-                (cons #x2068 cps)
-              cps))
-       ((unless close) cps)
-       (last (after-last-paragraph-separator cps ver))
-       (pdis (repeat (unmatched-isolate-initiators last 0 ver) #x2069))
-       (pdfs (repeat (unmatched-embedding-initiators (append last pdis)
-                                                     0 0 ver)
-                     #x202C)))
-    (append cps pdis pdfs)))
-
-(defun plain-text-conversion-check-variant (atoms terminator needs-mark ver)
-  (b* (((when (endp atoms)) (mv nil nil (and needs-mark t)))
-       ((conversion-atom catom) (car atoms))
-       ((source-atom atom) catom.atom)
-       (whitespace (equal (source-atom-kind-kind atom.kind) :whitespace))
-       (comment (equal (source-atom-kind-kind atom.kind) :comment-content))
-       (cps (if whitespace
-                (remove-implicit-marks atom.code-points)
-              atom.code-points))
-       (insert (and needs-mark catom.mark-allowed))
-       (error1 (and needs-mark
-                    (not catom.mark-allowed)
-                    (plain-text-conversion-check-starts cps t ver)))
-       (needs-mark (and needs-mark (not catom.mark-allowed)))
-       (next? (conversion-atoms-next-code-point (cdr atoms) terminator))
-       (followed (and next?
-                      (not (equal (bidi-class-kind
-                                   (code-point-bidi-class next? ver))
-                                  :paragraph-separator))))
-       (cps (if comment
-                (plain-text-conversion-check-comment cps followed ver)
-              cps))
-       (error2 (and followed
-                    (or (< 0 (unmatched-isolate-initiators cps 0 ver))
-                        (< 0 (unmatched-embedding-initiators cps 0 0 ver)))))
-       (needs-mark (or needs-mark
-                       (and followed
-                            (plain-text-conversion-check-ends cps ver nil))))
-       ((mv error-rest atoms-rest needs-mark)
-        (plain-text-conversion-check-variant (cdr atoms)
-                                             terminator
-                                             needs-mark
-                                             ver))
-       (new-atom (make-conversion-atom
-                  :atom (make-source-atom
-                         :code-points (if (and insert whitespace)
-                                          (cons #x200E cps)
-                                        cps)
-                         :kind atom.kind)
-                  :mark-allowed catom.mark-allowed))
-       (mark-atom (make-conversion-atom
-                   :atom (make-source-atom
-                          :code-points (list #x200E)
-                          :kind (source-atom-kind-whitespace))
-                   :mark-allowed t)))
-    (mv (or error1 error2 error-rest)
-        (if (and insert (not whitespace))
-            (list* mark-atom new-atom atoms-rest)
-          (cons new-atom atoms-rest))
-        needs-mark)))
-
-; The conversion of the atoms of a line: that of UTS #55, or the variant.
+; The conversion of the atoms of a line: that of UTS #55,
+; or the loop over the atoms of the conversion with the changes.
 
 (defun plain-text-conversion-check-convert (variant atoms terminator ver)
   (if variant
-      (plain-text-conversion-check-variant atoms terminator nil ver)
+      (corrected-plain-text-conversion-of-atoms atoms terminator nil ver)
     (plain-text-conversion-of-atoms atoms terminator nil ver)))
 
 ;;;;;;;;;;;;;;;;;;;; one case
@@ -759,13 +724,30 @@
        (counts (if mismatch
                    (plain-text-conversion-check-add :mismatches nil counts)
                  counts))
+       (reported (plain-text-bracket-error-p new ver))
        (counts (if (and plain (not mismatch))
-                   (plain-text-conversion-check-add :plain-unmatched
+                   (plain-text-conversion-check-add
+                    :plain-unmatched
+                    (list (plain-text-conversion-check-show atoms) #x000A)
+                    counts)
+                 counts))
+       (counts (if (and mismatch (not plain))
+                   (plain-text-conversion-check-add :mismatched-same
+                                                    nil
+                                                    counts)
+                 counts))
+       (counts (if reported
+                   (plain-text-conversion-check-add :bracket-errors
+                                                    nil
+                                                    counts)
+                 counts))
+       (counts (if (and plain (not reported))
+                   (plain-text-conversion-check-add :plain-unreported
                                                     nil
                                                     counts)
                  counts)))
-    (if (and mismatch (not plain))
-        (plain-text-conversion-check-add :mismatched-same nil counts)
+    (if (and reported (not plain))
+        (plain-text-conversion-check-add :reported-same nil counts)
       counts)))
 
 (defconst *plain-text-conversion-check-bracket-counts*
@@ -778,6 +760,9 @@
     (:mismatches . 0)
     (:plain-unmatched . 0)
     (:mismatched-same . 0)
+    (:bracket-errors . 0)
+    (:plain-unreported . 0)
+    (:reported-same . 0)
     (:examples . nil)))
 
 ; The letter a, U+05D0 HEBREW LETTER ALEF, the parentheses
@@ -842,6 +827,238 @@
    3
    ver))
 
+; The same counts on the lines of a first atom of one or two characters
+; among the letter a, U+05D0 and the two opening brackets,
+; and a second atom of one to five characters
+; among U+05D0 and the four brackets.
+
+(defun plain-text-conversion-check-long-brackets (ver)
+  (plain-text-conversion-check-bracket-firsts
+   (plain-text-conversion-check-atoms-of
+    (plain-text-conversion-check-lists-up-to '(#x0061 #x05D0 #x0028 #x005B)
+                                             2)
+    (source-atom-kind-other)
+    '(t nil))
+   (plain-text-conversion-check-atoms-of
+    (plain-text-conversion-check-lists-up-to
+     '(#x05D0 #x0028 #x0029 #x005B #x005D)
+     5)
+    (source-atom-kind-other)
+    '(t nil))
+   ver
+   *plain-text-conversion-check-bracket-counts*))
+
+;;;;;;;;;;;;;;;;;;;; the fourth check: all the classes
+
+; One line, ended by U+000A.
+
+(defun plain-text-conversion-check-class-case (variant atoms ver counts)
+  (b* (((mv error new &)
+        (plain-text-conversion-check-convert variant atoms #x000A ver))
+       ((mv & again &)
+        (plain-text-conversion-check-convert variant new #x000A ver))
+       (counts (plain-text-conversion-check-add :cases nil counts))
+       (counts (if (equal again new)
+                   counts
+                 (plain-text-conversion-check-add :not-idempotent
+                                                  nil
+                                                  counts)))
+       ((when error) (plain-text-conversion-check-add :errors nil counts))
+       (new-atoms (conversion-atom-list-atoms new))
+       (isolates (plain-text-conversion-check-with-isolates new-atoms ver))
+       (plain (plain-text-conversion-check-plain
+               (conversion-atom-list-code-points new)
+               ver))
+       (differs-isolates (not (equal plain isolates)))
+       (differs-alone
+        (not (equal plain
+                    (plain-text-conversion-check-alone new-atoms ver))))
+       (stray (plain-text-conversion-check-line-stray-p atoms ver))
+       (white (plain-text-conversion-check-comment-ends-white-p atoms ver))
+       (counts (if differs-isolates
+                   (plain-text-conversion-check-add :plain-isolates
+                                                    nil
+                                                    counts)
+                 counts))
+       (counts (if differs-alone
+                   (plain-text-conversion-check-add :plain-alone nil counts)
+                 counts))
+       (counts (if (and differs-isolates differs-alone)
+                   (plain-text-conversion-check-add
+                    :plain-both
+                    (list (plain-text-conversion-check-show atoms) #x000A)
+                    counts)
+                 counts))
+       (counts (if (and differs-isolates (not stray))
+                   (plain-text-conversion-check-add :plain-isolates-other
+                                                    nil
+                                                    counts)
+                 counts))
+       (counts (if (and differs-alone (not white))
+                   (plain-text-conversion-check-add :plain-alone-other
+                                                    nil
+                                                    counts)
+                 counts)))
+    (if (and (not stray)
+             (not white)
+             (not (equal isolates
+                         (plain-text-conversion-check-with-isolates
+                          (conversion-atom-list-atoms atoms)
+                          ver))))
+        (plain-text-conversion-check-add :appearance-other nil counts)
+      counts)))
+
+(defconst *plain-text-conversion-check-class-counts*
+  '((:cases . 0)
+    (:errors . 0)
+    (:not-idempotent . 0)
+    (:plain-isolates . 0)
+    (:plain-alone . 0)
+    (:plain-both . 0)
+    (:plain-isolates-other . 0)
+    (:plain-alone-other . 0)
+    (:appearance-other . 0)
+    (:examples . nil)))
+
+; A character of each bidirectional class but B:
+; the letter a (L), U+05D0 (R), U+0627 ARABIC LETTER ALEF (AL),
+; the digit 1 (EN), U+0661 ARABIC-INDIC DIGIT ONE (AN),
+; the plus sign (ES), the percent sign (ET), the comma (CS),
+; U+0300 COMBINING GRAVE ACCENT (NSM), U+200D ZERO WIDTH JOINER (BN),
+; the tab (S), the space (WS), the exclamation mark (ON),
+; and the nine explicit directional formatting characters,
+; U+202A (LRE), U+202B (RLE), U+202D (LRO), U+202E (RLO), U+202C (PDF),
+; U+2066 (LRI), U+2067 (RLI), U+2068 (FSI) and U+2069 (PDI).
+
+(defconst *plain-text-conversion-check-class-alphabet*
+  '(#x0061 #x05D0 #x0627 #x0031 #x0661 #x002B #x0025 #x002C #x0300 #x200D
+    #x0009 #x0020 #x0021
+    #x202A #x202B #x202D #x202E #x202C #x2066 #x2067 #x2068 #x2069))
+
+; The atoms of at most N of those characters.
+
+(defun plain-text-conversion-check-class-atoms (n)
+  (append
+   (plain-text-conversion-check-atoms-of '((#x0020) (#x0009) (#x200E))
+                                         (source-atom-kind-whitespace)
+                                         '(t))
+   (plain-text-conversion-check-atoms-of
+    (plain-text-conversion-check-lists-up-to
+     *plain-text-conversion-check-class-alphabet*
+     n)
+    (source-atom-kind-other)
+    '(t nil))
+   (plain-text-conversion-check-atoms-of
+    (plain-text-conversion-check-lists-up-to
+     *plain-text-conversion-check-class-alphabet*
+     n)
+    (source-atom-kind-comment-content)
+    '(nil))))
+
+; The lines of two atoms: a first atom with each second atom of a list,
+; and each first atom of a list.
+
+(defun plain-text-conversion-check-class-seconds (variant first seconds
+                                                          ver counts)
+  (if (endp seconds)
+      counts
+    (plain-text-conversion-check-class-seconds
+     variant
+     first
+     (cdr seconds)
+     ver
+     (plain-text-conversion-check-class-case variant
+                                             (list first (car seconds))
+                                             ver
+                                             counts))))
+
+(defun plain-text-conversion-check-class-firsts (variant firsts all
+                                                         ver counts)
+  (if (endp firsts)
+      counts
+    (plain-text-conversion-check-class-firsts
+     variant
+     (cdr firsts)
+     all
+     ver
+     (plain-text-conversion-check-class-seconds variant
+                                                (car firsts)
+                                                all
+                                                ver
+                                                counts))))
+
+(defun plain-text-conversion-check-classes-with (variant n ver)
+  (b* ((atoms (plain-text-conversion-check-class-atoms n)))
+    (plain-text-conversion-check-class-firsts
+     variant
+     atoms
+     atoms
+     ver
+     *plain-text-conversion-check-class-counts*)))
+
+(defun plain-text-conversion-check-classes (variant ver)
+  (plain-text-conversion-check-classes-with variant 2 ver))
+
+; The lines of three atoms of one character.
+
+(defun plain-text-conversion-check-class-thirds (variant first second thirds
+                                                         ver counts)
+  (if (endp thirds)
+      counts
+    (plain-text-conversion-check-class-thirds
+     variant
+     first
+     second
+     (cdr thirds)
+     ver
+     (plain-text-conversion-check-class-case
+      variant
+      (list first second (car thirds))
+      ver
+      counts))))
+
+(defun plain-text-conversion-check-class-middles (variant first seconds all
+                                                          ver counts)
+  (if (endp seconds)
+      counts
+    (plain-text-conversion-check-class-middles
+     variant
+     first
+     (cdr seconds)
+     all
+     ver
+     (plain-text-conversion-check-class-thirds variant
+                                               first
+                                               (car seconds)
+                                               all
+                                               ver
+                                               counts))))
+
+(defun plain-text-conversion-check-class-starts (variant firsts all
+                                                         ver counts)
+  (if (endp firsts)
+      counts
+    (plain-text-conversion-check-class-starts
+     variant
+     (cdr firsts)
+     all
+     ver
+     (plain-text-conversion-check-class-middles variant
+                                                (car firsts)
+                                                all
+                                                all
+                                                ver
+                                                counts))))
+
+(defun plain-text-conversion-check-classes-of-three (variant ver)
+  (b* ((atoms (plain-text-conversion-check-class-atoms 1)))
+    (plain-text-conversion-check-class-starts
+     variant
+     atoms
+     atoms
+     ver
+     *plain-text-conversion-check-class-counts*)))
+
 ;;;;;;;;;;;;;;;;;;;; when the book is certified
 
 (defun plain-text-conversion-check-numbers (keys counts)
@@ -861,7 +1078,8 @@
 
 ; The second check on the lines of two atoms, in the newest version:
 ; the algorithm of UTS #55 leaves lines that are displayed
-; in another order as plain text, and the variant leaves none.
+; in another order as plain text, and the conversion with the changes
+; leaves none.
 
 (assert-event
  (b* ((ver (version-v18.0.0))
@@ -880,7 +1098,7 @@
 ; The third check on the lines whose atoms have U+05D0 and the parentheses,
 ; in the newest version: the test of UTS #55, Section 5.2.1, passes 106
 ; of the 138 lines that are displayed in another order as plain text,
-; and the other condition holds of those 138 lines and of no other.
+; and the conversion with the changes reports them all.
 
 (assert-event
  (b* ((counts (plain-text-conversion-check-brackets-with
@@ -889,6 +1107,25 @@
                (version-v18.0.0))))
    (equal (plain-text-conversion-check-numbers
            '(:cases :errors :plain :warnings :plain-unwarned :warned-same
-             :mismatches :plain-unmatched :mismatched-same)
+             :mismatches :plain-unmatched :mismatched-same
+             :plain-unreported)
            counts)
-          '(13924 3750 138 32 106 0 138 0 0))))
+          '(13924 3750 138 32 106 0 138 0 0 0))))
+
+; The fourth check on the 4,761 lines whose atoms have one character,
+; in the newest version: the algorithm of UTS #55 converts 20 of them
+; without an error that are displayed in another order as plain text,
+; and the conversion with the changes none.
+
+(assert-event
+ (b* ((ver (version-v18.0.0))
+      (keys '(:cases :errors :not-idempotent :plain-isolates :plain-alone
+              :plain-both :appearance-other)))
+   (and (equal (plain-text-conversion-check-numbers
+                keys
+                (plain-text-conversion-check-classes-with nil 1 ver))
+               '(4761 1308 0 20 20 20 0))
+        (equal (plain-text-conversion-check-numbers
+                keys
+                (plain-text-conversion-check-classes-with t 1 ver))
+               '(4761 1538 0 0 0 0 0)))))

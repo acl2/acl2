@@ -39,7 +39,10 @@
      The functions of this book return the pairs themselves,
      by the positions of their two brackets in the paragraph,
      each with the direction that the rule gives it, if any:
-     see @(tsee bidi-paragraph-directed-pairs).")
+     see @(tsee bidi-paragraph-directed-pairs).
+     When the search for the pairs of a sequence gives up,
+     the sequence has no pair:
+     see @(tsee bidi-paragraph-bracket-overflow-p).")
    (xdoc::p
     "[UAX #9] does not define these functions.
      They are this library's own,
@@ -56,7 +59,9 @@
    (xdoc::p
     "[UTS #55, Section 5.2.1] uses the pairs that the rule sets to @('R')
      for a check of source code that is displayed as plain text
-     (see @(see plain-text-bracket-check))."))
+     (see @(see plain-text-bracket-check)).
+     Another check of this library uses all the pairs
+     (see @(tsee plain-text-bracket-error-p))."))
   :order-subtopics t
   :default-parent t)
 
@@ -368,4 +373,95 @@
                                                          lchars
                                                          paragraph-level)
                                (bidi-kept-positions originals 0)))
+  :hooks (:fix))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(define bidi-sequence-bracket-overflow-at-p ((positions nat-listp)
+                                             (lchars bidi-leveled-char-listp)
+                                             (paragraph-level natp))
+  :returns (yes/no booleanp)
+  :short "Check if the search for the bracket pairs
+          of the isolating run sequence at a list of positions gives up."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "The arguments are those of
+     @(tsee bidi-sequence-directed-pairs-at),
+     and the classes are those of the sequence after rules W1 to W7,
+     as in that function.
+     See @(tsee bidi-bracket-pairs-overflow-p):
+     when the search gives up, the sequence has no bracket pair
+     [UAX #9, BD16].")
+   (xdoc::p
+    "This function is this library's own."))
+  (b* (((when (endp positions)) nil)
+       (first (lnfix (car positions)))
+       (sequence (bidi-leveled-chars-at positions lchars))
+       ((bidi-leveled-char first-char) (bidi-leveled-char-at first lchars))
+       (before (if (equal first 0)
+                   (lnfix paragraph-level)
+                 (bidi-level-at (- first 1) lchars paragraph-level)))
+       (sos (bidi-level-direction (max first-char.level before))))
+    (bidi-bracket-pairs-overflow-p
+     (bidi-resolve-weak-types (bidi-leveled-char-list-classes sequence) sos)
+     (bidi-leveled-char-list-brackets sequence)))
+  :hooks (:fix))
+
+;;;;;;;;;;;;;;;;;;;;
+
+(define bidi-bracket-overflow-from-p ((position natp)
+                                      (lchars bidi-leveled-char-listp)
+                                      (paragraph-level natp))
+  :returns (yes/no booleanp)
+  :short "Check if the search for the bracket pairs gives up
+          in an isolating run sequence
+          that starts at a position or after it."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "This goes through the sequences
+     as @(tsee bidi-directed-pairs-from) does.
+     This function is this library's own."))
+  (b* ((position (lnfix position))
+       ((unless (< position (len lchars))) nil))
+    (or (and (bidi-sequence-start-p position lchars)
+             (bidi-sequence-bracket-overflow-at-p
+              (bidi-sequence-from position lchars)
+              lchars
+              paragraph-level))
+        (bidi-bracket-overflow-from-p (+ 1 position)
+                                      lchars
+                                      paragraph-level)))
+  :measure (nfix (- (len lchars) (nfix position)))
+  :hints (("Goal" :in-theory (enable nfix fix natp o-p o-finp o<)))
+  :hooks (:fix))
+
+;;;;;;;;;;;;;;;;;;;;
+
+(define bidi-paragraph-bracket-overflow-p ((chars bidi-char-listp)
+                                           (paragraph-level natp))
+  :returns (yes/no booleanp)
+  :short "Check if the search for the bracket pairs gives up
+          in an isolating run sequence of a paragraph."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "The arguments and the steps are those of
+     @(tsee bidi-paragraph-directed-pairs).
+     In a sequence in which the search gives up,
+     that function finds no pair, as the algorithm does:
+     this function tells that case from that of a sequence
+     that has no pair.
+     It gives up at an opening bracket
+     that comes while 63 opening brackets of the sequence
+     wait for their closing brackets [UAX #9, BD16].")
+   (xdoc::p
+    "This function is this library's own."))
+  (b* ((originals (bidi-char-list-classes chars))
+       ((mv explicit-levels classes)
+        (bidi-explicit-levels originals paragraph-level))
+       (lchars (bidi-remove-by-x9
+                (bidi-leveled-chars chars explicit-levels classes))))
+    (bidi-bracket-overflow-from-p 0 lchars paragraph-level))
   :hooks (:fix))
