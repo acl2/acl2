@@ -197,6 +197,7 @@
 (include-book "regular-expression-captures")
 (include-book "regular-expression-match-orders")
 (include-book "regular-expression-ordered-captures")
+(include-book "regular-expression-match-iterations")
 (include-book "variation-sequences")
 (include-book "emoji-sequences")
 (include-book "emoji-qualification")
@@ -1721,6 +1722,11 @@
       that match with the stretches of the groups;
       it loads @('regular-expression-captures')
       and @('regular-expression-match-orders').
+      @('kestrel/unicode/regular-expression-match-iterations')
+      for @(tsee regular-expression-all-matches),
+      the matches of a text one after the other
+      in an iteration that has a name;
+      it loads @('regular-expression-match-orders').
       @('kestrel/unicode/string-classes')
       for @(tsee string-class), the character classes with strings
       and the properties of strings,
@@ -2247,6 +2253,13 @@
       where the third order starts each repetition
       without the captures of the repeated part, as [ECMA-262] says:
       see @(see regular-expression-ordered-captures).")
+    (xdoc::li
+     "The matches of a regular expression in a text,
+      one after the other, in three iterations with a name for each,
+      which differ in what follows a match of the empty stretch:
+      see @(see regular-expression-match-iterations).
+      The three give the same list, by a theorem,
+      for a regular expression that cannot match the empty stretch.")
     (xdoc::li
      "The strings that are numerals
       for the values of the numeric properties,

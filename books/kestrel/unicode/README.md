@@ -287,6 +287,7 @@ implementation.
 | Unspecified | `regular-expression-match-orders` | `regular-expression-match-orders` | Two more orders of the matches, and a name for each of the three: `:passing`, the order of the row above, `:ending` and `:rejecting`.  They differ in what a match of the empty stretch by the repeated part does to a repetition, and they are proved to be the same order for a regular expression in which no repetition repeats a part that can match the empty stretch (`regular-expression-repeated-parts-nonempty-p`).  The rule of `:rejecting` for a repetition is that of the specification of JavaScript (ECMA-262); see "Validation" for the engines that have each order. |
 | Unspecified | `regular-expression-captures` | `regular-expression-captures` | The stretches that the groups of a regular expression match.  UTS #18 says nothing about groups. |
 | Unspecified | `regular-expression-ordered-captures` | `regular-expression-ordered-captures` | The stretches of the groups in each of the three named orders of the matches.  In the `:passing` order and in the `:ending` order a capture stays until the group matches again; in the `:rejecting` order each repetition starts without the captures of the groups of the repeated part, which is the rule of ECMA-262.  See "Validation" for the engines that were compared with each. |
+| Unspecified | `regular-expression-match-iterations` | `regular-expression-match-iterations` | The list of the matches of a regular expression in a text, one after the other, in three iterations with a name for each: `:retrying`, `:advancing` and `:skipping`.  UTS #18 does not say how a matcher goes from a match to the next one.  The three differ in what follows a match of the empty stretch, and in whether such a match can come right after another match; they are proved to give the same list for a regular expression that cannot match the empty stretch.  See "Validation" for the engines that have each. |
 | Unspecified | `numeric-value-matching` | `property-aliases` | The strings that are numerals for the values of the numeric properties, such as the number of a combining class in `\p{ccc=230}`, and the number that each stands for.  Rule UAX44-LM1 of UAX #44 has two examples and no syntax for the numerals. |
 | Unspecified | `display-width`, `display-width-of-strings` | `display-width`, `string-display-width` | The number of columns of a character and of a string, by the rules of the Rust crate `unicode-width`.  Unicode does not define this number. |
 | Unspecified | `escaped-code-points` | `escaped-code-points` | The code points that `char::escape_debug` of Rust writes as escapes. |
@@ -543,6 +544,7 @@ the crate has to add.
 | `regular-expression-captures` | An unspecified behavior (see "Definitions that are not from the specifications").  The stretches that the groups of a regular expression match: the matches that start at a position, each with its end and the captures of the groups, in the order of `regular-expression-match-ends` (`regular-expression-capture-matches`), with the proof that their ends are the ends that that function lists, in the same order; the first match of a search with its captures (`regular-expression-search-captures`), with the proof that it is the match of `regular-expression-search`; and the capture of a group in a list of captures (`group-capture-with-index`). |
 | `regular-expression-match-orders` | An unspecified behavior (see "Definitions that are not from the specifications").  Three orders of the matches of a regular expression, each with a name (the type `match-order`): `:passing`, which is the order of `regular-expression-match-ends`; `:ending`, in which a match of the empty stretch by what a repetition repeats ends the repetition wherever it comes (`regular-expression-ending-match-ends`); and `:rejecting`, in which a repetition with numbers has a count of the repetitions that are still to be made and of those that can still be made, and a match of the empty stretch by what it repeats is taken while some are still to be made and rejected afterwards (`regular-expression-rejecting-match-ends`); the proofs that the ends of the second order and those of the third are the ends of the matches (`member-equal-of-regular-expression-ending-match-ends`, `member-equal-of-regular-expression-rejecting-match-ends`), so that the three orders list the same positions; the proof that the first two are the same order where what an `X+` repeats cannot match the empty stretch, with the repetitions with numbers taken as what they stand for (`regular-expression-ending-match-ends-when-repetitions-nonempty`); the proof that the three are the same order where no repetition, with numbers or not, repeats a part that can match the empty stretch (`regular-expression-rejecting-match-ends-when-repeated-parts-nonempty`); and the ends and the first match in the order that has a given name (`regular-expression-ordered-match-ends`, `regular-expression-ordered-search`), with the proofs that the search finds a match, that no match starts before it, that it is `regular-expression-search` for `:passing`, and that it is `regular-expression-search` for the three orders under the condition of the proof before (`regular-expression-ordered-search-when-repeated-parts-nonempty`). |
 | `regular-expression-ordered-captures` | An unspecified behavior (see "Definitions that are not from the specifications").  The stretches that the groups of a regular expression match, in each of the three named orders: the matches that start at a position, each with its end and its captures, in the `:ending` order (`regular-expression-ending-capture-matches`), where a capture stays until the group matches again, as in the `:passing` order, and in the `:rejecting` order (`regular-expression-rejecting-capture-matches`), where each time the part that a repetition repeats is tried it starts without the captures of its groups (`regular-expression-group-indices`, `group-captures-without`), which is step 4 of the operation RepeatMatcher of ECMA-262; the proofs that the ends of those matches are the ends that `regular-expression-ending-match-ends` and `regular-expression-rejecting-match-ends` list, in the same order; and the functions that take the name of an order (`regular-expression-ordered-capture-matches`, `regular-expression-ordered-search-captures`), with the proof that the search with captures finds the match of `regular-expression-ordered-search`. |
+| `regular-expression-match-iterations` | An unspecified behavior (see "Definitions that are not from the specifications").  The matches of a regular expression in a text, one after the other (`regular-expression-all-matches`; the types `match-iteration` and `match-stretch`), in an iteration and an order that have a name.  The first search is from the start of the text, and each of the others from the end of the match before; at that position the empty stretch can be barred, so that the next match is not that stretch.  In the `:retrying` iteration it is barred after an empty match, and the next match is the first match at that position that is not empty, if there is one (`first-position-other-than`).  In the `:advancing` iteration it is barred after an empty match, and the search goes on from the next position.  In the `:skipping` iteration it is barred after every match, and the next match is the first match at that position if it is not empty.  The function for one step (`regular-expression-next-match`), with its bounds.  Four theorems (see "Theorems"): each element of the list is a match; the matches are in order and do not overlap (`match-stretches-in-order-p`); the list of the `:skipping` iteration is that of the `:advancing` iteration without each empty match that starts where the match before it ends (`match-stretches-without-adjacent-empty`); and the three lists are the same for a regular expression that cannot match the empty stretch, as far as its form says. |
 | `quick-check` | The `NF*_Quick_Check` properties (the normalization functions do not use them), with the names of their values (`quick-check-value-name`) and the ranges of the code points of a value of each (`nfc-quick-check-ranges` and the other three). |
 | `quick-check-theorems` | The proof that the quick check is exact for NFD and NFKD, and that the code points that NFC and NFKC change are those whose quick check value is No. |
 | `quick-check-algorithm` | The quick check of a list of code points, which is the algorithm `quickCheck` of UAX #15, Section 9: it goes through the list once and answers Yes, No or Maybe.  `nfd-quick-check-of-list`, `nfc-quick-check-of-list`, `nfkd-quick-check-of-list`, `nfkc-quick-check-of-list`.  It does not load the normalization functions. |
@@ -1274,6 +1276,17 @@ About the regular expressions of UTS #18:
   of the part says; the first two orders already when this holds of the
   `X+` of the regular expression whose repetitions with numbers are
   taken as what they stand for.
+  `regular-expression-match-p-when-member-equal-of-all-matches` and
+  `match-stretches-in-order-p-of-regular-expression-all-matches`: in
+  each of the three named iterations, each element of the list of the
+  matches of a text is a match, the matches come one after the other
+  without overlapping, and the match after an empty match ends after
+  it.  `regular-expression-all-matches-when-skipping`: the list of the
+  `:skipping` iteration is that of the `:advancing` iteration without
+  each empty match that starts where the match before it ends.
+  `regular-expression-all-matches-when-not-nullable`: any two
+  iterations give the same list for a regular expression that cannot
+  match the empty stretch, as far as its form says.
 - `string-class-resolve-correct`: the enhanced set that a character
   class with strings resolves to, by the rules of UTS #18, Annex D, has
   the strings that the operations of the class mean, for every class
@@ -3125,6 +3138,7 @@ supported version, and nothing else of this library.
 | `regular-expression-capture-matches`, `regular-expression-search-captures`, `group-capture-with-index`; the types `group-capture` and `capture-match` | `regular-expression-captures` | `regular-expressions`, and the books that it loads | the tables of those books |
 | `regular-expression-ordered-match-ends`, `regular-expression-ordered-search`, `regular-expression-ending-match-ends`, `regular-expression-rejecting-match-ends`; the type `match-order` | `regular-expression-match-orders` | `regular-expressions`, and the books that it loads | the tables of those books |
 | `regular-expression-ordered-capture-matches`, `regular-expression-ordered-search-captures`, `regular-expression-ending-capture-matches`, `regular-expression-rejecting-capture-matches`, `regular-expression-group-indices`, `group-captures-without` | `regular-expression-ordered-captures` | `regular-expression-captures`, `regular-expression-match-orders`, and the books that those load | the tables of those books |
+| `regular-expression-all-matches`, `regular-expression-matches-from`, `regular-expression-next-match`, `match-stretches-in-order-p`, `match-stretches-without-adjacent-empty`, `first-position-other-than`; the types `match-iteration` and `match-stretch` | `regular-expression-match-iterations` | `regular-expression-match-orders`, and the books that it loads | the tables of those books |
 | `bidi-char-mark-base-p`, `bidi-char-insertable-p`, `insert-after-nth`, `dup-nth`, and the theorems about the levels after a mark is inserted | `bidi-insertion-theorem` | `bidi-insertion`, `bidi-display`, and the books that those load | the tables of those books |
 | The theorems about the bidirectional algorithm on canonically equivalent texts | `bidi-canonical-equivalence` | `bidi-display`, `bidi-insertion`, `normalization`, and the books that those load | the tables of those books |
 | `bidi-canonical-conditions-p`, and the theorems that the bidirectional algorithm displays canonically equivalent texts in canonically equivalent ways | `bidi-canonical-theorem` | `bidi-canonical-equivalence`, and the books that it loads | the tables of those books |
@@ -4671,6 +4685,23 @@ takes time quadratic in the length of the text.
   orders find the letter; the numbers of the groups of a regular
   expression and a list of captures without those of some groups; and
   the first match with captures, which is the first match.
+- `regular-expression-match-iterations`: the three named iterations
+  over the matches of a text.  The two examples of the topic: `a*` in
+  `baaac`, where the `:skipping` iteration does not have the empty
+  stretch after the three letters, and `|a` in `a`, where the
+  `:retrying` iteration has the letter after the empty stretch at 0.
+  `a|` in `a`; `a*|b` in `aab`, on which the three lists differ; the
+  lazy `a??` in `aa`; `a+`, which cannot match the empty stretch, with
+  one list for the three; a text without a match, and the empty text.
+  The check of the order on a list that overlaps and on a list with
+  the same empty stretch twice, and a list without its empty stretches
+  that start where the stretch before ends.  And the theorems,
+  evaluated for eight regular expressions on the 364 texts of at most
+  five characters among `a`, `b` and the space, in the three orders
+  and in each version: the lists are in order, the list of the
+  `:skipping` iteration is that of the `:advancing` iteration without
+  those empty stretches, and the three lists are the same for the
+  regular expressions that cannot match the empty stretch.
 - `regular-expressions`: examples of each function of the books about
   UTS #18.  The number of code points of each of the thirteen
   compatibility properties, in both variants and in each version, which
@@ -7110,6 +7141,113 @@ each, and then the three numbers.  The seed 12 is the same with 12 and
 16000 in the line of `generate.py`; it took about four times as long,
 and more than 5 GB with the three files in one call.
 
+The lists of the matches of the three named iterations
+(`regular-expression-all-matches`, with `:retrying`, `:advancing` and
+`:skipping`) were compared on 2026-12-26 with those of the eight
+engines of the comparison of the orders, in the same versions.  Each
+engine lists the matches of a text one after the other: Perl with the
+modifier `g`; PCRE2 through the function `preg_match_all` of PHP; the
+function `finditer` of Python; the method `find` of the class
+`java.util.regex.Matcher`; the method `scan` of Ruby; the method
+`matchAll` of JavaScript, with the flags `g` and `u`; the method
+`FindAllStringIndex` of Go; and the method `find_iter` of the Rust
+crate.  The programs `all-matches` of `validation/regex-orders`, and
+the program `regex-all-matches` of `validation/rust-regex` for the
+crate, write the list for each pattern and each text of the file that
+`generate.py` makes.  The book `validation/compare-regex-iterations`
+counts, for each engine, the texts on which its list is that of each
+of the nine pairs of an order and an iteration.  It counts apart the
+regular expressions in which no quantifier is on a part that can match
+the empty stretch (`regular-expression-repeated-parts-nonempty-p`): for
+those the three orders are the same, by a theorem, so that a difference
+is one of the iterations.
+
+The seed 1 gives 10,000 regular expressions, after 117 were left out,
+and 80,000 texts.  No engine rejects a pattern.  In 4,593 of the
+regular expressions no quantifier is on a part that can match the empty
+stretch; they have 36,744 texts.  With the version 16.0.0 of the
+library, the texts on which the list of an engine is that of an
+iteration:
+
+| Engine | `:retrying` | `:advancing` | `:skipping` |
+|--------|-------------|--------------|-------------|
+| Perl, PCRE2, Python | 36,744 | 34,312 | 30,650 |
+| Java, Ruby, JavaScript | 34,312 | 36,744 | 32,616 |
+| Go, the Rust crate | 30,650 | 32,616 | 36,744 |
+
+So each engine has one of the three iterations on all those texts.  For
+the 5,407 other regular expressions, with 43,256 texts, the best pair
+for each engine is that iteration with the order of its first match:
+
+| Engine | Order | Iteration | Texts with that list | Others |
+|--------|-------|-----------|----------------------|--------|
+| PCRE2 | `:ending` | `:retrying` | 43,256 | 0 |
+| Python | `:ending` | `:retrying` | 43,246 | 10 |
+| Perl | `:ending` | `:retrying` | 43,238 | 18 |
+| JavaScript | `:rejecting` | `:advancing` | 43,256 | 0 |
+| Ruby | `:ending` | `:advancing` | 43,239 | 17 |
+| Java | `:ending` | `:advancing` | 43,237 | 19 |
+| Go, the Rust crate | `:passing` | `:skipping` | 43,227 | 29 |
+
+Go and the Rust crate write the same file of results.  They, Java and
+Ruby do not have the first match of one of the three orders on every
+text (see the comparison of the orders above), and a list is made of
+first matches, each from the end of the one before.
+
+The texts of Perl and of Python are of another kind.  The first match
+of both is that of the `:ending` order on every text of the comparison
+of the orders.  The `:retrying` iteration also uses the second match of
+the order: after an empty match, the next match is the first match at
+the same position that is not empty.  Perl differs from PCRE2 on 18
+texts of 7 patterns, and Python on 10 texts of 4 of those; each of the
+7 has a repetition with numbers of a part that can match the empty
+stretch.  For `(?:a|b*?|a){0,2}` in `aba`, the three engines list the
+first letter and then the empty stretch at 1.  PCRE2 and the library
+then list the letter `b`, the letter `a` and the empty stretch at 3;
+Perl and Python list `ba`, from 1 to 3, and the empty stretch at 3.  In
+the `:ending` order, a repetition with numbers is the regular
+expression that it stands for, made of copies: a first copy that
+matches the empty stretch does not end the repetition, and the second
+copy can match the letter `b`.  In Perl and in Python the match from 1
+to 3 comes before the match from 1 to 2.  None of the three orders of
+the library gives the list of Perl, or that of Python, on all the
+texts.
+
+To repeat the comparison, which takes about 10 minutes in ACL2:
+
+```
+cert.pl validation/compare-regex-iterations
+cd validation/regex-orders
+python3 generate.py 1 10000 /tmp/patterns.tsv /tmp/trees.lsp
+perl all-matches.pl < /tmp/patterns.tsv > /tmp/perl.lsp
+php -d pcre.jit=0 all-matches.php < /tmp/patterns.tsv > /tmp/pcre2.lsp
+python3 all-matches.py < /tmp/patterns.tsv > /tmp/python.lsp
+java AllMatches.java < /tmp/patterns.tsv > /tmp/java.lsp
+ruby all-matches.rb < /tmp/patterns.tsv > /tmp/ruby.lsp
+node all-matches.js < /tmp/patterns.tsv > /tmp/javascript.lsp
+go run all-matches.go < /tmp/patterns.tsv > /tmp/go.lsp
+(cd ../rust-regex && cargo run --release --bin regex-all-matches) \
+  < /tmp/patterns.tsv > /tmp/rust.lsp
+```
+
+and then, in ACL2, with as many of the files of results as wanted:
+
+```
+(include-book "validation/compare-regex-iterations")
+(in-package "UNICODE")
+(compare-regex-iterations (match-order-ending)
+                          (match-iteration-retrying)
+                          (version-v16.0.0)
+                          "/tmp/trees.lsp"
+                          '("/tmp/perl.lsp" "/tmp/pcre2.lsp"
+                            "/tmp/python.lsp")
+                          state)
+```
+
+For each file it prints the first ten texts on which the list is not
+that of the order and the iteration given, and then the counts for the
+nine pairs.
+
 The RGI emoji sets were compared on 2026-12-02 with those of ICU 76.1
 (Unicode 16.0.0), 78.3 (17.0.0) and 79.1 (18.0.0), built as above, by the
 script `validation/icu-emoji.py` and the book
@@ -8773,6 +8911,36 @@ its Annex D on 2026-12-24.
   letter is one.  The tests `source-code-plain-text-brackets` have the
   call above and the example of the section.
 
+- UTS #18 does not say how the matches of a regular expression in a
+  text are listed, one after the other, which is what a replacement of
+  all the matches and a splitting of a text are built on.  It does not
+  say which match an engine finds either (see the item above on UTS
+  #18 and the first match).  A match of the empty stretch needs a
+  rule, and the engines have three.  For `a*` in `baaac`, Perl, PCRE2,
+  Python, Java, Ruby and JavaScript list the empty stretch at 0, the
+  three letters, the empty stretch at 4 and the empty stretch at 5; Go
+  and the Rust crate do not list the one at 4, which is where the
+  match before it ends, so that replacing each match by a hyphen gives
+  `-b--c-` in the first six and `-b-c-` in the two others.  For
+  `|a` in `a`, Perl, PCRE2 and Python list the empty stretch at 0, the
+  letter and the empty stretch at 1; the five others do not list the
+  letter.  For `a*|b` in `aab` there are three lists: the two letters
+  `a`, the empty stretch at 2, the letter `b` and the empty stretch at
+  3 for the first three engines; the same without the letter `b` for
+  Java, Ruby and JavaScript; and the two letters `a` and the empty
+  stretch at 3 for Go and the Rust crate.  So two implementations that
+  conform to UTS #18 can replace all the matches of the same pattern
+  in the same text and give two results.  As for the first match,
+  UTS #18 would be complete on this point if it chose a behavior, or
+  if it named the behaviors that it permits and asked an
+  implementation to say which one it has.  The library has the three,
+  as unspecified behaviors, each with a name
+  (`regular-expression-match-iterations`): `:retrying`, `:advancing`
+  and `:skipping`.  On the 36,744 texts of the comparison whose
+  regular expression has no quantifier on a part that can match the
+  empty stretch, each of the eight engines has the list of one of the
+  three (see "Comparison with independent implementations").
+
 ### In RFC 5893, which UTS #46 applies
 
 RFC 5893 is a document of the IETF (the Internet Engineering Task Force),
@@ -9381,7 +9549,7 @@ and `grapheme-boundary-rule`, with 14 values and 48 topics each;
 and the ones with fewer values) are under the line and keep the generated
 topics.
 
-With this, the library has about 5,150 topics.  The books of the
+With this, the library has about 5,180 topics.  The books of the
 bidirectional algorithm have some 451 of them: their functions, and
 twenty-seven small types whose generated topics, about fifteen at most for
 one type, are under the line.  The book of the Bidi Rule has 29, the
@@ -9566,10 +9734,10 @@ The tables of the later versions that are written as changes (see "The
 data") are computed when their books are included: computing the 135
 constants of 17.0.0 and 18.0.0 that are written that way takes 0.09
 seconds and allocates 61 MB.  Including `top` takes about 10 seconds, of
-which about 4 go to the data books, and the certificates of the 497 books
+which about 4 go to the data books, and the certificates of the 500 books
 of the library, the tests included, take about 82 MB.
 
-Certifying all the 497 books from scratch, the tests and the generated
+Certifying all the 500 books from scratch, the tests and the generated
 tables included, takes about seventeen minutes with two jobs
 (`cert.pl -j 2`, SBCL).  The slowest books, apart from the tests, take
 about fifteen to thirty seconds each: `nfkc-case-folding` (which checks

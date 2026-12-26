@@ -1812,6 +1812,36 @@
      and the eight implementations have the first match of that order
      on every such text of the comparison.")
    (xdoc::p
+    "[UTS #18] does not say either how a matcher goes
+     from a match to the next one when it lists the matches of a text.
+     For this the library has three iterations, each with a name
+     (see @(see regular-expression-match-iterations)),
+     which differ where a match is empty.
+     The lists of the same eight implementations were compared with them,
+     on random regular expressions and texts
+     that the file @('README.md') describes.
+     Where no repetition is on a part that can match the empty stretch,
+     so that the three orders are the same,
+     Perl, PCRE2 through the function @('preg_match_all') of PHP,
+     and the function @('finditer') of Python
+     have the list of the @(':retrying') iteration on every text;
+     the method @('find') of Java, the method @('scan') of Ruby
+     and the method @('matchAll') of JavaScript
+     have that of the @(':advancing') iteration;
+     and the method @('FindAllStringIndex') of Go
+     and the method @('find_iter') of the Rust crate @('regex')
+     have that of the @(':skipping') iteration.
+     For the other regular expressions each has the list
+     of that iteration in the order of its first match,
+     on every text for PCRE2 and for JavaScript
+     and on all but a few for the others.
+     The @(':retrying') iteration uses the order of the matches
+     beyond the first match, which the comparison of the first matches
+     does not see: for a few repetitions with numbers of a part
+     that can match the empty stretch,
+     Perl and Python do not have the second match
+     of the @(':ending') order.")
+   (xdoc::p
     "[UTS #18] says nothing about the groups of a regular expression.
      For each of the three orders the library has the stretches
      that the groups match
@@ -2486,6 +2516,9 @@
       A model of the crate for those would follow
       the automaton that the crate builds;
       the library does not have one.
+      The method @('find_iter') of the crate lists the matches
+      of a text as the @(':skipping') iteration does
+      (see @(see regular-expression-match-iterations)).
       The repetitions of the crate, greedy and lazy,
       with and without numbers,
       are built as those of @(see regular-expression-repetitions);
