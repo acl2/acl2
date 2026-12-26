@@ -105,7 +105,10 @@
 (include-book "block-comments")
 (include-book "source-code-ordering")
 (include-book "source-code-ordering-theorem")
+(include-book "source-code-nested-ordering")
 (include-book "source-code-plain-text")
+(include-book "source-code-plain-text-theorem")
+(include-book "multiple-visual-forms")
 (include-book "name-tables")
 (include-book "jamo-short-names")
 (include-book "names")
@@ -410,10 +413,13 @@
       which allows the join controls where their contexts allow them,
       with the proof that it has every identifier
       of the General Security Profile,
-      and the check of the extent of block comments,
+      the check of the extent of block comments,
+      and the check for an entity that is referred to
+      by identifiers of several visual forms,
       of Unicode Source Code Handling:
-      see @(see source-code-security-profile)
-      and @(see block-comment-extent).")
+      see @(see source-code-security-profile),
+      @(see block-comment-extent)
+      and @(see multiple-visual-forms).")
     (xdoc::li
      "The order in which a line of source code is displayed,
       of Unicode Source Code Handling:
@@ -426,9 +432,15 @@
       and with the proof that the two are the same
       for every line that meets three conditions:
       see @(see source-code-ordering).
+      The same for an atom whose text is in a nested computer language,
+      and the ordering for literal text with interspersed syntax,
+      with the examples of the specification:
+      see @(see source-code-nested-ordering).
       The conversion of source code to plain text,
       which puts formatting characters between the atoms
-      and in the comments:
+      and in the comments,
+      with the proof that it is idempotent
+      on the lines whose atoms meet three conditions:
       see @(see source-code-plain-text).")
     (xdoc::li
      "The four normalization forms, which are
@@ -1165,9 +1177,20 @@
       which loads @('source-code-ordering')
       and @('bidi-closed-classes')
       (for @(tsee bidi-closed-classes-p));
+      @('kestrel/unicode/source-code-nested-ordering')
+      for @(tsee nested-text-with-isolates)
+      and @(tsee nested-ordering-order),
+      which loads @('source-code-ordering');
       @('kestrel/unicode/source-code-plain-text')
-      for @(tsee plain-text-conversion-of-lines),
-      which loads @('source-code-ordering').")
+      for @(tsee plain-text-conversion-of-lines)
+      and @(tsee directional-formatting-warning-p),
+      which loads @('source-code-ordering');
+      @('kestrel/unicode/source-code-plain-text-theorem')
+      for the theorems about that conversion,
+      which loads @('source-code-plain-text');
+      @('kestrel/unicode/multiple-visual-forms')
+      for @(tsee multiple-visual-forms-p),
+      which loads @('normalization').")
     (xdoc::li
      "@('kestrel/unicode/grapheme-clusters')
       for @(tsee grapheme-clusters) and @(tsee grapheme-boundary-p),
@@ -2018,6 +2041,7 @@
                     identifier-word-boundaries
                     source-code-security-profile
                     block-comment-extent
+                    multiple-visual-forms
                     source-code-ordering
                     scripts
                     pattern-white-space

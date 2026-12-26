@@ -158,6 +158,12 @@ validated.
   display in which the atoms of every line go the same way, left to
   right or right to left, and the Unicode Bidirectional Algorithm orders
   the characters inside each atom (UTS #55, Section 4.1.2).
+- Literal text with interspersed syntax is what a regular expression,
+  a text with markup, or a string literal with escape sequences or
+  placeholders is: text to be read as text, with syntactic elements
+  among it, such as `\s+` in a regular expression or a tag of HTML.
+  Its ordering displays each syntactic element at its place in the
+  text, isolated from it (UTS #55, Section 4.1.4).
 - A Hangul syllable is a character of the Korean alphabet, Hangul, that
   stands for a whole syllable.  It is made of two or three letters, which
   are called jamo: a leading consonant, a vowel and, in some syllables, a
@@ -346,9 +352,12 @@ the crate has to add.
 | `visibly-mixed-script-chunks` | A condition on an identifier chunk that is executable (`chunk-scripts-blocked-p`) and that is proved to be enough for no string to satisfy the conditions of UTS #55, Section 5.1.2.2, for the chunk, so that the chunk is visibly mixed-script if its restriction level is above Highly Restrictive.  For each script of the chunk, either the script comes with a writing system that uses several scripts, or a check on every code point shows that some code point of the skeleton of the chunk is in the skeleton of no string that is in the General Security Profile and whose resolved script set has the script.  With it, the three chunks that UTS #55 gives as visibly mixed-script are proved to be so in each version, and `micro` followed by U+15AF, which UTS #55 gives as confusing, is proved to be visibly mixed-script from 18.0.0 on.  A condition that every string in the General Security Profile satisfies (`allowed-decomposition-listp` of its NFD form), and the proof that a code point is in the internal skeleton of two lists put together exactly when it is in that of one of them. |
 | `source-code-security-profile` | The General Security Profile for the identifiers of source code of UTS #55, Section 5.1.3 (`source-code-security-profile-p`): the General Security Profile with U+200C ZERO WIDTH NON-JOINER and U+200D ZERO WIDTH JOINER allowed (`source-code-allowed-p`, `security-profile-with-join-controls-p`), and the conditions of UTS #39, Section 3.1.1, on their contexts in the NFC form.  The first part has a quantifier and is not executable.  The proofs of two conditions that can be evaluated and are enough (`source-code-security-profile-p-when-allowed`, `source-code-security-profile-p-when-nfc-is-allowed`), that two canonically equivalent strings are both in the profile or both out of it, that every string in the General Security Profile is in this profile, and that a string whose NFD form has no join control is in the General Security Profile exactly when it is in that profile with the join controls allowed; and the examples of UTS #55: a Persian word with a ZWNJ that is in the profile, two strings with a ZWNJ where it has no effect, and U+01C3 LATIN LETTER RETROFLEX CLICK, which are not. |
 | `block-comments` | The check of the extent of block comments of UTS #55, Section 5.1.5 (`block-comment-warning-p`): whether, for some comment content atom of the text of a comment, the skeleton of the end delimiter of the comment is a contiguous part of the bidirectional skeleton of the atom, in the direction of its first strong character.  The atoms are the parts of the text between its hard line breaks, which are the code points whose `Line_Break` is `BK`, `CR`, `LF` or `NL`; the proof that these are the code points that are a newline sequence by themselves in UTS #18 (`newline-character-p-in-terms-of-line-break`), so that the atoms are the lines of `logical-lines`; and the two examples of UTS #55. |
+| `multiple-visual-forms` | The check of UTS #55, Section 5.1.4, for an entity that is referred to by identifiers of several visual forms (`multiple-visual-forms-p`): whether the identifiers by which a code base refers to one entity, which are given, do not all have the same form under Normalization Form C. |
 | `source-code-ordering` | The order in which a line of source code is displayed, of UTS #55, Section 4.1, for a line given as a list of atoms (`source-atom`), each with its code points and its kind (`source-atom-kind`: whitespace, comment content, numeric, other); how a computer language cuts its text into atoms is not in the library.  The basic ordering of Section 4.1.2 (`basic-ordering-display`, `basic-ordering-order`, `basic-ordering-levels`): the atoms from left to right or from right to left (`atom-order`), each displayed by the Unicode Bidirectional Algorithm as a paragraph of its own, whose direction is that of the atoms, left to right for a numeric atom, and that of the first strong character for a comment content atom (`source-atom-direction`).  The equivalent isolate insertion of Section 4.1.2.1 (`basic-ordering-with-isolates`) and the order in which the algorithm displays the line with the isolates (`basic-ordering-with-isolates-order`), with the levels that it gives (`basic-ordering-with-isolates-levels`) and the check that two lists of levels give each character the same direction (`source-levels-same-directions-p`).  The two lines that UTS #55 gives as examples, for which the two orders are the same (`basic-ordering-examples`), and seven lines for which they differ (`basic-ordering-with-isolates-differences`).  Nested languages (Section 4.1.3) and literal text with interspersed syntax (Section 4.1.4) are not modeled. |
 | `source-code-ordering-theorem` | The proofs that the Unicode Bidirectional Algorithm, after the equivalent isolate insertion of UTS #55, Section 4.1.2.1, displays the characters of a line in the order of the basic ordering, and each character in the same direction, for every line that meets three conditions (`isolate-insertion-conditions-p`, `basic-ordering-with-isolates-order-when-conditions`, `basic-ordering-with-isolates-levels-when-conditions`).  The first two are on each atom displayed alone, as a paragraph (`isolate-insertion-closed-atoms-p`).  The embeddings, the overrides and the isolates of the atom end in it (`bidi-closed-code-points-p`): an embedding or an override may end with the atom, an isolate has its `PDI` in the atom, each `PDI` of the atom closes an isolate of the atom, the atom has no character of the class `B`, and no character that starts an embedding, an override or an isolate is at an embedding level above 119.  And the white space and the isolate formatting characters at the end of the atom have its paragraph embedding level as their explicit level: they are in no embedding, override or isolate of the atom (`bidi-white-end-at-paragraph-level-p`).  The third condition: for each atom in which rule L1 gives the paragraph embedding level of the line to a character (`bidi-reset-by-rule-l1-p`), that level is the paragraph embedding level of the atom displayed alone and the level of the order of the atoms.  An atom may have characters that rule X9 removes, such as U+200C ZERO WIDTH NON-JOINER and U+200D ZERO WIDTH JOINER, of the class `BN`.  The second theorem says that each character has, in the two displays, levels that are both even or both odd, or no level in both (`source-levels-same-directions-p`): it is displayed in the same direction, and with a mirrored glyph in both or in neither.  The theorems hold for both orders of the atoms, for the three directions of the paragraph and in each version.  Another theorem gives the paragraph embedding level of the line with the isolates, for every line whose atoms meet the first two conditions (`isolate-insertion-paragraph-level`, `bidi-paragraph-embedding-level-of-basic-ordering-with-isolates`).  The two lines that UTS #55 gives as examples meet the conditions, and so do a line with U+200D in an identifier and two lines whose comment has two Hebrew letters in an embedding or in an isolate with its `PDI`; the seven lines of `basic-ordering-with-isolates-differences` do not; and a line whose comment has an isolate without its `PDI` does not meet them and has the same two orders (`isolate-insertion-conditions-of-examples`).  A check that is run by hand gives evidence on wider conditions (`tools/isolate-insertion-check`, see "Validation").  A line no atom of which has an explicit directional formatting character or a paragraph separator (`isolate-insertion-unformatted-atoms-p`) meets the first two conditions, so that for such a line the two theorems need only the third (`isolate-insertion-reset-condition-p`, `basic-ordering-with-isolates-order-when-unformatted`, `basic-ordering-with-isolates-levels-when-unformatted`); the paragraph separators are U+000A, U+000D, U+001C to U+001E, U+0085 and U+2029 in each version (`bidi-class-is-paragraph-separator`). |
-| `source-code-plain-text` | The conversion of source code to plain text of UTS #55, Section 5.2 (`plain-text-conversion-of-lines`, `plain-text-conversion-of-atoms`): the algorithm that takes U+200E LEFT-TO-RIGHT MARK and U+200F RIGHT-TO-LEFT MARK out of the whitespace atoms, puts a U+200E after an atom that ends with a character written from right to left, at the first place where it can be put, puts U+2068 FIRST STRONG ISOLATE at the start of a comment that starts with such a character, ends the isolates, the embeddings and the overrides that a comment leaves open, and reports the lines that it cannot convert.  A line is a list of atoms, each with whether a mark can be put before it without a change of the meaning of the program (`conversion-atom`), and the character that ends the line (`conversion-line`), since both depend on the computer language.  The tests of the algorithm on an atom are functions of their own (`atom-starts-right-to-left-p`, `atom-ends-right-to-left-p`, `unmatched-embedding-initiators`, `plain-text-conversion-of-comment`).  What UTS #55 says of the algorithm is not proved; a check that is run by hand evaluates it on small lines (`tools/plain-text-conversion-check`, see "Validation"), and two kinds of lines are converted without an error and are not displayed in the basic ordering as plain text (see "Issues found in the specifications and in other software"). |
+| `source-code-nested-ordering` | The display of a line of source code with nested computer languages (UTS #55, Section 4.1.3) and the ordering for literal text with interspersed syntax (Section 4.1.4), for a line given with its structure, which the library does not compute.  The text of a line, or of a part of a line, in one computer language (`nested-text`) is a list of atoms, for a language in the basic ordering, or a list of runs (`nested-run`), each literal text or a syntactic element, with the direction of the text if the language gives one; an atom (`nested-atom`) is an atom of the basic ordering or has a text in a nested language; a syntactic element is a list of atoms.  The equivalent isolate insertion of Section 4.1.2.1 with its step for an atom in a nested language, and that of Section 4.1.4.1 (`nested-text-with-isolates`); the order and the levels that the Unicode Bidirectional Algorithm then gives the characters of the line (`nested-ordering-with-isolates-order`, `nested-ordering-with-isolates-levels`); and the order described without isolates where UTS #55 does so (`nested-ordering-order`): an atom with a nested text in the basic ordering is displayed as the atoms of that text, and literal text with interspersed syntax by its isolate insertion.  For a line of atoms of the basic ordering these are the functions of `source-code-ordering`, and the insertion inserts characters and changes nothing else; both are proved.  Nothing is proved about when the two orders are the same; the tests have the examples of the two sections, which are displayed in the order in which the HTML of the specification displays them. |
+| `source-code-plain-text` | The conversion of source code to plain text of UTS #55, Section 5.2 (`plain-text-conversion-of-lines`, `plain-text-conversion-of-atoms`): the algorithm that takes U+200E LEFT-TO-RIGHT MARK and U+200F RIGHT-TO-LEFT MARK out of the whitespace atoms, puts a U+200E after an atom that ends with a character written from right to left, at the first place where it can be put, puts U+2068 FIRST STRONG ISOLATE at the start of a comment that starts with such a character, ends the isolates, the embeddings and the overrides that a comment leaves open, and reports the lines that it cannot convert.  A line is a list of atoms, each with whether a mark can be put before it without a change of the meaning of the program (`conversion-atom`), and the character that ends the line (`conversion-line`), since both depend on the computer language.  The tests of the algorithm on an atom are functions of their own (`atom-starts-right-to-left-p`, `atom-ends-right-to-left-p`, `unmatched-embedding-initiators`, `plain-text-conversion-of-comment`).  The diagnostic of Section 5.1.6 (`directional-formatting-warning-p`): whether some atom of a line that is followed by a character that is not a paragraph separator has an isolate initiator without a matching `PDI`, or an embedding initiator, in no isolate, without a matching `PDF`; this is the condition of two errors of the algorithm.  That the algorithm is idempotent is proved in `source-code-plain-text-theorem`.  What UTS #55 says of the display of the converted text is not proved; a check that is run by hand evaluates it on small lines (`tools/plain-text-conversion-check`, see "Validation"), and two kinds of lines are converted without an error and are not displayed in the basic ordering as plain text (see "Issues found in the specifications and in other software"). |
+| `source-code-plain-text-theorem` | Three theorems about that conversion, for the lines each of whose atoms has a code point, has no paragraph separator, and, if it is a whitespace atom, can have a mark put before it (`conversion-atom-regular-p`, `conversion-atoms-regular-p`, `conversion-lines-regular-p`).  The conversion of a converted line gives the same atoms and the same value of the variable `Needs_LRM` after the line (`plain-text-conversion-of-atoms-idempotent`); the conversion of converted lines gives the same lines (`plain-text-conversion-of-lines-idempotent`); and a line that is converted without an error has, after the conversion, no atom for which the diagnostic of Section 5.1.6 warns (`no-directional-formatting-warning-after-conversion`).  The tests have, for each of the three conditions, a line that meets the two others and for which the first theorem does not hold. |
 | `bidi-trailing-classes`, `bidi-closed-explicit`, `bidi-sequence-levels`, `bidi-isolated-blocks`, `bidi-closed-blocks`, `source-code-ordering-segments`, `source-code-ordering-closed-blocks` | The steps of that proof, which `source-code-ordering-theorem` includes locally: white space and isolate formatting characters at the end of an isolating run sequence get the embedding level when eos has its direction; rules X1 to X8 give each character of a closed text inside an isolate its explicit level in the text alone plus an even number; the levels after rule X10 of the characters of a level that has only white space and isolate formatting characters, of a range of characters whose isolates are matched in it, between lower levels, and of the white space at the end of a paragraph; the definitions of a line made of an isolate initiator, blocks that are each in an isolate, and a `PDI`; the levels that the algorithm gives to such a line when the contents of the blocks are closed, in terms of the characters that rule X9 keeps; the comparison, on each pair of those characters, of the order of display of the line with the basic ordering of its blocks, and the same comparison for the levels; and the order and the levels of all the characters of the line, from those of the characters that rule X9 keeps. |
 | `grapheme-clusters` | The rules of UAX #29, Section 3.1.1, for the boundaries of grapheme clusters (`grapheme-boundary-rule-at`, `grapheme-boundary-p`), with the form of rule GB9c of each version, and the extended grapheme clusters of a list of code points (`grapheme-clusters`), with the proofs that no cluster is empty, that the clusters put together are the list, and that the clusters are the pieces between the positions whose rules make a boundary (`grapheme-pieces`).  The legacy grapheme clusters (`legacy-grapheme-boundary-p`, `legacy-grapheme-clusters`), whose rules leave out GB9a, GB9b and GB9c, with the proof that every boundary of the extended clusters is a boundary of the legacy ones. |
 | `grapheme-clusters-normalization` | The grapheme clusters of canonically equivalent lists (UAX #29, Section 3): the proof that for a list without U+21AE the clusters of its NFD form are the NFD forms of its clusters, for the extended clusters (`grapheme-clusters-of-nfd`) and the legacy ones (`legacy-grapheme-clusters-of-nfd`), so that canonical equivalents without U+21AE have clusters that are canonical equivalents one by one, and a list with U+21AE for which that fails.  The features of UAX #29, Section 6.1: no boundary between two nonspacing marks, nor between a base character and a nonspacing mark after it, in both variants. |
@@ -1651,6 +1660,48 @@ About the order in which source code is displayed (UTS #55, Section 4.1):
   U+001D and U+001E; those whose `Bidi_Class` is `S` are U+000B, which
   is a hard line break, the tab and U+001F.  So five separators of the
   algorithm can be inside an atom.
+- `nested-ordering-of-plain-atoms`: for a line whose atoms are all
+  atoms of the basic ordering, the equivalent isolate insertion with
+  the step for nested languages, the order and the levels that it
+  gives, and the order described without isolates, are those of the
+  basic ordering (`nested-text-with-isolates-of-plain-atoms`,
+  `nested-ordering-with-isolates-order-of-plain-atoms`,
+  `nested-ordering-with-isolates-levels-of-plain-atoms`,
+  `nested-ordering-order-of-plain-atoms`).
+  `nested-text-with-isolates-originals`: the insertion inserts
+  characters and changes nothing else; the list of the origins has an
+  element for each character of the line with the isolates
+  (`len-of-nested-text-with-isolates-origins`), and the characters that
+  it does not give as inserted are the characters of the line, in their
+  order (`source-originals-of-nested-text-with-isolates`).  Each is
+  proved by induction on the structure of the text, for every text.
+
+About the conversion of source code to plain text (UTS #55, Section
+5.2).  The three theorems are for the lines each of whose atoms has a
+code point, has no paragraph separator and, if it is a whitespace atom,
+can have a mark put before it (`conversion-atoms-regular-p`); they hold
+for every character that ends the line and for both values of the
+variable `Needs_LRM` before it:
+
+- `plain-text-conversion-of-atoms-idempotent`: the conversion of the
+  atoms that the conversion of a line gives yields the same atoms, and
+  the same value of `Needs_LRM` after the line.
+  `plain-text-conversion-of-lines-idempotent`: the conversion of the
+  lines that the conversion gives yields the same lines.  The proof
+  takes the conversion of one atom apart: a second conversion of an
+  atom changes nothing when the atom is followed by a character that
+  is not a paragraph separator in the second only if it was in the
+  first, and when both are the same if `Needs_LRM` is set after the
+  atom; and that holds of an atom and the atoms after it, before and
+  after their conversion.  The errors that the two conversions report
+  can differ.
+- `no-directional-formatting-warning-after-conversion`: when the
+  conversion of a line reports no error, no atom of the line that it
+  gives is followed by a character that is not a paragraph separator
+  and has an isolate initiator without a matching `PDI`, or an
+  embedding initiator, in no isolate, without a matching `PDF`
+  (`directional-formatting-warning-p`, the diagnostic of UTS #55,
+  Section 5.1.6).
 
 About grapheme clusters (UAX #29).  What says that the rules are right is
 the test `GraphemeBreakTest.txt` (see "Validation"); these theorems are
@@ -2871,7 +2922,10 @@ supported version, and nothing else of this library.
 | `block-comment-warning-p`, `block-comment-atom-warning-p` | `block-comments` | `bidi-skeleton`, `line-boundaries`, `line-break`, and the books that those load | the tables of those books |
 | `basic-ordering-display`, `basic-ordering-order`, `basic-ordering-with-isolates`, `basic-ordering-with-isolates-order`; the types `source-atom`, `source-atom-kind`, `atom-order` | `source-code-ordering` | `bidi-display`, `line-boundaries`, and the books that those load | the tables of those books |
 | `isolate-insertion-conditions-p`, `isolate-insertion-closed-atoms-p`, `bidi-closed-code-points-p`, `bidi-white-end-at-paragraph-level-p`, `bidi-reset-by-rule-l1-p`; the theorems `basic-ordering-with-isolates-order-when-conditions` and `basic-ordering-with-isolates-levels-when-conditions` | `source-code-ordering-theorem` | `source-code-ordering`, `bidi-closed-classes`, and the books that those load | the tables of those books |
-| `plain-text-conversion-of-lines`, `plain-text-conversion-of-atoms`, `plain-text-conversion-of-comment`, `atom-starts-right-to-left-p`, `atom-ends-right-to-left-p`, `unmatched-embedding-initiators`; the types `conversion-atom` and `conversion-line` | `source-code-plain-text` | `source-code-ordering`, and the books that it loads | the tables of those books |
+| `plain-text-conversion-of-lines`, `plain-text-conversion-of-atoms`, `plain-text-conversion-of-comment`, `atom-starts-right-to-left-p`, `atom-ends-right-to-left-p`, `unmatched-embedding-initiators`, `directional-formatting-warning-p`; the types `conversion-atom` and `conversion-line` | `source-code-plain-text` | `source-code-ordering`, and the books that it loads | the tables of those books |
+| `conversion-atom-regular-p`, `conversion-atoms-regular-p`, `conversion-lines-regular-p`; the theorems `plain-text-conversion-of-atoms-idempotent`, `plain-text-conversion-of-lines-idempotent` and `no-directional-formatting-warning-after-conversion` | `source-code-plain-text-theorem` | `source-code-plain-text`, and the books that it loads | the tables of those books |
+| `nested-text-with-isolates`, `nested-ordering-with-isolates-order`, `nested-ordering-with-isolates-levels`, `nested-ordering-order`, `nested-text-code-points`, `text-isolate`; the types `nested-text`, `nested-atom`, `nested-run` and `paragraph-direction-option` | `source-code-nested-ordering` | `source-code-ordering`, and the books that it loads | the tables of those books |
+| `multiple-visual-forms-p` | `multiple-visual-forms` | `normalization`, and the books that it loads | the tables of those books |
 | `bidi-closed-classes-p`, `bidi-white-end-at-level-p` | `bidi-closed-classes` | `bidi-explicit-levels`, and the books that it loads | the tables of those books |
 | `bidi-lowest-level-between`, `bidi-displayed-before-p` | `bidi-reordering-pairs` | `bidi-rearrangement`, and the books that it loads | the tables of those books |
 | `bidi-remove-boundary-neutrals`, `bidi-restore-boundary-neutrals`, `bidi-positions-without-boundary-neutrals`, `bidi-original-positions`; the theorems of `bidi-boundary-neutrals-theorems` | `bidi-boundary-neutrals` | `bidi-reordering`, and the books that it loads | the tables of those books |
@@ -4277,6 +4331,49 @@ takes time quadratic in the length of the text.
   converts the first as needed and reports the second.  And the block
   comment displayed with each atom alone, where the conversion moves a
   space from the left of the letters to their right.
+- `source-code-plain-text-theorem`: lines for the theorems about that
+  conversion.  A line that meets the three conditions, which a second
+  conversion does not change.  Three lines that each meet two of the
+  conditions: with U+2029 PARAGRAPH SEPARATOR at the start of a
+  comment, a second conversion puts a mark before the comment; with a
+  whitespace atom without a code point after a comment, it puts U+2069
+  at the end of the comment; with a whitespace atom that is U+200E and
+  before which no mark can be put, the atoms are the same and
+  `Needs_LRM` after the line is not.  A line that meets the conditions
+  for which the first conversion reports an error and the second none.
+  For the diagnostic of Section 5.1.6: a comment that leaves an isolate
+  open, which the conversion closes without an error, after which the
+  diagnostic does not warn; a string literal with the same characters,
+  for which the conversion reports an error; and an isolate open at the
+  end of a line, which has an effect after its atom when U+2028 ends
+  the line and not when U+000A does.
+- `source-code-nested-ordering`: the examples of UTS #55, Sections 4.1.3
+  and 4.1.4.  Each is given as a text of the library, with its atoms,
+  runs and syntactic elements, and as the HTML of the specification
+  (revision 5) marks it up, with an isolate for each element that has
+  the attribute `dir`; the two have the same text, and the Unicode
+  Bidirectional Algorithm displays the second in the order that the
+  library gives for the first, with the isolates inserted and without.
+  The examples are a regular expression with Hebrew letters, in the
+  basic ordering and as literal text with interspersed syntax, alone
+  and in a line of Python; a document in the JSON format in a string
+  literal of C#; a string literal of C with an escape sequence; a
+  template literal of JavaScript with a placeholder; and an element of
+  HTML whose attribute `dir` gives the direction of its text, in the
+  basic ordering with the atoms from left to right and from right to
+  left, and with that direction.  For the regular expression, the three
+  displays of the table of the specification, as lists of characters.
+  The regular expression `a[bc]d(e|f[g]h)i|j`, whose ordering the
+  specification goes through in five steps, as a text with five levels
+  of nesting.  And a comment whose nested text leaves an isolate open:
+  the characters that the insertion puts after it, and a line that is
+  displayed in another order when one more U+2069 is put, as a count
+  taken before the insertion in the nested text would ask.
+- `multiple-visual-forms`: the two examples of UTS #55, Section 5.1.4,
+  `so3` and `SO3`, and the letter `r` and U+1D493, each of which has two
+  forms under Normalization Form C; U+00E9 and the letter `e` followed
+  by U+0301, which have one; and lists of one, of none, and of three
+  references.
 - `string-display-width`: the empty string and 36 strings, with their
   widths outside an East Asian context and in one, in each version: one
   for each kind of sequence whose width is not the sum of the widths of
@@ -7255,7 +7352,10 @@ UTS #55, Section 5.2, says three things of its conversion to plain text
 converted text has the same appearance as the text when both are
 displayed as Section 4.1 says; and that a text converted without an error
 is displayed in that order as plain text, each line as a paragraph from
-left to right, but for the lines of Section 5.2.1.  None is proved.  The
+left to right, but for the lines of Section 5.2.1.  The first is proved
+for the lines whose atoms meet three conditions
+(`plain-text-conversion-of-atoms-idempotent`, in
+`source-code-plain-text-theorem`); the two others are not proved.  The
 book `tools/plain-text-conversion-check` defines two checks, run by hand,
 that evaluate the three on small lines, with the atoms from left to
 right.  The display of Section 4.1 is taken in two ways: with the
@@ -7294,9 +7394,10 @@ are the same for 16.0.0, 17.0.0 and 18.0.0:
 | Of the others, with a different appearance after the conversion, with each atom alone | 3,771 |
 | Of the others without an error, displayed in another order as plain text than with each atom alone | 846 |
 
-So on these lines the conversion is idempotent, and a line converted
-without an error is displayed as plain text in the order of the
-equivalent isolate insertion.  The 180 cases are lines such as a
+The lines of the two checks meet the three conditions of the theorem,
+so that a second conversion changes none of them.  On these lines a
+line converted without an error is displayed as plain text in the order
+of the equivalent isolate insertion.  The 180 cases are lines such as a
 comment content atom with U+05D0 and a space, followed by a space to
 the end of the line: before the conversion rule L1 puts the space of
 the comment at the level of the paragraph, and after it the U+200E that
@@ -8247,8 +8348,54 @@ its Annex D on 2026-12-24.
   written from right to left that ends with white space, such as a
   block comment with a space before its closing delimiter (the item
   above about Section 4.1.2.1 says that UTS #55 does not say where
-  rule L1 applies).  The statement that the algorithm is idempotent
-  holds on all the lines of the two checks.
+  rule L1 applies).  The statement that the algorithm is idempotent is
+  proved for the lines each of whose atoms has a code point and no
+  paragraph separator, and whose whitespace atoms can have a mark put
+  before them (`plain-text-conversion-of-atoms-idempotent`, in
+  `source-code-plain-text-theorem`).  The tests of that book have lists
+  of atoms outside those conditions that a second conversion changes;
+  they are lists such as a comment content atom right after an
+  identifier, without a delimiter between the two.
+
+- UTS #55, Sections 4.1.2.1, 4.1.4 and 4.1.4.1, about the nested computer
+  languages and the literal text with interspersed syntax (revision 5).
+  Four things.
+  - The count of the isolate initiators without a matching `PDI`.  The
+    procedure of Section 4.1.2.1 has a step for an atom in a nested
+    computer language, which applies a procedure to the text of the
+    atom and so inserts characters into it; the next step counts the
+    isolate initiators of the text of the atom that have no matching
+    `PDI` in it, and puts one `PDI` more than that after the atom.  The
+    procedure of Section 4.1.4.1 counts the same in a line after it has
+    inserted characters into the syntactic elements of the line.
+    Neither says whether the count is taken in the text as it was or in
+    the text with the inserted characters.  The library takes the
+    second (`nested-atom-with-isolates`, `nested-text-with-isolates`).
+    With the first, an isolate initiator that an inner step has closed
+    is counted again, and the `PDI` put for it ends the isolate around.
+    The tests `source-code-nested-ordering` have a comment whose nested
+    text is the letter `a` and U+2066 LEFT-TO-RIGHT ISOLATE, followed
+    by the atoms `x` and `y`, with the atoms from right to left: the
+    library displays `y`, `x` and the comment, from the left; with one
+    more U+2069 after the comment, `x` and `y` are displayed after it,
+    from left to right.
+  - The step for a nested language is inside the loop over the atoms
+    of a line.  It gathers the consecutive atoms in that language, with
+    the line breaks between them, and applies a procedure to their
+    text: as it is written, it does so once for each of those atoms.
+  - Section 4.1.4 goes through the ordering of the regular expression
+    `a[bc]d(e|f[g]h)i|j` in five steps.  The second and the third name
+    the syntactic element `(e|f[g]h)?` and the atom `?`; the regular
+    expression has no `?`.
+  - The note of Section 4.1.4.1 says that the insertion of the
+    characters is not necessary to implement the basic ordering; the
+    section is about the ordering for literal text with interspersed
+    syntax.
+
+  With the reading above, the library displays the examples of
+  Sections 4.1.3 and 4.1.4 in the order in which the HTML of the
+  specification displays them, each element with the attribute `dir`
+  being an isolate (the tests `source-code-nested-ordering`).
 
 ### In RFC 5893, which UTS #46 applies
 
@@ -8858,7 +9005,7 @@ and `grapheme-boundary-rule`, with 14 values and 48 topics each;
 and the ones with fewer values) are under the line and keep the generated
 topics.
 
-With this, the library has about 4,980 topics.  The books of the
+With this, the library has about 5,090 topics.  The books of the
 bidirectional algorithm have some 422 of them: their functions, and
 twenty-seven small types whose generated topics, about fifteen at most for
 one type, are under the line.  The book of the Bidi Rule has 29, the
@@ -9043,10 +9190,10 @@ The tables of the later versions that are written as changes (see "The
 data") are computed when their books are included: computing the 135
 constants of 17.0.0 and 18.0.0 that are written that way takes 0.09
 seconds and allocates 61 MB.  Including `top` takes about 10 seconds, of
-which about 4 go to the data books, and the certificates of the 478 books
-of the library, the tests included, take about 79 MB.
+which about 4 go to the data books, and the certificates of the 487 books
+of the library, the tests included, take about 81 MB.
 
-Certifying all the 478 books from scratch, the tests and the generated
+Certifying all the 487 books from scratch, the tests and the generated
 tables included, takes about seventeen minutes with two jobs
 (`cert.pl -j 2`, SBCL).  The slowest books, apart from the tests, take
 about fifteen to thirty seconds each: `nfkc-case-folding` (which checks

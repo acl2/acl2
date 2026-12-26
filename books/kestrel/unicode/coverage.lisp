@@ -1176,13 +1176,46 @@
       see @(see source-code-ordering)
       and @(see isolate-insertion-theorem).")
     (xdoc::li
+     "The order of display of a line with nested computer languages
+      [UTS #55, Section 4.1.3]
+      and the ordering for literal text with interspersed syntax
+      [UTS #55, Section 4.1.4]:
+      the text of a line as atoms, runs of literal text
+      and syntactic elements, which are given and not computed;
+      the equivalent isolate insertion
+      with its step for an atom in a nested language
+      [UTS #55, Sections 4.1.2.1 and 4.1.4.1];
+      and the order described without isolates
+      where the specification does so.
+      The examples of the two sections are displayed
+      in the order in which the HTML of the specification displays them.
+      Nothing is proved about when the two descriptions give
+      the same order:
+      see @(see source-code-nested-ordering).")
+    (xdoc::li
      "The conversion of source code to plain text
       [UTS #55, Section 5.2]:
       the algorithm, over lines given as atoms,
-      with what depends on the computer language given with the atoms.
-      What the specification says of the algorithm is not proved:
+      with what depends on the computer language given with the atoms,
+      and the diagnostic for the explicit directional formatting characters
+      whose effect goes on after their atom
+      [UTS #55, Section 5.1.6].
+      The algorithm is proved to be idempotent,
+      and to leave no such character in a line
+      that it converts without an error,
+      for the lines whose atoms meet three conditions
+      (see @(see plain-text-conversion-idempotence) and
+      @(see plain-text-conversion-formatting-diagnostic)).
+      What the specification says of the display of the converted text
+      is not proved:
       see @(see source-code-plain-text)
-      for what a check on small lines shows."))
+      for what a check on small lines shows.")
+    (xdoc::li
+     "The check for an entity that is referred to
+      by identifiers of several visual forms
+      [UTS #55, Section 5.1.4],
+      for the references to one entity, which are given:
+      see @(see multiple-visual-forms)."))
    (xdoc::p
     "From [UTS #51], Unicode Emoji:")
    (xdoc::ul
@@ -1605,12 +1638,18 @@
       the three conditions of the theorem are enough,
       and a line that does not meet them
       can be displayed in the basic ordering too;
-      the order of display for nested languages
-      and for literal text with interspersed syntax
+      conditions under which the two descriptions of the display
+      of a line with nested computer languages give the same order
       [UTS #55, Sections 4.1.3 and 4.1.4];
+      the cutting of a text into runs of literal text
+      and syntactic elements [UTS #55, Section 4.1.4.1],
+      and the finding of the references to one entity
+      [UTS #55, Section 5.1.4],
+      which depend on the computer language;
       proofs of what [UTS #55, Section 5.2] says
-      of its conversion to plain text;
-      the other diagnostics [UTS #55, Sections 5.1.4 and 5.1.6];
+      of the display of the text that its conversion gives;
+      the check of the bracket pairs
+      that [UTS #55, Section 5.2.1] suggests after the conversion;
       and the rest of that specification,
       which is guidance for the design of programming languages
       and of the tools that show their source code.")
