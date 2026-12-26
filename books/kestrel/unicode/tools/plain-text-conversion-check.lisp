@@ -11,6 +11,7 @@
 (in-package "UNICODE")
 
 (include-book "../source-code-plain-text")
+(include-book "../source-code-plain-text-brackets")
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -120,10 +121,60 @@
 ; counted under :plain for the algorithm of UTS #55 come from those lists.
 ; The result has the same keys.
 ;
+; The third check is on lines with brackets.  UTS #55, Section 5.2.1,
+; says that a line with a bracket in a delimiter can be converted
+; without an error and be displayed in another order as plain text,
+; and that an implementation may signal an error for such a line
+; by checking, after the conversion, that the two brackets of every
+; bracket pair that rule N0 of the algorithm sets to R are in one atom
+; (function plain-text-bracket-warning-p of the book
+; ../source-code-plain-text-brackets).  The check counts the lines
+; that are displayed in another order and for which that test passes.
+; The lines are those of two atoms.  An atom is
+; - a whitespace atom that is a space, before which a mark can be put;
+; - another atom of one to three characters among the six
+;   of *plain-text-conversion-check-bracket-alphabet*,
+;   before which a mark can be put or not;
+; - a comment content atom of one to three of those characters,
+;   before which no mark can be put.
+; That is 775 atoms and 600,625 lines, each ended by U+000A.
+;
+;   (unicode::plain-text-conversion-check-brackets
+;    (unicode::version-v18.0.0))
+;
+; The result is a list of pairs of a keyword and a number:
+;
+;   :cases             The lines.
+;   :errors            Those for which the algorithm emits an error.
+;   :plain             Of the others, those in which the converted line
+;                      as plain text differs from the converted line
+;                      displayed with the isolates inserted.
+;   :warnings          Of the lines without an error, those for which
+;                      the test of Section 5.2.1 fails.
+;   :plain-unwarned    Of the lines counted under :plain, those for which
+;                      that test passes.
+;   :warned-same       Of the lines counted under :warnings,
+;                      those that are not counted under :plain.
+;   :mismatches        Of the lines without an error, those in which
+;                      a bracket pair to which rule N0 gives a direction
+;                      has its two brackets in two atoms, and one of the two
+;                      is at a level of the other direction when its atom
+;                      is displayed alone (function basic-ordering-levels).
+;   :plain-unmatched   Of the lines counted under :plain,
+;                      those that are not counted under :mismatches.
+;   :mismatched-same   Of the lines counted under :mismatches,
+;                      those that are not counted under :plain.
+;
+; and, under :examples, up to four lines counted under :plain-unwarned.
+; The condition of :mismatches is not in UTS #55: it is here to show
+; what the lines that the test of Section 5.2.1 passes have in common.
+;
 ; The counts for each supported version are in the section "Validation"
 ; of ../README.md.  When this book is certified, the first check runs
 ; on the lines whose atoms have one character, 3,072 cases,
-; and the second on the lines of two atoms, 841 cases, both ways.
+; the second on the lines of two atoms, 841 cases, both ways,
+; and the third on the 13,924 lines whose atoms have U+05D0
+; and the parentheses only.
 
 (program)
 
@@ -651,6 +702,146 @@
 (defun plain-text-conversion-check-digits (variant ver)
   (plain-text-conversion-check-digits-with variant 3 ver))
 
+;;;;;;;;;;;;;;;;;;;; the third check: the brackets
+
+; Check if a bracket pair of a list has a direction that is not
+; the direction of the level of one of its two brackets
+; in a list of the levels of the characters of the line.
+
+(defun plain-text-conversion-check-mismatch-p (dpairs levels)
+  (b* (((when (endp dpairs)) nil)
+       ((directed-bracket-pair dpair) (car dpairs))
+       (rtl (equal dpair.direction (bidi-class-right-to-left))))
+    (or (and dpair.direction
+             (or (not (equal (oddp (nfix (nth dpair.open levels))) rtl))
+                 (not (equal (oddp (nfix (nth dpair.close levels))) rtl))))
+        (plain-text-conversion-check-mismatch-p (cdr dpairs) levels))))
+
+; One line, ended by U+000A.
+
+(defun plain-text-conversion-check-bracket-case (atoms ver counts)
+  (b* (((mv error new &)
+        (plain-text-conversion-of-atoms atoms #x000A nil ver))
+       (counts (plain-text-conversion-check-add :cases nil counts))
+       ((when error) (plain-text-conversion-check-add :errors nil counts))
+       (new-atoms (conversion-atom-list-atoms new))
+       (plain (not (equal (plain-text-conversion-check-plain
+                           (conversion-atom-list-code-points new)
+                           ver)
+                          (plain-text-conversion-check-with-isolates
+                           new-atoms ver))))
+       (across (directed-pairs-across-atoms
+                (plain-text-directed-bracket-pairs new ver)
+                new))
+       (warning (directed-pairs-with-direction-p
+                 across
+                 (bidi-class-right-to-left)))
+       (mismatch (plain-text-conversion-check-mismatch-p
+                  across
+                  (basic-ordering-levels new-atoms
+                                         (atom-order-left-to-right)
+                                         ver)))
+       (counts (if plain
+                   (plain-text-conversion-check-add :plain nil counts)
+                 counts))
+       (counts (if warning
+                   (plain-text-conversion-check-add :warnings nil counts)
+                 counts))
+       (counts (if (and plain (not warning))
+                   (plain-text-conversion-check-add
+                    :plain-unwarned
+                    (list (plain-text-conversion-check-show atoms) #x000A)
+                    counts)
+                 counts))
+       (counts (if (and warning (not plain))
+                   (plain-text-conversion-check-add :warned-same nil counts)
+                 counts))
+       (counts (if mismatch
+                   (plain-text-conversion-check-add :mismatches nil counts)
+                 counts))
+       (counts (if (and plain (not mismatch))
+                   (plain-text-conversion-check-add :plain-unmatched
+                                                    nil
+                                                    counts)
+                 counts)))
+    (if (and mismatch (not plain))
+        (plain-text-conversion-check-add :mismatched-same nil counts)
+      counts)))
+
+(defconst *plain-text-conversion-check-bracket-counts*
+  '((:cases . 0)
+    (:errors . 0)
+    (:plain . 0)
+    (:warnings . 0)
+    (:plain-unwarned . 0)
+    (:warned-same . 0)
+    (:mismatches . 0)
+    (:plain-unmatched . 0)
+    (:mismatched-same . 0)
+    (:examples . nil)))
+
+; The letter a, U+05D0 HEBREW LETTER ALEF, the parentheses
+; and the square brackets.
+
+(defconst *plain-text-conversion-check-bracket-alphabet*
+  '(#x0061 #x05D0 #x0028 #x0029 #x005B #x005D))
+
+; The atoms of at most N characters of an alphabet.
+
+(defun plain-text-conversion-check-bracket-atoms (alphabet n)
+  (append
+   (plain-text-conversion-check-atoms-of '((#x0020))
+                                         (source-atom-kind-whitespace)
+                                         '(t))
+   (plain-text-conversion-check-atoms-of
+    (plain-text-conversion-check-lists-up-to alphabet n)
+    (source-atom-kind-other)
+    '(t nil))
+   (plain-text-conversion-check-atoms-of
+    (plain-text-conversion-check-lists-up-to alphabet n)
+    (source-atom-kind-comment-content)
+    '(nil))))
+
+; The lines of two atoms: a first atom with each second atom of a list,
+; and each first atom of a list.
+
+(defun plain-text-conversion-check-bracket-seconds (first seconds ver counts)
+  (if (endp seconds)
+      counts
+    (plain-text-conversion-check-bracket-seconds
+     first
+     (cdr seconds)
+     ver
+     (plain-text-conversion-check-bracket-case (list first (car seconds))
+                                               ver
+                                               counts))))
+
+(defun plain-text-conversion-check-bracket-firsts (firsts all ver counts)
+  (if (endp firsts)
+      counts
+    (plain-text-conversion-check-bracket-firsts
+     (cdr firsts)
+     all
+     ver
+     (plain-text-conversion-check-bracket-seconds (car firsts)
+                                                  all
+                                                  ver
+                                                  counts))))
+
+(defun plain-text-conversion-check-brackets-with (alphabet n ver)
+  (b* ((atoms (plain-text-conversion-check-bracket-atoms alphabet n)))
+    (plain-text-conversion-check-bracket-firsts
+     atoms
+     atoms
+     ver
+     *plain-text-conversion-check-bracket-counts*)))
+
+(defun plain-text-conversion-check-brackets (ver)
+  (plain-text-conversion-check-brackets-with
+   *plain-text-conversion-check-bracket-alphabet*
+   3
+   ver))
+
 ;;;;;;;;;;;;;;;;;;;; when the book is certified
 
 (defun plain-text-conversion-check-numbers (keys counts)
@@ -685,3 +876,19 @@
                 '(:cases :not-idempotent :appearance :plain)
                 variant-counts)
                '(841 0 0 0)))))
+
+; The third check on the lines whose atoms have U+05D0 and the parentheses,
+; in the newest version: the test of UTS #55, Section 5.2.1, passes 106
+; of the 138 lines that are displayed in another order as plain text,
+; and the other condition holds of those 138 lines and of no other.
+
+(assert-event
+ (b* ((counts (plain-text-conversion-check-brackets-with
+               '(#x05D0 #x0028 #x0029)
+               3
+               (version-v18.0.0))))
+   (equal (plain-text-conversion-check-numbers
+           '(:cases :errors :plain :warnings :plain-unwarned :warned-same
+             :mismatches :plain-unmatched :mismatched-same)
+           counts)
+          '(13924 3750 138 32 106 0 138 0 0))))

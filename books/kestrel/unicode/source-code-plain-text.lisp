@@ -100,13 +100,16 @@
      is displayed in that order as plain text,
      each line as a paragraph from left to right,
      but for the lines of [UTS #55, Section 5.2.1].
-     None of the three is proved here.
-     The tests of the library have examples of each,
+     The first is proved, in the book
+     @('source-code-plain-text-theorem'),
+     for the lines whose atoms meet three conditions
+     (see @(see plain-text-conversion-idempotence)).
+     The two others are not proved.
+     The tests of the library have examples of each of the three,
      and the book @('tools/plain-text-conversion-check')
      has a check, run by hand, that evaluates the three
      on some 220,000 small lines
      (see the file @('README.md') for its results).
-     On those lines the first holds.
      The third does not hold for two kinds of lines,
      which are converted without an error
      and are displayed in another order as plain text.")
@@ -142,7 +145,21 @@
      that matches no isolate initiator of the atom
      (see @(see basic-ordering-with-isolates-differences)),
      and for some of those in which a comment content atom
-     ends with white space."))
+     ends with white space.")
+   (xdoc::p
+    "The lines of [UTS #55, Section 5.2.1] are those in which
+     rule N0 of the Unicode Bidirectional Algorithm pairs a bracket
+     of a delimiter with a bracket of the text before it.
+     The section gives a check for them:
+     see @(see plain-text-bracket-check).
+     The lines of the check above have no bracket.
+     Another check of the same book, on some 600,000 lines
+     of two atoms with brackets,
+     finds lines that are converted without an error,
+     that are displayed in another order as plain text,
+     and that the check of that section passes:
+     a bracket pair has its two brackets in two atoms,
+     and rule N0 sets the two to @('L')."))
   :order-subtopics t
   :default-parent t)
 
@@ -670,4 +687,53 @@
         (cons (make-conversion-line :atoms atoms
                                     :terminator line.terminator)
               lines-rest)))
+  :hooks (:fix))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(define directional-formatting-warning-p ((atoms conversion-atom-listp)
+                                          (terminator code-point-option-p)
+                                          (ver versionp))
+  :returns (yes/no booleanp)
+  :short "Check if the effect of an explicit directional formatting character
+          of an atom of a line goes on after the atom,
+          in a version of Unicode."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "[UTS #55, Section 5.1.6] says that it may be useful
+     to warn when the effect of such a character extends across atoms,
+     and that the algorithm of [UTS #55, Section 5.2]
+     includes such a diagnostic.
+     This function is the condition of the two errors of that algorithm
+     about the isolates and the embeddings:
+     some atom of the line is followed by a character
+     that is not a paragraph separator,
+     and has an isolate initiator without a matching @('PDI')
+     (see @(tsee unmatched-isolate-initiators)),
+     or an embedding initiator, in no isolate,
+     without a matching @('PDF')
+     (see @(tsee unmatched-embedding-initiators)).
+     The second argument is the character that ends the line, if any.
+     Whether a mark can be put before an atom plays no part.")
+   (xdoc::p
+    "The algorithm makes this test on a comment content atom
+     after it has put the @('PDI') and the @('PDF') at its end
+     (see @(tsee plain-text-conversion-of-atoms)).
+     A line that the algorithm converts without an error
+     has no such atom after the conversion,
+     when its atoms meet the conditions of
+     @(tsee conversion-atom-regular-p)
+     (see @(see plain-text-conversion-idempotence))."))
+  (b* (((when (endp atoms)) nil)
+       (cps (source-atom->code-points (conversion-atom->atom (car atoms))))
+       (next? (conversion-atoms-next-code-point (cdr atoms) terminator))
+       (followed (and next?
+                      (not (equal (bidi-class-kind
+                                   (code-point-bidi-class next? ver))
+                                  :paragraph-separator)))))
+    (or (and followed
+             (or (< 0 (unmatched-isolate-initiators cps 0 ver))
+                 (< 0 (unmatched-embedding-initiators cps 0 0 ver))))
+        (directional-formatting-warning-p (cdr atoms) terminator ver)))
   :hooks (:fix))

@@ -368,7 +368,11 @@
                                 (ienv->structs env)
                                 (ienv->enums env)))
             ((when (fty::reserrp type))
-             (reterr (type-error-info type span "the type of a cast")))
+             (reterr
+              (if (type-has-placeholder-p expr.type)
+                  (list :outside-r0 span
+                        "a cast to a type with the placeholder _")
+                (type-error-info type span "the type of a cast"))))
             (to (type-to-ity type))
             ((erp sub) (infer-expression expr.expression
                                          env
@@ -443,10 +447,7 @@
        (rust$::array-elements-option-case
         expr.elements
         :none
-        (b* (((unless (expectation-array-p expected ist))
-              (reterr (list :outside-r0 span
-                            "an empty array without an expected array type")))
-             ((mv var ist1) (istate-fresh-var (var-kind-general) ist)))
+        (b* (((mv var ist1) (istate-fresh-var (var-kind-general) ist)))
           (retok (make-ityping (make-ity-array :type var :length 0)
                                nil
                                nil
@@ -1294,21 +1295,18 @@
                                                                :none)))
              (reterr (list :outside-r0 span
                            "a let without an initializer, or with else")))
-            ((mv type-erp decl ist1)
+            ((mv err decl ist1)
              (rust$::type-option-case
               stmt.type
-              :some (b* ((type (denoted-type stmt.type.val
-                                             (ienv->structs env)
-                                             (ienv->enums env))))
-                      (if (fty::reserrp type)
-                          (mv (type-error-info type span "the type of a let")
-                              (ity-tuple nil)
-                              (istate-fix ist))
-                        (mv nil (type-to-ity type) (istate-fix ist))))
+              :some (denoted-ity stmt.type.val
+                                 (ienv->structs env)
+                                 (ienv->enums env)
+                                 ist)
               :none (b* (((mv var ist1) (istate-fresh-var (var-kind-general)
                                                           ist)))
                       (mv nil var ist1))))
-            ((when type-erp) (reterr type-erp))
+            ((when err)
+             (reterr (type-error-info err span "the type of a let")))
             (explicit-ref (pattern-no-top-alt-explicit-ref-p stmt.pattern))
             ((erp init) (infer-expression (rust$::expression-option-some->val
                                            stmt.expression)
@@ -1373,6 +1371,43 @@
 
 ; Functions, items, and crates.
 
+(define ideferred-list-unknown-cast-p ((checks ideferred-listp)
+                                       (vars ivar-listp))
+  :returns (yes/no booleanp)
+  :short "Check if a waiting cast is one of a value
+          whose type still has a variable after the fallback."
+  (b* (((when (endp checks)) nil)
+       (check (ideferred-fix (car checks))))
+    (or (ideferred-case
+         check
+         :cast (not (ity-groundp (ity-resolve check.from vars)))
+         :otherwise nil)
+        (ideferred-list-unknown-cast-p (cdr checks) vars))))
+
+(define finish-error ((ist istatep)
+                      (version versionp)
+                      (edition editionp)
+                      (span rust$::spanp))
+  :returns (info consp :rule-classes :type-prescription)
+  :short "The error of a body when a check that waits for the fallback fails
+          (see @(tsee istate-finish))."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "A cast that is a coercion gives a type
+     to what is still unknown in the type of its operand,
+     as in @('[] as [u8; 0]'), which rustc 1.87.0 and 1.100.0 accept.
+     The judgment of inference only checks a cast,
+     so R0 leaves these casts out."))
+  (b* ((infer (infer-state-fallback (never-fallback version edition)
+                                    (istate->infer ist))))
+    (if (ideferred-list-unknown-cast-p (istate->deferred ist)
+                                       (infer-state->vars infer))
+        (list :outside-r0 (rust$::span-fix span)
+              "a cast of a value whose type is not known")
+      (list :invalid (rust$::span-fix span)
+            "a cast, negation, index, or repeat of another type"))))
+
 (define infer-function ((item rust$::itemp) (env ienvp))
   :guard (rust$::item-case item :function)
   :returns (mv erp (typing inode-typingp))
@@ -1430,8 +1465,10 @@
                                      (ienv->version env)
                                      (ienv->edition env)))
        ((unless okp)
-        (reterr (list :invalid span
-                      "a cast, negation, index, or repeat of another type")))
+        (reterr (finish-error ist2
+                              (ienv->version env)
+                              (ienv->edition env)
+                              span)))
        (parts (append param-typings (list body)))
        ((unless (inode-typing-list-ground-p parts
                                             (infer-state->vars
