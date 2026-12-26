@@ -261,6 +261,10 @@
  (:outside-r0 "a comparison that the standard library defines"))
 
 (test-operations-beyond-r0
+ "fn main() { let b: bool = 1u8 == return; }"
+ (:outside-r0 "a comparison that the standard library defines"))
+
+(test-operations-beyond-r0
  "fn main() { let x: u8 = &1u8 + 2u8; }"
  (:outside-r0 "an operation that the standard library defines"))
 

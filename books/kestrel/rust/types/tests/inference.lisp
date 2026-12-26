@@ -459,6 +459,47 @@
  "fn main() { let ref a: [u8; 0] = []; }"
  (:outside-r0 "an empty array without an expected array type"))
 
+; Crates outside R0: operations that the standard library defines.
+
+(test-inference-error
+ "fn main() { 1u8 + &2; }"
+ (:outside-r0 "an operation that the standard library defines"))
+
+(test-inference-error
+ "fn main() { let mut x = 1u8; x += &2; }"
+ (:outside-r0 "an operation that the standard library defines"))
+
+(test-inference-error
+ "fn main() { &1u8 == &2; }"
+ (:outside-r0 "a comparison that the standard library defines"))
+
+(test-inference-error
+ "fn main() { (1, 2u8) < (3, 4); }"
+ (:outside-r0 "a comparison that the standard library defines"))
+
+(test-inference-error
+ "fn main() { -&1i8; }"
+ (:outside-r0 "a negation that the standard library defines"))
+
+(test-inference-error
+ "fn main() { !return; }"
+ (:outside-r0 "a negation that the standard library defines"))
+
+; Crates outside R0: operations with two operands,
+; the type of one of which is not known yet.
+
+(test-inference-error
+ "fn main() { 1u8 == return; }"
+ (:outside-r0 "an operation on an operand whose type is not known yet"))
+
+(test-inference-error
+ "fn main() { let x = return; x + 1u8; let y: u8 = x; }"
+ (:outside-r0 "an operation on an operand whose type is not known yet"))
+
+(test-inference-error
+ "fn main() { let x = return; x += 1u8; let y: u8 = x; }"
+ (:outside-r0 "an operation on an operand whose type is not known yet"))
+
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 ; Crates that inference rejects.
@@ -485,6 +526,21 @@
 (test-inference-error
  "struct S; fn main() { let a = [S; 2]; }"
  (:invalid "a cast, negation, index, or repeat of another type"))
+
+; Operations that the standard library does not define (E0277, E0369),
+; and a negation of an operand whose type is not known yet (E0282).
+
+(test-inference-error
+ "fn main() { 1u8 + &true; }"
+ (:invalid "an operation on operands of these types"))
+
+(test-inference-error
+ "struct S; fn main() { S == S; }"
+ (:invalid "a comparison of operands of these types"))
+
+(test-inference-error
+ "fn main() { let x = return; !x; let y: u8 = x; }"
+ (:invalid "a negation of a value of this type"))
 
 ; An index that is not a usize (E0277).
 
