@@ -93,6 +93,23 @@
   :elementp-of-nil nil
   :pred directed-bracket-pair-listp)
 
+;;;;;;;;;;;;;;;;;;;;
+
+(define directed-bracket-pair-list-pairs ((dpairs
+                                           directed-bracket-pair-listp))
+  :returns (pairs bracket-pair-listp)
+  :short "The bracket pairs of a list of bracket pairs with directions,
+          without the directions."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "This function is this library's own."))
+  (b* (((when (endp dpairs)) nil)
+       ((directed-bracket-pair dpair) (car dpairs)))
+    (cons (make-bracket-pair :open dpair.open :close dpair.close)
+          (directed-bracket-pair-list-pairs (cdr dpairs))))
+  :hooks (:fix))
+
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 (local (in-theory (disable nfix natp)))

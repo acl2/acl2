@@ -21,6 +21,12 @@ name of the crate:
   groups (book `regular-expression-captures`).  That order has the name
   `:passing` in the book `regular-expression-match-orders`, which has
   two more, `:ending` and `:rejecting`.
+- Unspecified behavior: the list of the matches of a text, one after
+  the other (book `regular-expression-match-iterations`).  The
+  iteration of the crate has the name `:skipping` there: after a match,
+  an empty match at the end of that match is not given, and the search
+  goes on one scalar value later.  The book has two more, `:retrying`
+  and `:advancing`.
 
 These were compared with `regex` 1.13.2, whose tables are those of
 Unicode 16.0.0: see "Validation" in `../../README.md`.  They give the
@@ -70,7 +76,15 @@ says how those were compared.
 3. The positions as offsets in bytes of UTF-8, the rule that a match
    does not start or end inside the encoding of a scalar value, and
    the search in bytes (`regex::bytes`).
-4. The iteration over the matches of a text, and what is built on it.
+4. What is built on the iteration over the matches of a text: the
+   replacement of the matches and the splitting of a text at them.  The
+   iteration itself is in the library (see above): the method
+   `find_iter` of the crate gives the list of the `:skipping` iteration
+   in the `:passing` order on every text of the comparison of
+   2026-12-26 for the regular expressions in which no quantifier is on
+   a part that can match the empty stretch, and on all but a few of the
+   others, where the first match of the crate is not that of the order
+   (item 1).
 5. The syntax of patterns: flags and their scope, escapes, named
    groups, and the patterns that are errors.
 
