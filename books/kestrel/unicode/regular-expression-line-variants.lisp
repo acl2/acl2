@@ -51,6 +51,11 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
+; An implementation that is known to have these line boundaries
+; is the Rust crate regex: with its flag m, a line ends with U+000A alone;
+; with its flags m and R, with U+000D U+000A, U+000D or U+000A.
+; The file README.md describes the comparison (section "Validation").
+
 (define regular-expression-start-of-lf-line ()
   :returns (regex regular-expression-p)
   :short "The regular expression that matches the empty stretch

@@ -18,6 +18,7 @@
 (include-book "types/top")
 (include-book "mir/top")
 (include-book "import/top")
+(include-book "crates/regex/top")
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -101,4 +102,9 @@
      The formalization track formalizes a subset of MIR,
      with an interpreter that runs
      the MIR of an AES-128 implementation extracted from rustc
-     (see @(see mir)).")))
+     (see @(see mir)).")
+   (xdoc::p
+    "Specifications of crates go under the directory @('crates'),
+     one subdirectory for each crate.
+     The first is for the crate @('regex') (see @(see regex-crate)),
+     for which nothing is specified yet.")))

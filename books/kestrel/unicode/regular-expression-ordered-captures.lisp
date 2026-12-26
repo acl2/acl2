@@ -618,6 +618,20 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
+; The implementations whose captures were compared with each order,
+; in the comparisons that the file README.md describes
+; (section "Validation"):
+;
+;   :rejecting  JavaScript, on every text
+;   :ending     PCRE2, on all the texts but two;
+;               Python (the module re), on all but seven
+;   :passing    the Rust crate regex, on every text
+;               whose regular expression has no repetition of a part
+;               that can match the empty stretch
+;
+; Perl has the match of the :ending order, and other stretches
+; of the groups on some texts: no order here has the captures of Perl.
+
 ; The order that has a name.
 
 (define regular-expression-ordered-capture-matches

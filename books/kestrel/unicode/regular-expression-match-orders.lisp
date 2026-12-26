@@ -112,6 +112,21 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
+; The implementations whose first match was compared with each order,
+; on the 320,000 texts of the comparison that the file README.md describes
+; (section "Validation"):
+;
+;   :ending     Perl, PCRE2 and Python (the module re), on every text;
+;               Java and Ruby are the nearest to it,
+;               and differ from it on 79 and on 66 texts
+;   :rejecting  JavaScript, on every text
+;               (the operation RepeatMatcher of ECMA-262)
+;   :passing    Go (the package regexp) and the Rust crate regex
+;               are the nearest to it, and differ from it on 78 texts
+;
+; The eight have the same first match where no quantifier is on a part
+; that can match the empty stretch.
+
 (fty::deftagsum match-order
   :short "Fixtype of the names of the orders of the matches
           of a regular expression."
