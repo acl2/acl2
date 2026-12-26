@@ -152,6 +152,26 @@
   fn n() -> ! { loop {} }
   fn main() {}")
 
+; Places of type !, here *r (see place-reads):
+; a place that is read coerces to any type,
+; and a block without a tail that reads it has any type;
+; a place that is not read does not make its block diverge.
+
+(test-typed
+ "fn main() {
+    match &(return) {
+      r => {
+        let a: u8 = *r;
+        let b: u8 = { *r; };
+        let c: u8 = { let d: u8 = *r; };
+        let e: u8 = { match *r { g => {} }; };
+        let h: u8 = { &{ *r }; };
+        let i: () = { &*r; };
+        match *r { _ => {} }
+      }
+    }
+  }")
+
 ; Patterns: a reference pattern with a ref binding and a rest,
 ; tuple struct, tuple, and slice patterns,
 ; reference patterns in the arms of a match on a reference,
@@ -392,6 +412,37 @@
 (test-typing-error
  "fn main() { if 1u8 {} }"
  (:invalid "a condition that is not a bool"))
+
+; Places of type ! that are not read (E0308; see place-reads):
+; they do not coerce,
+
+(test-typing-error
+ "fn main() { let _: u8 = *&(return); }"
+ (:invalid "an initializer of another type"))
+
+(test-typing-error
+ "fn main() { let (_ | 0u8..=255u8): u8 = (*&(return)); }"
+ (:invalid "an initializer of another type"))
+
+; and do not make a block diverge.
+
+(test-typing-error
+ "fn main() { match &(return) { r => { let a: u8 = { &*r; }; } } }"
+ (:invalid "a block of another type"))
+
+(test-typing-error
+ "fn main() {
+    match &(return) {
+      r => { let a: u8 = { match *r { _ => {} b => {} }; }; }
+    }
+  }"
+ (:invalid "a block of another type"))
+
+(test-typing-error
+ "fn main() {
+    match &(return) { r => { let a: u8 = { if let _ = *r {}; }; } }
+  }"
+ (:invalid "a block of another type"))
 
 ; An expression with a block that is not the tail of its block
 ; is checked with the expected type ().

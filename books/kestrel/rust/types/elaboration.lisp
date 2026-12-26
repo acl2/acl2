@@ -834,16 +834,16 @@
      with no more mutability (see @(tsee coerce-autoderef));
      and other types are unified.")
    (xdoc::p
-    "This differs from rustc in two ways.
+    "This differs from rustc in one way.
      When both types are variables without bindings,
      rustc records a coercion that it makes
      once one of them has a binding;
      here they are unified,
      which differs only where rustc needs to know a type
-     before either variable has a binding.
-     And rustc coerces from @('!') only an expression that is read,
-     which a place of type @('!') is not in @('let _ = x;'),
-     while here every expression is read."))
+     before either variable has a binding.")
+   (xdoc::p
+    "A place of type @('!') that is not read is not coerced
+     (see @(tsee istate-coerce-expression))."))
   (b* ((vars (infer-state->vars ist))
        (from (ity-resolve from vars))
        (to (ity-resolve to vars))
@@ -2256,6 +2256,54 @@
        ((mv var ist1) (istate-fresh-var (var-kind-diverging) ist)))
     (istate-unify expected var ist1)))
 
+(define expression-idiverges-p ((expr rust$::expressionp)
+                                (read booleanp)
+                                (typing inode-typingp))
+  :returns (yes/no booleanp)
+  :short "Check if an expression with a typing of inference diverges,
+          given whether it is read, if it is a place
+          (see @(tsee expression-diverges-p))."
+  (cond (read (inode-typing->diverges typing))
+        ((rust$::expression-case expr :grouped-expression)
+         (expression-idiverges-p (rust$::grouped-expression->expression expr)
+                                 read
+                                 (inode-typing-list-first
+                                  (inode-typing->parts typing))))
+        ((expression-place-form-p expr)
+         (inode-typing-list-any-diverges (inode-typing->parts typing)))
+        (t (inode-typing->diverges typing)))
+  :measure (rust$::expression-count expr))
+
+(define expression-unread-never-p ((expr rust$::expressionp)
+                                   (read booleanp)
+                                   (type ityp)
+                                   (ist istatep))
+  :returns (yes/no booleanp)
+  :short "Check if an expression with a type is a place of type @('!')
+          that is not read (see @(see place-reads)),
+          given whether a place is read where the expression is."
+  (and (not read)
+       (expression-place-form-p expr)
+       (ity-never-p type ist)))
+
+(define istate-coerce-expression ((expr rust$::expressionp)
+                                  (read booleanp)
+                                  (from ityp)
+                                  (to ityp)
+                                  (ist istatep))
+  :returns (mv (okp booleanp) (new-ist istatep))
+  :short "Coerce an expression of a type to a type,
+          given whether it is read, if it is a place."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "A place of type @('!') that is not read (see @(see place-reads))
+     is not coerced: its type is unified with the other type,
+     so the other type is @('!') or a variable that becomes @('!')."))
+  (if (expression-unread-never-p expr read from ist)
+      (istate-unify from to ist)
+    (istate-coerce from to ist)))
+
 (define ibreakable-target-p ((label stringp) (breakable ibreakablep))
   :returns (yes/no booleanp)
   :short "Check if a @('break') with a label, or with none if it is empty,
@@ -2380,6 +2428,33 @@
   (and (consp arms)
        (or (pattern-explicit-ref-p (rust$::match-arm->pattern (car arms)))
            (match-arm-list-explicit-ref-p (cdr arms)))))
+
+(define scrutinee-type-infer ((expr rust$::expressionp)
+                              (read booleanp)
+                              (explicit-ref booleanp)
+                              (var ityp)
+                              (type ityp)
+                              (ist istatep))
+  :returns (mv (okp booleanp) (scrutinee-type ityp) (new-ist istatep))
+  :short "The type of the scrutinee of a @('match')
+          against which the patterns are checked."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "As rustc's @('demand_scrutinee_type'):
+     if a pattern has a binding written with @('ref'),
+     it is the type of the expression;
+     otherwise it is the variable given here,
+     which the type of the expression is required to have
+     (see @(tsee has-type-or-error)),
+     or is unified with
+     if the expression is a place of type @('!') that is not read
+     (see @(see place-reads))."))
+  (b* (((when explicit-ref) (mv t (ity-fix type) (istate-fix ist)))
+       ((mv okp ist1) (if (expression-unread-never-p expr read type ist)
+                          (istate-unify var type ist)
+                        (has-type-or-error type var ist))))
+    (mv okp (ity-fix var) ist1)))
 
 (define istate-coercion-target ((expected expectationp) (ist istatep))
   :returns (mv (type ityp) (new-ist istatep))
@@ -2859,7 +2934,7 @@
                     ref-type)))
          (equal typing
                 (make-ityping type
-                              (inode-typing->diverges sub)
+                              (expression-idiverges-p expr.expression nil sub)
                               (list sub)
                               (inode-typing->after sub))))
        :dereference-expression
@@ -3034,7 +3109,9 @@
          (and okp
               (equal typing
                      (make-ityping (ity-tuple nil)
-                                   (or (inode-typing->diverges left)
+                                   (or (expression-idiverges-p expr.left
+                                                               nil
+                                                               left)
                                        (inode-typing->diverges right))
                                    (list left right)
                                    ist1))))
@@ -3511,6 +3588,7 @@
                                        (list scrutinee)
                                        (inode-typing->after scrutinee)))))
             (explicit-ref (match-arm-list-explicit-ref-p expr.arms))
+            (read (match-arm-list-reads-p expr.arms))
             ((mv scrutinee-var ist1) (if explicit-ref
                                          (mv (ity-never) (istate-fix ist))
                                        (istate-fresh-var (var-kind-general)
@@ -3525,15 +3603,12 @@
                                              ist1))
              nil)
             ((mv okp scrutinee-type ist2)
-             (if explicit-ref
-                 (mv t
-                     (inode-typing->type scrutinee)
-                     (inode-typing->after scrutinee))
-               (b* (((mv okp ist2) (has-type-or-error
-                                    (inode-typing->type scrutinee)
-                                    scrutinee-var
-                                    (inode-typing->after scrutinee))))
-                 (mv okp scrutinee-var ist2))))
+             (scrutinee-type-infer expr.scrutinee
+                                   read
+                                   explicit-ref
+                                   scrutinee-var
+                                   (inode-typing->type scrutinee)
+                                   (inode-typing->after scrutinee)))
             ((unless okp) nil)
             ((mv okp pattern-typings localss ist3)
              (match-patterns-infer expr.arms scrutinee-type env ist2))
@@ -3556,7 +3631,9 @@
             (type (icoerce-complete coerce)))
          (equal typing
                 (make-ityping type
-                              (or (inode-typing->diverges scrutinee)
+                              (or (expression-idiverges-p expr.scrutinee
+                                                          read
+                                                          scrutinee)
                                   (inode-typing-list-all-diverge arm-typings)
                                   (ity-never-p type ist5))
                               (cons scrutinee
@@ -3928,6 +4005,7 @@
             (scrutinee (rust$::let-chain-condition-let->scrutinee (car lets)))
             ((mv decl ist1) (istate-fresh-var (var-kind-general) ist))
             (explicit-ref (pattern-explicit-ref-p pattern))
+            (read (pattern-reads-p pattern))
             (init (inode-typing-list-first parts))
             ((unless (expression-inference-p scrutinee
                                              init
@@ -3941,9 +4019,12 @@
                                (istate-unify decl
                                              (inode-typing->type init)
                                              (inode-typing->after init))
-                             (istate-coerce (inode-typing->type init)
-                                            decl
-                                            (inode-typing->after init))))
+                             (istate-coerce-expression
+                              scrutinee
+                              read
+                              (inode-typing->type init)
+                              decl
+                              (inode-typing->after init))))
             ((unless okp) (mv nil (ienv-fix env)))
             ((mv okp locals ist3) (pattern-infer pattern
                                                  decl
@@ -3954,7 +4035,7 @@
             ((unless okp) (mv nil (ienv-fix env))))
          (mv (equal typing
                     (make-ityping (ity-bool)
-                                  (inode-typing->diverges init)
+                                  (expression-idiverges-p scrutinee read init)
                                   (list init (make-ityping decl nil nil ist3))
                                   ist3))
              (ienv-add-locals locals env))))))
@@ -4059,7 +4140,8 @@
        and coerced to it,
        or checked with no expectation and unified with it
        if the pattern has a binding written with @('ref'),
-       as rustc's @('check_decl_initializer') does;
+       as rustc's @('check_decl_initializer') does
+       (see also @(see place-reads));
        and the pattern is checked against it.
        The typing of a @('let') has the typings of the initializer
        and of the pattern as parts,
@@ -4093,10 +4175,11 @@
                                                           ist)))
                       (mv nil var ist1))))
             ((when err) (mv nil (ienv-fix env)))
+            (expr (rust$::expression-option-some->val stmt.expression))
             (explicit-ref (pattern-no-top-alt-explicit-ref-p stmt.pattern))
+            (read (pattern-no-top-alt-reads-p stmt.pattern))
             (init (inode-typing-list-first parts))
-            ((unless (expression-inference-p (rust$::expression-option-some->val
-                                              stmt.expression)
+            ((unless (expression-inference-p expr
                                              init
                                              env
                                              (if explicit-ref
@@ -4108,9 +4191,12 @@
                                (istate-unify decl
                                              (inode-typing->type init)
                                              (inode-typing->after init))
-                             (istate-coerce (inode-typing->type init)
-                                            decl
-                                            (inode-typing->after init))))
+                             (istate-coerce-expression
+                              expr
+                              read
+                              (inode-typing->type init)
+                              decl
+                              (inode-typing->after init))))
             ((unless okp) (mv nil (ienv-fix env)))
             ((mv okp locals ist3) (pattern-no-top-alt-infer stmt.pattern
                                                             decl
@@ -4121,7 +4207,7 @@
             ((unless okp) (mv nil (ienv-fix env))))
          (mv (equal typing
                     (make-ityping (ity-tuple nil)
-                                  (inode-typing->diverges init)
+                                  (expression-idiverges-p expr read init)
                                   (list init (make-ityping decl nil nil ist3))
                                   ist3))
              (ienv-add-locals locals env)))

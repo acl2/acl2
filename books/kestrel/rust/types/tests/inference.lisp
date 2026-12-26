@@ -384,6 +384,48 @@
        (list (version-1.100.0) (edition-2021))
        (list (version-1.100.0) (edition-2024))))
 
+; Places of type !, here *r (see place-reads):
+; a place that is read coerces to any type,
+; and a block without a tail that reads it has any type;
+; a place that is not read does not make its block diverge.
+
+(test-elaborates-to
+ "fn f() {
+    match &(return) {
+      r => {
+        let a: u8 = *r;
+        let b: u8 = { *r; };
+        let c: u8 = { let d: u8 = *r; };
+        let e: u8 = { match *r { g => {} }; };
+        let h: u8 = { &{ *r }; };
+        let i = { &*r; };
+        match *r { _ => {} }
+      }
+    }
+  }
+  fn main() {}"
+ "fn f() {
+    match &(return) {
+      r => {
+        let a: u8 = *r;
+        let b: u8 = { *r; };
+        let c: u8 = { let d: u8 = *r; };
+        let e: u8 = { match *r { g => {} }; };
+        let h: u8 = { &{ *r }; };
+        let i: () = { &*r; };
+        match *r { _ => {} }
+      }
+    }
+  }
+  fn main() {}")
+
+; The pattern _ of a let does not read a place of type !, so its type is !.
+; rustc 1.87.0 rejects the elaboration (E0658).
+
+(test-elaborates-to
+ "fn main() { let _ = *&(return); }"
+ "fn main() { let _: ! = *&(return); }")
+
 ; A let or a match whose pattern has a binding written with ref
 ; checks its initializer or its scrutinee with no expected type.
 
@@ -556,6 +598,8 @@
 
 (test-ill-typed-elaboration "fn main() { [return][0] = 1u8; }")
 
+(test-ill-typed-elaboration "fn main() { let _: u8 = [return][0]; }")
+
 (test-ill-typed-elaboration
  "fn main() { (return, 1u8).0 = 2u8; }"
  (list (list (version-1.100.0) (edition-2021))
@@ -715,6 +759,52 @@
 (test-inference-error
  "fn main() { let a: (_, u8) = return; }"
  (:invalid "a type that inference leaves unknown"))
+
+; Places of type ! that are not read (E0308; see place-reads):
+; they do not coerce,
+
+(test-inference-error
+ "fn main() { let _: u8 = *&(return); }"
+ (:invalid "an initializer of another type"))
+
+(test-inference-error
+ "fn main() { let (_ | 0..=255): u8 = (*&(return)); }"
+ (:invalid "an initializer of another type"))
+
+; and do not make a block diverge:
+; the operand of a borrow, the initializer of a let,
+; the scrutinees of a match and of an if let,
+; and the left side of an assignment.
+
+(test-inference-error
+ "fn main() { match &(return) { r => { let a: u8 = { &*r; }; } } }"
+ (:invalid "a block of another type"))
+
+(test-inference-error
+ "fn main() { match &(return) { r => { let a: u8 = { let _ = *r; }; } } }"
+ (:invalid "a block of another type"))
+
+(test-inference-error
+ "fn main() {
+    match &(return) {
+      r => { let a: u8 = { match *r { _ => {} b => {} }; }; }
+    }
+  }"
+ (:invalid "a block of another type"))
+
+(test-inference-error
+ "fn main() {
+    match &(return) { r => { let a: u8 = { if let _ = *r {}; }; } }
+  }"
+ (:invalid "a block of another type"))
+
+(test-inference-error
+ "fn main() {
+    match &mut (return) {
+      r => { let y = return; let a: u8 = { *r = y; }; }
+    }
+  }"
+ (:invalid "a block of another type"))
 
 ; The placeholder _ in the type of a parameter or of a result (E0121).
 
