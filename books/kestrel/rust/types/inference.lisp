@@ -252,7 +252,7 @@
                       (make-ity-reference :mut nil :type ref-type)
                     ref-type)))
          (retok (make-ityping type
-                              (inode-typing->diverges sub)
+                              (expression-idiverges-p expr.expression nil sub)
                               (list sub)
                               (inode-typing->after sub))))
        :dereference-expression
@@ -401,7 +401,7 @@
              (reterr (list :invalid span
                            "an assignment of a value of another type"))))
          (retok (make-ityping (ity-tuple nil)
-                              (or (inode-typing->diverges left)
+                              (or (expression-idiverges-p expr.left nil left)
                                   (inode-typing->diverges right))
                               (list left right)
                               ist1)))
@@ -820,6 +820,7 @@
                                     (list scrutinee)
                                     (inode-typing->after scrutinee)))))
             (explicit-ref (match-arm-list-explicit-ref-p expr.arms))
+            (read (match-arm-list-reads-p expr.arms))
             ((mv scrutinee-var ist1) (if explicit-ref
                                          (mv (ity-never) (istate-fix ist))
                                        (istate-fresh-var (var-kind-general)
@@ -832,15 +833,12 @@
                                                   scrutinee-var))
                                                ist1))
             ((mv okp scrutinee-type ist2)
-             (if explicit-ref
-                 (mv t
-                     (inode-typing->type scrutinee)
-                     (inode-typing->after scrutinee))
-               (b* (((mv okp ist2) (has-type-or-error
-                                    (inode-typing->type scrutinee)
-                                    scrutinee-var
-                                    (inode-typing->after scrutinee))))
-                 (mv okp scrutinee-var ist2))))
+             (scrutinee-type-infer expr.scrutinee
+                                   read
+                                   explicit-ref
+                                   scrutinee-var
+                                   (inode-typing->type scrutinee)
+                                   (inode-typing->after scrutinee)))
             ((unless okp)
              (reterr (list :invalid span "a scrutinee of no type")))
             ((mv okp pattern-typings localss ist3)
@@ -863,7 +861,9 @@
                                ist4))
             (type (icoerce-complete coerce)))
          (retok (make-ityping type
-                              (or (inode-typing->diverges scrutinee)
+                              (or (expression-idiverges-p expr.scrutinee
+                                                          read
+                                                          scrutinee)
                                   (inode-typing-list-all-diverge arm-typings)
                                   (ity-never-p type ist5))
                               (cons scrutinee
@@ -1189,6 +1189,7 @@
             (scrutinee (rust$::let-chain-condition-let->scrutinee (car lets)))
             ((mv decl ist1) (istate-fresh-var (var-kind-general) ist))
             (explicit-ref (pattern-explicit-ref-p pattern))
+            (read (pattern-reads-p pattern))
             ((erp init) (infer-expression scrutinee
                                           env
                                           (if explicit-ref
@@ -1199,9 +1200,12 @@
                                (istate-unify decl
                                              (inode-typing->type init)
                                              (inode-typing->after init))
-                             (istate-coerce (inode-typing->type init)
-                                            decl
-                                            (inode-typing->after init))))
+                             (istate-coerce-expression
+                              scrutinee
+                              read
+                              (inode-typing->type init)
+                              decl
+                              (inode-typing->after init))))
             ((unless okp)
              (reterr (list :invalid span "a scrutinee of another type")))
             ((mv okp locals ist3) (pattern-infer pattern
@@ -1214,7 +1218,7 @@
              (reterr (list :invalid span
                            "a pattern of a type other than the scrutinee's"))))
          (retok (make-ityping (ity-bool)
-                              (inode-typing->diverges init)
+                              (expression-idiverges-p scrutinee read init)
                               (list init (make-ityping decl nil nil ist3))
                               ist3)
                 (ienv-add-locals locals env))))))
@@ -1307,9 +1311,10 @@
                       (mv nil var ist1))))
             ((when err)
              (reterr (type-error-info err span "the type of a let")))
+            (expr (rust$::expression-option-some->val stmt.expression))
             (explicit-ref (pattern-no-top-alt-explicit-ref-p stmt.pattern))
-            ((erp init) (infer-expression (rust$::expression-option-some->val
-                                           stmt.expression)
+            (read (pattern-no-top-alt-reads-p stmt.pattern))
+            ((erp init) (infer-expression expr
                                           env
                                           (if explicit-ref
                                               (expectation-none)
@@ -1319,9 +1324,12 @@
                                (istate-unify decl
                                              (inode-typing->type init)
                                              (inode-typing->after init))
-                             (istate-coerce (inode-typing->type init)
-                                            decl
-                                            (inode-typing->after init))))
+                             (istate-coerce-expression
+                              expr
+                              read
+                              (inode-typing->type init)
+                              decl
+                              (inode-typing->after init))))
             ((unless okp)
              (reterr (list :invalid span "an initializer of another type")))
             ((mv okp locals ist3) (pattern-no-top-alt-infer stmt.pattern
@@ -1333,7 +1341,7 @@
             ((unless okp)
              (reterr (list :invalid span "a pattern of another type"))))
          (retok (make-ityping (ity-tuple nil)
-                              (inode-typing->diverges init)
+                              (expression-idiverges-p expr read init)
                               (list init (make-ityping decl nil nil ist3))
                               ist3)
                 (ienv-add-locals locals env)))

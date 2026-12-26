@@ -1861,6 +1861,136 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
+; Reads of places.
+
+(defxdoc+ place-reads
+  :parents (typing)
+  :short "The places of type @('!') that are not read."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "An expression of type @('!') diverges and coerces to any type,
+     but not if it is a place that is not read:
+     such a place diverges only if one of its parts does,
+     and coerces only to @('!').
+     For example, if @('r') is a reference to @('!'),
+     @('*r') is read in @('let x: u8 = *r;'),
+     which is well typed and diverges,
+     and is not read in @('let _: u8 = *r;'), which is an error,
+     nor in @('&*r') or @('let _ = *r;'), which do not diverge.")
+   (xdoc::p
+    "A place is not read when it is the operand of a borrow,
+     the left side of an assignment,
+     the initializer of a @('let') or the scrutinee of an @('if let')
+     whose pattern does not read it (see @(tsee pattern-reads-p)),
+     or the scrutinee of a @('match')
+     the pattern of one of whose arms does not read it.
+     These are the cases of rustc's
+     @('expr_guaranteed_to_constitute_read_for_never'),
+     the same in 1.87.0 and 1.100.0, that matter in R0:
+     the base of a field is not read either,
+     but it does not have the type @('!').
+     See @(tsee expression-diverges-p) and @(tsee expression-coercible-p),
+     which the rules of these expressions use.")))
+
+(defines pattern-reads-p
+  :short "Check if matching a place with a pattern reads the place."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "The pattern @('_') does not read the place,
+     and alternatives read it when each of them does.
+     The other patterns read it.
+     This is rustc's @('pat_guaranteed_to_constitute_read_for_never')
+     (@('is_guaranteed_to_constitute_read_for_never') in 1.100.0)."))
+  :flag-local nil
+
+  (define pattern-reads-p ((pattern rust$::patternp))
+    :returns (yes/no booleanp)
+    :measure (rust$::pattern-count pattern)
+    (pattern-no-top-alt-list-reads-p (rust$::pattern->alternatives pattern)))
+
+  (define pattern-no-top-alt-list-reads-p
+    ((patterns rust$::pattern-no-top-alt-listp))
+    :returns (yes/no booleanp)
+    :measure (rust$::pattern-no-top-alt-list-count patterns)
+    (or (endp patterns)
+        (and (pattern-no-top-alt-reads-p (car patterns))
+             (pattern-no-top-alt-list-reads-p (cdr patterns)))))
+
+  (define pattern-no-top-alt-reads-p ((pattern rust$::pattern-no-top-altp))
+    :returns (yes/no booleanp)
+    :measure (rust$::pattern-no-top-alt-count pattern)
+    (rust$::pattern-no-top-alt-case
+     pattern
+     :wildcard-pattern nil
+     :grouped-pattern (pattern-reads-p pattern.pattern)
+     :otherwise t))
+
+  ///
+
+  (fty::deffixequiv-mutual pattern-reads-p))
+
+(define match-arm-list-reads-p ((arms rust$::match-arm-listp))
+  :returns (yes/no booleanp)
+  :short "Check if a @('match') with some arms reads its scrutinee,
+          if it is a place:
+          the pattern of each arm does (see @(tsee pattern-reads-p))."
+  (or (endp arms)
+      (and (pattern-reads-p (rust$::match-arm->pattern (car arms)))
+           (match-arm-list-reads-p (cdr arms)))))
+
+(define expression-diverges-p ((expr rust$::expressionp)
+                               (read booleanp)
+                               (typing node-typingp))
+  :returns (yes/no booleanp)
+  :short "Check if an expression with a typing diverges,
+          given whether it is read, if it is a place."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "The divergence in the typing is that of the expression when it is read.
+     A place that is not read diverges when a part of it does."))
+  (cond (read (node-typing->diverges typing))
+        ((rust$::expression-case expr :grouped-expression)
+         (expression-diverges-p (rust$::grouped-expression->expression expr)
+                                read
+                                (part-0 (node-typing->parts typing))))
+        ((expression-place-form-p expr)
+         (node-typing-list-any-diverges (node-typing->parts typing)))
+        (t (node-typing->diverges typing)))
+  :measure (rust$::expression-count expr))
+
+(define conditions-diverge-p ((conditions rust$::conditionsp)
+                              (typing node-typingp))
+  :returns (yes/no booleanp)
+  :short "Check if the condition of an @('if') with a typing diverges."
+  (b* (((unless (rust$::conditions-case conditions :let-chain))
+        (node-typing->diverges typing))
+       (lets (rust$::conditions-let-chain->conditions conditions))
+       ((unless (and (consp lets)
+                     (rust$::let-chain-condition-case (car lets) :let)))
+        (node-typing->diverges typing))
+       ((rust$::let-chain-condition-let condition) (car lets)))
+    (expression-diverges-p condition.scrutinee
+                           (pattern-reads-p condition.pattern)
+                           typing)))
+
+(define expression-coercible-p ((expr rust$::expressionp)
+                                (read booleanp)
+                                (from typep)
+                                (to typep))
+  :returns (yes/no booleanp)
+  :short "Check if an expression of a type coerces to a type,
+          given whether it is read, if it is a place."
+  (if (and (type-case from :never)
+           (not read)
+           (expression-place-form-p expr))
+      (type-case to :never)
+    (coercible-p from to)))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
 ; Expressions, blocks, and statements.
 
 (defines expression-typing
@@ -1879,7 +2009,8 @@
      a type of the tree, a pattern, or a path has none.
      The divergence of an expression is rustc's:
      that of its parts that are always evaluated,
-     or the type @('!');
+     or the type @('!'), but for a place that is not read
+     (see @(see place-reads));
      an @('if') with an @('else') diverges when its condition does
      or both branches do,
      a @('match') when its scrutinee does or all its arms do,
@@ -1899,7 +2030,8 @@
      have different reference types that are themselves merged.")
    (xdoc::p
     "A @('let') checks its initializer with its type as the expected type,
-     and coerces the initializer to that type.
+     and coerces the initializer to that type
+     (but see @(see place-reads)).
      rustc does so only when the pattern has no @('ref') binding.
      With one, it checks the initializer with no expected type,
      and requires the initializer to have the type of the @('let'),
@@ -1955,10 +2087,11 @@
                     ref-type)))
          (and (expression-typing-p expr.expression sub env sub-expected)
               (equal (node-typing-fix typing)
-                     (make-node-typing :type type
-                                       :diverges (node-typing->diverges sub)
-                                       :escapes (node-typing->escapes sub)
-                                       :parts (list sub)))))
+                     (make-node-typing
+                      :type type
+                      :diverges (expression-diverges-p expr.expression nil sub)
+                      :escapes (node-typing->escapes sub)
+                      :parts (list sub)))))
        :dereference-expression
        (b* ((sub (part-0 parts))
             (sub-type (node-typing->type sub))
@@ -2069,7 +2202,7 @@
               (equal (node-typing-fix typing)
                      (make-node-typing
                       :type (type-unit)
-                      :diverges (or (node-typing->diverges left)
+                      :diverges (or (expression-diverges-p expr.left nil left)
                                     (node-typing->diverges right))
                       :escapes (append (node-typing->escapes left)
                                        (node-typing->escapes right))
@@ -2430,7 +2563,9 @@
                       (equal (node-typing-fix typing)
                              (make-node-typing
                               :type type
-                              :diverges (or (node-typing->diverges condition)
+                              :diverges (or (conditions-diverge-p
+                                             expr.conditions
+                                             condition)
                                             (and (node-typing->diverges then)
                                                  (node-typing->diverges else))
                                             (type-case type :never))
@@ -2446,7 +2581,8 @@
                       (equal (node-typing-fix typing)
                              (make-node-typing
                               :type type
-                              :diverges (node-typing->diverges condition)
+                              :diverges (conditions-diverge-p expr.conditions
+                                                              condition)
                               :escapes (append (node-typing->escapes condition)
                                                (node-typing->escapes then))
                               :parts (list condition then))))))))
@@ -2465,7 +2601,10 @@
               (equal (node-typing-fix typing)
                      (make-node-typing
                       :type type
-                      :diverges (or (node-typing->diverges scrutinee)
+                      :diverges (or (expression-diverges-p
+                                     expr.scrutinee
+                                     (match-arm-list-reads-p expr.arms)
+                                     scrutinee)
                                     (node-typing-list-all-diverge arms)
                                     (type-case type :never))
                       :escapes (append (node-typing->escapes scrutinee)
@@ -2764,19 +2903,18 @@
                                 (typing-env->structs env)
                                 (typing-env->enums env)))
             ((when (fty::reserrp type)) nil)
+            (init (rust$::expression-option-some->val stmt.expression))
+            (read (pattern-no-top-alt-reads-p stmt.pattern))
             (sub (part-0 parts)))
-         (and (expression-typing-p (rust$::expression-option-some->val
-                                    stmt.expression)
-                                   sub
-                                   env
-                                   type)
-              (coercible-p (node-typing->type sub) type)
+         (and (expression-typing-p init sub env type)
+              (expression-coercible-p init read (node-typing->type sub) type)
               (pattern-no-top-alt-typing-p stmt.pattern type env)
               (equal (node-typing-fix typing)
-                     (make-node-typing :type (type-unit)
-                                       :diverges (node-typing->diverges sub)
-                                       :escapes (node-typing->escapes sub)
-                                       :parts (list sub)))))
+                     (make-node-typing
+                      :type (type-unit)
+                      :diverges (expression-diverges-p init read sub)
+                      :escapes (node-typing->escapes sub)
+                      :parts (list sub)))))
        :expression-statement
        (b* ((sub (part-0 parts)))
          (and (if stmt.semicolon

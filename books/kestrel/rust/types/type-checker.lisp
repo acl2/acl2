@@ -296,10 +296,11 @@
             (type (if expr.and-and
                       (make-type-reference :mut nil :type ref-type)
                     ref-type)))
-         (retok (make-node-typing :type type
-                                  :diverges (node-typing->diverges sub)
-                                  :escapes (node-typing->escapes sub)
-                                  :parts (list sub))))
+         (retok (make-node-typing
+                 :type type
+                 :diverges (expression-diverges-p expr.expression nil sub)
+                 :escapes (node-typing->escapes sub)
+                 :parts (list sub))))
        :dereference-expression
        (b* (((erp sub) (check-expression expr.expression env nil))
             (sub-type (node-typing->type sub))
@@ -425,7 +426,7 @@
              (reterr (list :invalid span "an assignment of another type"))))
          (retok (make-node-typing
                  :type (type-unit)
-                 :diverges (or (node-typing->diverges left)
+                 :diverges (or (expression-diverges-p expr.left nil left)
                                (node-typing->diverges right))
                  :escapes (append (node-typing->escapes left)
                                   (node-typing->escapes right))
@@ -789,7 +790,8 @@
                 (reterr (list :invalid span "branches of different types"))))
             (retok (make-node-typing
                     :type type
-                    :diverges (or (node-typing->diverges condition)
+                    :diverges (or (conditions-diverge-p expr.conditions
+                                                        condition)
                                   (and (node-typing->diverges then)
                                        (node-typing->diverges else))
                                   (type-case type :never))
@@ -806,7 +808,7 @@
                               "an if without else that is not ()"))))
             (retok (make-node-typing
                     :type type
-                    :diverges (node-typing->diverges condition)
+                    :diverges (conditions-diverge-p expr.conditions condition)
                     :escapes (append (node-typing->escapes condition)
                                      (node-typing->escapes then))
                     :parts (list condition then))))))
@@ -822,7 +824,10 @@
              (reterr (list :invalid span "match arms of different types"))))
          (retok (make-node-typing
                  :type type
-                 :diverges (or (node-typing->diverges scrutinee)
+                 :diverges (or (expression-diverges-p
+                                expr.scrutinee
+                                (match-arm-list-reads-p expr.arms)
+                                scrutinee)
                                (node-typing-list-all-diverge arms)
                                (type-case type :never))
                  :escapes (append (node-typing->escapes scrutinee)
@@ -1083,18 +1088,21 @@
                                 (typing-env->enums env)))
             ((when (fty::reserrp type))
              (reterr (type-error-info type span "a let of a type")))
-            ((erp sub) (check-expression (rust$::expression-option-some->val
-                                          stmt.expression)
-                                         env
-                                         type))
-            ((unless (coercible-p (node-typing->type sub) type))
+            (init (rust$::expression-option-some->val stmt.expression))
+            (read (pattern-no-top-alt-reads-p stmt.pattern))
+            ((erp sub) (check-expression init env type))
+            ((unless (expression-coercible-p init
+                                             read
+                                             (node-typing->type sub)
+                                             type))
              (reterr (list :invalid span "an initializer of another type")))
             ((unless (pattern-no-top-alt-typing-p stmt.pattern type env))
              (reterr (list :invalid span "a pattern of another type"))))
-         (retok (make-node-typing :type (type-unit)
-                                  :diverges (node-typing->diverges sub)
-                                  :escapes (node-typing->escapes sub)
-                                  :parts (list sub))))
+         (retok (make-node-typing
+                 :type (type-unit)
+                 :diverges (expression-diverges-p init read sub)
+                 :escapes (node-typing->escapes sub)
+                 :parts (list sub))))
        :expression-statement
        (b* (((erp sub)
              (if stmt.semicolon
