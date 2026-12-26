@@ -284,33 +284,72 @@
       obj
     (er hard? 'check-quotep "expected the object to be a quotep: ~x0." obj)))
 
-;; Make an assumption about term. This is for values stored in stack slots,
+(encapsulate ()
+  (local (include-book "kestrel/bv/logext" :dir :system))
+  (local (include-book "kestrel/bv/bvsx" :dir :system))
+  (local (include-book "kestrel/bv/rules" :dir :system))
+
+  ;; Justifies using (equal (bvsx 32 8 x) x) to check for the valid range of bytes
+  (thm
+   (implies (unsigned-byte-p 32 x)
+            (equal (equal (bvsx 32 8 x) x)
+                   (and (<= (jvm::decode-signed x) 127)
+                        (<= -128 (jvm::decode-signed x)))))
+   :hints (("Goal" ; :cases ((equal 0 (getbit 7 x)))
+            :use ((:instance equal-of-bvsx-and-constant
+                             (k x)
+                             (x x)
+                             (old-size 8)
+                             (new-size 32))
+                  (:instance acl2::split-bv
+                             (x x)
+                             (n 32)
+                             (m 7)))
+            :in-theory (e/d ( ;bvsx
+                             <-of-logext-and-constant-arg1
+                             <-of-logext-and-constant-arg2
+                             bvcat logapp
+                             )
+                            (loghead$inline ; we don't have the macro alias?
+                             logext expt mod equal-of-bvsx-and-constant))))))
+
+;;  Makes a list of assumptions about TERM. This is for values stored in stack slots,
 ;; local vars, instance fields, and static fields.  Not for arrays.
-;;
 ;; ;TODO: Think about inputs that are fields of objects, including "this"
-;;  Make an assumption about term
-;TODO Flesh out (support floats, etc.)
-;TODO: Does this exist elsewhere?
 ;; TODO: Rename, as this only supports scalar types
-(defund type-assumptions-for-param (type term)
+;; See also books/kestrel/jvm/int-subtypes.lisp
+(defund type-assumptions-for-param (type term assume-java-type-ranges)
   (declare (xargs :guard (and (jvm::primitive-typep type) ;todo: gen? perhaps use addressp.
-                              (pseudo-termp term))))
-  (if (member-eq type '(:byte :boolean :char :short :int))
-      ;; We can't say anything tighter for any of these (e.g.,
-      ;; acl2::java-char-as-int-p), since they are represented as ints and we
-      ;; can't really constrain the bit patterns.
-      `((unsigned-byte-p '32 ,term)) ;use java-intp?
-    (if (eq type :long)
-        `((unsigned-byte-p '64 ,term)) ;use java-longp?
-      (if (eq type :float)
-          `((jvm::java-floatp ,term))
-        (if (eq type :double)
-            `((jvm::java-doublep ,term))
-          (er hard 'type-assumptions-for-param "Unrecognized type: ~x0." type))))))
+                              (pseudo-termp term)
+                              (booleanp assume-java-type-ranges))))
+  (case type
+    (:int `((unsigned-byte-p '32 ,term))) ;use java-intp, but we need to expose this to the smt solver
+    ;; Types smaller than int are represented as ints (32 bits) with optional
+    ;; range constraints.
+    (:byte `((unsigned-byte-p '32 ,term)
+             ,@(and assume-java-type-ranges
+                    ;; We could try using an equivalent claim using 2 inequalities:
+                    `((equal (bvsx '32 '8 ,term) ,term)))))
+    (:short `((unsigned-byte-p '32 ,term)
+              ,@(and assume-java-type-ranges
+                     ;; We could try using an equivalent claim using 2 inequalities:
+                     `((equal (bvsx '32 '16 ,term) ,term)))))
+    (:boolean `((unsigned-byte-p '32 ,term)
+                ,@(and assume-java-type-ranges
+                       ;; must be 0 or 1:
+                       `((bvlt '32 ,term '2)))))
+    (:char `(,@(and assume-java-type-ranges
+                    `((bvlt '32 ,term '65536)))
+             (unsigned-byte-p '32 ,term)))
+    (:long `((unsigned-byte-p '64 ,term))) ;use java-longp, but we need to expose this to the smt solver
+    (:float `((jvm::java-floatp ,term)))
+    (:double `((jvm::java-doublep ,term)))
+    ;; unreachable:
+    (acl2::otherwise (er hard 'type-assumptions-for-param "Unrecognized type: ~x0." type))))
 
 (defthm pseudo-term-listp-of-type-assumptions-for-param
   (implies (pseudo-termp term)
-           (pseudo-term-listp (type-assumptions-for-param type term)))
+           (pseudo-term-listp (type-assumptions-for-param type term assume-java-type-ranges)))
   :hints (("Goal" :in-theory (enable type-assumptions-for-param))))
 
 ;; Sort vars by putting all vars that are also in guide-vars first (in

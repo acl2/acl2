@@ -147,7 +147,7 @@
 ;; TODO: Should we assume that params that are references are non-null?  We do for arrays...
 ;; TODO: Add an option to avoid generating non-null assumptions for arrays (implied by array-refp) and references.
 ;; TODO: Add option for stricter assumptions about subtypes of int
-(defund parameter-assumptions-aux (current-slot parameter-types param-slot-to-name-alist array-length-alist locals-term heap-term vars-for-array-elements method-designator-string assume-object-params-non-null)
+(defund parameter-assumptions-aux (current-slot parameter-types param-slot-to-name-alist array-length-alist locals-term heap-term vars-for-array-elements method-designator-string assume-object-params-non-null assume-java-type-ranges)
   (declare (xargs :guard (and (natp current-slot)
                               (true-listp parameter-types)
                               (jvm::all-typep parameter-types)
@@ -157,7 +157,8 @@
                               (pseudo-termp heap-term)
                               (member-eq vars-for-array-elements '(t nil :bits))
                               (method-designator-stringp method-designator-string)
-                              (booleanp assume-object-params-non-null))
+                              (booleanp assume-object-params-non-null)
+                              (booleanp assume-java-type-ranges))
                   :guard-hints (("Goal" :in-theory (e/d (symbolp-of-lookup-equal-when-param-slot-to-name-alistp
                                                          param-slot-to-name-alistp)
                                                         (natp))))))
@@ -174,7 +175,7 @@
                             ;; corresponding variable, and a type
                             ;; hypothesis about that variable.
                             `((equal ,local-term ,parameter-name)
-                              ,@(type-assumptions-for-param type parameter-name))
+                              ,@(type-assumptions-for-param type parameter-name assume-java-type-ranges))
                           (if (jvm::class-or-interface-namep type)
                               (cons `(equal ,local-term ,parameter-name) ; introduce the variable for the param
                                     ;; For now, we assume the runtime class (in the non-null case) is exactly the declared class, not a subclass:
@@ -304,7 +305,8 @@
                                          heap-term
                                          vars-for-array-elements
                                          method-designator-string
-                                         assume-object-params-non-null)))))
+                                         assume-object-params-non-null
+                                         assume-java-type-ranges)))))
 
 (defthm pseudo-term-listp-of-parameter-assumptions-aux
   (implies (and (natp current-slot)
@@ -316,7 +318,7 @@
                 (pseudo-termp heap-term)
                 (member-eq vars-for-array-elements '(t nil :bits))
                 (method-designator-stringp method-designator-string))
-           (pseudo-term-listp (parameter-assumptions-aux current-slot parameter-types param-slot-to-name-alist array-length-alist locals-term heap-term vars-for-array-elements method-designator-string assume-object-params-non-null)))
+           (pseudo-term-listp (parameter-assumptions-aux current-slot parameter-types param-slot-to-name-alist array-length-alist locals-term heap-term vars-for-array-elements method-designator-string assume-object-params-non-null assume-java-type-ranges)))
   :hints (("Goal" :in-theory (enable parameter-assumptions-aux
                                      symbolp-of-lookup-equal-when-param-slot-to-name-alistp))))
 
@@ -326,7 +328,7 @@
 ;; corresponding arrays.
 ;; TODO: Should we use strings for parameter names?
 ;; TODO: What if two params of the method have names that differ only in case?
-(defund parameter-assumptions (method-info array-length-alist locals-term heap-term vars-for-array-elements param-slot-to-name-alist method-designator-string assume-object-params-non-null)
+(defund parameter-assumptions (method-info array-length-alist locals-term heap-term vars-for-array-elements param-slot-to-name-alist method-designator-string assume-object-params-non-null assume-java-type-ranges)
   (declare (xargs :guard (and (jvm::method-infop method-info)
                               (array-length-alistp array-length-alist)
                               (pseudo-termp locals-term)
@@ -334,7 +336,8 @@
                               (member-eq vars-for-array-elements '(t nil :bits))
                               (param-slot-to-name-alistp param-slot-to-name-alist)
                               (method-designator-stringp method-designator-string)
-                              (booleanp assume-object-params-non-null))))
+                              (booleanp assume-object-params-non-null)
+                              (booleanp assume-java-type-ranges))))
   (let* ((parameter-types (lookup-eq :parameter-types method-info)) ;does not include "this"
          (staticp (jvm::method-staticp method-info))
          (first-param-slot (if staticp 0 1)) ;skip a slot for "this" if it's an instance method
@@ -345,7 +348,7 @@
                                                    (not (null-refp (jvm::nth-local '0 ,locals-term)))))))
     (append assumptions-about-this
             (parameter-assumptions-aux first-param-slot parameter-types param-slot-to-name-alist array-length-alist locals-term heap-term vars-for-array-elements method-designator-string
-                                       assume-object-params-non-null))))
+                                       assume-object-params-non-null assume-java-type-ranges))))
 
 (defthm pseudo-term-listp-of-parameter-assumptions
   (implies (and (jvm::method-infop method-info)
@@ -355,7 +358,7 @@
                 (member-eq vars-for-array-elements '(t nil :bits))
                 (param-slot-to-name-alistp param-slot-to-name-alist)
                 (method-designator-stringp method-designator-string))
-           (pseudo-term-listp (parameter-assumptions method-info array-length-alist locals-term heap-term vars-for-array-elements param-slot-to-name-alist method-designator-string assume-object-params-non-null)))
+           (pseudo-term-listp (parameter-assumptions method-info array-length-alist locals-term heap-term vars-for-array-elements param-slot-to-name-alist method-designator-string assume-object-params-non-null assume-java-type-ranges)))
   :hints (("Goal" :in-theory (enable parameter-assumptions))))
 
 

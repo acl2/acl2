@@ -272,7 +272,9 @@
            (stack-item-term (stack-item-term type parameter-types-above stack-term))
            (parameter-name (lookup slot param-slot-to-name-alist))
            (assumptions (if (jvm::primitive-typep type)
-                            (type-assumptions-for-param type stack-item-term) ;todo: may want to expand things like java-short-as-intp
+                            (type-assumptions-for-param type stack-item-term
+                                                        nil ; assume-java-type-ranges ; todo: consider t here, or pass through
+                                                        ) ;todo: may want to expand things like java-short-as-intp
                           (if (jvm::class-or-interface-namep type)
                               (cw  "(Note: Unhandled parameter type (generating no assumptions): ~x0.)~%" type)
                             ;; Must be an array-type:

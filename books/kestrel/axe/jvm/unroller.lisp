@@ -586,6 +586,7 @@
                                 chunkedp ;whether to divide the execution into chunks of steps (can help use early tests as assumptions when lifting later code?)
                                 error-on-incomplete-runsp ;whether to throw a hard error (may be nil if further pruning can be done in the caller)
                                 assume-object-params-non-null
+                                assume-java-type-ranges
                                 class-alist
                                 state)
   (declare (xargs :guard (and (method-designator-stringp method-designator-string)
@@ -616,9 +617,9 @@
                               (booleanp chunkedp)
                               (booleanp error-on-incomplete-runsp)
                               (booleanp assume-object-params-non-null)
+                              (booleanp assume-java-type-ranges)
                               (class-alistp class-alist)
-                              (plist-worldp-with-formals (w state))
-                              )
+                              (plist-worldp-with-formals (w state)))
                   :stobjs state
                   :guard-hints (("Goal" :in-theory (e/d (symbol-listp-of-unroll-java-code-rules
                                                          steps-optionp ; todo
@@ -674,7 +675,7 @@
                                                      vars-for-array-elements
                                                      param-slot-to-name-alist
                                                      method-designator-string
-                                                     assume-object-params-non-null))
+                                                     assume-object-params-non-null assume-java-type-ranges))
        (all-assumptions (append `((jvm::heapp ,initial-heap-term) ;assume the heap is well-formed
                                   (jvm::intern-tablep ,initial-intern-table-term) ;assume the intern-table is well-formed
                                   )
@@ -878,6 +879,7 @@
                              produce-function
                              chunkedp ;whether to divide the execution into chunks of steps (can help use early tests as assumptions when lifting later code?)
                              assume-object-params-non-null
+                             assume-java-type-ranges
                              whole-form
                              state)
   (declare (xargs :guard (and (nice-output-indicatorp nice-output-indicator)
@@ -903,6 +905,7 @@
                                   (symbol-listp param-names)) ;todo: check for dups and keywords and case clashes
                               (booleanp chunkedp)
                               (booleanp assume-object-params-non-null)
+                              (booleanp assume-java-type-ranges)
                               (booleanp normalize-xors))
                   :stobjs state
                   :mode :program ; todo: because of chk-fresh-namep and fresh-namep-msg
@@ -956,6 +959,7 @@
                                chunkedp ;whether to divide the execution into chunks of steps (can help use early tests as assumptions when lifting later code?)
                                t ;error on incomplete runs
                                assume-object-params-non-null
+                               assume-java-type-ranges
                                class-alist
                                state))
        ((when erp) (mv erp nil state))
@@ -1080,7 +1084,9 @@
                                       (produce-theorem 'nil)
                                       (produce-function 'nil)
                                       (local 't)
-                                      (assume-object-params-non-null 't))
+                                      (assume-object-params-non-null 't)
+                                      (assume-java-type-ranges 'nil) ; todo: consider t
+                                      )
   (let* ((form `(unroll-java-code-fn ',defconst-name
                                      ',method-indicator
                                      ',output
@@ -1110,6 +1116,7 @@
                                      ',produce-function
                                      ',chunkedp
                                      ',assume-object-params-non-null
+                                     ',assume-java-type-ranges
                                      ;; end of normal args
                                      ',whole-form
                                      state))
@@ -1158,6 +1165,7 @@
          (produce-function "Whether to produce a defun in addition to a DAG, a boolean.")
          (local "Whether to make the result of @('unroll-java-code') local to the enclosing book (or @('encapsulate')).  This prevents a large DAG from being stored in the @(tsee certificate) of the book, but it means that the result of @('unroll-java-code') is not accessible from other books.  Usually, the default value of @('t') is appropriate, because the book that calls @('unroll-java-code') is not included by other books.")
          (assume-object-params-non-null "Whether to assume that object parameters of the method being lifted are non-null.")
+         (assume-java-type-ranges "Whether to constrain primitive parameters to the ranges of their declared Java types. These assumptions hold for ordinary Java callers but need not hold for arbitrary verified JVM bytecode.")
          )
   :description ("Given a Java method, extract an equivalent term in DAG form, by symbolic execution including inlining all functions and unrolling all loops."
                 "This event creates a @(tsee defconst) whose name is given by the @('defconst-name') argument."

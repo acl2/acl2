@@ -181,17 +181,18 @@
 
 (defund param-var-assumptions-aux (slot parameter-types param-slot-to-name-alist
                                         ;; array-length-alist ;the array lengths may be assumed by tests in the code, so we may not have this
-                                        )
+                                        assume-java-type-ranges)
   (declare (xargs :guard (and (natp slot)
                               (true-listp parameter-types)
                               (jvm::all-typep parameter-types)
-                              (param-slot-to-name-alistp param-slot-to-name-alist))))
+                              (param-slot-to-name-alistp param-slot-to-name-alist)
+                              (booleanp assume-java-type-ranges))))
   (if (endp parameter-types)
       nil
     (let* ((type (first parameter-types))
            (parameter-name (lookup slot param-slot-to-name-alist))
            (assumptions (if (jvm::primitive-typep type)
-                            (type-assumptions-for-param type parameter-name)
+                            (type-assumptions-for-param type parameter-name assume-java-type-ranges)
                           (if (jvm::class-or-interface-namep type)
                               nil ; todo: anything to do here?
                             ;; Must be an array-type:
@@ -214,7 +215,8 @@
       (append assumptions
               (param-var-assumptions-aux (+ slot slot-count)
                                          (rest parameter-types)
-                                         param-slot-to-name-alist)))))
+                                         param-slot-to-name-alist
+                                         assume-java-type-ranges)))))
 
 ;; todo: compare to parameter-assumptions-aux
 ;; Returns a list of terms.
@@ -222,18 +224,19 @@
 ;; generates type-like information about the vars that parameter-assumptions puts in
 ;; for the parameters.
 (defund param-var-assumptions (method-info ; array-length-alist
-                                   param-slot-to-name-alist)
+                               param-slot-to-name-alist
+                               assume-java-type-ranges)
   (declare (xargs :guard (and (jvm::method-infop method-info)
                               ;;(array-length-alistp array-length-alist)
                               (param-slot-to-name-alistp param-slot-to-name-alist)
                               ;;(member-eq vars-for-array-elements '(t nil :bits))
-                              )))
+                              (booleanp assume-java-type-ranges))))
   (let* ((parameter-types (lookup-eq :parameter-types method-info)) ;does not include "this"
          (staticp (jvm::method-staticp method-info))
          (first-param-slot (if staticp 0 1)) ;skip a slot for "this" if it's an instance method
          )
     (param-var-assumptions-aux first-param-slot parameter-types param-slot-to-name-alist ; array-length-alist
-                               )))
+                               assume-java-type-ranges)))
 
 ;;;
 ;;; Testing a given method (to be called from the ACL2 REPL)
@@ -503,7 +506,7 @@
     ))
 
 ;; Returns (mv erp failedp state)
-(defun run-formal-test-on-method (method-id class-name methods-expected-to-fail error-on-unexpectedp method-info-alist assumptions classes-to-assume-initialized class-alist count-hits print extra-rules remove-rules prune-precise prune-approx monitor assume-object-params-non-null state)
+(defun run-formal-test-on-method (method-id class-name methods-expected-to-fail error-on-unexpectedp method-info-alist assumptions classes-to-assume-initialized class-alist count-hits print extra-rules remove-rules prune-precise prune-approx monitor assume-object-params-non-null assume-java-type-ranges state)
   (declare (xargs :guard (and (jvm::method-idp method-id)
                               (jvm::class-namep class-name)
                               (or (eq :any methods-expected-to-fail)
@@ -522,7 +525,8 @@
                               (prune-precise-optionp prune-precise)
                               (prune-approx-optionp prune-approx)
                               (symbol-listp monitor)
-                              (booleanp assume-object-params-non-null))
+                              (booleanp assume-object-params-non-null)
+                              (booleanp assume-java-type-ranges))
                   :stobjs state
                   :mode :program ;; for simp-dag-fn, and apply-tactic-prover
                   ))
@@ -547,7 +551,7 @@
               (cw "(Will try to show that no asserts are triggered.)~%")
             (cw "(Will try to show that it returns true.)~%")))
        (param-slot-to-name-alist (make-param-slot-to-name-alist method-info :auto))
-       (param-var-assumptions (param-var-assumptions method-info param-slot-to-name-alist)) ; only used for the tactic prover ; todo: compare to the function parameter-assumptions
+       (param-var-assumptions (param-var-assumptions method-info param-slot-to-name-alist assume-java-type-ranges)) ; only used for the tactic prover ; todo: compare to the function parameter-assumptions
        (output-indicator (if (eq variant :assert)
                              :all
                            :return-value))
@@ -600,6 +604,7 @@
                                t ; chunkedp
                                error-on-incomplete-runsp
                                assume-object-params-non-null
+                               assume-java-type-ranges
                                class-alist
                                state))
        ((when erp) (mv erp t state))
@@ -718,7 +723,7 @@
                   state)))))
 
 ;; Returns (mv erp results state).
-(defun run-formal-tests-on-methods (method-ids class-name methods-expected-to-fail error-on-unexpectedp method-info-alist classes-to-assume-initialized class-alist count-hits print extra-rules remove-rules prune-precise prune-approx monitor assume-object-params-non-null results-acc state)
+(defun run-formal-tests-on-methods (method-ids class-name methods-expected-to-fail error-on-unexpectedp method-info-alist classes-to-assume-initialized class-alist count-hits print extra-rules remove-rules prune-precise prune-approx monitor assume-object-params-non-null assume-java-type-ranges results-acc state)
   (declare (xargs :guard (and (jvm::method-id-listp method-ids)
                               (jvm::class-namep class-name)
                               (or (eq :any methods-expected-to-fail)
@@ -734,7 +739,8 @@
                               (symbol-listp remove-rules)
                               (prune-precise-optionp prune-precise)
                               (prune-approx-optionp prune-approx)
-                              (booleanp assume-object-params-non-null))
+                              (booleanp assume-object-params-non-null)
+                              (booleanp assume-java-type-ranges))
                            :stobjs state
                            :mode :program ; because of run-formal-test-on-method
                            ))
@@ -742,12 +748,12 @@
       (mv (erp-nil) (reverse results-acc) state)
     (let ((method-id (first method-ids)))
       (mv-let (erp failedp state)
-        (run-formal-test-on-method method-id class-name methods-expected-to-fail error-on-unexpectedp method-info-alist nil classes-to-assume-initialized class-alist count-hits print extra-rules remove-rules prune-precise prune-approx monitor assume-object-params-non-null state)
+        (run-formal-test-on-method method-id class-name methods-expected-to-fail error-on-unexpectedp method-info-alist nil classes-to-assume-initialized class-alist count-hits print extra-rules remove-rules prune-precise prune-approx monitor assume-object-params-non-null assume-java-type-ranges state)
         (if erp
             (mv erp nil state)
           (run-formal-tests-on-methods (rest method-ids)
                                        class-name
-                                       methods-expected-to-fail error-on-unexpectedp method-info-alist classes-to-assume-initialized class-alist count-hits print extra-rules remove-rules prune-precise prune-approx monitor assume-object-params-non-null
+                                       methods-expected-to-fail error-on-unexpectedp method-info-alist classes-to-assume-initialized class-alist count-hits print extra-rules remove-rules prune-precise prune-approx monitor assume-object-params-non-null assume-java-type-ranges
                                        (cons (cons method-id (if failedp "FAILED" "PASSED")) results-acc)
                                        state))))))
 
@@ -769,6 +775,7 @@
                      prune-approx
                      monitor
                      assume-object-params-non-null
+                     assume-java-type-ranges
                      extra-classes
                      state)
   (declare (xargs :guard (and (jvm::class-namep class-name)
@@ -785,6 +792,7 @@
                               (prune-precise-optionp prune-precise)
                               (prune-approx-optionp prune-approx)
                               (booleanp assume-object-params-non-null)
+                              (booleanp assume-java-type-ranges)
                               (jvm::class-name-listp extra-classes))
                   :mode :program ; because of run-formal-tests-on-methods
                   :stobjs state))
@@ -865,7 +873,7 @@
        ;; (- (cw ")~%"))
        ;; Run the tests:
        ((mv erp results state)
-        (run-formal-tests-on-methods test-method-ids class-name methods-expected-to-fail error-on-unexpectedp method-info-alist classes-to-assume-initialized class-alist count-hits print extra-rules remove-rules prune-precise prune-approx monitor assume-object-params-non-null
+        (run-formal-tests-on-methods test-method-ids class-name methods-expected-to-fail error-on-unexpectedp method-info-alist classes-to-assume-initialized class-alist count-hits print extra-rules remove-rules prune-precise prune-approx monitor assume-object-params-non-null assume-java-type-ranges
                       nil ;empty accumulator
                       state))
        ((when erp) (mv erp nil state))
@@ -896,6 +904,7 @@
                                 (monitor 'nil)
                                 (print 'nil)
                                 (assume-object-params-non-null 't)
+                                (assume-java-type-ranges 't)
                                 (extra-classes 'nil))
   `(make-event-quiet (test-class-fn ,class-name
                                    ;;',assumptions
@@ -911,6 +920,7 @@
                                    ,prune-approx
                                    ,monitor
                                    ,assume-object-params-non-null
+                                   ,assume-java-type-ranges
                                    ,extra-classes
                                    state)))
 
@@ -933,6 +943,7 @@
                                          (monitor 'nil)
                                          (print ':brief) ;(print 'nil)
                                          (assume-object-params-non-null 't)
+                                         (assume-java-type-ranges 't)
                                          (extra-classes 'nil))
   `(mv-let (erp event state)
      (test-class-fn ,class-name
@@ -949,6 +960,7 @@
                    ,prune-approx
                    ,monitor
                    ,assume-object-params-non-null
+                   ,assume-java-type-ranges
                    ,extra-classes
                    state)
      (declare (ignore erp event))
