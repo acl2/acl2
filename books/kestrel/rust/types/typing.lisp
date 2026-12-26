@@ -598,13 +598,22 @@
      references of any mutability to comparable types,
      tuples of comparable types (among them @('()')),
      arrays of one length of comparable types,
-     and @('!') with itself."))
+     and any type but a struct or an enumeration on the left of @('!').
+     In a comparison whose right operand diverges, as @('1u8 == return'),
+     rustc finds the type of that operand
+     from the implementations of @('PartialEq') for the left one,
+     if there is only one:
+     rustc 1.87.0 and 1.100.0 accept that comparison,
+     and reject @('&1u8 == return') (E0277)."))
 
   (define comparable-types-p ((left typep) (right typep))
     :returns (yes/no booleanp)
     :measure (type-count left)
     (cond ((comparison-operands-p left right) t)
-          ((and (type-case left :never) (type-case right :never)) t)
+          ((and (type-case right :never)
+                (not (type-case left :struct))
+                (not (type-case left :enum)))
+           t)
           ((and (type-case left :reference) (type-case right :reference))
            (comparable-types-p (type-reference->type left)
                                (type-reference->type right)))
@@ -3145,7 +3154,7 @@
      Those rules give a type to
      what the standard library defines on the types of R0:
      the comparisons of references, of any mutability,
-     and of tuples, arrays, @('()'), and @('!')
+     of tuples, arrays, and @('()'), and with a right operand of type @('!')
      (see @(tsee comparable-types-p));
      the operators and compound assignments
      with shared references as operands,
