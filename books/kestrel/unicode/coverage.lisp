@@ -1176,13 +1176,63 @@
       see @(see source-code-ordering)
       and @(see isolate-insertion-theorem).")
     (xdoc::li
+     "The order of display of a line with nested computer languages
+      [UTS #55, Section 4.1.3]
+      and the ordering for literal text with interspersed syntax
+      [UTS #55, Section 4.1.4]:
+      the text of a line as atoms, runs of literal text
+      and syntactic elements, which are given and not computed;
+      the equivalent isolate insertion
+      with its step for an atom in a nested language
+      [UTS #55, Sections 4.1.2.1 and 4.1.4.1];
+      and the order described without isolates
+      where the specification does so.
+      The examples of the two sections are displayed
+      in the order in which the HTML of the specification displays them.
+      Nothing is proved about when the two descriptions give
+      the same order:
+      see @(see source-code-nested-ordering).")
+    (xdoc::li
      "The conversion of source code to plain text
       [UTS #55, Section 5.2]:
       the algorithm, over lines given as atoms,
-      with what depends on the computer language given with the atoms.
-      What the specification says of the algorithm is not proved:
+      with what depends on the computer language given with the atoms,
+      and the diagnostic for the explicit directional formatting characters
+      whose effect goes on after their atom
+      [UTS #55, Section 5.1.6].
+      The algorithm is proved to be idempotent,
+      and to leave no such character in a line
+      that it converts without an error,
+      for the lines whose atoms meet three conditions
+      (see @(see plain-text-conversion-idempotence) and
+      @(see plain-text-conversion-formatting-diagnostic)).
+      What the specification says of the display of the converted text
+      does not hold for four kinds of lines:
       see @(see source-code-plain-text)
-      for what a check on small lines shows."))
+      for what checks on small lines show.")
+    (xdoc::li
+     "A variant of that conversion with four changes,
+      which is this library's own and is not in [UTS #55]:
+      on the lines of the checks,
+      a line that it converts without an error
+      is displayed as plain text in the order of the specification.
+      That is proved for the lines without explicit directional
+      formatting that meet two more conditions:
+      see @(see corrected-plain-text-conversion) and
+      @(see corrected-plain-text-conversion-display).")
+    (xdoc::li
+     "The check of the bracket pairs of a converted line
+      that are in two atoms [UTS #55, Section 5.2.1],
+      with the example of the specification
+      and a line that the check passes
+      and that is displayed in another order as plain text:
+      see @(see plain-text-bracket-check).")
+    (xdoc::li
+     "The check for an entity that is referred to
+      by identifiers of several visual forms
+      [UTS #55, Section 5.1.4],
+      for the references to one entity, which are given:
+      see @(see multiple-visual-forms)."))
    (xdoc::p
     "From [UTS #51], Unicode Emoji:")
    (xdoc::ul
@@ -1605,12 +1655,19 @@
       the three conditions of the theorem are enough,
       and a line that does not meet them
       can be displayed in the basic ordering too;
-      the order of display for nested languages
-      and for literal text with interspersed syntax
+      conditions under which the two descriptions of the display
+      of a line with nested computer languages give the same order
       [UTS #55, Sections 4.1.3 and 4.1.4];
-      proofs of what [UTS #55, Section 5.2] says
-      of its conversion to plain text;
-      the other diagnostics [UTS #55, Sections 5.1.4 and 5.1.6];
+      the cutting of a text into runs of literal text
+      and syntactic elements [UTS #55, Section 4.1.4.1],
+      and the finding of the references to one entity
+      [UTS #55, Section 5.1.4],
+      which depend on the computer language;
+      a proof of what [UTS #55, Section 5.2] says
+      of the display of the text that its conversion gives,
+      for the conversion with the changes of this library,
+      on the lines with explicit directional formatting characters,
+      such as those with a comment written from right to left;
       and the rest of that specification,
       which is guidance for the design of programming languages
       and of the tools that show their source code.")
@@ -1754,6 +1811,39 @@
      (see @(tsee regular-expression-repeated-parts-nonempty-p)),
      and the eight implementations have the first match of that order
      on every such text of the comparison.")
+   (xdoc::p
+    "[UTS #18] says nothing about the groups of a regular expression.
+     For each of the three orders the library has the stretches
+     that the groups match
+     (see @(see regular-expression-ordered-captures)),
+     with two rules for a group in a repeated part:
+     the capture of the group stays until the group matches again,
+     or each repetition starts without it.
+     The stretches were compared with those of four implementations,
+     on random regular expressions with groups
+     that the file @('README.md') describes.
+     JavaScript, in Node 22, has the first match
+     and the stretches of the @(':rejecting') order,
+     whose rule is the second one and is from [ECMA-262],
+     on every text of the comparison.
+     PCRE2 10.42 and 10.47 have those of the @(':ending') order,
+     whose rule is the first one, on every text but two,
+     in which PCRE2 finds no match:
+     it takes a regular expression that starts with a choice
+     repeated zero times as one that matches at the start of the text only,
+     when the second alternative of the choice
+     starts with the start of the text.
+     The module @('re') of Python 3.13 has those of the @(':ending') order
+     on all but 7 of the 160,000 texts.
+     In those, the first repetition of a part
+     that is repeated once or more matches the empty stretch:
+     the repetition goes on in Python,
+     and it ends in PCRE2 and in the @(':ending') order.
+     Perl 5.38 has the first match of the @(':ending') order
+     on every text, and other stretches on about one text in a hundred:
+     it keeps the capture of a group across the repetitions
+     in some regular expressions and not in others,
+     and the library has no model of that.")
 
    (xdoc::h4 "C")
    (xdoc::ul

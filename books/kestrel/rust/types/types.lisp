@@ -16,6 +16,7 @@
 (include-book "kestrel/fty/defomap" :dir :system)
 (include-book "kestrel/fty/defresult" :dir :system)
 (include-book "kestrel/fty/nat-option" :dir :system)
+(include-book "kestrel/fty/nat-result" :dir :system)
 
 (local (include-book "kestrel/arithmetic-light/mod" :dir :system))
 (local (include-book "kestrel/typed-lists-light/string-listp" :dir :system))
@@ -311,7 +312,8 @@
 
 ; These rules bridge the fty::defresult idiom to the underlying types:
 ; a result that is not an error is a value of the ok type.
-(local (in-theory (enable typep-when-result-not-error
+(local (in-theory (enable acl2::natp-when-result-not-error
+                          typep-when-result-not-error
                           type-listp-when-result-not-error
                           function-signaturep-when-result-not-error
                           field-listp-when-result-not-error
@@ -520,6 +522,23 @@
      @('[0u8; 18446744073709551616]') has the type @('[u8; 0]')."))
   (mod (lnfix value) (expt 2 (integer-type-bits (integer-type-usize)))))
 
+(define denoted-array-length ((expr rust$::expressionp) (span rust$::spanp))
+  :returns (length acl2::nat-resultp)
+  :short "The number that an expression denotes as the length of an array type
+          (see @(tsee denoted-type)).
+          The errors have the span given here, that of the type."
+  (b* ((span (rust$::span-fix span))
+       (value? (array-length-literal-value expr))
+       ((unless value?)
+        (fty::reserrf
+         (list :outside-r0 span
+               "an array type whose length is not an integer literal")))
+       ((when (literal-value-too-large-p value?))
+        (fty::reserrf
+         (list :invalid span
+               "an integer literal too large for every integer type"))))
+    (array-length-of-value value?)))
+
 ;;;;;;;;;;;;;;;;;;;;
 
 (define denoted-type-of-path ((path rust$::type-pathp)
@@ -616,8 +635,9 @@
        "@('!') is the never type."))
      (xdoc::p
       "The placeholder @('_') is not a type:
-       it stands for a type that rustc infers,
-       which the elaboration of a crate writes in its place.
+       in the type of a @('let'), it stands for a type that rustc infers,
+       which the elaboration of a crate writes in its place
+       (see @(tsee denoted-ity)).
        Other syntactic types are outside R0.")
      (xdoc::p
       "When there is no type,
@@ -646,19 +666,11 @@
            (make-type-reference :mut nil :type type)
          type))
      :array-type
-     (b* ((span (rust$::node-info->span stype.info))
-          (value? (array-length-literal-value stype.length))
-          ((unless value?)
-           (fty::reserrf
-            (list :outside-r0 span
-                  "an array type whose length is not an integer literal")))
-          ((when (literal-value-too-large-p value?))
-           (fty::reserrf
-            (list :invalid span
-                  "an integer literal too large for every integer type")))
+     (b* (((fty::okf length)
+           (denoted-array-length stype.length
+                                 (rust$::node-info->span stype.info)))
           ((fty::okf type) (denoted-type stype.type structs enums)))
-       (make-type-array :type type
-                        :length (array-length-of-value value?)))
+       (make-type-array :type type :length length))
      :inferred-type
      (fty::reserrf (list :invalid
                          (rust$::node-info->span stype.info)

@@ -14,9 +14,14 @@ above, and the section "Validation" of ../../README.md.
 
 Usage:
 
-    generate.py SEED COUNT PATTERNS TREES
+    generate.py SEED COUNT PATTERNS TREES [groups]
 
 SEED is a number, and COUNT is the number of regular expressions.
+With the word groups as a last argument, about one part in four of a
+regular expression is a capturing group, for the comparison of the
+captures: see the book compare-regex-captures in the directory above.
+Without it there is no capturing group, and the regular expressions of
+a seed are the same as they were before that argument existed.
 
 The regular expressions are written in a syntax that every engine of
 this directory reads in the same way, and with the same meaning on the
@@ -30,7 +35,8 @@ end of the text (^ and $), the empty group, the concatenation, the
 alternation, the non-capturing group, the repetitions *, + and ?, the
 repetitions with numbers {n}, {n,} and {n,m}, and the lazy forms of the
 repetitions but {n}.  What a repetition repeats is one letter, one
-class, the dot or a group.
+class, the dot or a group.  The capturing groups are numbered from 1,
+in the order of their opening parentheses.
 
 The functions of the library list the end of every way in which a
 regular expression matches from a position, so they are slow for a
@@ -50,6 +56,7 @@ The file TREES has one ACL2 object for each regular expression,
     (number tree text ... text)
 
 where the tree is in the form that compare-regex-matches.lisp reads,
+with (:group n r) for the capturing group with the number n,
 and each text is a list of code points.
 """
 
@@ -68,7 +75,8 @@ MAX_WAYS = 2000
 #   for "cat" and "alt", the two parts;
 #   for "star", "plus" and "opt", the part and whether it is lazy;
 #   for "rep", the part, the least number, the greatest number or None,
-#     and whether it is lazy.
+#     and whether it is lazy;
+#   for "group", the part, and its number once the groups are numbered.
 ATOMS = [
     ("atom", "a", "(:lit 97)", True),
     ("atom", "a", "(:lit 97)", True),
@@ -108,16 +116,41 @@ def repetition(rng, sub):
     return ("rep", sub, low, low + 1 + rng.randrange(2), lazy)
 
 
-def regex(rng, depth):
-    """A random regular expression."""
+def regex(rng, depth, groups):
+    """A random regular expression, with capturing groups if GROUPS."""
     choice = rng.randrange(20)
     if depth == 0 or choice < 4:
-        return rng.choice(ATOMS)
-    if choice < 9:
-        return ("cat", regex(rng, depth - 1), regex(rng, depth - 1))
-    if choice < 13:
-        return ("alt", regex(rng, depth - 1), regex(rng, depth - 1))
-    return repetition(rng, regex(rng, depth - 1))
+        node = rng.choice(ATOMS)
+    elif choice < 9:
+        node = ("cat",
+                regex(rng, depth - 1, groups),
+                regex(rng, depth - 1, groups))
+    elif choice < 13:
+        node = ("alt",
+                regex(rng, depth - 1, groups),
+                regex(rng, depth - 1, groups))
+    else:
+        node = repetition(rng, regex(rng, depth - 1, groups))
+    if groups and rng.randrange(4) == 0:
+        return ("group", node)
+    return node
+
+
+def numbered(node, count):
+    """NODE with a number in each capturing group, in the order of the
+    opening parentheses of the pattern.  COUNT is a list of one number,
+    the number of the groups so far."""
+    kind = node[0]
+    if kind == "atom":
+        return node
+    if kind == "group":
+        count[0] += 1
+        number = count[0]
+        return ("group", numbered(node[1], count), number)
+    if kind in ("cat", "alt"):
+        left = numbered(node[1], count)
+        return (kind, left, numbered(node[2], count))
+    return (kind, numbered(node[1], count)) + node[2:]
 
 
 def pattern(node, context):
@@ -128,6 +161,8 @@ def pattern(node, context):
     if kind == "atom":
         text = node[1]
         return text if node[3] or context != "rep" else "(?:" + text + ")"
+    if kind == "group":
+        return "(" + pattern(node[1], "top") + ")"
     if kind == "cat":
         text = pattern(node[1], "cat") + pattern(node[2], "cat")
         return "(?:" + text + ")" if context == "rep" else text
@@ -155,6 +190,8 @@ def tree(node):
     kind = node[0]
     if kind == "atom":
         return node[2]
+    if kind == "group":
+        return "(:group %d %s)" % (node[2], tree(node[1]))
     if kind in ("cat", "alt"):
         return "(:%s %s %s)" % (kind, tree(node[1]), tree(node[2]))
     if kind == "rep":
@@ -255,6 +292,8 @@ def ends(node, text, start, ending, memo):
         result = ends(plus, text, start, ending, memo) + Counter([start])
     elif kind == "rep":
         result = ends(expand(node), text, start, ending, memo)
+    elif kind == "group":
+        result = ends(node[1], text, start, ending, memo)
     else:
         for mid, n in ends(node[1], text, start, ending, memo).items():
             if mid == start:
@@ -299,8 +338,9 @@ def random_text(rng):
 
 
 def main():
-    if len(sys.argv) != 5:
-        sys.exit("Usage: generate.py SEED COUNT PATTERNS TREES")
+    groups = sys.argv[5:] == ["groups"]
+    if len(sys.argv) != 5 and not groups:
+        sys.exit("Usage: generate.py SEED COUNT PATTERNS TREES [groups]")
     rng = random.Random(int(sys.argv[1]))
     count = int(sys.argv[2])
     left_out = 0
@@ -308,7 +348,7 @@ def main():
          open(sys.argv[4], "w", encoding="ascii") as trees:
         number = 0
         while number < count:
-            node = regex(rng, MAX_DEPTH)
+            node = numbered(regex(rng, MAX_DEPTH, groups), [0])
             texts = [random_text(rng) for _ in range(TEXTS)]
             if max(ways(node, text) for text in texts) > MAX_WAYS:
                 left_out += 1

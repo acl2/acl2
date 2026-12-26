@@ -92,6 +92,7 @@
 (include-book "bidi-reordering-pairs")
 (include-book "bidi-lines")
 (include-book "bidi-boundary-neutrals")
+(include-book "bidi-bracket-pair-directions")
 (include-book "mixed-scripts")
 (include-book "confusable-kinds")
 (include-book "bidi-confusable-kinds")
@@ -105,7 +106,13 @@
 (include-book "block-comments")
 (include-book "source-code-ordering")
 (include-book "source-code-ordering-theorem")
+(include-book "source-code-nested-ordering")
 (include-book "source-code-plain-text")
+(include-book "source-code-plain-text-theorem")
+(include-book "source-code-plain-text-brackets")
+(include-book "source-code-plain-text-corrected")
+(include-book "source-code-plain-text-corrected-theorem")
+(include-book "multiple-visual-forms")
 (include-book "name-tables")
 (include-book "jamo-short-names")
 (include-book "names")
@@ -188,6 +195,7 @@
 (include-book "regular-expression-line-variants")
 (include-book "regular-expression-captures")
 (include-book "regular-expression-match-orders")
+(include-book "regular-expression-ordered-captures")
 (include-book "variation-sequences")
 (include-book "emoji-sequences")
 (include-book "emoji-qualification")
@@ -409,10 +417,13 @@
       which allows the join controls where their contexts allow them,
       with the proof that it has every identifier
       of the General Security Profile,
-      and the check of the extent of block comments,
+      the check of the extent of block comments,
+      and the check for an entity that is referred to
+      by identifiers of several visual forms,
       of Unicode Source Code Handling:
-      see @(see source-code-security-profile)
-      and @(see block-comment-extent).")
+      see @(see source-code-security-profile),
+      @(see block-comment-extent)
+      and @(see multiple-visual-forms).")
     (xdoc::li
      "The order in which a line of source code is displayed,
       of Unicode Source Code Handling:
@@ -425,10 +436,23 @@
       and with the proof that the two are the same
       for every line that meets three conditions:
       see @(see source-code-ordering).
+      The same for an atom whose text is in a nested computer language,
+      and the ordering for literal text with interspersed syntax,
+      with the examples of the specification:
+      see @(see source-code-nested-ordering).
       The conversion of source code to plain text,
       which puts formatting characters between the atoms
-      and in the comments:
-      see @(see source-code-plain-text).")
+      and in the comments,
+      with the proof that it is idempotent
+      on the lines whose atoms meet three conditions,
+      and the check of the bracket pairs of the converted lines:
+      see @(see source-code-plain-text).
+      That conversion with four changes of this library,
+      for which a line converted without an error
+      is displayed as the specification says
+      on the lines of a check,
+      which is proved for a part of the lines:
+      see @(see corrected-plain-text-conversion).")
     (xdoc::li
      "The four normalization forms, which are
       Normalization Forms D, C, KD and KC (NFD, NFC, NFKD and NFKC),
@@ -1164,9 +1188,33 @@
       which loads @('source-code-ordering')
       and @('bidi-closed-classes')
       (for @(tsee bidi-closed-classes-p));
+      @('kestrel/unicode/source-code-nested-ordering')
+      for @(tsee nested-text-with-isolates)
+      and @(tsee nested-ordering-order),
+      which loads @('source-code-ordering');
       @('kestrel/unicode/source-code-plain-text')
-      for @(tsee plain-text-conversion-of-lines),
-      which loads @('source-code-ordering').")
+      for @(tsee plain-text-conversion-of-lines)
+      and @(tsee directional-formatting-warning-p),
+      which loads @('source-code-ordering');
+      @('kestrel/unicode/source-code-plain-text-theorem')
+      for the theorems about that conversion,
+      which loads @('source-code-plain-text');
+      @('kestrel/unicode/source-code-plain-text-brackets')
+      for @(tsee plain-text-bracket-warning-p),
+      which loads @('source-code-plain-text')
+      and @('bidi-bracket-pair-directions');
+      @('kestrel/unicode/source-code-plain-text-corrected')
+      for @(tsee corrected-plain-text-conversion-of-lines),
+      which loads @('source-code-plain-text-brackets')
+      and @('right-to-left-free');
+      @('kestrel/unicode/source-code-plain-text-corrected-theorem')
+      for the theorems about that conversion,
+      which loads @('source-code-plain-text-corrected'),
+      @('source-code-plain-text-theorem')
+      and @('bidi-self-contained');
+      @('kestrel/unicode/multiple-visual-forms')
+      for @(tsee multiple-visual-forms-p),
+      which loads @('normalization').")
     (xdoc::li
      "@('kestrel/unicode/grapheme-clusters')
       for @(tsee grapheme-clusters) and @(tsee grapheme-boundary-p),
@@ -1504,7 +1552,11 @@
       for the theorems that the algorithm displays a name
       that satisfies @(tsee bidi-rule-wide-p)
       as @(tsee bidi-name-display) says,
-      which loads the whole algorithm.")
+      which loads the whole algorithm.
+      @('kestrel/unicode/bidi-bracket-pair-directions')
+      for @(tsee bidi-paragraph-directed-pairs),
+      which loads the rules of the algorithm up to the resolved levels
+      (@('bidi-resolved-levels')) and not the rest.")
     (xdoc::li
      "@('kestrel/unicode/normalization') for @(tsee nfd), @(tsee nfc),
       @(tsee nfkd) and @(tsee nfkc),
@@ -1658,6 +1710,11 @@
       for @(tsee regular-expression-ordered-search),
       the first match in an order that has a name;
       it loads @('regular-expressions').
+      @('kestrel/unicode/regular-expression-ordered-captures')
+      for @(tsee regular-expression-ordered-search-captures),
+      that match with the stretches of the groups;
+      it loads @('regular-expression-captures')
+      and @('regular-expression-match-orders').
       @('kestrel/unicode/string-classes')
       for @(tsee string-class), the character classes with strings
       and the properties of strings,
@@ -2012,6 +2069,7 @@
                     identifier-word-boundaries
                     source-code-security-profile
                     block-comment-extent
+                    multiple-visual-forms
                     source-code-ordering
                     scripts
                     pattern-white-space
@@ -2178,7 +2236,11 @@
     (xdoc::li
      "The groups of regular expressions and their captures:
       see @(see regular-expression-captures).
-      [UTS #18] says nothing about groups.")
+      [UTS #18] says nothing about groups.
+      The captures in each of the three named orders,
+      where the third order starts each repetition
+      without the captures of the repeated part, as [ECMA-262] says:
+      see @(see regular-expression-ordered-captures).")
     (xdoc::li
      "The strings that are numerals
       for the values of the numeric properties,

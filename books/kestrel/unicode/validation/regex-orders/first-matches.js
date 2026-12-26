@@ -12,7 +12,8 @@
 //
 // Usage: node first-matches.js < PATTERNS > RESULTS
 //
-// See first-matches.pl for the two files.
+// See first-matches.pl for the two files, and for the stretches
+// of the capturing groups after the two positions of a match.
 
 "use strict";
 
@@ -28,7 +29,8 @@ for (const line of lines) {
   const number = fields[0];
   let regex;
   try {
-    regex = new RegExp(fields[1]);
+    // The flag d gives the positions of the groups.
+    regex = new RegExp(fields[1], "d");
   } catch (e) {
     output.push("(" + number + " :rejected)");
     continue;
@@ -38,7 +40,11 @@ for (const line of lines) {
     const match = regex.exec(field.slice(1));
     if (match) {
       const end = match.index + match[0].length;
-      results.push("(" + match.index + " " + end + ")");
+      let groups = "";
+      for (const span of match.indices.slice(1)) {
+        groups += span ? " (" + span[0] + " " + span[1] + ")" : " nil";
+      }
+      results.push("(" + match.index + " " + end + groups + ")");
     } else {
       results.push("nil");
     }

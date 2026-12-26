@@ -10,12 +10,13 @@
 
 (in-package "RUST")
 
-(include-book "../inference")
+(include-book "../elaborator")
 (include-book "../../resolve/resolver")
 (include-book "../../syntax/parser-entry-points")
 
 ; Tests of the types of inference, their unification, and the fallback;
-; then tests of inference and of the judgment of inference on crates.
+; then tests of inference, of the judgment of inference,
+; and of the elaborator on crates.
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -109,20 +110,22 @@
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 ; Each test of a crate parses it and resolves its names.
-; A test of a crate that inference accepts gives its elaboration as Rust:
-; the elaboration that the typings of inference write in the crate
-; is that crate, without node information,
-; and the judgment of inference relates the crate to the typings.
+; A test of a crate that elaborates gives its elaboration as Rust:
+; the elaborator returns that crate, without node information,
+; and the judgment of inference relates the crate
+; to the typings of inference.
 ; A test of a crate that inference rejects gives
 ; the keyword and the description of the error.
+; A test of a crate that inference accepts and that does not elaborate,
+; because its elaboration is not well typed, gives only the crate.
 ; A test is in the versions 1.87.0 and 1.100.0 and the editions 2021 and 2024,
 ; unless it gives some of them.
-; rustc 1.87.0 and 1.100.0 accept the crates that inference accepts,
+; rustc 1.87.0 and 1.100.0 accept the crates that elaborate,
 ; in the same versions and editions,
 ; and their elaborations, with the same types of the bindings
 ; and of the integer literals,
 ; with one exception, noted where it is;
-; and they reject the others.
+; they also accept the crates outside R0 here, and reject the others.
 
 (defconst *versions-and-editions*
   (list (list (version-1.87.0) (edition-2021))
@@ -141,12 +144,24 @@
        ((unless (rust$::cratep crate)) nil)
        ((mv erp typings) (infer-crate crate version edition))
        ((when erp) nil)
+       ((mv erp new-crate) (elaborate-crate crate version edition))
+       ((when erp) nil)
        (parsed (rust$::parse-utf-8-string elaborated edition version "test"))
        ((unless (rust$::parsed-unitp parsed)) nil))
     (and (crate-inference-p crate version edition typings)
-         (equal (rust$::crate-erase-info (crate-elaborate crate typings))
+         (equal (rust$::crate-erase-info new-crate)
                 (rust$::crate-erase-info
                  (rust$::parsed-unit->crate parsed))))))
+
+(defun ill-typed-elaboration-p (string version edition)
+  (b* ((crate (resolved-crate-of-string string version edition))
+       ((unless (rust$::cratep crate)) nil)
+       ((mv erp typings) (infer-crate crate version edition))
+       ((when erp) nil)
+       ((mv erp &) (elaborate-crate crate version edition)))
+    (and (crate-inference-p crate version edition typings)
+         (equal (first erp) :outside-r0)
+         (equal (third erp) "a type that the elaboration does not state"))))
 
 (defun inference-error (string version edition)
   (b* ((crate (resolved-crate-of-string string version edition))
@@ -170,6 +185,13 @@
                   expected)
            (inference-error-in-p string expected (cdr combos)))))
 
+(defun ill-typed-elaboration-in-p (string combos)
+  (or (endp combos)
+      (and (ill-typed-elaboration-p string
+                                    (first (car combos))
+                                    (second (car combos)))
+           (ill-typed-elaboration-in-p string (cdr combos)))))
+
 (defmacro test-elaborates-to (string elaborated
                               &optional (combos '*versions-and-editions*))
   `(assert-event (elaborates-to-in-p ,string ,elaborated ,combos)))
@@ -178,9 +200,13 @@
                                 &optional (combos '*versions-and-editions*))
   `(assert-event (inference-error-in-p ,string ',expected ,combos)))
 
+(defmacro test-ill-typed-elaboration
+  (string &optional (combos '*versions-and-editions*))
+  `(assert-event (ill-typed-elaboration-in-p ,string ,combos)))
+
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-; Crates that inference accepts.
+; Crates that elaborate.
 
 ; Literals: a literal that nothing fixes falls back to i32.
 ; Operators: the operands of an operator unify,
@@ -234,6 +260,34 @@
     let i: usize = 1usize;
     let v: i32 = r[i];
     let e: [u8; 0] = [];
+  }")
+
+; Empty arrays: the type of the elements may come from the expected type,
+; from the first element of an array of arrays,
+; or, if a let states it in the elaboration, from a later use.
+
+(test-elaborates-to
+ "fn f(a: [u8; 0]) -> [u8; 0] { [] }
+  fn main() {
+    let mut a: [u8; 0] = [];
+    a = [];
+    f([]);
+    let b = [f(a), []];
+    let c: ([u8; 0], i64) = ([], 1);
+    let d = [];
+    let e: [u16; 0] = d;
+    let ref g: [u8; 0] = [];
+  }"
+ "fn f(a: [u8; 0]) -> [u8; 0] { [] }
+  fn main() {
+    let mut a: [u8; 0] = [];
+    a = [];
+    crate::f([]);
+    let b: [[u8; 0]; 2] = [crate::f(a), []];
+    let c: ([u8; 0], i64) = ([], 1i64);
+    let d: [u16; 0] = [];
+    let e: [u16; 0] = d;
+    let ref g: [u8; 0] = [];
   }")
 
 ; Branches, loops, and labeled blocks:
@@ -347,6 +401,75 @@
     match x { ref r => {} }
   }")
 
+; The placeholder _ in the type of a let:
+; the elaboration writes the whole type,
+; and keeps a type without a placeholder as it is.
+; The initializer is coerced to the type,
+; and a later use may give the type that a placeholder stands for.
+
+(test-elaborates-to
+ "struct S(u8);
+  fn f(x: &&u8, y: &mut u8, z: bool) {
+    let a: _ = 1;
+    let b: u8 = a;
+    let c: [_; 2] = [1u8, 2];
+    let d: (_, (_,), u8) = (1, (true,), 2);
+    let e: ((_), &&_) = (S(1), &&'a');
+    let g: &(_, u8) = &mut (1u16, 2);
+    let h: &_ = x;
+    let i: &u8 = x;
+    let j: &mut _ = y;
+    let k: &_ = if z { &1u8 } else { &mut 2u8 };
+    let l: [_; 0] = [];
+    let m: [bool; 0] = l;
+    let n: (_, u8) = (return, 1);
+    let o: u8 = n.0;
+    let p: (u8) = 1;
+  }
+  fn main() {}"
+ "struct S(u8);
+  fn f(x: &&u8, y: &mut u8, z: bool) {
+    let a: u8 = 1u8;
+    let b: u8 = a;
+    let c: [u8; 2] = [1u8, 2u8];
+    let d: (i32, (bool,), u8) = (1i32, (true,), 2u8);
+    let e: (crate::S, & &char) = (crate::S(1u8), &&'a');
+    let g: &(u16, u8) = &mut (1u16, 2u8);
+    let h: & &u8 = x;
+    let i: &u8 = x;
+    let j: &mut u8 = y;
+    let k: &u8 = if z { &1u8 } else { &mut 2u8 };
+    let l: [bool; 0] = [];
+    let m: [bool; 0] = l;
+    let n: (u8, u8) = (return, 1u8);
+    let o: u8 = n.0;
+    let p: (u8) = 1u8;
+  }
+  fn main() {}")
+
+; The placeholder _ with patterns: a tuple pattern, a struct pattern,
+; bindings with ref, a default binding mode, and _.
+
+(test-elaborates-to
+ "struct S(u8);
+  fn main() {
+    let (a, b): (_, u8) = (1, 2);
+    let S(c): _ = S(1);
+    let ref d: &_ = &1u8;
+    let ref e: _ = 1u8;
+    let (f, g): &(_, _) = &(1u8, true);
+    let _: (_, _) = (1u8, 2);
+  }"
+ "struct S(u8);
+  fn main() {
+    let (a, b): (i32, u8) = (1i32, 2u8);
+    let crate::S(c): crate::S = crate::S(1u8);
+    let ref d: &u8 = &1u8;
+    let ref e: u8 = 1u8;
+    let &(ref f, ref g): &(u8, bool) = &(1u8, true);
+    let _: (u8, i32) = (1u8, 2i32);
+  }")
+
 ; Structs, the base of a struct expression,
 ; fields through references, and assignments to fields.
 
@@ -417,6 +540,98 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
+; Crates outside R0, whose elaborations are not well typed.
+; Only a use gives the type of the elements of an empty array.
+
+(test-ill-typed-elaboration "struct S(u8); fn main() { S([][0]); }")
+
+(test-ill-typed-elaboration
+ "fn f() -> [u8; 0] { ([], 1u8).0 } fn main() {}")
+
+; Only a use gives the type of an expression all of whose values diverge.
+; In 1.100.0 this includes the elements of a tuple.
+
+(test-ill-typed-elaboration
+ "fn main() { match (return) { 1u8 => {}, _ => {} } }")
+
+(test-ill-typed-elaboration "fn main() { [return][0] = 1u8; }")
+
+(test-ill-typed-elaboration
+ "fn main() { (return, 1u8).0 = 2u8; }"
+ (list (list (version-1.100.0) (edition-2021))
+       (list (version-1.100.0) (edition-2024))))
+
+; The value of a break is checked with the type of the one before it,
+; and the elements of an array with those of the type of a cast.
+
+(test-ill-typed-elaboration
+ "fn main() {
+    let mut x = 1u8;
+    loop { if true { break (&1u8, 1u8); } break (&mut x, 1u8); };
+  }")
+
+(test-ill-typed-elaboration
+ "fn main() { let mut x = 1u8; [&mut x] as [&u8; 1]; }")
+
+; Crates outside R0: operations that the standard library defines.
+
+(test-inference-error
+ "fn main() { 1u8 + &2; }"
+ (:outside-r0 "an operation that the standard library defines"))
+
+(test-inference-error
+ "fn main() { let mut x = 1u8; x += &2; }"
+ (:outside-r0 "an operation that the standard library defines"))
+
+(test-inference-error
+ "fn main() { &1u8 == &2; }"
+ (:outside-r0 "a comparison that the standard library defines"))
+
+(test-inference-error
+ "fn main() { (1, 2u8) < (3, 4); }"
+ (:outside-r0 "a comparison that the standard library defines"))
+
+(test-inference-error
+ "fn main() { -&1i8; }"
+ (:outside-r0 "a negation that the standard library defines"))
+
+(test-inference-error
+ "fn main() { !return; }"
+ (:outside-r0 "a negation that the standard library defines"))
+
+; A crate outside R0: a cast that gives the type of its operand.
+
+(test-inference-error
+ "fn main() { let a = [] as [u8; 0]; }"
+ (:outside-r0 "a cast of a value whose type is not known"))
+
+; Crates outside R0: a cast to a type with the placeholder _.
+
+(test-inference-error
+ "fn main() { let a: u8 = 1u16 as _; }"
+ (:outside-r0 "a cast to a type with the placeholder _"))
+
+(test-inference-error
+ "fn main() { let a = [1u8] as [(_); 1]; }"
+ (:outside-r0 "a cast to a type with the placeholder _"))
+
+; Crates outside R0: operations with two operands,
+; the type of one of which is not known yet.
+
+(test-inference-error
+ "fn main() { 1u8 == return; }"
+ (:outside-r0 "an operation on an operand whose type is not known yet"))
+
+(test-inference-error
+ "fn main() { let x = return; x + 1u8; let y: u8 = x; }"
+ (:outside-r0 "an operation on an operand whose type is not known yet"))
+
+(test-inference-error
+ "fn main() { let x = return; x += 1u8; let y: u8 = x; }"
+ (:outside-r0 "an operation on an operand whose type is not known yet"))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
 ; Crates that inference rejects.
 
 ; A let whose pattern has a binding written with ref
@@ -442,6 +657,28 @@
  "struct S; fn main() { let a = [S; 2]; }"
  (:invalid "a cast, negation, index, or repeat of another type"))
 
+; A cast from a type that is not an array type
+; to the type of an empty array (E0605).
+
+(test-inference-error
+ "fn main() { let a = 1u8 as [u8; 0]; }"
+ (:invalid "a cast, negation, index, or repeat of another type"))
+
+; Operations that the standard library does not define (E0277, E0369),
+; and a negation of an operand whose type is not known yet (E0282).
+
+(test-inference-error
+ "fn main() { 1u8 + &true; }"
+ (:invalid "an operation on operands of these types"))
+
+(test-inference-error
+ "struct S; fn main() { S == S; }"
+ (:invalid "a comparison of operands of these types"))
+
+(test-inference-error
+ "fn main() { let x = return; !x; let y: u8 = x; }"
+ (:invalid "a negation of a value of this type"))
+
 ; An index that is not a usize (E0277).
 
 (test-inference-error
@@ -453,6 +690,41 @@
 (test-inference-error
  "fn main() { let a = []; }"
  (:invalid "a type that inference leaves unknown"))
+
+; Lets with the placeholder _ in their types:
+; initializers that do not coerce to the type (E0308);
+; and placeholders for types that nothing gives (E0282),
+; as when the initializer diverges and _ is only a part of the type.
+
+(test-inference-error
+ "fn main() { let a: &mut _ = &1u8; }"
+ (:invalid "an initializer of another type"))
+
+(test-inference-error
+ "fn main() { let ref a: &_ = &mut 1u8; }"
+ (:invalid "an initializer of another type"))
+
+(test-inference-error
+ "fn main() { let a: (_, u8) = (1u8, true); }"
+ (:invalid "an element of another type"))
+
+(test-inference-error
+ "fn main() { let a: [_; 0] = []; }"
+ (:invalid "a type that inference leaves unknown"))
+
+(test-inference-error
+ "fn main() { let a: (_, u8) = return; }"
+ (:invalid "a type that inference leaves unknown"))
+
+; The placeholder _ in the type of a parameter or of a result (E0121).
+
+(test-inference-error
+ "fn f(a: &_) {} fn main() {}"
+ (:invalid "the placeholder _ as a type"))
+
+(test-inference-error
+ "fn f() -> (u8, _) { (1u8, 2u8) } fn main() {}"
+ (:invalid "the placeholder _ as a type"))
 
 ; The first coercion of a value of type ! unifies its type (E0308).
 
