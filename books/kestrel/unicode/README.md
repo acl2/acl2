@@ -310,25 +310,43 @@ language where the others cite a specification, and the topics that
 say that the specifications do not define or do not say something.
 The row of the numerals was added on 2026-12-24, with its definitions.
 
+### What is in this library and what is not
+
+This library does not depend on a model of a programming language, and
+it has no specification of one implementation.  A model of a
+programming language, or of a library of one, needs things from
+Unicode and builds on this library; if this library also built on such
+a model, neither could be used without the other.
+
+So a definition is in this library when it can be stated without naming
+an implementation, with the Unicode data and the other definitions of
+the library, and it is of use beyond one implementation, actual or
+future: a language that is designed later can choose a facility that is
+general enough.  Such a definition stays here also when only one
+implementation is known to have it, as for the display width, the
+escaped code points and the potential mixed-script confusables.  Its
+topic says that the specifications do not define it, and a comment in
+its book, or the topic `unicode-coverage`, names the implementations
+that are known to have it.  The behaviors that implementations choose
+among have a name each here, as the orders of the matches and the
+iterations over them do, so that a model of an implementation says
+which one it has.
+
 A definition that can only be stated in terms of how one implementation
 works (the automaton that it builds, its syntax, its interface) is not
-in the books of the library.  Its place is the directory
-`implementations/`, with one subdirectory for each implementation: see
-`implementations/README.md`.  Nothing is specified there yet.  A
-function that the specifications do not define and that is of use
-beyond one implementation stays in the library, also when only one
-implementation is known to have it, as for the display width, the
-escaped code points and the potential mixed-script confusables: its
-topic says that the specifications do not define it, and names an
-implementation that has it or points to the topic `unicode-coverage`
-for one.  The first subdirectory,
-`implementations/rust-regex/`, is for the Rust crate `regex`, which has
-a nonconforming behavior (its line boundaries) and unspecified ones (its
-order of matches and its captures).  The definitions of the library for
-these agree with the crate on part of the regular expressions and not
-on all: the section "Validation" says how far, and
-`implementations/rust-regex/README.md` lists what a specification of
-the crate has to add.
+here.  Its place is with the model of the programming language of that
+implementation, which includes books of this library.  For the Rust
+crate `regex` that place is `kestrel/rust/crates/regex` in the
+community books.  The crate has a nonconforming behavior (its line
+boundaries) and unspecified ones (its order of matches, its captures
+and its iteration over the matches); the definitions of this library
+for these agree with the crate on part of the regular expressions and
+not on all, and the section "Validation" says how far.
+
+The comparisons of the section "Validation" are not models of
+implementations: each runs an implementation as it is, from outside,
+to check a definition of this library, and its books include books of
+this library only.
 
 ## What is here
 
@@ -9254,8 +9272,9 @@ the Python Language Reference documents the language Python.
   string; its file `UNICODE.md`, which goes through the requirements of
   UTS #18 one by one, has nothing on which match is reported, and could
   say that UTS #18 leaves the match open and point to that rule.  A
-  specification of the crate needs the rule (see
-  `implementations/rust-regex/README.md`).  Two open issues of the
+  specification of the crate needs the rule (see `crates/regex` in the
+  Rust library of the community books, `kestrel/rust`).  Two open
+  issues of the
   crate are related: number 497, of 2018, asks for a document on the
   differences with other engines, and number 1432, of 2026-12-11, is
   about the captures of a nested lazy repetition.

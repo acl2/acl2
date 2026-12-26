@@ -1379,26 +1379,14 @@
 
 ; Functions, items, and crates.
 
-(define ideferred-list-unknown-cast-p ((checks ideferred-listp)
-                                       (vars ivar-listp))
-  :returns (yes/no booleanp)
-  :short "Check if a waiting cast is one of a value
-          whose type still has a variable after the fallback."
-  (b* (((when (endp checks)) nil)
-       (check (ideferred-fix (car checks))))
-    (or (ideferred-case
-         check
-         :cast (not (ity-groundp (ity-resolve check.from vars)))
-         :otherwise nil)
-        (ideferred-list-unknown-cast-p (cdr checks) vars))))
-
-(define finish-error ((ist istatep)
-                      (version versionp)
-                      (edition editionp)
-                      (span rust$::spanp))
-  :returns (info consp :rule-classes :type-prescription)
-  :short "The error of a body when a check that waits for the fallback fails
-          (see @(tsee istate-finish))."
+(define ideferred-outside-r0 ((check ideferredp)
+                              (vars ivar-listp)
+                              (tenv typing-envp))
+  :returns (description? acl2::maybe-stringp)
+  :short "The description, as a construct outside R0,
+          of a waiting check that fails,
+          with the variables after the fallback,
+          or @('nil') if rustc rejects the construct too."
   :long
   (xdoc::topstring
    (xdoc::p
@@ -1406,13 +1394,72 @@
      to what is still unknown in the type of its operand,
      as in @('[] as [u8; 0]'), which rustc 1.87.0 and 1.100.0 accept.
      The judgment of inference only checks a cast,
-     so R0 leaves these casts out."))
-  (b* ((infer (infer-state-fallback (never-fallback version edition)
-                                    (istate->infer ist))))
-    (if (ideferred-list-unknown-cast-p (istate->deferred ist)
-                                       (infer-state->vars infer))
-        (list :outside-r0 (rust$::span-fix span)
-              "a cast of a value whose type is not known")
+     so R0 leaves these casts out.
+     It also leaves out the casts of enumerations to integer types
+     (see @(tsee enum-cast-library-p))."))
+  (ideferred-case
+   check
+   :cast (b* ((from (ity-resolve check.from vars)))
+           (cond ((not (ity-groundp from))
+                  "a cast of a value whose type is not known")
+                 ((enum-cast-library-p (ity-to-type from) check.to tenv)
+                  "a cast of an enumeration")
+                 (t nil)))
+   :otherwise nil))
+
+(define ideferred-unknown-copy-p ((check ideferredp) (vars ivar-listp))
+  :returns (yes/no booleanp)
+  :short "Check if a waiting check is that
+          the elements of an array @('[e; n]') are @('Copy'),
+          and their type still has a variable after the fallback."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "A cast may give that type, as in @('[[]; 2] as [[u8; 0]; 2]')
+     (see @(tsee ideferred-outside-r0)),
+     so the failure of this check does not show that rustc rejects it."))
+  (ideferred-case check
+                  :copy (not (ity-groundp (ity-resolve check.type vars)))
+                  :otherwise nil))
+
+(define ideferred-list-failures ((checks ideferred-listp)
+                                 (vars ivar-listp)
+                                 (tenv typing-envp))
+  :returns (mv (invalid booleanp) (description? acl2::maybe-stringp))
+  :short "Check if one of the waiting checks that fail
+          is of a construct that rustc rejects,
+          and describe the first one, which is the last of the list,
+          that is of a construct outside R0, if there is one."
+  (b* (((when (endp checks)) (mv nil nil))
+       ((mv invalid description?)
+        (ideferred-list-failures (cdr checks) vars tenv))
+       ((when (or (ideferred-check-p (car checks) vars)
+                  (ideferred-unknown-copy-p (car checks) vars)))
+        (mv invalid description?))
+       (this? (ideferred-outside-r0 (car checks) vars tenv)))
+    (if this?
+        (mv invalid (or description? this?))
+      (mv t description?))))
+
+(define finish-error ((ist istatep) (env ienvp) (span rust$::spanp))
+  :returns (info consp :rule-classes :type-prescription)
+  :short "The error of a body when a check that waits for the fallback fails
+          (see @(tsee istate-finish))."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "The body is outside R0 if a check fails
+     that is of a construct outside R0,
+     and none that shows that rustc rejects the body."))
+  (b* ((infer (infer-state-fallback (never-fallback (ienv->version env)
+                                                    (ienv->edition env))
+                                    (istate->infer ist)))
+       ((mv invalid description?)
+        (ideferred-list-failures (istate->deferred ist)
+                                 (infer-state->vars infer)
+                                 (ienv-typing-env env))))
+    (if (and description? (not invalid))
+        (list :outside-r0 (rust$::span-fix span) description?)
       (list :invalid (rust$::span-fix span)
             "a cast, negation, index, or repeat of another type"))))
 
@@ -1472,11 +1519,7 @@
        ((mv okp ist3) (istate-finish ist2
                                      (ienv->version env)
                                      (ienv->edition env)))
-       ((unless okp)
-        (reterr (finish-error ist2
-                              (ienv->version env)
-                              (ienv->edition env)
-                              span)))
+       ((unless okp) (reterr (finish-error ist2 env span)))
        (parts (append param-typings (list body)))
        ((unless (inode-typing-list-ground-p parts
                                             (infer-state->vars

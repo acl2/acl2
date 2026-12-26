@@ -300,6 +300,10 @@
  "enum E { A } fn main() { let x: u8 = E::A as u8; }"
  (:outside-r0 "a cast of an enumeration"))
 
+(test-operations-beyond-r0
+ "enum G { A(), B {} } fn main() { let x: u8 = G::A() as u8; }"
+ (:outside-r0 "a cast of an enumeration"))
+
 ; Names beyond R0, which the resolver reports.
 
 (test-typing-error

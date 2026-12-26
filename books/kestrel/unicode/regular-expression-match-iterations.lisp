@@ -108,6 +108,22 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
+; The implementations that are known to have each iteration,
+; from the comparison of 2026-12-26 that the file README.md describes
+; (section "Validation"):
+;
+;   :retrying   Perl (the modifier g),
+;               PCRE2 (through preg_match_all of PHP),
+;               Python (re.finditer)
+;   :advancing  Java (Matcher.find), Ruby (String#scan),
+;               JavaScript (matchAll, with the flags g and u)
+;   :skipping   Go (FindAllStringIndex of the package regexp),
+;               the Rust crate regex (find_iter)
+;
+; Each has the list of its iteration on every text of that comparison
+; whose regular expression has no quantifier on a part
+; that can match the empty stretch.
+
 (fty::deftagsum match-iteration
   :short "Fixtype of the names of the ways of going
           from a match of a regular expression to the next one."

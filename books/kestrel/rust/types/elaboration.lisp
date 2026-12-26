@@ -14,6 +14,7 @@
 (include-book "../editions")
 (include-book "../versions")
 
+(include-book "kestrel/fty/nat-set" :dir :system)
 (include-book "std/strings/decimal" :dir :system)
 
 (local (include-book "kestrel/utilities/ordinals" :dir :system))
@@ -528,30 +529,54 @@
 
   (fty::deffixequiv-mutual ity-resolve))
 
-(defines ity-occurs-p
-  :short "Check if a variable occurs in a type of inference."
+(defines ity-vars
+  :short "The variables of a type of inference."
   :flag-local nil
 
-  (define ity-occurs-p ((index natp) (ity ityp))
-    :returns (yes/no booleanp)
+  (define ity-vars ((ity ityp))
+    :returns (vars acl2::nat-setp)
     :measure (ity-count ity)
     (ity-case ity
-              :tuple (ity-list-occurs-p index ity.elements)
-              :array (ity-occurs-p index ity.type)
-              :reference (ity-occurs-p index ity.type)
-              :var (equal ity.index (lnfix index))
+              :tuple (ity-list-vars ity.elements)
+              :array (ity-vars ity.type)
+              :reference (ity-vars ity.type)
+              :var (set::insert ity.index nil)
               :otherwise nil))
 
-  (define ity-list-occurs-p ((index natp) (itys ity-listp))
-    :returns (yes/no booleanp)
+  (define ity-list-vars ((itys ity-listp))
+    :returns (vars acl2::nat-setp)
     :measure (ity-list-count itys)
-    (and (consp itys)
-         (or (ity-occurs-p index (car itys))
-             (ity-list-occurs-p index (cdr itys)))))
+    (if (endp itys)
+        nil
+      (set::union (ity-vars (car itys))
+                  (ity-list-vars (cdr itys)))))
+
+  :verify-guards :after-returns
 
   ///
 
-  (fty::deffixequiv-mutual ity-occurs-p))
+  (fty::deffixequiv-mutual ity-vars)
+
+  (defrule ity-list-vars-of-append
+    (equal (ity-list-vars (append itys1 itys2))
+           (set::union (ity-list-vars itys1) (ity-list-vars itys2)))
+    :induct (len itys1)
+    :enable (append len))
+
+  (defrule in-ity-list-vars-when-car-var
+    (implies (and (consp itys)
+                  (ity-case (car itys) :var))
+             (set::in (ity-var->index (car itys)) (ity-list-vars itys)))
+    :enable (ity-vars ity-list-vars))
+
+  (defrule subset-of-ity-vars-of-car
+    (implies (consp itys)
+             (and (set::subset (ity-vars (car itys))
+                               (set::union (ity-list-vars itys) vars))
+                  (set::subset (ity-vars (car itys))
+                               (set::union vars (ity-list-vars itys)))))
+    :expand (ity-list-vars itys)
+    :enable set::expensive-rules))
 
 (defines ity-subst
   :short "Replace a variable in a type of inference."
@@ -586,7 +611,28 @@
   ///
 
   (fty::deffixequiv-mutual ity-subst
-    :hints (("Goal" :in-theory (enable nfix)))))
+    :hints (("Goal" :in-theory (enable nfix))))
+
+  (defthm-ity-subst-flag
+    (defthm in-ity-vars-of-ity-subst
+      (equal (set::in var (ity-vars (ity-subst index replacement ity)))
+             (or (and (set::in (nfix index) (ity-vars ity))
+                      (set::in var (ity-vars replacement)))
+                 (and (set::in var (ity-vars ity))
+                      (not (equal var (nfix index))))))
+      :flag ity-subst)
+    (defthm in-ity-list-vars-of-ity-list-subst
+      (equal (set::in var
+                      (ity-list-vars (ity-list-subst index replacement itys)))
+             (or (and (set::in (nfix index) (ity-list-vars itys))
+                      (set::in var (ity-vars replacement)))
+                 (and (set::in var (ity-list-vars itys))
+                      (not (equal var (nfix index))))))
+      :flag ity-list-subst)
+    :hints (("Goal" :in-theory (enable ity-subst
+                                       ity-list-subst
+                                       ity-vars
+                                       ity-list-vars)))))
 
 (define ivar-list-subst ((index natp) (replacement ityp) (vars ivar-listp))
   :returns (new-vars ivar-listp)
@@ -656,114 +702,212 @@
 (define unify-var ((index natp) (ity ityp) (ist infer-statep))
   :returns (mv (okp booleanp) (new-ist infer-statep))
   :short "Unify a variable without a binding with a type of inference
-          that is not a variable and has no variable with a binding."
-  (b* ((kind (var-kind-of index ist))
+          that has no variable with a binding."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "This binds the variable to the type,
+     but fails if the variable occurs in the type,
+     or if it is an integer variable
+     and the type is neither an integer type nor a variable.
+     If the type is a variable,
+     it keeps the kinds of both (see @(tsee var-kind-join))."))
+  (b* (((when (set::in (lnfix index) (ity-vars ity)))
+        (mv nil (infer-state-fix ist)))
+       (kind (var-kind-of index ist))
+       ((when (ity-case ity :var))
+        (b* ((other (ity-var->index ity))
+             (new-kind (var-kind-join kind (var-kind-of other ist))))
+          (mv t (bind-var index ity (set-var-kind other new-kind ist)))))
        ((when (and (var-kind-case kind :int)
                    (not (ity-case ity :integer))))
-        (mv nil (infer-state-fix ist)))
-       ((when (ity-occurs-p index ity)) (mv nil (infer-state-fix ist))))
-    (mv t (bind-var index ity ist))))
+        (mv nil (infer-state-fix ist))))
+    (mv t (bind-var index ity ist)))
+  ///
 
-(defines unify
+  (defret not-in-ity-vars-when-unify-var
+    (implies (and okp
+                  (natp index))
+             (not (set::in index (ity-vars ity))))
+    :hints (("Goal" :in-theory (enable nfix)))))
+
+(define ity-parts ((a ityp) (b ityp))
+  :returns (mv (okp booleanp) (as ity-listp) (bs ity-listp))
+  :short "The parts of two different types of inference, neither a variable,
+          whose unification unifies the types,
+          if the types have the same form."
+  (ity-case
+   a
+   :tuple (if (and (ity-case b :tuple)
+                   (equal (len a.elements) (len (ity-tuple->elements b))))
+              (mv t a.elements (ity-tuple->elements b))
+            (mv nil nil nil))
+   :array (if (and (ity-case b :array)
+                   (equal a.length (ity-array->length b)))
+              (mv t (list a.type) (list (ity-array->type b)))
+            (mv nil nil nil))
+   :reference (if (and (ity-case b :reference)
+                       (equal a.mut (ity-reference->mut b)))
+                  (mv t (list a.type) (list (ity-reference->type b)))
+                (mv nil nil nil))
+   :otherwise (mv nil nil nil))
+  ///
+
+  (defret true-listp-of-ity-parts.as
+    (true-listp as)
+    :rule-classes :type-prescription)
+
+  (defret true-listp-of-ity-parts.bs
+    (true-listp bs)
+    :rule-classes :type-prescription)
+
+  (defret ity-list-count-of-ity-parts
+    (implies okp
+             (and (< (ity-list-count as) (ity-count a))
+                  (< (ity-list-count bs) (ity-count b))))
+    :rule-classes :linear
+    :hints (("Goal" :in-theory (enable ity-count ity-list-count))))
+
+  (defret ity-list-vars-of-ity-parts
+    (implies okp
+             (and (equal (ity-list-vars as) (ity-vars a))
+                  (equal (ity-list-vars bs) (ity-vars b))))
+    :hints (("Goal" :in-theory (enable ity-vars ity-list-vars)))))
+
+(define ity-lists-var-count ((as ity-listp) (bs ity-listp))
+  :returns (count natp :rule-classes :type-prescription)
+  :short "The number of variables in two lists of types of inference,
+          for the measure of @(tsee unify-lists)."
+  (set::cardinality (set::union (ity-list-vars as) (ity-list-vars bs)))
+  ///
+
+  (local (in-theory (disable set::expand-cardinality-of-union)))
+
+  (defrule ity-lists-var-count-of-cdrs
+    (<= (ity-lists-var-count (cdr as) (cdr bs))
+        (ity-lists-var-count as bs))
+    :rule-classes :linear
+    :prep-lemmas
+    ((defrule lemma
+       (set::subset (set::union (ity-list-vars (cdr as))
+                                (ity-list-vars (cdr bs)))
+                    (set::union (ity-list-vars as) (ity-list-vars bs)))
+       :enable (ity-list-vars set::expensive-rules))))
+
+  (defrule ity-lists-var-count-of-ity-parts
+    (b* (((mv okp a-parts b-parts) (ity-parts (car as) (car bs))))
+      (implies (and (consp as)
+                    (consp bs)
+                    okp)
+               (equal (ity-lists-var-count (append a-parts (cdr as))
+                                           (append b-parts (cdr bs)))
+                      (ity-lists-var-count as bs))))
+    :expand ((ity-list-vars as) (ity-list-vars bs)))
+
+  ; Replacing a variable by a type without it leaves fewer variables.
+
+  (defruledl subset-of-ity-list-vars-of-ity-list-subst
+    (b* ((vars (set::union (ity-list-vars as) (ity-list-vars bs)))
+         (as1 (ity-list-subst index ity (cdr as)))
+         (bs1 (ity-list-subst index ity (cdr bs))))
+      (implies (and (consp as)
+                    (consp bs)
+                    (natp index)
+                    (set::subset (ity-vars ity) vars)
+                    (not (set::in index (ity-vars ity))))
+               (set::subset (set::union (ity-list-vars as1)
+                                        (ity-list-vars bs1))
+                            (set::delete index vars))))
+    :expand ((ity-list-vars as) (ity-list-vars bs))
+    :enable (nfix set::expensive-rules))
+
+  (defrule ity-lists-var-count-of-ity-list-subst
+    (b* ((vars (set::union (ity-list-vars as) (ity-list-vars bs))))
+      (implies (and (consp as)
+                    (consp bs)
+                    (natp index)
+                    (set::in index vars)
+                    (set::subset (ity-vars ity) vars)
+                    (not (set::in index (ity-vars ity))))
+               (< (ity-lists-var-count (ity-list-subst index ity (cdr as))
+                                       (ity-list-subst index ity (cdr bs)))
+                  (ity-lists-var-count as bs))))
+    :rule-classes :linear
+    :use (subset-of-ity-list-vars-of-ity-list-subst
+          (:instance set::subset-cardinality
+                     (x (set::union
+                         (ity-list-vars (ity-list-subst index ity (cdr as)))
+                         (ity-list-vars (ity-list-subst index ity (cdr bs)))))
+                     (y (set::delete index
+                                     (set::union (ity-list-vars as)
+                                                 (ity-list-vars bs))))))
+    :enable set::delete-cardinality
+    :disable set::subset-cardinality))
+
+(define unify-lists ((as ity-listp) (bs ity-listp) (ist infer-statep))
+  :returns (mv (okp booleanp) (new-ist infer-statep))
+  :short "Unify the types of inference of two lists, in order,
+          when no variable in them has a binding."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "The two lists are the pairs of types that are still to be unified.
+     If the first two types are equal, there is nothing to do for them.
+     If one of them is a variable, it is bound to the other type,
+     which replaces it in the rest of the lists.
+     Otherwise their parts, if they have the same form,
+     take their place in the lists (see @(tsee ity-parts)).")
+   (xdoc::p
+    "This terminates because, at each step,
+     the number of variables in the lists decreases,
+     as it does when one is bound,
+     since it does not occur in the type that replaces it;
+     or it does not increase, and the size of the first list decreases.")
+   (xdoc::p
+    "If the unification fails, the state has the bindings made before that."))
+  (b* (((when (endp as)) (mv (endp bs) (infer-state-fix ist)))
+       ((when (endp bs)) (mv nil (infer-state-fix ist)))
+       (a (ity-fix (car as)))
+       (b (ity-fix (car bs)))
+       ((when (equal a b)) (unify-lists (cdr as) (cdr bs) ist))
+       ((when (or (ity-case a :var) (ity-case b :var)))
+        (b* (((mv index ity) (if (ity-case a :var)
+                                 (mv (ity-var->index a) b)
+                               (mv (ity-var->index b) a)))
+             ((mv okp ist1) (unify-var index ity ist))
+             ((unless okp) (mv nil ist1)))
+          (unify-lists (ity-list-subst index ity (cdr as))
+                       (ity-list-subst index ity (cdr bs))
+                       ist1)))
+       ((mv okp a-parts b-parts) (ity-parts a b))
+       ((unless okp) (mv nil (infer-state-fix ist))))
+    (unify-lists (append a-parts (cdr as))
+                 (append b-parts (cdr bs))
+                 ist))
+  :measure (two-nats-measure (ity-lists-var-count as bs) (ity-list-count as))
+  :hints (("Goal" :in-theory (enable nfix ity-list-count)))
+  :prepwork
+  ((defrulel ity-list-count-of-append
+     (equal (ity-list-count (append itys1 itys2))
+            (+ (ity-list-count itys1) (ity-list-count itys2) -1))
+     :induct (len itys1)
+     :enable (append len fix ity-list-count))))
+
+(define unify-types ((a ityp) (b ityp) (ist infer-statep))
+  :returns (mv (okp booleanp) (new-ist infer-statep))
   :short "Unify two types of inference."
   :long
   (xdoc::topstring
    (xdoc::p
     "This binds variables so that the two types become equal,
-     if it can; otherwise it fails, and returns the state unchanged.
-     Unifying two variables binds the first to the second,
-     which keeps the kinds of both (see @(tsee var-kind-join)).
-     The fuel bounds the depth of the recursion;
-     @(tsee unify-types) gives enough."))
-  :flag-local nil
-
-  (define unify ((a ityp) (b ityp) (ist infer-statep) (fuel natp))
-    :returns (mv (okp booleanp) (new-ist infer-statep))
-    :measure (two-nats-measure fuel 0)
-    :hints (("Goal" :in-theory (enable nfix zp)))
-    (b* (((when (zp fuel)) (mv nil (infer-state-fix ist)))
-         (vars (infer-state->vars ist))
-         (a (ity-resolve a vars))
-         (b (ity-resolve b vars)))
-      (cond
-       ((and (ity-case a :var) (ity-case b :var))
-        (b* ((i (ity-var->index a))
-             (j (ity-var->index b))
-             ((when (equal i j)) (mv t (infer-state-fix ist)))
-             (kind (var-kind-join (var-kind-of i ist) (var-kind-of j ist)))
-             (ist1 (set-var-kind j kind ist)))
-          (mv t (bind-var i b ist1))))
-       ((ity-case a :var) (unify-var (ity-var->index a) b ist))
-       ((ity-case b :var) (unify-var (ity-var->index b) a ist))
-       (t
-        (ity-case
-         a
-         :integer (mv (and (ity-case b :integer)
-                           (equal a.type (ity-integer->type b)))
-                      (infer-state-fix ist))
-         :bool (mv (ity-case b :bool) (infer-state-fix ist))
-         :char (mv (ity-case b :char) (infer-state-fix ist))
-         :never (mv (ity-case b :never) (infer-state-fix ist))
-         :struct (mv (and (ity-case b :struct)
-                          (equal a.name (ity-struct->name b)))
-                     (infer-state-fix ist))
-         :enum (mv (and (ity-case b :enum)
-                        (equal a.name (ity-enum->name b)))
-                   (infer-state-fix ist))
-         :tuple (if (ity-case b :tuple)
-                    (unify-list a.elements
-                                (ity-tuple->elements b)
-                                ist
-                                (1- fuel))
-                  (mv nil (infer-state-fix ist)))
-         :array (if (and (ity-case b :array)
-                         (equal a.length (ity-array->length b)))
-                    (unify a.type (ity-array->type b) ist (1- fuel))
-                  (mv nil (infer-state-fix ist)))
-         :reference (if (and (ity-case b :reference)
-                             (equal a.mut (ity-reference->mut b)))
-                        (unify a.type (ity-reference->type b) ist (1- fuel))
-                      (mv nil (infer-state-fix ist)))
-         :var (mv nil (infer-state-fix ist)))))))
-
-  (define unify-list ((as ity-listp)
-                      (bs ity-listp)
-                      (ist infer-statep)
-                      (fuel natp))
-    :returns (mv (okp booleanp) (new-ist infer-statep))
-    :measure (two-nats-measure fuel (1+ (ity-list-count as)))
-    (b* (((when (zp fuel)) (mv nil (infer-state-fix ist)))
-         ((when (endp as)) (mv (endp bs) (infer-state-fix ist)))
-         ((when (endp bs)) (mv nil (infer-state-fix ist)))
-         ((mv okp ist1) (unify (car as) (car bs) ist fuel))
-         ((unless okp) (mv nil (infer-state-fix ist)))
-         ((mv okp ist2) (unify-list (cdr as) (cdr bs) ist1 fuel))
-         ((unless okp) (mv nil (infer-state-fix ist))))
-      (mv t ist2)))
-
-  :verify-guards :after-returns
-
-  ///
-
-  (fty::deffixequiv-mutual unify
-    :hints (("Goal" :in-theory (enable nfix zp)))))
-
-(define unify-types ((a ityp) (b ityp) (ist infer-statep))
-  :returns (mv (okp booleanp) (new-ist infer-statep))
-  :short "Unify two types of inference, with enough fuel."
-  :long
-  (xdoc::topstring
-   (xdoc::p
-    "A path of the recursion binds a variable at each step
-     or goes into a smaller type,
-     so its length is at most the number of variables
-     times the size of the types once resolved, plus one."))
+     if it can; otherwise it fails, and returns the state unchanged."))
   (b* ((vars (infer-state->vars ist))
-       (fuel (nfix (* (1+ (acl2-count vars))
-                      (+ 1
-                         (acl2-count (ity-resolve a vars))
-                         (acl2-count (ity-resolve b vars)))))))
-    (unify a b ist fuel)))
+       ((mv okp ist1) (unify-lists (list (ity-resolve a vars))
+                                   (list (ity-resolve b vars))
+                                   ist)))
+    (if okp
+        (mv t ist1)
+      (mv nil (infer-state-fix ist)))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
