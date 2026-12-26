@@ -368,7 +368,11 @@
                                 (ienv->structs env)
                                 (ienv->enums env)))
             ((when (fty::reserrp type))
-             (reterr (type-error-info type span "the type of a cast")))
+             (reterr
+              (if (type-has-placeholder-p expr.type)
+                  (list :outside-r0 span
+                        "a cast to a type with the placeholder _")
+                (type-error-info type span "the type of a cast"))))
             (to (type-to-ity type))
             ((erp sub) (infer-expression expr.expression
                                          env
@@ -1291,21 +1295,18 @@
                                                                :none)))
              (reterr (list :outside-r0 span
                            "a let without an initializer, or with else")))
-            ((mv type-erp decl ist1)
+            ((mv err decl ist1)
              (rust$::type-option-case
               stmt.type
-              :some (b* ((type (denoted-type stmt.type.val
-                                             (ienv->structs env)
-                                             (ienv->enums env))))
-                      (if (fty::reserrp type)
-                          (mv (type-error-info type span "the type of a let")
-                              (ity-tuple nil)
-                              (istate-fix ist))
-                        (mv nil (type-to-ity type) (istate-fix ist))))
+              :some (denoted-ity stmt.type.val
+                                 (ienv->structs env)
+                                 (ienv->enums env)
+                                 ist)
               :none (b* (((mv var ist1) (istate-fresh-var (var-kind-general)
                                                           ist)))
                       (mv nil var ist1))))
-            ((when type-erp) (reterr type-erp))
+            ((when err)
+             (reterr (type-error-info err span "the type of a let")))
             (explicit-ref (pattern-no-top-alt-explicit-ref-p stmt.pattern))
             ((erp init) (infer-expression (rust$::expression-option-some->val
                                            stmt.expression)

@@ -401,6 +401,75 @@
     match x { ref r => {} }
   }")
 
+; The placeholder _ in the type of a let:
+; the elaboration writes the whole type,
+; and keeps a type without a placeholder as it is.
+; The initializer is coerced to the type,
+; and a later use may give the type that a placeholder stands for.
+
+(test-elaborates-to
+ "struct S(u8);
+  fn f(x: &&u8, y: &mut u8, z: bool) {
+    let a: _ = 1;
+    let b: u8 = a;
+    let c: [_; 2] = [1u8, 2];
+    let d: (_, (_,), u8) = (1, (true,), 2);
+    let e: ((_), &&_) = (S(1), &&'a');
+    let g: &(_, u8) = &mut (1u16, 2);
+    let h: &_ = x;
+    let i: &u8 = x;
+    let j: &mut _ = y;
+    let k: &_ = if z { &1u8 } else { &mut 2u8 };
+    let l: [_; 0] = [];
+    let m: [bool; 0] = l;
+    let n: (_, u8) = (return, 1);
+    let o: u8 = n.0;
+    let p: (u8) = 1;
+  }
+  fn main() {}"
+ "struct S(u8);
+  fn f(x: &&u8, y: &mut u8, z: bool) {
+    let a: u8 = 1u8;
+    let b: u8 = a;
+    let c: [u8; 2] = [1u8, 2u8];
+    let d: (i32, (bool,), u8) = (1i32, (true,), 2u8);
+    let e: (crate::S, & &char) = (crate::S(1u8), &&'a');
+    let g: &(u16, u8) = &mut (1u16, 2u8);
+    let h: & &u8 = x;
+    let i: &u8 = x;
+    let j: &mut u8 = y;
+    let k: &u8 = if z { &1u8 } else { &mut 2u8 };
+    let l: [bool; 0] = [];
+    let m: [bool; 0] = l;
+    let n: (u8, u8) = (return, 1u8);
+    let o: u8 = n.0;
+    let p: (u8) = 1u8;
+  }
+  fn main() {}")
+
+; The placeholder _ with patterns: a tuple pattern, a struct pattern,
+; bindings with ref, a default binding mode, and _.
+
+(test-elaborates-to
+ "struct S(u8);
+  fn main() {
+    let (a, b): (_, u8) = (1, 2);
+    let S(c): _ = S(1);
+    let ref d: &_ = &1u8;
+    let ref e: _ = 1u8;
+    let (f, g): &(_, _) = &(1u8, true);
+    let _: (_, _) = (1u8, 2);
+  }"
+ "struct S(u8);
+  fn main() {
+    let (a, b): (i32, u8) = (1i32, 2u8);
+    let crate::S(c): crate::S = crate::S(1u8);
+    let ref d: &u8 = &1u8;
+    let ref e: u8 = 1u8;
+    let &(ref f, ref g): &(u8, bool) = &(1u8, true);
+    let _: (u8, i32) = (1u8, 2i32);
+  }")
+
 ; Structs, the base of a struct expression,
 ; fields through references, and assignments to fields.
 
@@ -536,6 +605,16 @@
  "fn main() { let a = [] as [u8; 0]; }"
  (:outside-r0 "a cast of a value whose type is not known"))
 
+; Crates outside R0: a cast to a type with the placeholder _.
+
+(test-inference-error
+ "fn main() { let a: u8 = 1u16 as _; }"
+ (:outside-r0 "a cast to a type with the placeholder _"))
+
+(test-inference-error
+ "fn main() { let a = [1u8] as [(_); 1]; }"
+ (:outside-r0 "a cast to a type with the placeholder _"))
+
 ; Crates outside R0: operations with two operands,
 ; the type of one of which is not known yet.
 
@@ -611,6 +690,41 @@
 (test-inference-error
  "fn main() { let a = []; }"
  (:invalid "a type that inference leaves unknown"))
+
+; Lets with the placeholder _ in their types:
+; initializers that do not coerce to the type (E0308);
+; and placeholders for types that nothing gives (E0282),
+; as when the initializer diverges and _ is only a part of the type.
+
+(test-inference-error
+ "fn main() { let a: &mut _ = &1u8; }"
+ (:invalid "an initializer of another type"))
+
+(test-inference-error
+ "fn main() { let ref a: &_ = &mut 1u8; }"
+ (:invalid "an initializer of another type"))
+
+(test-inference-error
+ "fn main() { let a: (_, u8) = (1u8, true); }"
+ (:invalid "an element of another type"))
+
+(test-inference-error
+ "fn main() { let a: [_; 0] = []; }"
+ (:invalid "a type that inference leaves unknown"))
+
+(test-inference-error
+ "fn main() { let a: (_, u8) = return; }"
+ (:invalid "a type that inference leaves unknown"))
+
+; The placeholder _ in the type of a parameter or of a result (E0121).
+
+(test-inference-error
+ "fn f(a: &_) {} fn main() {}"
+ (:invalid "the placeholder _ as a type"))
+
+(test-inference-error
+ "fn f() -> (u8, _) { (1u8, 2u8) } fn main() {}"
+ (:invalid "the placeholder _ as a type"))
 
 ; The first coercion of a value of type ! unifies its type (E0308).
 

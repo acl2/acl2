@@ -317,7 +317,8 @@
 (acl2::controlled-configuration)
 
 ; A result that is not an error is a value of the ok type.
-(local (in-theory (enable typep-when-result-not-error
+(local (in-theory (enable acl2::natp-when-result-not-error
+                          typep-when-result-not-error
                           signaturesp-when-result-not-error)))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -330,6 +331,7 @@
    (xdoc::p
     "rustc infers the type of each integer literal without a suffix,
      the type of each @('let') without a type,
+     what each placeholder @('_') in the type of a @('let') stands for,
      and the binding modes of patterns.
      It checks each body once, in order,
      giving each expression an expected type or none,
@@ -1079,6 +1081,117 @@
        ((mv var ist1) (istate-fresh-var (var-kind-general) ist))
        ((mv vars ist2) (istate-fresh-vars (cdr patterns) ist1)))
     (mv (cons var vars) ist2)))
+
+(defines denoted-itys
+  :short "The types of inference that syntactic types denote."
+  :flag-local nil
+
+  (define denoted-ity ((stype rust$::typep)
+                       (structs string-listp)
+                       (enums string-listp)
+                       (ist istatep))
+    :returns (mv (err fty::reserr-optionp)
+                 (ity ityp)
+                 (new-ist istatep))
+    :parents (elaboration denoted-itys)
+    :short "The type of inference that the type of a @('let') denotes."
+    :long
+    (xdoc::topstring
+     (xdoc::p
+      "This is the type that the syntactic type denotes
+       (see @(tsee denoted-type)),
+       with a new variable for each placeholder @('_').
+       When there is no type,
+       the error is that of @(tsee denoted-type)."))
+    :no-function nil ; for fty::reserrf
+    :measure (rust$::type-count stype)
+    (rust$::type-case
+     stype
+     :parenthesized-type (denoted-ity stype.type structs enums ist)
+     :tuple-type
+     (b* (((mv err itys ist1)
+           (denoted-ity-list stype.elements structs enums ist)))
+       (mv err (ity-tuple itys) ist1))
+     :reference-type
+     (b* (((when (rust$::lifetime-option-case stype.lifetime :some))
+           (mv (fty::reserrf (list :outside-r0
+                                   (rust$::node-info->span stype.info)
+                                   "a lifetime"))
+               (ity-tuple nil)
+               (istate-fix ist)))
+          ((mv err ity ist1) (denoted-ity stype.type structs enums ist))
+          (ity (make-ity-reference :mut stype.mut :type ity)))
+       (mv err
+           (if stype.and-and (make-ity-reference :mut nil :type ity) ity)
+           ist1))
+     :array-type
+     (b* ((length (denoted-array-length stype.length
+                                        (rust$::node-info->span stype.info)))
+          ((when (fty::reserrp length))
+           (mv length (ity-tuple nil) (istate-fix ist)))
+          ((mv err ity ist1) (denoted-ity stype.type structs enums ist)))
+       (mv err (make-ity-array :type ity :length length) ist1))
+     :inferred-type
+     (b* (((mv var ist1) (istate-fresh-var (var-kind-general) ist)))
+       (mv nil var ist1))
+     :otherwise
+     (b* ((type (denoted-type stype structs enums))
+          ((when (fty::reserrp type))
+           (mv type (ity-tuple nil) (istate-fix ist))))
+       (mv nil (type-to-ity type) (istate-fix ist)))))
+
+  (define denoted-ity-list ((stypes rust$::type-listp)
+                            (structs string-listp)
+                            (enums string-listp)
+                            (ist istatep))
+    :returns (mv (err fty::reserr-optionp)
+                 (itys ity-listp)
+                 (new-ist istatep))
+    :parents (elaboration denoted-itys)
+    :short "The types of inference that syntactic types denote, in order."
+    :measure (rust$::type-list-count stypes)
+    (b* (((when (endp stypes)) (mv nil nil (istate-fix ist)))
+         ((mv err ity ist1) (denoted-ity (car stypes) structs enums ist))
+         ((when err) (mv err nil ist1))
+         ((mv err itys ist2) (denoted-ity-list (cdr stypes)
+                                               structs
+                                               enums
+                                               ist1)))
+      (mv err (cons ity itys) ist2)))
+
+  :verify-guards :after-returns
+
+  ///
+
+  (fty::deffixequiv-mutual denoted-itys)
+
+  ; Without placeholders, this is the type that the syntactic type denotes.
+
+  (defthm-denoted-itys-flag
+    (defthm denoted-ity-when-no-placeholder
+      (b* ((type (denoted-type stype structs enums)))
+        (implies (and (not (type-has-placeholder-p stype))
+                      (not (fty::reserrp type)))
+                 (equal (denoted-ity stype structs enums ist)
+                        (mv nil (type-to-ity type) (istate-fix ist)))))
+      :flag denoted-ity)
+    (defthm denoted-ity-list-when-no-placeholder
+      (b* ((types (denoted-type-list stypes structs enums)))
+        (implies (and (not (type-list-has-placeholder-p stypes))
+                      (not (fty::reserrp types)))
+                 (equal (denoted-ity-list stypes structs enums ist)
+                        (mv nil
+                            (type-list-to-ity-list types)
+                            (istate-fix ist)))))
+      :flag denoted-ity-list)
+    :hints (("Goal"
+             :in-theory (enable denoted-type
+                                denoted-type-list
+                                type-has-placeholder-p
+                                type-list-has-placeholder-p
+                                type-to-ity
+                                type-list-to-ity-list)
+             :expand ((:free (types) (type-to-ity (type-tuple types))))))))
 
 (define istate-unify ((a ityp) (b ityp) (ist istatep))
   :returns (mv (okp booleanp) (new-ist istatep))
@@ -3940,7 +4053,8 @@
     :long
     (xdoc::topstring
      (xdoc::p
-      "A @('let') has a type, or a new variable for one;
+      "A @('let') has a type, with a new variable for each @('_') in it
+       (see @(tsee denoted-ity)), or a new variable for one;
        its initializer is checked with it as expectation
        and coerced to it,
        or checked with no expectation and unified with it
@@ -3968,19 +4082,17 @@
                           (rust$::block-expression-option-case stmt.else
                                                                :none)))
              (mv nil (ienv-fix env)))
-            ((mv okp decl ist1)
+            ((mv err decl ist1)
              (rust$::type-option-case
               stmt.type
-              :some (b* ((type (denoted-type stmt.type.val
-                                             (ienv->structs env)
-                                             (ienv->enums env))))
-                      (if (fty::reserrp type)
-                          (mv nil (ity-tuple nil) (istate-fix ist))
-                        (mv t (type-to-ity type) (istate-fix ist))))
+              :some (denoted-ity stmt.type.val
+                                 (ienv->structs env)
+                                 (ienv->enums env)
+                                 ist)
               :none (b* (((mv var ist1) (istate-fresh-var (var-kind-general)
                                                           ist)))
-                      (mv t var ist1))))
-            ((unless okp) (mv nil (ienv-fix env)))
+                      (mv nil var ist1))))
+            ((when err) (mv nil (ienv-fix env)))
             (explicit-ref (pattern-no-top-alt-explicit-ref-p stmt.pattern))
             (init (inode-typing-list-first parts))
             ((unless (expression-inference-p (rust$::expression-option-some->val
@@ -4722,7 +4834,8 @@
     "Each tree is elaborated with its typing with variables
      and the variables after the fallback:
      an integer literal without a suffix gets the suffix of its type,
-     a @('let') without a type gets the type of its pattern,
+     a @('let') without a type, or whose type has a placeholder @('_'),
+     gets the type of its pattern,
      and patterns are elaborated (see @(tsee pattern-elaborate))
      against the types that they were checked against."))
   :flag-local nil
@@ -5144,9 +5257,12 @@
                                                  type
                                                  (binding-mode-move)
                                                  tenv)
-          :type (rust$::type-option-case stmt.type
-                                         :some stmt.type.val
-                                         :none (type-to-syntax type))
+          :type (rust$::type-option-case
+                 stmt.type
+                 :some (if (type-has-placeholder-p stmt.type.val)
+                           (type-to-syntax type)
+                         stmt.type.val)
+                 :none (type-to-syntax type))
           :expression (rust$::expression-option-case
                        stmt.expression
                        :some (expression-elaborate
