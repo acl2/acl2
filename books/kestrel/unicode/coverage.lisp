@@ -1207,9 +1207,19 @@
       (see @(see plain-text-conversion-idempotence) and
       @(see plain-text-conversion-formatting-diagnostic)).
       What the specification says of the display of the converted text
-      is not proved:
+      does not hold for four kinds of lines:
       see @(see source-code-plain-text)
-      for what a check on small lines shows.")
+      for what checks on small lines show.")
+    (xdoc::li
+     "A variant of that conversion with four changes,
+      which is this library's own and is not in [UTS #55]:
+      on the lines of the checks,
+      a line that it converts without an error
+      is displayed as plain text in the order of the specification.
+      That is proved for the lines without explicit directional
+      formatting that meet two more conditions:
+      see @(see corrected-plain-text-conversion) and
+      @(see corrected-plain-text-conversion-display).")
     (xdoc::li
      "The check of the bracket pairs of a converted line
       that are in two atoms [UTS #55, Section 5.2.1],
@@ -1653,8 +1663,11 @@
       and the finding of the references to one entity
       [UTS #55, Section 5.1.4],
       which depend on the computer language;
-      proofs of what [UTS #55, Section 5.2] says
-      of the display of the text that its conversion gives;
+      a proof of what [UTS #55, Section 5.2] says
+      of the display of the text that its conversion gives,
+      for the conversion with the changes of this library,
+      on the lines with explicit directional formatting characters,
+      such as those with a comment written from right to left;
       and the rest of that specification,
       which is guidance for the design of programming languages
       and of the tools that show their source code.")

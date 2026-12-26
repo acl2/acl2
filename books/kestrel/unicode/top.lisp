@@ -110,6 +110,8 @@
 (include-book "source-code-plain-text")
 (include-book "source-code-plain-text-theorem")
 (include-book "source-code-plain-text-brackets")
+(include-book "source-code-plain-text-corrected")
+(include-book "source-code-plain-text-corrected-theorem")
 (include-book "multiple-visual-forms")
 (include-book "name-tables")
 (include-book "jamo-short-names")
@@ -444,7 +446,13 @@
       with the proof that it is idempotent
       on the lines whose atoms meet three conditions,
       and the check of the bracket pairs of the converted lines:
-      see @(see source-code-plain-text).")
+      see @(see source-code-plain-text).
+      That conversion with four changes of this library,
+      for which a line converted without an error
+      is displayed as the specification says
+      on the lines of a check,
+      which is proved for a part of the lines:
+      see @(see corrected-plain-text-conversion).")
     (xdoc::li
      "The four normalization forms, which are
       Normalization Forms D, C, KD and KC (NFD, NFC, NFKD and NFKC),
@@ -1195,6 +1203,15 @@
       for @(tsee plain-text-bracket-warning-p),
       which loads @('source-code-plain-text')
       and @('bidi-bracket-pair-directions');
+      @('kestrel/unicode/source-code-plain-text-corrected')
+      for @(tsee corrected-plain-text-conversion-of-lines),
+      which loads @('source-code-plain-text-brackets')
+      and @('right-to-left-free');
+      @('kestrel/unicode/source-code-plain-text-corrected-theorem')
+      for the theorems about that conversion,
+      which loads @('source-code-plain-text-corrected'),
+      @('source-code-plain-text-theorem')
+      and @('bidi-self-contained');
       @('kestrel/unicode/multiple-visual-forms')
       for @(tsee multiple-visual-forms-p),
       which loads @('normalization').")

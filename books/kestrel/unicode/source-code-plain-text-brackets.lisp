@@ -68,7 +68,11 @@
      The book @('tools/plain-text-conversion-check')
      has a check, run by hand, that counts such lines
      among the lines of two small atoms with brackets:
-     the @('README.md') file of the library has its results."))
+     the @('README.md') file of the library has its results.
+     A check that reports all of them, and other lines with them,
+     is @(tsee plain-text-bracket-error-p),
+     of the conversion with the changes of this library
+     (see @(see corrected-plain-text-conversion))."))
   :order-subtopics t
   :default-parent t)
 

@@ -107,12 +107,14 @@
      The two others are not proved.
      The tests of the library have examples of each of the three,
      and the book @('tools/plain-text-conversion-check')
-     has a check, run by hand, that evaluates the three
-     on some 220,000 small lines
-     (see the file @('README.md') for its results).
-     The third does not hold for two kinds of lines,
+     has checks, run by hand, that evaluate the three
+     on small lines
+     (see the file @('README.md') for their results).
+     The third does not hold for four kinds of lines,
      which are converted without an error
-     and are displayed in another order as plain text.")
+     and are displayed in another order as plain text:
+     the three of the list below,
+     and the lines with brackets of the last paragraph.")
    (xdoc::ul
     (xdoc::li
      "A line with a character of the bidirectional class @('AN')
@@ -133,12 +135,24 @@
       (see @(tsee atom-starts-right-to-left-p))
       look for the first character of classes among which
       are those of the embeddings and not those of the overrides,
-      @('LRO') and @('RLO')."))
+      @('LRO') and @('RLO').")
+    (xdoc::li
+     "A line in which an atom before which no mark can be put
+      starts with a nonspacing mark (class @('NSM'))
+      or with a European terminator (class @('ET')),
+      such as the percent sign, after text from right to left.
+      The test of the start of such an atom does not look
+      at those two classes.
+      Rule W1 gives the mark the class of the character before it,
+      and rule W5 makes the terminator a part of a number before it:
+      the character is displayed with the atom before its own."))
    (xdoc::p
-    "With @('AN') in the first list of classes
-     and the two overrides in the other two,
-     the third statement holds on all the lines of the check.
-     The second statement holds on the lines of the check
+    "The functions of @(see corrected-plain-text-conversion)
+     are the algorithm with a change for each of the four kinds.
+     With them the third statement holds on all the lines of the checks,
+     and it is proved for a part of the lines
+     (see @(see corrected-plain-text-conversion-display)).
+     The second statement holds on the lines of the checks
      when the display of [UTS #55, Section 4.1] is taken
      as that of its equivalent isolate insertion,
      but for some of the lines in which an atom has a @('PDI')
@@ -159,7 +173,9 @@
      that are displayed in another order as plain text,
      and that the check of that section passes:
      a bracket pair has its two brackets in two atoms,
-     and rule N0 sets the two to @('L')."))
+     and rule N0 sets the two to @('L').
+     The conversion with the changes has another check
+     of the bracket pairs (see @(tsee plain-text-bracket-error-p))."))
   :order-subtopics t
   :default-parent t)
 
