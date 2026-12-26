@@ -11,6 +11,7 @@
 (in-package "UNICODE")
 
 (include-book "compare-display")
+(include-book "../bidi-lines")
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -47,6 +48,21 @@
 ;   order       The levels do not differ either, and the orders do.
 ;
 ; The cases of the last three groups are printed, up to ten of them.
+;
+; The book also defines a function that compares, in the same way,
+; the levels and the order of display of a line of a paragraph
+; (the functions bidi-levels-of-line and bidi-display-order-of-line)
+; with what the same program writes in its form `bidi-line-cases'.
+; The file has one object, a list of cases, each of the form
+;
+;   (direction code-points start end levels positions)
+;
+; where the line has the characters of the paragraph from the position
+; start to the position before end, levels is the list of the levels
+; of the characters of the line after rule L1 on that line,
+; and positions is the order of display of those that rule X9 keeps,
+; as positions in the paragraph.
+; Each case is counted in one of three groups: same, levels and order.
 
 (program)
 
@@ -98,4 +114,53 @@
         (prog2$ (er hard? 'compare-bidi-levels "Cannot read ~x0." filename)
                 (mv nil state))))
     (mv (compare-bidi-levels-cases (car objects) ver 0 0 0 0)
+        state)))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(defun compare-bidi-line-levels-cases (cases ver same levels order)
+  (b* ((different (+ levels order))
+       ((when (endp cases))
+        (prog2$ (cw "compare-bidi-line-levels: ~x0 cases: same ~x1, ~
+                     levels ~x2, order ~x3~%"
+                    (+ same different)
+                    same levels order)
+                (equal different 0)))
+       (case (car cases))
+       (direction (compare-display-direction (first case)))
+       (cps (second case))
+       (start (third case))
+       (end (fourth case))
+       (here-levels (bidi-levels-of-line cps direction start end ver))
+       (here-order (bidi-display-order-of-line cps direction start end ver))
+       (kind (cond ((not (equal here-levels (fifth case))) :levels)
+                   ((not (equal here-order (sixth case))) :order)
+                   (t :same)))
+       (- (and (not (eq kind :same))
+               (< different 10)
+               (cw "compare-bidi-line-levels: ~x0 ~x1 ~x2 ~x3: ~x4 differs~%  ~
+                    there ~x5 ~x6~%  here  ~x7 ~x8~%"
+                   (first case) cps start end kind
+                   (fifth case) (sixth case)
+                   here-levels here-order))))
+    (compare-bidi-line-levels-cases (cdr cases)
+                                    ver
+                                    (if (eq kind :same) (+ 1 same) same)
+                                    (if (eq kind :levels) (+ 1 levels) levels)
+                                    (if (eq kind :order) (+ 1 order) order))))
+
+; Compare.  For example:
+;   (compare-bidi-line-levels (version-v16.0.0) "/tmp/bidi-lines.lsp" state)
+; The result is T if every case is in the group `same'.
+
+(defun compare-bidi-line-levels (ver filename state)
+  (declare (xargs :stobjs state))
+  (b* (((mv objects state) (acl2::read-file-objects filename state))
+       ((unless (and (consp objects)
+                     (true-listp (car objects))))
+        (prog2$ (er hard? 'compare-bidi-line-levels
+                    "Cannot read ~x0."
+                    filename)
+                (mv nil state))))
+    (mv (compare-bidi-line-levels-cases (car objects) ver 0 0 0)
         state)))

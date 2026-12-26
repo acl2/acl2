@@ -30,6 +30,8 @@
 
 (acl2::controlled-configuration)
 
+(local (comp t)) ; avoid stack overflow in GCL
+
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 (defxdoc+ built-ins

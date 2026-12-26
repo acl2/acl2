@@ -19,7 +19,7 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-; This book is a step of the proof of the theorem
+; This book is a step of the proof of the theorems
 ; of the book source-code-ordering-theorem.lisp,
 ; which includes it locally through other books.
 ; See that book for the outline of the proof.

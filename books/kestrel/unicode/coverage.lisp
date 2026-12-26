@@ -36,6 +36,18 @@
      in its operations on characters and strings,
      and in its library for Unicode.")
    (xdoc::p
+    "A language or a library that follows the specifications
+     can be verified against the definitions of this library
+     that formalize them.
+     One that does something else than a specification asks for,
+     or something that the specifications do not address,
+     needs definitions of what it does.
+     The library keeps the few that it has of those apart
+     (see @(see nonconforming-behavior)
+     and @(see unspecified-behavior)),
+     and this topic says, for each language,
+     where the language does such things.")
+   (xdoc::p
     "The specifications are cited as in the rest of the library:
      [Unicode] is the core specification of the Unicode Standard,
      [UAX #n] is Unicode Standard Annex number n,
@@ -55,6 +67,14 @@
      "The seven basic types of code points
       [Unicode, Section 2.4, Table 2-3, and D10a]:
       see @(see code-point-types).")
+    (xdoc::li
+     "The boundaries of code points in a UTF-8 byte sequence
+      [Unicode, Section 2.5]:
+      the offsets at which the encoding of a scalar value starts,
+      with the proof that in a well-formed sequence
+      they are the offsets of the bytes
+      that are not from @('80') to @('BF'):
+      see @(see utf-8-code-point-boundaries).")
     (xdoc::li
      "Canonical and compatibility decomposition [Unicode, D65, D68],
       the arithmetic for Hangul syllables [Unicode, Section 3.12],
@@ -117,6 +137,16 @@
       and that UTF-16 does so for strings with no code point
       above U+FFFF, with two strings that it orders otherwise:
       see @(see binary-order).")
+    (xdoc::li
+     "CESU-8, the Compatibility Encoding Scheme for UTF-16: 8-Bit
+      [UTR #26], which is not an encoding form of the standard:
+      the encoder, the decoder, the proofs that each undoes the other,
+      that the bytes are those of UTF-8
+      exactly for the texts with no code point above U+FFFF,
+      and that the bytes are in the order of the UTF-16 code units:
+      see @(see cesu-8).
+      The variant of the Java language,
+      which writes U+0000 as two bytes, is not modeled.")
     (xdoc::li
      "The cased characters [Unicode, D135]
       and the case-ignorable characters [Unicode, D136],
@@ -303,6 +333,17 @@
       The two conformance files of the Unicode Character Database
       for this algorithm are checked in full
       when the library is certified.")
+    (xdoc::li
+     "A paragraph that is displayed on several lines
+      [UAX #9, Section 3.4]:
+      rules L1 and L2 on a line that is given by the positions
+      at which it starts and ends in its paragraph,
+      with the proofs that the line that is the whole paragraph
+      gives the levels and the order of the paragraph on one line,
+      and that the lines change only the levels
+      of the separators, the white space
+      and the isolate formatting characters.
+      See @(see bidi-lines).")
     (xdoc::li
      "The whole text as it is displayed:
       the levels of the characters that rule X9 removes,
@@ -753,7 +794,21 @@
     (xdoc::li
      "@('Hangul_Syllable_Type') and @('Indic_Syllabic_Category'):
       see @(see hangul-syllable-type-property)
-      and @(see indic-syllabic-category-property).")
+      and @(see indic-syllabic-category-property).
+      @('Indic_Positional_Category'),
+      with the proof that its value @('Visual_Order_Left')
+      is the @('Logical_Order_Exception') property
+      [Unicode, Section 4.3.1]:
+      see @(see indic-positional-category-property).")
+    (xdoc::li
+     "@('Age') [UAX #44, Section 5.14],
+      with the code points that were assigned
+      in a version or before it [UTS #18, Section 1.2.7],
+      and the proofs that an age does not change
+      from a version to a later one
+      and that the code points with the age of a version
+      are those that the version assigns:
+      see @(see age-property).")
     (xdoc::li
      "@('Alphabetic'), @('Lowercase') and @('Uppercase'),
       with @('Other_Alphabetic'), @('Other_Lowercase')
@@ -873,7 +928,8 @@
     "From [UTS #18], Unicode Regular Expressions,
      the sets of characters and the relations on text
      that its requirements are about,
-     and not the syntax of regular expressions nor their matching:")
+     and an abstract syntax of regular expressions over code points
+     with their matching; not the syntax of an engine:")
    (xdoc::ul
     (xdoc::li
      "The properties that [UTS #18, RL1.2] asks for at least.
@@ -902,11 +958,65 @@
      "The union, the intersection and the difference
       of sets of code points [UTS #18, RL1.3],
       and the complement:
-      see @(see range-operations).")
+      see @(see range-operations).
+      The character classes that are built with these operations
+      from lists of ranges and from properties given by name,
+      with the loose matching of the names
+      [UTS #18, Section 1.2.4]:
+      see @(see character-classes) and @(see property-classes).
+      A class can name the properties of [UTS #18, RL1.2],
+      and, of the others of [UTS #18, Section 2.7],
+      @('Age') [UTS #18, Section 1.2.7],
+      @('Block') [UTS #18, Section 1.2.8],
+      the binary properties,
+      the enumerated properties,
+      such as @('Line_Break') and @('Word_Break'),
+      and @('Canonical_Combining_Class'),
+      whose values can be written as numbers
+      [UAX #44, Section 5.9.1]:
+      every property that has values in @('PropertyValueAliases.txt')
+      but six binary ones
+      (see @(see property-values-of-the-file)).
+      A class can also name @('Numeric_Value') with a number,
+      @('Name') and @('Name_Alias') [UTS #18, Section 2.5],
+      the two properties @('Identifier_Status') and @('Identifier_Type')
+      of [UTS #39],
+      and twelve properties whose values are strings or code points,
+      such as @('Simple_Lowercase_Mapping') and @('NFKC_Casefold')
+      (see @(see property-string-classes)).")
+    (xdoc::li
+     "The character classes with strings [UTS #18, Section 2.2.1],
+      such as @('[a-z\\q{ch|ll|rr}]'),
+      and the seven properties of strings of [UTS #18, Section 2.7]
+      that are sets of emoji, such as @('RGI_Emoji')
+      [UTS #18, Section 1.2.1 and Annex E]:
+      an abstract syntax, the set of the strings of a class,
+      and the regular expression that tries the longer strings first.
+      The two complements of [UTS #18, Annex D]:
+      the complement in the set of the code points,
+      and the full complement, with the enhanced sets
+      that resolve a class that has it,
+      and the proof that the resolution gives the strings
+      that the operations of the class mean:
+      see @(see string-classes).")
+    (xdoc::li
+     "Regular expressions over code points:
+      the concatenation, the choice and the repetition
+      of character classes,
+      with the start and the end of the text
+      and tests of the code points around a position;
+      the stretches of a text that a regular expression matches;
+      a matcher that lists the matches that start at a position,
+      in the order in which a backtracking matcher finds them,
+      with the proof that it agrees with the definition;
+      and the search for the first match:
+      see @(see regular-expressions).")
     (xdoc::li
      "The class of the word characters
       of the simple word boundaries [UTS #18, RL1.4]:
-      see @(tsee simple-word-character-p).")
+      see @(tsee simple-word-character-p).
+      The boundaries of a class as a regular expression:
+      see @(tsee regular-expression-class-boundary).")
     (xdoc::li
      "The simple loose matches [UTS #18, RL1.5]:
       the code points that match a code point without regard to case,
@@ -916,11 +1026,21 @@
       and @(see simple-case-closed-properties).
       The example of [UTS #18, Section 1.5],
       a set of 133 code points whose closure has 140,
-      is a theorem for the supported versions.")
+      is a theorem for the supported versions.
+      The matching of a regular expression without regard to case,
+      by the closures of its classes,
+      with the proofs that it does not tell apart two texts
+      that have the same simple case folding,
+      and that a literal matches the strings
+      that have the same simple case folding as its own:
+      see @(see case-insensitive-matching).")
     (xdoc::li
      "The newline sequences and the logical lines
       [UTS #18, Section 1.6]:
-      see @(see line-boundaries).")
+      see @(see line-boundaries).
+      The start and the end of a line as regular expressions:
+      see @(tsee regular-expression-start-of-line)
+      and @(tsee regular-expression-end-of-line).")
     (xdoc::li
      "What the requirements of Level 2 refer to in the Unicode Standard:
       canonical equivalence [UTS #18, RL2.1]
@@ -936,7 +1056,7 @@
       and the named sequences, with the loose matching of names
       [UTS #18, RL2.5]
       (see @(see names), @(see name-aliases) and @(see named-sequences));
-      and the properties of [UTS #18, RL2.7] except three,
+      and the properties of [UTS #18, RL2.7] except two,
       which are listed under `What is not modeled' below."))
    (xdoc::p
     "From [UTS #39], Unicode Security Mechanisms:")
@@ -1050,10 +1170,19 @@
       with the two lines that the specification gives as examples,
       with seven lines for which the insertion
       does not give the basic ordering,
-      and with the proof that it gives the basic ordering
-      for every line that meets two conditions:
+      and with the proofs that it gives the basic ordering,
+      and each character the same direction,
+      for every line that meets three conditions:
       see @(see source-code-ordering)
-      and @(see isolate-insertion-theorem)."))
+      and @(see isolate-insertion-theorem).")
+    (xdoc::li
+     "The conversion of source code to plain text
+      [UTS #55, Section 5.2]:
+      the algorithm, over lines given as atoms,
+      with what depends on the computer language given with the atoms.
+      What the specification says of the algorithm is not proved:
+      see @(see source-code-plain-text)
+      for what a check on small lines shows."))
    (xdoc::p
     "From [UTS #51], Unicode Emoji:")
    (xdoc::ul
@@ -1366,9 +1495,6 @@
       the Arabic Mark Transient Reordering Algorithm [UAX #53],
       of which the library has
       the property @('Modifier_Combining_Mark');
-      the @('Indic_Positional_Category') property,
-      to which [Unicode, Section 4.3.1] relates
-      @('Logical_Order_Exception');
       and every property that is not named
       under `What is modeled' above.")
     (xdoc::li
@@ -1419,8 +1545,9 @@
       and are checked again for each version that is added.")
     (xdoc::li
      "From [UAX #9]:
-      the breaking of a paragraph into lines,
-      so that each paragraph is taken to be on one line;
+      where a paragraph breaks into lines,
+      which depends on the display;
+      rules L3 and L4 for a paragraph on several lines;
       the shaping of Arabic letters [UAX #9, Section 3.5];
       and the higher-level protocols [UAX #9, Section 4.3]
       other than giving the direction of a paragraph.")
@@ -1475,14 +1602,14 @@
       conditions that hold exactly of the lines for which
       the equivalent isolate insertion gives the basic ordering
       [UTS #55, Section 4.1.2.1]:
-      the two conditions of the theorem are enough,
+      the three conditions of the theorem are enough,
       and a line that does not meet them
       can be displayed in the basic ordering too;
       the order of display for nested languages
       and for literal text with interspersed syntax
       [UTS #55, Sections 4.1.3 and 4.1.4];
-      the conversion to plain text [UTS #55, Section 5.2],
-      which is an algorithm over the atoms of a text;
+      proofs of what [UTS #55, Section 5.2] says
+      of its conversion to plain text;
       the other diagnostics [UTS #55, Sections 5.1.4 and 5.1.6];
       and the rest of that specification,
       which is guidance for the design of programming languages
@@ -1505,22 +1632,22 @@
       in the file @('Idna2008.txt') from 17.0.0 on.")
     (xdoc::li
      "From [UTS #18]:
-      the syntax of regular expressions and their matching over text.
-      That is, the notation for code points [UTS #18, RL1.1];
-      the syntax of properties and of the operations on sets,
-      with the matching of the names of properties and of their values
-      [UTS #18, Sections 1.2.4 and 1.3];
-      the simple word boundaries [UTS #18, RL1.4],
-      for which the specification gives the class of the word characters
-      and no rules;
-      the patterns for the start and the end of a line
-      [UTS #18, Section 1.6];
+      the syntax of regular expressions as an engine reads them
+      (the library has an abstract syntax:
+      see @(see regular-expressions)).
+      That is, the notation for code points [UTS #18, RL1.1],
+      and the syntax of properties and of the operations on sets
+      [UTS #18, Sections 1.2.4 and 1.3].
+      Also not modeled:
+      the requirement that a simple word boundary
+      not divide a nonspacing mark from its base character
+      [UTS #18, RL1.4];
+      the end of a line that is only at the end of the text
+      or before a last newline sequence [UTS #18, Section 1.6];
       the matching of canonically equivalent texts [UTS #18, RL2.1];
-      the character classes with strings
-      [UTS #18, Section 2.2.1 and Annex D];
       and the wildcards in the values of properties [UTS #18, RL2.6].
       Of the properties of [UTS #18, RL2.7], the library does not have
-      @('Age'), @('Equivalent_Unified_Ideograph')
+      @('Equivalent_Unified_Ideograph')
       and @('RGI_Emoji_Qualification').")
     (xdoc::li
      "From [UTS #10]: tailoring [UTS #10, Section 8],
@@ -1567,6 +1694,99 @@
      The library has the versions listed in @(see versions);
      an implementation that uses an earlier version
      is not covered, whatever properties it uses.")
+   (xdoc::p
+    "[UAX #44, Section 5.9.1] does not say which strings are numerals
+     for the values of the numeric properties
+     (see @(see numeric-value-matching)).
+     Perl 5.38 does not read them as this library does:
+     for the class of the code points with a combining class,
+     it accepts a plus sign, a space before the number
+     and an underscore between digits, which are not numerals here,
+     and it does not accept @('230.0') or @('460/2') for the class 230,
+     which are numerals here;
+     it accepts the numbers of the lines of @('PropertyValueAliases.txt')
+     only, where this library has every number from 0 to 254.
+     The file @('README.md') has the comparison.")
+   (xdoc::p
+    "Perl 5.38 has the class of a name, @('\\p{na=...}'),
+     for the names and their aliases,
+     and not for the labels of the code points without names
+     nor for @('Name_Alias') as a property of its own,
+     which [UTS #18, Section 2.5] and this library have.
+     It reads a name loosely as this library does,
+     but where an underscore is next to a hyphen
+     that is not between two letters:
+     it takes @('TIBETAN_LETTER_-A') for U+0F68 TIBETAN LETTER A,
+     and this library, like Perl when the name is written with spaces,
+     for U+0F60 TIBETAN LETTER -A.
+     The file @('README.md') has the comparison.")
+   (xdoc::p
+    "[UTS #18] does not say which match a regular expression finds
+     when it matches several stretches of a text.
+     For this the library has three orders of the matches,
+     each with a name (see @(see regular-expression-match-orders)).
+     Their first match was compared with that of eight implementations,
+     of languages that are assessed below and of others,
+     on the random regular expressions and texts
+     that the file @('README.md') describes.
+     The first match of Perl 5.38, of PCRE2 10.42 and 10.47,
+     and of the module @('re') of Python 3.13,
+     is that of the @(':ending') order on every text of the comparison.
+     That of the class @('java.util.regex.Pattern') in OpenJDK 21
+     and that of Ruby 3.3 are that of the @(':ending') order too,
+     but for some repetitions with a least number of two or more
+     of a part that can match the empty stretch.
+     The first match of JavaScript, in Node 22,
+     is that of the @(':rejecting') order on every text of the comparison.
+     The rule of that order for a repetition is from [ECMA-262],
+     the specification of that language:
+     once the least number of repetitions is made,
+     a repetition that matches the empty stretch is not taken,
+     and this holds of an optional part too.
+     The first match of the package @('regexp') of Go 1.24
+     and that of the Rust crate @('regex')
+     are that of the @(':passing') order on more of the texts
+     than that of either of the two others,
+     and on all of them for none.
+     Where no repetition, with numbers or not, is on a part
+     that can match the empty stretch,
+     the three orders are the same order, by a theorem
+     (see @(tsee regular-expression-repeated-parts-nonempty-p)),
+     and the eight implementations have the first match of that order
+     on every such text of the comparison.")
+   (xdoc::p
+    "[UTS #18] says nothing about the groups of a regular expression.
+     For each of the three orders the library has the stretches
+     that the groups match
+     (see @(see regular-expression-ordered-captures)),
+     with two rules for a group in a repeated part:
+     the capture of the group stays until the group matches again,
+     or each repetition starts without it.
+     The stretches were compared with those of four implementations,
+     on random regular expressions with groups
+     that the file @('README.md') describes.
+     JavaScript, in Node 22, has the first match
+     and the stretches of the @(':rejecting') order,
+     whose rule is the second one and is from [ECMA-262],
+     on every text of the comparison.
+     PCRE2 10.42 and 10.47 have those of the @(':ending') order,
+     whose rule is the first one, on every text but two,
+     in which PCRE2 finds no match:
+     it takes a regular expression that starts with a choice
+     repeated zero times as one that matches at the start of the text only,
+     when the second alternative of the choice
+     starts with the start of the text.
+     The module @('re') of Python 3.13 has those of the @(':ending') order
+     on all but 7 of the 160,000 texts.
+     In those, the first repetition of a part
+     that is repeated once or more matches the empty stretch:
+     the repetition goes on in Python,
+     and it ends in PCRE2 and in the @(':ending') order.
+     Perl 5.38 has the first match of the @(':ending') order
+     on every text, and other stretches on about one text in a hundred:
+     it keeps the capture of a group across the repetitions
+     in some regular expressions and not in others,
+     and the library has no model of that.")
 
    (xdoc::h4 "C")
    (xdoc::ul
@@ -1673,7 +1893,9 @@
       with the tailorings of the locales
       (the library has the Unicode Collation Algorithm with the DUCET:
       see @(see collation)),
-      the syntax and the matching of regular expressions [UTS #18],
+      the syntax of its regular expressions
+      (the library has an abstract syntax and the matching:
+      see @(see regular-expressions)),
       the case conversions that ICU tailors for other languages
       (ICU 78.3 does for Greek, Dutch and Armenian),
       nor the other properties.
@@ -1825,7 +2047,9 @@
       which is neither modeled nor a supported version.
       The class @('java.util.regex.Pattern') says that it conforms
       to Level 1 of [UTS #18] and to two requirements of its Level 2;
-      the library has no model of regular expressions over text.
+      the library has an abstract syntax of regular expressions
+      and their matching (see @(see regular-expressions)),
+      and not the syntax of the patterns of this class.
       It has what the patterns can name:
       the general categories, the scripts, the blocks,
       the names of the characters,
@@ -1860,7 +2084,15 @@
       the letters I and i match U+0130 and U+0131,
       and the pattern U+00DF does not match U+1E9E,
       although the pattern U+1E9E matches U+00DF.
-      The file @('README.md') describes both."))
+      And in OpenJDK 21 a repetition with a least number of two or more
+      tries no further repetition after one
+      that matched the empty stretch:
+      @('(?:a|^){2}b') finds no match in the text @('ab'),
+      where @('(?:a|^)(?:a|^)b') finds one.
+      The repetitions with numbers of this library are made of copies
+      (see @(see regular-expression-repetitions)),
+      and find it.
+      The file @('README.md') describes the three."))
 
    (xdoc::h4 "Python")
    (xdoc::ul
@@ -1959,7 +2191,13 @@
       the letters and the characters
       whose @('Numeric_Type') is not @('None').
       It is not the compatibility property @('word'),
-      which has the marks.")
+      which has the marks.
+      In Python 3.13 the assertion for a position
+      that is not a word boundary does not hold in the empty text;
+      the documentation of Python 3.14 says
+      that it holds there from that version,
+      as it does in this library
+      (see @(tsee regular-expression-not-class-boundary)).")
     (xdoc::li
      (xdoc::b "Unicode library: sufficient,
                but for the database of an earlier version.")
@@ -2089,6 +2327,17 @@
       (see @(tsee utf-8-decode));
       and the conversions to and from UTF-16 are here
       (see @(see utf-16)).
+      The test for an offset at which a string can be cut
+      [The Rust Standard Library, `str::is_char_boundary']
+      is here (see @(tsee utf-8-code-point-boundary-p)).
+      The characters that the debugging form of a string or of a character
+      writes as escapes
+      [The Rust Standard Library, `char::escape_debug']
+      are not listed in that documentation;
+      the ones that the standard library of Rust 1.97.0 escapes
+      are those of @(tsee escaped-code-point-p)
+      in Unicode 17.0.0, the version of that release
+      (see @(see escaped-code-points)).
       The same holds of what is only in the nightly builds:
       the titlecase mapping of a character
       [The Rust Standard Library, `char::to_titlecase']
@@ -2122,6 +2371,71 @@
       of @('unicode-properties');
       @('unicode-charname') (see @(see names));
       and @('caseless') (see @(see caseless-matching)).
+      The crate @('unicode-bidi') gives the levels of a line
+      of a paragraph, which are here
+      (see @(tsee bidi-levels-of-line));
+      the crate @('regex') has classes for names of properties
+      and of their values:
+      the general categories, the scripts, the ages,
+      binary properties,
+      and the values of @('Grapheme_Cluster_Break'), @('Word_Break')
+      and @('Sentence_Break').
+      Every such name that the crate accepts,
+      among the names of the files of aliases,
+      is a name here with the same code points,
+      in the comparison that the file @('README.md') describes
+      (see @(see property-classes));
+      the library accepts more names than the crate.
+      For its regular expressions the library has
+      an abstract syntax and the matching
+      (see @(see regular-expressions)), not the syntax of the crate.
+      The crate does not follow [UTS #18] in everything,
+      so the definitions of this library that formalize [UTS #18]
+      are not, alone, what it can be verified against.
+      Its documentation says that it meets
+      most of the requirements of Level 1;
+      its lines end with U+000A only, or with U+000D U+000A,
+      U+000D or U+000A, which is fewer line terminators
+      than [UTS #18, Section 1.6] has
+      (see @(see regular-expression-line-variants)).
+      Its classes for a word character, a digit
+      and a white space character
+      are the compatibility properties @('word'), @('digit')
+      and @('space') in the Standard variant,
+      and its classes such as @('[[:alpha:]]')
+      are among the ASCII characters only.
+      Where [UTS #18] says nothing, the crate has to choose:
+      which match a search finds,
+      and which stretches its groups have.
+      The definitions of this library for these
+      (see @(see regular-expression-match-order)
+      and @(see regular-expression-captures))
+      give what the crate gives,
+      on the random regular expressions and texts of the comparison
+      that the file @('README.md') describes,
+      when no repetition repeats a part
+      that can match the empty stretch
+      (see @(tsee regular-expression-repetitions-nonempty-p)).
+      For the other regular expressions they are not
+      a sufficient model of the crate:
+      the two agree on most of the texts of the comparison
+      and not on all.
+      The two other orders of the library,
+      which have the names @(':ending') and @(':rejecting')
+      (see @(see regular-expression-match-orders)),
+      agree with the crate on fewer of those texts.
+      In the text @('ab'), the crate finds the match from 0 to 1
+      of @('(?:a*b??)+'), and this library the one from 0 to 2.
+      A model of the crate for those would follow
+      the automaton that the crate builds;
+      the library does not have one.
+      The repetitions of the crate, greedy and lazy,
+      with and without numbers,
+      are built as those of @(see regular-expression-repetitions);
+      and the crate @('cesu8') converts to and from CESU-8,
+      which is here (see @(see cesu-8)),
+      without the variant of the Java language
+      that the crate also has.
       It has the widths of characters and of strings
       of @('unicode-width')
       (see @(see display-width) and @(see display-width-of-strings)),

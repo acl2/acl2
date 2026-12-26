@@ -71674,7 +71674,7 @@ forms allowed for a @('let') form are  @('ignore'), @('ignorable'), and
  </li>
 
  <li><b>acl2-help list</b>: ACL2 help list, for questions about using
-   ACL2 <font color='red'>(recommended for new users)</font>
+   ACL2 <color rgb='#ff0000'>(recommended for new users)</color>
    <ul>
      <li>To post: <tt><a href='mailto:acl2-help@utlists.utexas.edu'>acl2-help@utlists.utexas.edu</a></tt></li>
      <li>To subscribe, unsubscribe, or view archives:
@@ -117052,7 +117052,11 @@ arithmetic) for libraries of @(see books) for arithmetic reasoning.</p>")
  or not, and hence their inclusion is optional.</p>
 
  <p>The list of supporters is used for generating proof obligations for a
- @(':functional-instance') @(see lemma-instance).  Specifically, the supporters
+ @(':functional-instance') @(see lemma-instance).  Here we are not talking
+ about instantiating functions introduced by the @('partial-encapsulate')
+ event, which is illegal as noted above; rather, we are talking about the
+ collection of proof obligations from functional instantiation involving later
+ events that might depend on those functions.  Specifically, the supporters
  serve as the ``ancestors'' of the partial encapsulate's signature functions,
  in the constraint-generation algorithm described in the documentation for
  @(see constraint).  Thus, if supporters are missing that occur in the intended
@@ -118993,7 +118997,7 @@ arithmetic) for libraries of @(see books) for arithmetic reasoning.</p>")
  href='http://www.cs.utexas.edu/users/moore/acl2/'>ACL2 home page</a> to see if
  there are other shortcuts available.</p>
 
- <p><font color='red'><b>WARNING</b></font>: Some of these packages might
+ <p><color rgb='#ff0000'><b>WARNING</b></color>: Some of these packages might
  be for old versions of ACL2.  We recommend that you use the latest
  version of ACL2 (Version 8.7).</p>
 

@@ -30,7 +30,7 @@
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 (defxdoc+ icu-case-conversions
-  :parents (unicode)
+  :parents (unicode unspecified-behavior)
   :short "The case conversions of [ICU4X]
           that the Unicode Standard does not define:
           the uppercase for Greek, the titlecase of the Dutch IJ,
@@ -47,7 +47,11 @@
      @(see tailored-case-conversions), @(see case-folding),
      @(see turkic-case-folding) and @(see case-mappings).
      It also has these operations,
-     which the Unicode Standard does not define:")
+     which the Unicode Standard does not define
+     (see @(see unspecified-behavior)).
+     The first three are tailorings for a language:
+     the standard lets the case conversions be tailored
+     and does not give these tailorings [Unicode, Section 3.13].")
    (xdoc::ul
     (xdoc::li
      "For Greek, the conversion to uppercase removes the accents

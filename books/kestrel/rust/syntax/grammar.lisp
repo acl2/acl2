@@ -847,8 +847,30 @@
       the character may start, and may continue, an identifier.
       We have read it at its commit @('f118ae1'), of September 2026,
       to check our side conditions against its rules
-      (see the table below);
-      we have not run it."))
+      (see the table below).")
+    (xdoc::p
+     "We have also run it, at that commit, built with rustc 1.100.0.
+      Its program finds no difference
+      between its implementation and rustc 1.100.0:
+      on its own inputs, in each edition;
+      on every Unicode character, alone and after a letter;
+      and on our short inputs and whole files
+      (see @(see differential-testing)).
+      Its inputs written by hand are among our short inputs:
+      our lexer accepts the same ones as rustc 1.87.0 and rustc 1.100.0,
+      with the same numbers of token trees.
+      With a command of ours added to the program,
+      which writes the tokens of the implementation and where they are,
+      its implementation and our lexer in Rust 1.100.0
+      put the boundaries of the tokens at the same places,
+      once our punctuation tokens are split into single characters:
+      on all our short inputs and whole files,
+      and on every Unicode character alone and after a letter.
+      On those characters, our lexer in Rust 1.87.0 also agrees
+      with the lexer of rustc 1.87.0, the crate @('rustc_lexer'):
+      the two versions of Rust differ on 4,699 characters,
+      which are those that have the property @('XID_Continue')
+      in Unicode 17.0.0 and not in Unicode 16.0.0."))
    (xdoc::desc
     "The Rust Reference, in later versions"
     (xdoc::p
@@ -874,7 +896,7 @@
       its rules include the forms that only edition 2024 reserves.")
     (xdoc::p
      "We have run the interpreter of the version for Rust 1.100.0
-      on about 224,000 short inputs
+      on about 226,000 short inputs
       (see @(see differential-testing)),
       and compared it with rustc 1.100.0 in edition 2024,
       on whether each input lexes and into how many tokens.

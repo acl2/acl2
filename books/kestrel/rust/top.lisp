@@ -13,6 +13,9 @@
 (include-book "editions")
 (include-book "versions")
 (include-book "syntax/top")
+(include-book "subsets/top")
+(include-book "resolve/top")
+(include-book "types/top")
 (include-book "mir/top")
 (include-book "import/top")
 

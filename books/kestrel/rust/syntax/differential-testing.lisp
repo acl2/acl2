@@ -378,7 +378,10 @@
       For the token-tree builder,
       one category is all the strings of up to five characters
       over the six delimiters and @('a').
-      There are about 224,000 such inputs.")
+      One more category is the 1,479 strings, written by hand,
+      on which lexeywan compares its implementation of rustc's lexer
+      with rustc (see @(see related-lexer-descriptions)).
+      There are about 226,000 such inputs.")
     (xdoc::li
      "Short inputs for the parser, generated in categories,
       each for one of the places above.
@@ -497,7 +500,7 @@
      only the ACL2 side runs again, which takes seconds.")
    (xdoc::h3 "Results")
    (xdoc::p
-    "At this time of writing, on the 224,267 short inputs:")
+    "At this time of writing, on the 225,746 short inputs:")
    (xdoc::ul
     (xdoc::li
      "Our lexer, tokenizer, and token-tree builder
@@ -509,57 +512,57 @@
       5,610 code points, each alone and after a letter,
       and chosen characters in every place
       that has the form of an identifier, and after number literals.
-      On the 23,381 inputs where the builder reports an error,
+      On the 23,386 inputs where the builder reports an error,
       rustc 1.87.0's first error about delimiters is of the same kind;
-      rustc 1.100.0's is on all but 5,921 of them (see below).")
+      rustc 1.100.0's is on all but 5,922 of them (see below).")
     (xdoc::li
-     "On the 144,794 inputs that rustc and our lexer and tokenizer accept
-      in edition 2021, and the 143,013 in edition 2024,
+     "On the 145,501 inputs that rustc and our lexer and tokenizer accept
+      in edition 2021, and the 143,701 in edition 2024,
       our lexemes are the tokens of rustc's lexer,
       with the same boundaries, kinds, suffixes, and numbers of @('#'):
-      486,189 lexemes in edition 2021 and 477,647 in edition 2024.
+      492,384 lexemes in edition 2021 and 482,709 in edition 2024.
       On each input that rustc accepts,
       the program around @('rustc_lexer') finds no error
       and counts as rustc does.")
     (xdoc::li
-     "The CSTs of the 168,337 inputs that lex
+     "The CSTs of the 169,058 inputs that lex
       in the version of Unicode of rustc 1.87.0,
-      and of the 168,643 that lex in that of rustc 1.100.0,
+      and of the 169,365 that lex in that of rustc 1.100.0,
       satisfy the executable conjuncts of the specification,
       in that version of Unicode.")
     (xdoc::li
      "Of those inputs, the tokenizer rejects
-      52 in edition 2021 and 1,833 in edition 2024,
+      61 in edition 2021 and 1,861 in edition 2024,
       in each version of Rust.
       They are exactly the inputs whose CSTs do not satisfy
       the conditions that tokenization checks:
-      52 with a raw identifier or a raw lifetime
+      61 with a raw identifier or a raw lifetime
       that has an excluded name, in both editions,
-      and 1,781 more with a reserved guard, in edition 2024.
+      and 1,800 more with a reserved guard, in edition 2024.
       The keyword tokens that the tokenizer makes
       are exactly the lexemes that are keywords of the edition.")
     (xdoc::li
      "The lexemes of the inputs that lex and tokenize,
-      168,285 in edition 2021 and 166,504 in edition 2024
+      168,997 in edition 2021 and 167,197 in edition 2024
       in rustc 1.87.0,
-      and 168,591 and 166,810 in rustc 1.100.0,
+      and 169,304 and 167,504 in rustc 1.100.0,
       give back the text of the input, each lexeme at its span.")
     (xdoc::li
      "rustc 1.100.0 accepts the same inputs as rustc 1.87.0,
       with the same counts,
-      but for the 306 that have, in an identifier,
+      but for the 307 that have, in an identifier,
       a character that Unicode 17 added
       to the characters of identifiers;
       rustc 1.87.0 uses Unicode 16.
       Our lexer, in the two versions of Rust,
-      differs on exactly those 306 inputs.
+      differs on exactly those 307 inputs.
       The two differ in the errors that they report about delimiters,
-      on 7,035 inputs:
+      on 7,036 inputs:
       where closing delimiters of the wrong kind
       are followed, further on, by a closing delimiter that closes nothing,
       rustc 1.87.0 reports all these errors, in that order,
       and rustc 1.100.0 leaves out some of the first ones.
-      On 5,921 of those inputs it reports only the last one.
+      On 5,922 of those inputs it reports only the last one.
       Our builder reports the first error, as rustc 1.87.0 does.")
     (xdoc::li
      "The Reference's interpreter agrees with rustc 1.100.0
@@ -629,6 +632,22 @@
     (xdoc::li
      "rustc 1.100.0 reports the same errors as rustc 1.87.0
       on every one of these files."))
+   (xdoc::p
+    "On the 1,479 files made of the inputs of lexeywan,
+     some of which start with a byte order mark, a shebang,
+     or a frontmatter,
+     our front end and rustc 1.87.0, in each of the two editions,
+     put every file in the same class,
+     except 11 files with an identifier that has an emoji,
+     on which rustc does not tell:
+     it reports such an identifier only once the file is parsed,
+     and these files do not parse.
+     rustc 1.100.0 puts 42 of the files in another class
+     than our front end:
+     they start with dashes, which rustc 1.100.0 reads as a frontmatter,
+     and our front end, as rustc 1.87.0, as tokens
+     (see @(see input-format));
+     both versions reject these files.")
    (xdoc::p
     "The 168 cases written by hand come out as expected
      in rustc 1.87.0 and in rustc 1.100.0.

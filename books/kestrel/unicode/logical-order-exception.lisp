@@ -57,8 +57,9 @@
    (xdoc::p
     "[Unicode, Section 4.3.1] also says that these are the code points
      whose @('Indic_Positional_Category') is @('Visual_Order_Left').
-     This library does not have that property,
-     so that is not checked here."))
+     That is a theorem of the book of that property,
+     which loads this one:
+     see @(see indic-positional-category-theorems)."))
   :order-subtopics t
   :default-parent t)
 

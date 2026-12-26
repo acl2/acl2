@@ -10,7 +10,9 @@
 
 ; Tests of the aliases of the properties and of their values,
 ; and of their loose matching (UAX #44, Sections 5.8 and 5.9.3),
-; in each supported version of Unicode.
+; in each supported version of Unicode;
+; and of the numerals of the matching of numeric values
+; (UAX #44, Section 5.9.1).
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -60,6 +62,9 @@
 
 ; The 30 values of General_Category and its 8 groups of values.
 (test (equal (len (property-values "gc" ver)) 38))
+
+; Canonical_Combining_Class has lines for 58 of its 255 numbers.
+(test (equal (len (property-values "ccc" ver)) 58))
 
 ; A string property has no lines for its values.
 (test (equal (property-values "dm" ver) nil))
@@ -193,3 +198,50 @@
          (coerce (list #\a (code-char 133) #\_ (code-char 160) #\B)
                  'string))
         "ab"))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+; Numerals (UAX #44, Section 5.9.1, rule UAX44-LM1).
+; The examples of the rule: 01.00 is 1, and 10/6 is 5/3.
+; 1.666667 is the number that it writes, which is not 5/3.
+
+(assert-event
+ (and (equal (numeral-value "1") 1)
+      (equal (numeral-value "01.00") 1)
+      (equal (numeral-value "0230") 230)
+      (equal (numeral-value "230.0") 230)
+      (equal (numeral-value "10/6") 5/3)
+      (equal (numeral-value "5/3") 5/3)
+      (equal (numeral-value "-0.5") -1/2)
+      (equal (numeral-value "-1/2") -1/2)
+      (equal (numeral-value "0") 0)
+      (equal (numeral-value "-0") 0)
+      (equal (numeral-value "1.666667") 1666667/1000000)))
+
+; Strings that are not numerals: no digit before or after the full stop
+; or the slash, a denominator that is zero, a plus sign, a space,
+; an exponent, two full stops or two slashes, and a name.
+
+(assert-event
+ (and (not (numeral-value ""))
+      (not (numeral-value "-"))
+      (not (numeral-value "1."))
+      (not (numeral-value ".5"))
+      (not (numeral-value "1/"))
+      (not (numeral-value "1/0"))
+      (not (numeral-value "+1"))
+      (not (numeral-value "1 0"))
+      (not (numeral-value " 1"))
+      (not (numeral-value "1e2"))
+      (not (numeral-value "1.2.3"))
+      (not (numeral-value "1/2/3"))
+      (not (numeral-value "1.5/2"))
+      (not (numeral-value "CCC10"))))
+
+(assert-event
+ (and (numerals-match-p "01.00" "1")
+      (numerals-match-p "10/6" "5/3")
+      (numerals-match-p "-0.50" "-1/2")
+      (not (numerals-match-p "1.666667" "5/3"))
+      (not (numerals-match-p "1" "2"))
+      (not (numerals-match-p "A" "A"))))

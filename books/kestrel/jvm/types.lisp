@@ -116,6 +116,14 @@
   (and (is-array-typep type)
        (not (is-array-typep (farg1 type)))))
 
+(defthm is-one-dim-array-typep-forward-to-is-array-typep
+  (implies (jvm::is-one-dim-array-typep type)
+           (jvm::is-array-typep type))
+  :rule-classes :forward-chaining
+  :hints (("Goal" :in-theory (enable jvm::is-one-dim-array-typep))))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
 (defund type-slot-count (type)
   (declare (xargs :guard (typep type)
                   :guard-hints (("Goal" :in-theory (enable typep

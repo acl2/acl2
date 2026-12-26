@@ -617,13 +617,6 @@
          2)
   :enable utf-16-unit-bytes)
 
-(defrulel utf-16-unit-bytes-as-list
-  (equal (utf-16-unit-bytes unit order)
-         (list (car (utf-16-unit-bytes unit order))
-               (cadr (utf-16-unit-bytes unit order))))
-  :rule-classes nil
-  :enable utf-16-unit-bytes)
-
 (defrulel append-of-utf-16-unit-bytes
   (equal (append (utf-16-unit-bytes unit order) rest)
          (list* (car (utf-16-unit-bytes unit order))
@@ -698,9 +691,7 @@
     (equal (utf-16-deserialize (utf-16-serialize units order) order)
            (acl2::ubyte16-list-fix units))
     :induct (len units)
-    :enable (utf-16-serialize utf-16-deserialize len acl2::ubyte16-list-fix)
-    :hints (("Subgoal *1/2" :use (:instance utf-16-unit-bytes-as-list
-                                            (unit (car units))))))
+    :enable (utf-16-serialize utf-16-deserialize len acl2::ubyte16-list-fix))
 
   (defrule utf-16-serialize-of-utf-16-deserialize
     (implies (evenp (len bytes))

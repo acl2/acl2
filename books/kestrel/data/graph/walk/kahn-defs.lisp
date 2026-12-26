@@ -16,11 +16,9 @@
 (include-book "kestrel/data/tset/diff-defs" :dir :system)
 (include-book "kestrel/data/tset/cardinality-defs" :dir :system)
 (include-book "kestrel/data/tset/to-oset-defs" :dir :system)
+(include-book "kestrel/data/tset/stobj" :dir :system)
 (include-book "kestrel/data/tmap/map-defs" :dir :system)
-(include-book "kestrel/data/tmap/lookup-defs" :dir :system)
-(include-book "kestrel/data/tmap/update-defs" :dir :system)
-(include-book "kestrel/data/tmap/delete-defs" :dir :system)
-(include-book "kestrel/data/tmap/cursor/defs" :dir :system)
+(include-book "kestrel/data/tmap/stobj" :dir :system)
 
 (include-book "../graph-defs")
 (include-book "../nodes-defs")

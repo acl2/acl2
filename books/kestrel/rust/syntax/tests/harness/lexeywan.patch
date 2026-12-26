@@ -1,0 +1,455 @@
+Rust Library
+
+Copyright (C) 2026 Kestrel Institute (http://www.kestrel.edu)
+
+License: A 3-clause BSD license. See the LICENSE file distributed with ACL2.
+
+Author: Eric McCarthy (bendyarm on GitHub)
+
+Additions to lexeywan for the differential tests of the lexer (see the
+section lexeywan of README.md).
+
+lexeywan (https://github.com/mattheww/lexeywan) is a description of
+rustc's lexer with an implementation of it.  The lines that the patch
+shows as context, or removes, are lexeywan's.  The patch applies, with
+git apply, to lexeywan at its commit f118ae11da, and the result builds
+with rustc 1.100.0 and its compiler libraries.  It adds to lexeywan's
+program:
+
+  - the subcommand dump, which writes, for each of our short inputs,
+    whether lexeywan's implementation accepts it, the number of its
+    top-level token trees, and its tokens with their offsets, as
+    reference-driver writes them (see src/framework/dump.rs below);
+  - the option --inputs-json=FILE, with which lexeywan's comparison with
+    rustc runs the texts of FILE, a file of short inputs, instead of its
+    own;
+  - a larger limit on the length of an input, 2^20 characters instead
+    of 1,024, for whole files;
+  - the change that rustc 1.100.0 needs: the type IdentIsRaw of
+    rustc_ast::token, with the variants No and Yes, is now IdentKind,
+    with Normal and Raw (lexeywan targets a nightly of August 2026).
+
+diff --git a/Cargo.lock b/Cargo.lock
+index 8c1e198..c29331a 100644
+--- a/Cargo.lock
++++ b/Cargo.lock
+@@ -48,6 +48,12 @@ dependencies = [
+  "wasi",
+ ]
+
++[[package]]
++name = "itoa"
++version = "1.0.19"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "3bd1574e617a9a6c1f8f8181bd7e841e1f20e4277607ef28945765188d6284d4"
++
+ [[package]]
+ name = "lazy_static"
+ version = "1.5.0"
+@@ -62,6 +68,7 @@ dependencies = [
+  "pest_derive",
+  "pico-args",
+  "proptest",
++ "serde_json",
+  "unicode-normalization",
+ ]
+
+@@ -128,7 +135,7 @@ dependencies = [
+  "pest_meta",
+  "proc-macro2",
+  "quote",
+- "syn",
++ "syn 2.0.100",
+ ]
+
+ [[package]]
+@@ -253,6 +260,48 @@ dependencies = [
+  "windows-sys",
+ ]
+
++[[package]]
++name = "serde"
++version = "1.0.230"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "8437a8b4601ee770ce0c773480d21c760ee62f8fd64acfa662c4ab70a984f7a9"
++dependencies = [
++ "serde_core",
++]
++
++[[package]]
++name = "serde_core"
++version = "1.0.230"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "10d1b8f4d9b0d838d1d99669695e4f1624eee663c864b8082bf19e9ee97d9d28"
++dependencies = [
++ "serde_derive",
++]
++
++[[package]]
++name = "serde_derive"
++version = "1.0.230"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "b0ae7ca74a3d1f19b1f0505dd53c9be96d8f4b54175516764124da7422cfb85e"
++dependencies = [
++ "proc-macro2",
++ "quote",
++ "syn 3.0.10",
++]
++
++[[package]]
++name = "serde_json"
++version = "1.0.157"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "debc07d7854b58dfc9e9b75c1ed833dbc8fa7e5a1458fc0c7e33d217567eb9cc"
++dependencies = [
++ "itoa",
++ "memchr",
++ "serde",
++ "serde_core",
++ "zmij",
++]
++
+ [[package]]
+ name = "syn"
+ version = "2.0.100"
+@@ -264,6 +313,17 @@ dependencies = [
+  "unicode-ident",
+ ]
+
++[[package]]
++name = "syn"
++version = "3.0.10"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "4ae9ccbea3a7b0b09443036490c8f34a8b1b760fd345e5c0dae0aac718faea79"
++dependencies = [
++ "proc-macro2",
++ "quote",
++ "unicode-ident",
++]
++
+ [[package]]
+ name = "tempfile"
+ version = "3.23.0"
+@@ -375,5 +435,11 @@ checksum = "88d2b8d9c68ad2b9e4340d7832716a4d21a22a1154777ad56ea55c51a9cf3831"
+ dependencies = [
+  "proc-macro2",
+  "quote",
+- "syn",
++ "syn 2.0.100",
+ ]
++
++[[package]]
++name = "zmij"
++version = "1.0.23"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "29666d0abbfad1e3dc4dcf6144730dd3a3ab225bbbdac83319345b1b44ccfc1b"
+diff --git a/Cargo.toml b/Cargo.toml
+index 815595f..17f33b3 100644
+--- a/Cargo.toml
++++ b/Cargo.toml
+@@ -15,6 +15,8 @@ pest_derive = "=2.9.0"
+ pico-args = { version = "0.5.0", features = ["eq-separator"] }
+ # lex_via_peg::analyse() checks that this supplies the required Unicode version
+ unicode-normalization = "=0.1.25"
++# For the dump subcommand and --inputs-json (added for the ACL2 harness).
++serde_json = "1"
+
+ [dependencies.proptest]
+ version = "1.8.0"
+diff --git a/src/framework.rs b/src/framework.rs
+index fb99534..cd19312 100644
+--- a/src/framework.rs
++++ b/src/framework.rs
+@@ -3,6 +3,7 @@
+ pub mod command_line;
+
+ mod comparison;
++mod dump;
+ mod proptesting;
+ mod simple_reports;
+ mod simple_tests;
+diff --git a/src/framework/command_line.rs b/src/framework/command_line.rs
+index 4650c8e..d175a7b 100644
+--- a/src/framework/command_line.rs
++++ b/src/framework/command_line.rs
+@@ -22,10 +22,12 @@ Subcommands:
+   identcheck
+   proptest      [--count] [--strategy=<name>] [--print-failures|--print-all]
+                 [dialect-opts]
++  dump          TESTSDIR OUTDIR [--edition=2015|2021|*2024] [CATEGORY...]
+
+ suite-opts (specify at most one):
+   --short: run the SHORTLIST rather than the LONGLIST
+   --xfail: run the tests which are expected to fail
++  --inputs-json=FILE: run the texts of FILE, a list of {\"id\", \"text\"}
+
+ dialect-opts:
+   --edition=2015|2021|*2024
+@@ -121,6 +123,17 @@ fn run_cli_impl() -> Result<SubcommandStatus, pico_args::Error> {
+     }
+
+     fn requested_inputs(args: &mut pico_args::Arguments) -> &'static [&'static str] {
++        if let Ok(Some(path)) = args.opt_value_from_str::<_, String>("--inputs-json") {
++            let tests: Vec<serde_json::Value> = serde_json::from_str(
++                &std::fs::read_to_string(&path).expect("cannot read the inputs"),
++            )
++            .expect("the inputs are not JSON");
++            let texts: Vec<&'static str> = tests
++                .iter()
++                .map(|t| &*String::leak(t["text"].as_str().expect("no text").to_string()))
++                .collect();
++            return Vec::leak(texts);
++        }
+         if args.contains("--short") {
+             testcases::SHORTLIST
+         } else if args.contains("--xfail") {
+@@ -233,6 +246,22 @@ fn run_cli_impl() -> Result<SubcommandStatus, pico_args::Error> {
+             lowering: requested_lowering(&mut args),
+         },
+         Some("identcheck") => Action::IdentCheck,
++        Some("dump") => {
++            let edition = requested_edition(&mut args)?;
++            let free: Vec<String> = args
++                .finish()
++                .into_iter()
++                .map(|s| s.into_string().expect("arguments are UTF-8"))
++                .collect();
++            if free.len() < 2 {
++                return Err(pico_args::Error::ArgumentParsingFailed {
++                    cause: "dump needs TESTSDIR and OUTDIR".into(),
++                });
++            }
++            return Ok(super::dump::run_dump_subcommand(
++                &free[0], &free[1], edition, &free[2..],
++            ));
++        }
+         Some("proptest") => {
+             let strategy_name = args
+                 .opt_value_from_str::<_, String>("--strategy")?
+diff --git a/src/framework/dump.rs b/src/framework/dump.rs
+new file mode 100644
+index 0000000..28e9677
+--- /dev/null
++++ b/src/framework/dump.rs
+@@ -0,0 +1,187 @@
++//! The `dump` subcommand (added for the differential tests of the ACL2 Rust
++//! front end, not part of lexeywan).
++//!
++//! usage: lexeywan dump TESTSDIR OUTDIR [--edition=2015|2021|2024] [CATEGORY...]
++//!
++//! TESTSDIR holds files of short inputs, each a list of {"id": str, "text":
++//! str}.  For each of them (or each named category), OUTDIR gets a file
++//! mapping each id to {"ok": bool, "n": int or null, "errs": [str],
++//! "toks": [[start, end, kind]]}, as the harness's reference-driver writes:
++//! "n" is the number of top-level token trees, a doc comment counting as
++//! the tokens of its attribute, and "toks" the fine-grained tokens other
++//! than whitespace and non-doc comments, with their code-point offsets in
++//! the input (end exclusive).
++//!
++//! Each input goes in after a `;` and a line feed, which are then left out
++//! of the results, so that a byte order mark or a `#!` at its start is not
++//! at the start of a file; a line feed is appended.  No shebang or
++//! frontmatter is removed.  The cleaning step replaces each CR LF pair by
++//! LF, and the offsets are in the input after that, as in the ACL2 driver.
++
++use std::collections::BTreeMap;
++
++use crate::combination::{self, CoarseToken, CoarseTokenData, DocCommentStyle};
++use crate::datatypes::tree_construction;
++use crate::datatypes::trees::{Forest, Tree};
++use crate::reimplementation::cleaning::{self, CleaningOutcome};
++use crate::reimplementation::fine_tokens::{CommentStyle, FineToken, FineTokenData};
++use crate::reimplementation::tokenisation::{self, Analysis};
++use crate::tokens_common::Origin;
++use crate::{CleaningMode, Edition};
++
++use super::command_line::SubcommandStatus;
++
++const PREFIX: &str = ";\n";
++
++fn kind(data: &FineTokenData) -> Option<String> {
++    use FineTokenData::*;
++    let doc = |style: &CommentStyle, form: &str| match style {
++        CommentStyle::NonDoc => None,
++        CommentStyle::InnerDoc => Some(format!("{form}-doc-inner")),
++        CommentStyle::OuterDoc => Some(format!("{form}-doc-outer")),
++    };
++    let k = match data {
++        Whitespace => return None,
++        LineComment { style, .. } => return doc(style, "line"),
++        BlockComment { style, .. } => return doc(style, "block"),
++        Punctuation { .. } => "punct",
++        Ident { .. } => "ident",
++        RawIdent { .. } => "raw-ident",
++        LifetimeOrLabel { .. } => "lifetime",
++        RawLifetimeOrLabel { .. } => "raw-lifetime",
++        CharacterLiteral { .. } => "char",
++        ByteLiteral { .. } => "byte",
++        StringLiteral { .. } => "str",
++        RawStringLiteral { .. } => "raw-str",
++        ByteStringLiteral { .. } => "byte-str",
++        RawByteStringLiteral { .. } => "raw-byte-str",
++        CStringLiteral { .. } => "c-str",
++        RawCStringLiteral { .. } => "raw-c-str",
++        IntegerLiteral { .. } => "int",
++        FloatLiteral { .. } => "float",
++    };
++    Some(k.to_string())
++}
++
++fn count_trees(forest: &Forest<CoarseToken>) -> usize {
++    forest
++        .contents
++        .iter()
++        .map(|tree| match tree {
++            Tree::Group(..) => 1,
++            Tree::Token(t) => match &t.data {
++                CoarseTokenData::LineComment { style, .. }
++                | CoarseTokenData::BlockComment { style, .. } => match style {
++                    DocCommentStyle::Outer => 2,
++                    DocCommentStyle::Inner => 3,
++                },
++                _ => 1,
++            },
++        })
++        .sum()
++}
++
++fn reject(errs: Vec<String>) -> serde_json::Value {
++    serde_json::json!({"ok": false, "n": null, "errs": errs, "toks": []})
++}
++
++/// The result for one input, and whether it is a model error.
++fn run_one(text: &str, edition: Edition) -> (serde_json::Value, bool) {
++    let src = format!("{PREFIX}{text}\n");
++    let cleaned = match cleaning::clean(&src.as_str().into(), edition, CleaningMode::NoCleaning) {
++        CleaningOutcome::Accepts(charseq) => charseq,
++        CleaningOutcome::Rejects(reason) => return (reject(vec![reason]), false),
++        CleaningOutcome::ModelError(message) => {
++            return (reject(vec![format!("model error: {message}")]), true);
++        }
++    };
++    let fine_tokens = match tokenisation::analyse(&cleaned, edition) {
++        Analysis::Accepts(_, fine_tokens) => fine_tokens,
++        Analysis::Rejects(reason) => return (reject(reason.into_description()), false),
++        Analysis::ModelError(reason) => {
++            let mut errs = vec!["model error".to_string()];
++            errs.extend(reason.into_description());
++            return (reject(errs), true);
++        }
++    };
++    // The fine tokens, whitespace and comments included, tile the input.
++    let mut toks = Vec::new();
++    let mut offset = 0usize;
++    for (i, token) in fine_tokens.iter().enumerate() {
++        let Origin::Natural { extent } = &token.origin else {
++            return (reject(vec!["model error: a token that is not natural".into()]), true);
++        };
++        let (start, end) = (offset, offset + extent.len());
++        offset = end;
++        if i == 0 {
++            if !matches!(token.data, FineTokenData::Punctuation { mark: ';' }) {
++                return (reject(vec!["model error: the prefix is not a token".into()]), true);
++            }
++            continue;
++        }
++        if let Some(k) = kind(&token.data) {
++            let p = PREFIX.chars().count();
++            toks.push(serde_json::json!([start - p, end - p, k]));
++        }
++    }
++    if offset != cleaned.len() {
++        return (reject(vec!["model error: the tokens do not tile the input".into()]), true);
++    }
++    let forest = match tree_construction::construct_forest::<FineToken>(fine_tokens) {
++        Ok(forest) => forest,
++        Err(message) => return (reject(vec![message]), false),
++    };
++    // Less the `;` of the prefix.
++    let n = count_trees(&combination::coarsen(forest)) - 1;
++    (serde_json::json!({"ok": true, "n": n, "errs": [], "toks": toks}), false)
++}
++
++pub fn run_dump_subcommand(
++    tests_dir: &str,
++    out_dir: &str,
++    edition: Edition,
++    categories: &[String],
++) -> SubcommandStatus {
++    std::fs::create_dir_all(out_dir).expect("cannot create the output directory");
++    let mut names: Vec<String> = std::fs::read_dir(tests_dir)
++        .expect("cannot read the tests directory")
++        .filter_map(|e| e.ok()?.file_name().into_string().ok())
++        .filter(|f| f.ends_with(".json"))
++        .filter(|f| categories.is_empty() || categories.iter().any(|c| *f == format!("{c}.json")))
++        .collect();
++    names.sort();
++    let mut any_model_errors = false;
++    for name in names {
++        let tests: Vec<serde_json::Value> = serde_json::from_str(
++            &std::fs::read_to_string(format!("{tests_dir}/{name}")).expect("cannot read tests"),
++        )
++        .expect("tests are not JSON");
++        let mut out = BTreeMap::new();
++        let (mut accepted, mut model_errors) = (0, 0);
++        for t in &tests {
++            let (r, model_error) = run_one(t["text"].as_str().expect("no text"), edition);
++            if r["ok"] == true {
++                accepted += 1;
++            }
++            if model_error {
++                model_errors += 1;
++            }
++            out.insert(t["id"].as_str().expect("no id").to_string(), r);
++        }
++        std::fs::write(
++            format!("{out_dir}/{name}"),
++            serde_json::to_string(&out).expect("cannot write JSON"),
++        )
++        .expect("cannot write results");
++        println!(
++            "{name}: {} tests, {accepted} accepted, {model_errors} model errors",
++            tests.len()
++        );
++        any_model_errors |= model_errors > 0;
++    }
++    if any_model_errors {
++        SubcommandStatus::ChecksFailed
++    } else {
++        SubcommandStatus::Normal
++    }
++}
+diff --git a/src/reimplementation/tokenisation.rs b/src/reimplementation/tokenisation.rs
+index 0826d8c..9416757 100644
+--- a/src/reimplementation/tokenisation.rs
++++ b/src/reimplementation/tokenisation.rs
+@@ -16,7 +16,8 @@ use tokens_matching::TokensMatchData;
+ // elaborations' MatchData could cause problems. I'd prefer to apply a depth limit during parsing,
+ // but Pest doesn't currently have an option for that.
+ // See https://github.com/pest-parser/pest/issues/1129
+-const MAX_INPUT_LENGTH: usize = 1024;
++// Raised from 1024 for the whole files of the ACL2 harness.
++const MAX_INPUT_LENGTH: usize = 1 << 20;
+
+ /// Runs lexical analysis on the specified input.
+ ///
+diff --git a/src/rustc_harness/rustc_tokens.rs b/src/rustc_harness/rustc_tokens.rs
+index a60bf44..b6b61cd 100644
+--- a/src/rustc_harness/rustc_tokens.rs
++++ b/src/rustc_harness/rustc_tokens.rs
+@@ -269,11 +269,11 @@ fn literal_data_from_ast_litkind(ast_lit: rustc_ast::ast::LitKind) -> RustcLiter
+     }
+ }
+
+-impl From<rustc_ast::token::IdentIsRaw> for RustcIdentIsRaw {
+-    fn from(value: rustc_ast::token::IdentIsRaw) -> Self {
++impl From<rustc_ast::token::IdentKind> for RustcIdentIsRaw {
++    fn from(value: rustc_ast::token::IdentKind) -> Self {
+         match value {
+-            rustc_ast::token::IdentIsRaw::No => RustcIdentIsRaw::No,
+-            rustc_ast::token::IdentIsRaw::Yes => RustcIdentIsRaw::Yes,
++            rustc_ast::token::IdentKind::Normal => RustcIdentIsRaw::No,
++            rustc_ast::token::IdentKind::Raw => RustcIdentIsRaw::Yes,
+         }
+     }
+ }

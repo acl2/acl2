@@ -251,8 +251,14 @@
 ;; support for lookupswitch:
 (def-constant-opener jvm::lookupswitch-pairsp)
 (def-constant-opener jvm::good-lookupswitch-pairsp)
-(def-constant-opener jvm::add-pc-to-offsets)
+(def-constant-opener jvm::add-pc-to-lookupswitch-offsets)
 (def-constant-opener jvm::convert-keys-to-unsigned)
+
+;; support for tableswitch:
+(def-constant-opener jvm::tableswitch-offsetsp)
+(def-constant-opener jvm::good-tableswitch-offsetsp)
+(def-constant-opener jvm::add-pc-to-tableswitch-offsets)
+(def-constant-opener jvm::resolve-tableswitch2) ; I have a case where this will fire on a list of 255 offsets
 
 ;fixme add type-prescription rule-classes to lots of booleanp rules?
 (defthm booleanp-of-array-refp

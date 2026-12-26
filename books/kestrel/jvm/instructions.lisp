@@ -413,6 +413,14 @@
                   (signed-byte-p 32 offset)
                   (lookupswitch-pairsp (rest pairs))))))))
 
+(defund tableswitch-offsetsp (offsets)
+  (declare (xargs :guard t))
+  (if (atom offsets)
+      (null offsets)
+    (let* ((offset (first offsets)))
+      (and (signed-byte-p 32 offset)
+           (tableswitch-offsetsp (rest offsets))))))
+
 ;; Recognizes a list of well-formed arguments for the given OPCODE.
 ;; This does not check jump targets, as that requires knowing the set of valid PCs, but see jvm-instruction-okayp.
 (defund instruction-argsp (opcode args)
@@ -520,12 +528,10 @@
                     ))
       (:tableswitch
        (and (= 5 (len args))
-            (signed-byte-p 32 (first args))
-            (signed-byte-p 32 (second args))
-            (signed-byte-p 32 (third args))
-            (and (true-listp (fourth args))
-                 (acl2::signed-byte-listp 32 (fourth args))
-                 )
+            (signed-byte-p 32 (first args)) ; default offset
+            (unsigned-byte-p 32 (second args)) ; low, represents a signed value
+            (unsigned-byte-p 32 (third args)) ; high, represents a signed value
+            (tableswitch-offsetsp (fourth args))
             (inst-lengthp (fifth args)) ; inst-len ; todo: add lower bound
             ))
       ;; :wide is handled specially (not a valid instruction)

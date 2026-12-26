@@ -32,6 +32,10 @@
       "sha256": "89e83cf9cc8bef6c1f8bf77e42cf6f0341dfa42e66261f4dbe9b492e7a23c8ee",
       "url": "https://www.unicode.org/Public/16.0.0/ucd/CompositionExclusions.txt"
     },
+    "DerivedAge.txt": {
+      "sha256": "60caa81b99a4dfb0bc5d38440d323073e3f356f46f9ca7869da848cd0715408b",
+      "url": "https://www.unicode.org/Public/16.0.0/ucd/DerivedAge.txt"
+    },
     "DerivedCoreProperties.txt": {
       "sha256": "39d35161f2954497f69e08bdb9e701493f476a3d30222de20028feda36c1dabd",
       "url": "https://www.unicode.org/Public/16.0.0/ucd/DerivedCoreProperties.txt"
@@ -47,6 +51,10 @@
     "HangulSyllableType.txt": {
       "sha256": "329612f2aea8672379d93202ca6fcd948b4f08062d4fc43ee31c7061c66ed279",
       "url": "https://www.unicode.org/Public/16.0.0/ucd/HangulSyllableType.txt"
+    },
+    "IndicPositionalCategory.txt": {
+      "sha256": "cbb9e2193e26c9b3d595a8f0ff4fd2ad956482309143ceb4ce5469c19f14feba",
+      "url": "https://www.unicode.org/Public/16.0.0/ucd/IndicPositionalCategory.txt"
     },
     "IndicSyllabicCategory.txt": {
       "sha256": "615f1b92ba7ec76e18c5b5c05d2e1836e4b98bc791eb9e27946c7621fc047ae7",
@@ -254,6 +262,10 @@
       "sha256": "2f239196ef3b5b61db5cc476e9bd80f534d15aa1b74e1be1dea5d042a344c85f",
       "url": "https://www.unicode.org/Public/17.0.0/ucd/CompositionExclusions.txt"
     },
+    "DerivedAge.txt": {
+      "sha256": "f8ecdf768bdc210f201abd271d9bc587825618a86a7046a8146cc816393f1998",
+      "url": "https://www.unicode.org/Public/17.0.0/ucd/DerivedAge.txt"
+    },
     "DerivedCoreProperties.txt": {
       "sha256": "24c7fed1195c482faaefd5c1e7eb821c5ee1fb6de07ecdbaa64b56a99da22c08",
       "url": "https://www.unicode.org/Public/17.0.0/ucd/DerivedCoreProperties.txt"
@@ -269,6 +281,10 @@
     "HangulSyllableType.txt": {
       "sha256": "5a57450afde0d082bc5026f7458649eac3b615490cc7e3d916b0367f1593c0e3",
       "url": "https://www.unicode.org/Public/17.0.0/ucd/HangulSyllableType.txt"
+    },
+    "IndicPositionalCategory.txt": {
+      "sha256": "68cedc29a7e57f984d90fe2c7712f2e6d0c717e253db219607daea8997d6c480",
+      "url": "https://www.unicode.org/Public/17.0.0/ucd/IndicPositionalCategory.txt"
     },
     "IndicSyllabicCategory.txt": {
       "sha256": "3fc122f4cf58b0c19268d5f810263b04ab4e1e67743386ec0e0ada9c76aec5be",
@@ -476,6 +492,10 @@
       "sha256": "c759b100e9ae8960ae6b50fc5765950a7581fd9f30d4ef95f68f25a6d97e818e",
       "url": "https://www.unicode.org/Public/18.0.0/ucd/CompositionExclusions.txt"
     },
+    "DerivedAge.txt": {
+      "sha256": "58b04334e3a31f9612694bbc3f6bff4a302b7d424565bca9c47e30aa74f8dbac",
+      "url": "https://www.unicode.org/Public/18.0.0/ucd/DerivedAge.txt"
+    },
     "DerivedCoreProperties.txt": {
       "sha256": "09c928886a178fcafd93c29e4bd59073a058e5a100b716d425cb563ab50f68c9",
       "url": "https://www.unicode.org/Public/18.0.0/ucd/DerivedCoreProperties.txt"
@@ -491,6 +511,10 @@
     "HangulSyllableType.txt": {
       "sha256": "0468ce5e735a6e3f0e9d12ec006410e86cedc515c34706704c756808a6cf740e",
       "url": "https://www.unicode.org/Public/18.0.0/ucd/HangulSyllableType.txt"
+    },
+    "IndicPositionalCategory.txt": {
+      "sha256": "c9ad44d267c317ee0e1ec66cbd4d15033c2964f905d11fc8905915f9a5a9ae52",
+      "url": "https://www.unicode.org/Public/18.0.0/ucd/IndicPositionalCategory.txt"
     },
     "IndicSyllabicCategory.txt": {
       "sha256": "a2b3aacf6b3e7bad4ca351ef985d9543825e20280ff280c25f646d9bc4ce304c",

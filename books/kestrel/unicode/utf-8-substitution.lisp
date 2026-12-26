@@ -1274,3 +1274,310 @@
     :induct (utf-8-error-offset bytes)
     :enable nfix)
 )
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(defxdoc utf-8-code-point-boundaries
+  :parents (utf-8)
+  :short "The offsets of a UTF-8 byte sequence
+          at which the encoding of a scalar value starts."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "A well-formed UTF-8 byte sequence is
+     the encodings of some scalar values, one after the other
+     [Unicode, D85a and D86].
+     A program that cuts such a sequence in two
+     must cut between two of those encodings,
+     so that both parts are well-formed:
+     at an offset where the encoding of a scalar value starts,
+     or at the end.
+     These offsets are the code point boundaries.
+     The Unicode Standard speaks of the boundaries of code points
+     in a code unit sequence [Unicode, Section 2.5]
+     without a numbered definition.")
+   (xdoc::p
+    "Here an offset is a code point boundary of a byte sequence
+     if the bytes before it are well-formed
+     (see @(tsee utf-8-code-point-boundary-p)).
+     The theorems say that, in the encoding of a list of scalar values,
+     these are the offsets at which the encodings
+     of the scalar values start, and the length
+     (see @(tsee utf-8-code-point-offsets));
+     and that, in a well-formed byte sequence,
+     an offset before the end is a boundary
+     exactly when the byte there is not
+     one of @('80') to @('BF') (see @(tsee utf-8-trailing-byte-p)),
+     which is the test that implementations use
+     (see @(see utf-8-code-point-boundary-theorems)).")))
+
+;;;;;;;;;;;;;;;;;;;;
+
+(define utf-8-code-point-boundary-p ((offset natp)
+                                     (bytes acl2::ubyte8-listp))
+  :returns (yes/no booleanp)
+  :parents (utf-8-code-point-boundaries)
+  :short "Check if an offset of a UTF-8 byte sequence
+          is a code point boundary."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "The offset is a number of bytes from the start of the sequence.
+     It is a boundary if it is at most the length of the sequence
+     and the bytes before it are well-formed
+     (see @(tsee utf-8-well-formed-p)).
+     So 0 is a boundary of every sequence,
+     the length is a boundary exactly when the sequence is well-formed,
+     and no greater number is one.
+     See @(see utf-8-code-point-boundaries)."))
+  (b* ((offset (lnfix offset))
+       (bytes (acl2::ubyte8-list-fix bytes)))
+    (and (<= offset (len bytes))
+         (utf-8-well-formed-p (take offset bytes))))
+  :guard-hints (("Goal" :in-theory (enable nfix)))
+  :hooks (:fix))
+
+;;;;;;;;;;;;;;;;;;;;
+
+(define utf-8-code-point-offsets ((svs scalar-value-listp) (offset natp))
+  :returns (offsets nat-listp)
+  :parents (utf-8-code-point-boundaries)
+  :short "The offsets at which the encodings of the scalar values
+          of a list start in UTF-8, and the offset at which they end."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "The second argument is the offset at which
+     the encoding of the first scalar value starts:
+     0 for the offsets in the encoding of the list.
+     The result has one more element than the list;
+     the last one is the offset just after the last encoding.
+     The encoder is that of @('[books]/unicode')
+     (@('acl2::uchar=>utf8'))."))
+  (b* ((offset (lnfix offset))
+       ((when (endp svs)) (list offset)))
+    (cons offset
+          (utf-8-code-point-offsets
+           (cdr svs)
+           (+ offset
+              (len (acl2::uchar=>utf8 (scalar-value-fix (car svs))))))))
+  :guard-hints (("Goal" :in-theory (enable uchar?-is-scalar-value-p)))
+  :hooks (:fix))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+; Inside a row of Table 3-7, after the first byte,
+; the bytes are from 80 to BF and no prefix is well-formed.
+
+(defrulel utf-8-trailing-byte-p-of-nth-inside-row
+  (implies (and (acl2::ubyte8-listp bytes)
+                (utf-8-complete-p bytes)
+                (natp k)
+                (< k (utf-8-matched-length bytes)))
+           (equal (utf-8-trailing-byte-p (nth k bytes))
+                  (not (equal k 0))))
+  :enable (utf-8-row-theory nth natp)
+  :cases ((equal k 0) (equal k 1) (equal k 2) (equal k 3)))
+
+(defrulel utf-8-well-formed-p-of-take-inside-row
+  (implies (and (acl2::ubyte8-listp bytes)
+                (utf-8-complete-p bytes)
+                (natp k)
+                (< k (utf-8-matched-length bytes)))
+           (equal (utf-8-well-formed-p (take k bytes))
+                  (equal k 0)))
+  :cases ((equal k 0))
+  :expand ((utf-8-well-formed-p (take k bytes)))
+  :enable (posp natp nfix))
+
+(local
+ (defun utf-8-boundary-induct (bytes k)
+   (declare (xargs :measure (len bytes)
+                   :hints (("Goal" :in-theory (enable len nfix o-p o-finp
+                                                      o<)))))
+   (b* (((unless (utf-8-complete-p bytes)) (list bytes k))
+        (n (utf-8-matched-length bytes))
+        ((when (< (nfix k) n)) (list bytes k)))
+     (utf-8-boundary-induct (nthcdr n bytes) (- (nfix k) n)))))
+
+(defrulel nth-in-terms-of-nthcdr
+  (implies (and (natp k)
+                (natp n)
+                (<= n k))
+           (equal (nth k x)
+                  (nth (- k n) (nthcdr n x))))
+  :rule-classes nil
+  :enable (natp nfix fix))
+
+(defrulel utf-8-well-formed-p-of-take-in-terms-of-trailing-byte
+  (implies (and (acl2::ubyte8-listp bytes)
+                (utf-8-well-formed-p bytes)
+                (natp k)
+                (< k (len bytes)))
+           (equal (utf-8-well-formed-p (take k bytes))
+                  (not (utf-8-trailing-byte-p (nth k bytes)))))
+  :induct (utf-8-boundary-induct bytes k)
+  :expand ((utf-8-well-formed-p bytes))
+  :enable (nfix natp posp fix)
+  :hints ('(:use (:instance nth-in-terms-of-nthcdr
+                            (x bytes)
+                            (n (utf-8-matched-length bytes))))))
+
+; The offsets of a list of scalar values are at or after the first one.
+
+(defrulel lower-bound-when-member-equal-of-utf-8-code-point-offsets
+  (implies (member-equal k (utf-8-code-point-offsets svs offset))
+           (<= (nfix offset) k))
+  :rule-classes nil
+  :induct (utf-8-code-point-offsets svs offset)
+  :enable (utf-8-code-point-offsets member-equal nfix))
+
+(local
+ (defun utf-8-offsets-induct (svs k offset)
+   (if (endp svs)
+       (list k offset)
+     (utf-8-offsets-induct
+      (cdr svs)
+      (- k (len (acl2::uchar=>utf8 (car svs))))
+      (+ offset (len (acl2::uchar=>utf8 (car svs))))))))
+
+(defrulel utf-8-code-point-offsets-when-not-consp
+  (implies (not (consp svs))
+           (equal (utf-8-code-point-offsets svs offset)
+                  (list (nfix offset))))
+  :enable utf-8-code-point-offsets)
+
+(defrulel len-of-uchar=>utf8-lower-bound
+  (<= 1 (len (acl2::uchar=>utf8 sv)))
+  :rule-classes :linear
+  :enable len)
+
+(defrulel utf-8-well-formed-p-of-take-of-append-uchar=>utf8
+  (implies (and (scalar-value-p sv)
+                (acl2::ubyte8-listp rest)
+                (natp k)
+                (<= k (+ (len (acl2::uchar=>utf8 sv)) (len rest))))
+           (equal (utf-8-well-formed-p
+                   (take k (append (acl2::uchar=>utf8 sv) rest)))
+                  (if (< k (len (acl2::uchar=>utf8 sv)))
+                      (equal k 0)
+                    (utf-8-well-formed-p
+                     (take (- k (len (acl2::uchar=>utf8 sv))) rest)))))
+  :use ((:instance utf-8-well-formed-p-of-take-inside-row
+                   (bytes (append (acl2::uchar=>utf8 sv) rest)))
+        (:instance utf-8-well-formed-p-of-take-when-utf-8-complete-p
+                   (bytes (append (acl2::uchar=>utf8 sv) rest))))
+  :disable (utf-8-well-formed-p-of-take-inside-row
+            utf-8-well-formed-p-of-take-when-utf-8-complete-p
+            acl2::take-of-append))
+
+(defrulel utf-8-well-formed-p-of-take-of-ustring=>utf8
+  (implies (and (scalar-value-listp svs)
+                (natp k)
+                (natp offset)
+                (<= k (len (acl2::ustring=>utf8 svs))))
+           (iff (utf-8-well-formed-p (take k (acl2::ustring=>utf8 svs)))
+                (member-equal (+ offset k)
+                              (utf-8-code-point-offsets svs offset))))
+  :rule-classes nil
+  :induct (utf-8-offsets-induct svs k offset)
+  :expand ((acl2::ustring=>utf8 svs)
+           (utf-8-code-point-offsets svs offset))
+  :enable (member-equal nfix natp fix len)
+  :disable acl2::take-of-append
+  :hints ('(:use (:instance
+                  lower-bound-when-member-equal-of-utf-8-code-point-offsets
+                  (k (+ offset k))
+                  (svs (cdr svs))
+                  (offset (+ offset
+                             (len (acl2::uchar=>utf8 (car svs)))))))))
+
+(defrulel not-member-equal-of-utf-8-code-point-offsets-when-above
+  (implies (and (scalar-value-listp svs)
+                (< (+ (nfix offset) (len (acl2::ustring=>utf8 svs))) k))
+           (not (member-equal k (utf-8-code-point-offsets svs offset))))
+  :induct (utf-8-code-point-offsets svs offset)
+  :expand ((acl2::ustring=>utf8 svs))
+  :enable (utf-8-code-point-offsets member-equal nfix fix len))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(defsection utf-8-code-point-boundary-theorems
+  :parents (utf-8-code-point-boundaries)
+  :short "Theorems about the code point boundaries
+          of a UTF-8 byte sequence."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "The first two theorems are about the offsets 0
+     and the length of the sequence.
+     The third says that, in a well-formed sequence,
+     an offset before the end is a boundary
+     exactly when the byte at that offset
+     is not one of @('80') to @('BF').
+     The fourth says that the boundaries of the encoding
+     of a list of scalar values are the offsets
+     that @(tsee utf-8-code-point-offsets) gives.
+     The encoder is that of @('[books]/unicode')
+     (@('acl2::ustring=>utf8')).")
+   (xdoc::p
+    "The last two theorems are about any byte sequence:
+     the offset of its first error (see @(tsee utf-8-error-offset))
+     is a boundary, and no boundary is after it."))
+
+  (defrule utf-8-code-point-boundary-p-of-0
+    (utf-8-code-point-boundary-p 0 bytes)
+    :enable utf-8-code-point-boundary-p)
+
+  (defrule utf-8-code-point-boundary-p-of-len
+    (equal (utf-8-code-point-boundary-p (len bytes) bytes)
+           (utf-8-well-formed-p bytes))
+    :enable (utf-8-code-point-boundary-p nfix)
+    :use (:instance lemma (bytes (acl2::ubyte8-list-fix bytes)))
+    :prep-lemmas
+    ((defrule lemma
+       (implies (true-listp bytes)
+                (equal (take (len bytes) bytes)
+                       bytes))
+       :rule-classes nil)))
+
+  (defrule utf-8-code-point-boundary-p-in-terms-of-trailing-byte
+    (implies (and (utf-8-well-formed-p bytes)
+                  (natp offset)
+                  (< offset (len bytes)))
+             (equal (utf-8-code-point-boundary-p offset bytes)
+                    (not (utf-8-trailing-byte-p
+                          (nth offset (acl2::ubyte8-list-fix bytes))))))
+    :enable (utf-8-code-point-boundary-p nfix))
+
+  (defrule utf-8-code-point-boundary-p-of-ustring=>utf8
+    (implies (scalar-value-listp svs)
+             (iff (utf-8-code-point-boundary-p offset
+                                               (acl2::ustring=>utf8 svs))
+                  (member-equal (nfix offset)
+                                (utf-8-code-point-offsets svs 0))))
+    :enable (utf-8-code-point-boundary-p nfix fix)
+    :use ((:instance utf-8-well-formed-p-of-take-of-ustring=>utf8
+                     (k (nfix offset))
+                     (offset 0))
+          (:instance not-member-equal-of-utf-8-code-point-offsets-when-above
+                     (k (nfix offset))
+                     (offset 0)))
+    :disable not-member-equal-of-utf-8-code-point-offsets-when-above)
+
+  (defrule utf-8-code-point-boundary-p-of-utf-8-error-offset
+    (utf-8-code-point-boundary-p (utf-8-error-offset bytes) bytes)
+    :enable (utf-8-code-point-boundary-p nfix)
+    :use (:instance utf-8-well-formed-p-of-take-of-utf-8-error-offset
+                    (bytes (acl2::ubyte8-list-fix bytes)))
+    :disable utf-8-well-formed-p-of-take-of-utf-8-error-offset)
+
+  (defrule utf-8-error-offset-when-utf-8-code-point-boundary-p
+    (implies (utf-8-code-point-boundary-p offset bytes)
+             (<= (nfix offset) (utf-8-error-offset bytes)))
+    :rule-classes ((:linear :trigger-terms ((utf-8-error-offset bytes))))
+    :enable (utf-8-code-point-boundary-p nfix)
+    :use (:instance utf-8-well-formed-p-of-take-past-utf-8-error-offset
+                    (bytes (acl2::ubyte8-list-fix bytes))
+                    (k (nfix offset)))
+    :disable utf-8-well-formed-p-of-take-past-utf-8-error-offset))

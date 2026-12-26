@@ -30,6 +30,7 @@
 (include-book "update-star")
 (include-book "restrict")
 (include-book "cursor/top")
+(include-book "stobj")
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 

@@ -11,6 +11,7 @@
 (in-package "UNICODE")
 
 (include-book "source-code-ordering")
+(include-book "bidi-closed-explicit")
 (include-book "bidi-isolated-blocks")
 
 (local (include-book "bidi-reordering-pairs"))
@@ -23,42 +24,57 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-; This book is a step of the proof of the theorem
-; of the book source-code-ordering-theorem.lisp, which includes it locally.
+; This book is a step of the proof of the theorems
+; of the book source-code-ordering-theorem.lisp.
 ; See that book for the outline of the proof.
 ;
-; The book bidi-isolated-blocks.lisp gives the levels of a line of blocks:
-; an isolate initiator AI, then blocks, each one an isolate initiator,
-; a content of plain classes and a PDI, then a last PDI.
-; This book proves that the algorithm displays the characters
-; of the contents of such a line in the basic ordering of the blocks
-; (theorem BIDI-BLOCKS-ORDER-OF-LINE):
-; each content in the order that it has as a paragraph of its own,
-; the blocks from left to right if AI is LRI
-; and from right to left if AI is RLI (function BIDI-BLOCKS-ORDER).
-; The condition (function BIDI-BLOCKS-AGREE-P) is on each block
+; A segment stands for an atom of a line of source code
+; in which every character that rule X9 of the Unicode Bidirectional
+; Algorithm removes has been left out: the direction of the atom
+; as a paragraph of its own, the levels that the characters have
+; in that paragraph before rule L1, and the characters
+; (recognizers BIDI-SEG-P and BIDI-SEG-LISTP).
+; The levels of a segment are read through BIDI-FIX-RESOLVED,
+; which makes them levels that a paragraph can have: none is lower
+; than the paragraph embedding level, and the characters
+; of trailing classes at the end have that level.
+;
+; In the line with the isolates, the characters of a segment
+; have their levels plus an even number, and rule L1 applies
+; with the rest of the line (functions BIDI-SEGS-FINAL and
+; BIDI-SEGS-LINE-FINAL, which also give the levels
+; of the inserted characters).  This book proves that the order
+; of display for these levels is the basic ordering of the segments
+; (theorem BIDI-SEGS-ORDER-OF-LINE): each segment in the order
+; that its levels give it, after rule L1 on the segment alone,
+; the segments from left to right or from right to left
+; (function BIDI-SEGS-ORDER).
+; The condition (function BIDI-SEGS-AGREE-P) is on each segment
 ; in which rule L1 gives the paragraph embedding level to a character
 ; (function BIDI-RESET-IN-CLASSES-P): that level must be
-; the paragraph embedding level of the block as a paragraph of its own
-; (function BIDI-BLOCK-PARAGRAPH-LEVEL), and its direction that of AI.
+; the paragraph embedding level of the segment as a paragraph of its own
+; (function BIDI-SEG-PARAGRAPH-LEVEL), and its direction that of the order.
+; The book also proves that each character has levels
+; of the same direction in the line and in its segment alone
+; (theorem BIDI-SEGS-LEVELS-OF-LINE).
 ;
 ; The proof compares the two orders on each pair of characters,
 ; with the theorem of the book bidi-reordering-pairs.lisp:
 ; the first of two characters is displayed before the second
 ; exactly when the lowest level from the one to the other is even.
 ;
-; - Two characters of the same block.  Each level of the block in the line
-;   is the level in the block alone plus an even number,
+; - Two characters of the same segment.  Each level of the segment
+;   in the line is the level in the segment alone plus an even number,
 ;   or both are the paragraph embedding level.  So the lowest level
 ;   between the two characters has the same parity in both.
 ;
-; - Two characters of different blocks.  The PDI after the block
+; - Two characters of different segments.  The PDI after the segment
 ;   of the first one is between them, at the level LOUT
 ;   or at the paragraph embedding level.  Every level between them
 ;   is LOUT or higher, or it is the paragraph embedding level;
 ;   in the last case rule L1 has changed the level of a character
-;   of a block, so the condition gives that level the direction of AI,
-;   which LOUT has too.
+;   of a segment, so the condition gives that level the direction
+;   of the order, which LOUT has too.
 ;
 ; Two lists without duplicates that have the same elements
 ; and that put the elements of each pair in the same order are equal
@@ -90,63 +106,221 @@
   :induct (two-lists classes levels)
   :enable (len bidi-reset-classes))
 
-(defrulel len-of-bidi-plain-final
-  (equal (len (bidi-plain-final chars level))
-         (len chars))
-  :enable (bidi-plain-final bidi-plain-resolved))
+;;;;;;;;;;;;;;;;;;;; segments
 
-;;;;;;;;;;;;;;;;;;;; the basic ordering of blocks
+; A segment is a pair of a pair and a list:
+; whether its paragraph is from right to left, levels, and characters.
+(define bidi-seg-p (x)
+  :returns (yes/no booleanp)
+  (and (consp x)
+       (consp (car x))
+       (booleanp (caar x))
+       (nat-listp (cdar x))
+       (bidi-char-listp (cdr x)))
+  :hooks nil)
 
-(define bidi-block-paragraph-level ((block bidi-block-p))
+(define bidi-seg-listp (x)
+  :returns (yes/no booleanp)
+  (if (atom x)
+      (null x)
+    (and (bidi-seg-p (car x))
+         (bidi-seg-listp (cdr x))))
+  :hooks nil)
+
+(local (in-theory (enable bidi-seg-p bidi-seg-listp)))
+
+; The paragraph embedding level of a segment as a paragraph of its own.
+(define bidi-seg-paragraph-level ((seg bidi-seg-p))
   :returns (level natp :rule-classes (:rewrite :type-prescription))
-  (if (bidi-isolate-rtl-p (bidi-char->class (car block))
-                          (bidi-char-list-classes (cdr block)))
-      1
-    0)
-  :guard-hints (("Goal" :in-theory (enable bidi-block-p)))
+  (if (caar seg) 1 0)
   :hooks nil)
 
-(define bidi-blocks-count ((blocks bidi-block-listp))
+; The level of the content of the isolate of a segment in the line.
+(define bidi-seg-level ((lout natp) (seg bidi-seg-p))
+  :returns (level natp :rule-classes (:rewrite :type-prescription))
+  (least-greater-level lout (and (caar seg) t))
+  :hooks nil)
+
+; Levels for a list of classes, from a list of levels:
+; LEVEL at the trailing classes of the end, and elsewhere
+; the level of the list, or LEVEL if that level is lower or is missing.
+(define bidi-fix-resolved ((classes bidi-class-listp)
+                           (levels nat-listp)
+                           (level natp))
+  :returns (new-levels nat-listp)
+  (cond ((endp classes) nil)
+        ((bidi-trailing-classes-p classes)
+         (cons (lnfix level)
+               (bidi-fix-resolved (cdr classes) (cdr levels) level)))
+        (t (cons (max (lnfix level) (nfix (car levels)))
+                 (bidi-fix-resolved (cdr classes) (cdr levels) level))))
+  :hooks nil)
+
+(defrulel len-of-bidi-fix-resolved
+  (equal (len (bidi-fix-resolved classes levels level))
+         (len classes))
+  :induct (bidi-fix-resolved classes levels level)
+  :enable (bidi-fix-resolved len))
+
+(defruled bidi-levels-at-least-p-of-bidi-fix-resolved
+  (implies (natp level)
+           (bidi-levels-at-least-p (bidi-fix-resolved classes levels level)
+                                   level))
+  :induct (bidi-fix-resolved classes levels level)
+  :enable (bidi-fix-resolved bidi-levels-at-least-p max))
+
+(defruled bidi-trailing-at-level-p-of-bidi-fix-resolved
+  (implies (natp level)
+           (bidi-trailing-at-level-p
+            classes
+            (bidi-fix-resolved classes levels level)
+            level))
+  :induct (bidi-fix-resolved classes levels level)
+  :enable (bidi-fix-resolved bidi-trailing-at-level-p))
+
+(defruled bidi-fix-resolved-when-resolved
+  (implies (and (nat-listp levels)
+                (equal (len levels) (len classes))
+                (natp level)
+                (bidi-levels-at-least-p levels level)
+                (bidi-trailing-at-level-p classes levels level))
+           (equal (bidi-fix-resolved classes levels level)
+                  levels))
+  :induct (bidi-fix-resolved classes levels level)
+  :enable (bidi-fix-resolved
+           bidi-levels-at-least-p
+           bidi-trailing-at-level-p
+           nat-listp
+           len
+           max))
+
+; The levels of a segment as a paragraph of its own, before rule L1.
+(define bidi-seg-alone-resolved ((seg bidi-seg-p))
+  :returns (levels nat-listp)
+  (bidi-fix-resolved (bidi-char-list-classes (cdr seg))
+                     (cdar seg)
+                     (bidi-seg-paragraph-level seg))
+  :hooks nil)
+
+(defrulel len-of-bidi-seg-alone-resolved
+  (equal (len (bidi-seg-alone-resolved seg))
+         (len (cdr seg)))
+  :enable bidi-seg-alone-resolved)
+
+(defruledl seg-shift-is-natp
+  (natp (- (bidi-seg-level lout seg)
+           (bidi-seg-paragraph-level seg)))
+  :enable (bidi-seg-level bidi-seg-paragraph-level least-greater-level))
+
+(defrulel len-of-nat-list-add-local
+  (equal (len (nat-list-add list offset))
+         (len list))
+  :induct (len list)
+  :enable (len nat-list-add))
+
+; The levels of a segment in the line, before rule L1.
+(define bidi-seg-resolved ((lout natp) (seg bidi-seg-p))
+  :returns (levels nat-listp)
+  (nat-list-add (bidi-seg-alone-resolved seg)
+                (- (bidi-seg-level lout seg)
+                   (bidi-seg-paragraph-level seg)))
+  :guard-hints (("Goal" :use seg-shift-is-natp))
+  :hooks nil)
+
+; The levels of a segment as a paragraph of its own.
+(define bidi-seg-final ((seg bidi-seg-p))
+  :returns (levels nat-listp)
+  (bidi-reset-classes (bidi-char-list-classes (cdr seg))
+                      (bidi-seg-alone-resolved seg)
+                      (bidi-seg-paragraph-level seg)
+                      t)
+  :hooks nil)
+
+(defrulel len-of-bidi-seg-final
+  (equal (len (bidi-seg-final seg))
+         (len (cdr seg)))
+  :enable bidi-seg-final)
+
+(define bidi-segs-trailing-flag ((segs bidi-seg-listp) (flag booleanp))
+  :returns (yes/no booleanp)
+  (if (endp segs)
+      (and flag t)
+    (bidi-trailing-flag (bidi-char-list-classes (cdar segs))
+                        (bidi-segs-trailing-flag (cdr segs) flag)))
+  :hooks nil)
+
+; The levels of the segments in the line, each with the levels
+; of the isolate initiator and of the PDI around it.
+(define bidi-segs-final ((segs bidi-seg-listp)
+                         (lout natp)
+                         (pl natp)
+                         (flag booleanp))
+  :returns (levels nat-listp :hyp (and (natp lout) (natp pl)))
+  (if (endp segs)
+      nil
+    (b* ((rest-flag (bidi-segs-trailing-flag (cdr segs) flag))
+         (classes (bidi-char-list-classes (cdar segs))))
+      (cons (if (bidi-trailing-flag classes rest-flag) pl lout)
+            (append (bidi-reset-classes classes
+                                        (bidi-seg-resolved lout (car segs))
+                                        pl
+                                        rest-flag)
+                    (cons (if rest-flag pl lout)
+                          (bidi-segs-final (cdr segs) lout pl flag))))))
+  :hooks nil)
+
+; The levels of the line.
+(define bidi-segs-line-final ((segs bidi-seg-listp) (lout natp) (pl natp))
+  :returns (levels nat-listp :hyp (and (natp lout) (natp pl)))
+  (cons pl
+        (append (bidi-segs-final segs lout pl t)
+                (list pl)))
+  :hooks nil)
+
+;;;;;;;;;;;;;;;;;;;; the basic ordering of segments
+
+;;;;;;;;;;;;;;;;;;;; the basic ordering of segments
+
+(define bidi-segs-count ((segs bidi-seg-listp))
   :returns (count natp :rule-classes (:rewrite :type-prescription))
-  (if (endp blocks)
+  (if (endp segs)
       0
-    (+ (len (cdar blocks))
-       (bidi-blocks-count (cdr blocks))))
-  :guard-hints (("Goal" :in-theory (enable bidi-block-listp bidi-block-p)))
+    (+ (len (cdar segs))
+       (bidi-segs-count (cdr segs))))
+  :guard-hints (("Goal" :in-theory (enable bidi-seg-listp bidi-seg-p)))
   :hooks nil)
 
-(define bidi-blocks-order ((blocks bidi-block-listp)
+(define bidi-segs-order ((segs bidi-seg-listp)
                            (rtl booleanp)
                            (position natp))
   :returns (positions nat-listp)
-  (b* (((when (endp blocks)) nil)
+  (b* (((when (endp segs)) nil)
        (position (lnfix position))
-       (content (cdar blocks))
+       (content (cdar segs))
        (first (nat-list-add
                (bidi-order-of-levels
-                (bidi-plain-final content
-                                  (bidi-block-paragraph-level (car blocks))))
+                (bidi-seg-final (car segs)))
                position))
-       (rest (bidi-blocks-order (cdr blocks)
+       (rest (bidi-segs-order (cdr segs)
                                 rtl
                                 (+ position (len content)))))
     (if rtl
         (append rest first)
       (append first rest)))
   :verify-guards :after-returns
-  :guard-hints (("Goal" :in-theory (enable bidi-block-listp bidi-block-p)))
+  :guard-hints (("Goal" :in-theory (enable bidi-seg-listp bidi-seg-p)))
   :hooks nil)
 
-(define bidi-blocks-origins ((blocks bidi-block-listp) (position natp))
+(define bidi-segs-origins ((segs bidi-seg-listp) (position natp))
   :returns (origins source-origin-listp)
-  (b* (((when (endp blocks)) nil)
+  (b* (((when (endp segs)) nil)
        (position (lnfix position))
-       (n (len (cdar blocks))))
+       (n (len (cdar segs))))
     (cons nil
           (append (source-origins-from n position)
                   (cons nil
-                        (bidi-blocks-origins (cdr blocks) (+ position n))))))
-  :guard-hints (("Goal" :in-theory (enable bidi-block-listp bidi-block-p)))
+                        (bidi-segs-origins (cdr segs) (+ position n))))))
+  :guard-hints (("Goal" :in-theory (enable bidi-seg-listp bidi-seg-p)))
   :hooks nil)
 
 (define bidi-reset-in-classes-p ((classes bidi-class-listp) (flag booleanp))
@@ -162,29 +336,28 @@
         (t (bidi-reset-in-classes-p (cdr classes) flag)))
   :hooks nil)
 
-(define bidi-blocks-agree-p ((blocks bidi-block-listp)
+(define bidi-segs-agree-p ((segs bidi-seg-listp)
                              (pl natp)
                              (rtl booleanp)
                              (flag booleanp))
   :returns (yes/no booleanp)
-  (or (endp blocks)
+  (or (endp segs)
       (and (or (not (bidi-reset-in-classes-p
-                     (bidi-char-list-classes (cdar blocks))
-                     (bidi-blocks-trailing-flag (cdr blocks) flag)))
-               (and (equal (bidi-block-paragraph-level (car blocks))
+                     (bidi-char-list-classes (cdar segs))
+                     (bidi-segs-trailing-flag (cdr segs) flag)))
+               (and (equal (bidi-seg-paragraph-level (car segs))
                            (lnfix pl))
                     (equal (evenp (lnfix pl))
                            (not rtl))))
-           (bidi-blocks-agree-p (cdr blocks) pl rtl flag)))
-  :guard-hints (("Goal" :in-theory (enable bidi-block-listp bidi-block-p)))
+           (bidi-segs-agree-p (cdr segs) pl rtl flag)))
+  :guard-hints (("Goal" :in-theory (enable bidi-seg-listp bidi-seg-p)))
   :hooks nil)
 
-(local (in-theory (enable bidi-block-paragraph-level
-                          bidi-blocks-count
-                          bidi-blocks-order
-                          bidi-blocks-origins
+(local (in-theory (enable bidi-segs-count
+                          bidi-segs-order
+                          bidi-segs-origins
                           bidi-reset-in-classes-p
-                          bidi-blocks-agree-p)))
+                          bidi-segs-agree-p)))
 
 ;;;;;;;;;;;;;;;;;;;; two orders with the same pairs are equal
 
@@ -300,13 +473,13 @@
   :induct (len l)
   :enable (len nat-list-add nat-listp))
 
-(defrulel member-of-bidi-blocks-order
+(defrulel member-of-bidi-segs-order
   (implies (and (natp s)
                 (natp x))
-           (iff (member-equal x (bidi-blocks-order blocks rtl s))
+           (iff (member-equal x (bidi-segs-order segs rtl s))
                 (and (<= s x)
-                     (< x (+ s (bidi-blocks-count blocks))))))
-  :induct (bidi-blocks-order blocks rtl s))
+                     (< x (+ s (bidi-segs-count segs))))))
+  :induct (bidi-segs-order segs rtl s))
 
 (local
  (defun nats-below-p (l k)
@@ -345,16 +518,16 @@
   :cases ((natp (below-bad (nat-list-add (bidi-order-of-levels levels) s)
                            (+ s (len levels))))))
 
-(defrulel not-intersectp-equal-of-low-and-bidi-blocks-order
+(defrulel not-intersectp-equal-of-low-and-bidi-segs-order
   (implies (and (nats-below-p l k)
                 (nat-listp l)
                 (natp s)
                 (<= k s))
-           (and (not (intersectp-equal l (bidi-blocks-order blocks rtl s)))
-                (not (intersectp-equal (bidi-blocks-order blocks rtl s) l))))
+           (and (not (intersectp-equal l (bidi-segs-order segs rtl s)))
+                (not (intersectp-equal (bidi-segs-order segs rtl s) l))))
   :induct (len l)
   :enable (len intersectp-equal nat-listp)
-  :disable bidi-blocks-order)
+  :disable bidi-segs-order)
 
 (defrulel no-duplicatesp-equal-of-append-local
   (equal (no-duplicatesp-equal (append x y))
@@ -364,27 +537,22 @@
   :induct (len x)
   :enable (len append no-duplicatesp-equal intersectp-equal))
 
-(defrulel no-duplicatesp-equal-of-bidi-blocks-order
+(defrulel no-duplicatesp-equal-of-bidi-segs-order
   (implies (natp s)
-           (no-duplicatesp-equal (bidi-blocks-order blocks rtl s)))
-  :induct (bidi-blocks-order blocks rtl s)
-  :disable (not-intersectp-equal-of-low-and-bidi-blocks-order
+           (no-duplicatesp-equal (bidi-segs-order segs rtl s)))
+  :induct (bidi-segs-order segs rtl s)
+  :disable (not-intersectp-equal-of-low-and-bidi-segs-order
             nats-below-p-of-shifted-order)
-  :hints ('(:use ((:instance not-intersectp-equal-of-low-and-bidi-blocks-order
+  :hints ('(:use ((:instance not-intersectp-equal-of-low-and-bidi-segs-order
                              (l (nat-list-add
                                  (bidi-order-of-levels
-                                  (bidi-plain-final
-                                   (cdar blocks)
-                                   (bidi-block-paragraph-level (car blocks))))
+                                  (bidi-seg-final (car segs)))
                                  s))
-                             (k (+ s (len (cdar blocks))))
-                             (blocks (cdr blocks))
-                             (s (+ s (len (cdar blocks)))))
+                             (k (+ s (len (cdar segs))))
+                             (segs (cdr segs))
+                             (s (+ s (len (cdar segs)))))
                   (:instance nats-below-p-of-shifted-order
-                             (levels (bidi-plain-final
-                                      (cdar blocks)
-                                      (bidi-block-paragraph-level
-                                       (car blocks)))))))))
+                             (levels (bidi-seg-final (car segs))))))))
 
 ;;;;;;;;;;;;;;;;;;;; the origins of the characters at a list of positions
 
@@ -538,14 +706,14 @@
   :induct (source-origins-from n s)
   :enable (source-origins-from nfix))
 
-(defrulel member-of-bidi-blocks-origins
+(defrulel member-of-bidi-segs-origins
   (implies (and (natp s)
                 a)
-           (iff (member-equal a (bidi-blocks-origins blocks s))
+           (iff (member-equal a (bidi-segs-origins segs s))
                 (and (natp a)
                      (<= s a)
-                     (< a (+ s (bidi-blocks-count blocks))))))
-  :induct (bidi-blocks-origins blocks s))
+                     (< a (+ s (bidi-segs-count segs))))))
+  :induct (bidi-segs-origins segs s))
 
 (defrulel origins-increasing-p-of-append-of-source-origins-from
   (implies (natp s)
@@ -555,61 +723,61 @@
   :induct (source-origins-from n s)
   :enable (source-origins-from nfix))
 
-(defrulel origins-increasing-p-of-append-of-bidi-blocks-origins
+(defrulel origins-increasing-p-of-append-of-bidi-segs-origins
   (implies (natp s)
            (equal (origins-increasing-p
-                   (append (bidi-blocks-origins blocks s) y)
+                   (append (bidi-segs-origins segs s) y)
                    s)
                   (origins-increasing-p y
-                                        (+ s (bidi-blocks-count blocks)))))
-  :induct (bidi-blocks-origins blocks s))
+                                        (+ s (bidi-segs-count segs)))))
+  :induct (bidi-segs-origins segs s))
 
 (local
- (defun line-origins (blocks)
+ (defun line-origins (segs)
    (cons nil
-         (append (bidi-blocks-origins blocks 0)
+         (append (bidi-segs-origins segs 0)
                  (list nil)))))
 
-; The position, among the characters of the blocks with their isolates,
+; The position, among the characters of the segments with their isolates,
 ; of the character that was at the position A.
 (local
- (defun seg-pos (a blocks s)
-   (cond ((atom blocks) 0)
-         ((< a (+ s (len (cdar blocks))))
+ (defun seg-pos (a segs s)
+   (cond ((atom segs) 0)
+         ((< a (+ s (len (cdar segs))))
           (+ 1 (- a s)))
          (t (+ 2
-               (len (cdar blocks))
-               (seg-pos a (cdr blocks) (+ s (len (cdar blocks)))))))))
+               (len (cdar segs))
+               (seg-pos a (cdr segs) (+ s (len (cdar segs)))))))))
 
-; The number of characters of the blocks with their isolates.
+; The number of characters of the segments with their isolates.
 (local
- (defun segs-len (blocks)
-   (if (atom blocks)
+ (defun segs-len (segs)
+   (if (atom segs)
        0
-     (+ 2 (len (cdar blocks)) (segs-len (cdr blocks))))))
+     (+ 2 (len (cdar segs)) (segs-len (cdr segs))))))
 
-(defrulel len-of-bidi-blocks-origins
-  (equal (len (bidi-blocks-origins blocks s))
-         (segs-len blocks))
-  :induct (bidi-blocks-origins blocks s)
+(defrulel len-of-bidi-segs-origins
+  (equal (len (bidi-segs-origins segs s))
+         (segs-len segs))
+  :induct (bidi-segs-origins segs s)
   :enable len)
 
 (defrulel natp-of-seg-pos
   (implies (and (natp a)
                 (natp s)
                 (<= s a))
-           (natp (seg-pos a blocks s)))
+           (natp (seg-pos a segs s)))
   :rule-classes (:rewrite :type-prescription)
-  :induct (seg-pos a blocks s))
+  :induct (seg-pos a segs s))
 
 (defrulel seg-pos-bound
   (implies (and (natp a)
                 (natp s)
                 (<= s a)
-                (< a (+ s (bidi-blocks-count blocks))))
-           (< (seg-pos a blocks s) (segs-len blocks)))
+                (< a (+ s (bidi-segs-count segs))))
+           (< (seg-pos a segs s) (segs-len segs)))
   :rule-classes :linear
-  :induct (seg-pos a blocks s))
+  :induct (seg-pos a segs s))
 
 (defrulel seg-pos-is-increasing
   (implies (and (natp a)
@@ -617,11 +785,11 @@
                 (natp s)
                 (<= s a)
                 (< a b)
-                (< b (+ s (bidi-blocks-count blocks))))
-           (< (seg-pos a blocks s) (seg-pos b blocks s)))
+                (< b (+ s (bidi-segs-count segs))))
+           (< (seg-pos a segs s) (seg-pos b segs s)))
   :rule-classes :linear
-  :induct (seg-pos a blocks s)
-  :expand ((seg-pos b blocks s)))
+  :induct (seg-pos a segs s)
+  :expand ((seg-pos b segs s)))
 
 (defrulel nth-of-source-origins-from
   (implies (and (natp k)
@@ -646,25 +814,25 @@
                     (nth (- n 1) x))))
   :enable (nth natp))
 
-(defrulel nth-of-seg-pos-of-bidi-blocks-origins
+(defrulel nth-of-seg-pos-of-bidi-segs-origins
   (implies (and (natp a)
                 (natp s)
                 (<= s a)
-                (< a (+ s (bidi-blocks-count blocks))))
-           (equal (nth (seg-pos a blocks s)
-                       (bidi-blocks-origins blocks s))
+                (< a (+ s (bidi-segs-count segs))))
+           (equal (nth (seg-pos a segs s)
+                       (bidi-segs-origins segs s))
                   a))
-  :induct (seg-pos a blocks s))
+  :induct (seg-pos a segs s))
 
 (defruledl origin-position-in-line-origins
   (implies (and (natp a)
-                (< a (bidi-blocks-count blocks)))
-           (equal (origin-position a (line-origins blocks))
-                  (+ 1 (seg-pos a blocks 0))))
+                (< a (bidi-segs-count segs)))
+           (equal (origin-position a (line-origins segs))
+                  (+ 1 (seg-pos a segs 0))))
   :use (:instance origin-position-of-nth
-                  (origins (line-origins blocks))
+                  (origins (line-origins segs))
                   (lo 0)
-                  (q (+ 1 (seg-pos a blocks 0))))
+                  (q (+ 1 (seg-pos a segs 0))))
   :enable len
   :disable origin-position-of-nth)
 
@@ -847,10 +1015,10 @@
   :use bidi-displayed-before-p-of-bidi-order-of-levels
   :disable bidi-displayed-before-p-of-bidi-order-of-levels)
 
-;;;;;;;;;;;;;;;;;;;; two positions in the same block
+;;;;;;;;;;;;;;;;;;;; two positions in the same segment
 
-; The levels BLK of a block in the line and the levels ALONE
-; of the block as a paragraph of its own: each level of BLK is
+; The levels BLK of a segment in the line and the levels ALONE
+; of the segment as a paragraph of its own: each level of BLK is
 ; the one of ALONE plus D, or both are P.
 (local
  (defun rel-p (blk alone p d)
@@ -941,64 +1109,47 @@
                bidi-trailing-classes-p
                bidi-trailing-class-p))
 
-(defrulel len-of-bidi-plain-resolved
-  (equal (len (bidi-plain-resolved chars level))
-         (len chars))
-  :enable bidi-plain-resolved)
-
-(defruledl block-shift-facts
+(defruledl seg-shift-facts
   (implies (natp lout)
-           (b* ((e (bidi-block-level lout block))
-                (p (bidi-block-paragraph-level block)))
+           (b* ((e (bidi-seg-level lout seg))
+                (p (bidi-seg-paragraph-level seg)))
              (and (natp (- e p))
                   (evenp (- e p))
                   (< lout e))))
-  :enable (bidi-block-level bidi-block-paragraph-level least-greater-level))
+  :enable (bidi-seg-level bidi-seg-paragraph-level least-greater-level))
 
-(local (in-theory (disable bidi-block-paragraph-level)))
-
-(defruledl rel-p-of-block
+(defruledl rel-p-of-seg
   (implies (and (natp lout)
                 (natp pl)
                 (or (not (bidi-reset-in-classes-p
-                          (bidi-char-list-classes (cdr block))
+                          (bidi-char-list-classes (cdr seg))
                           flag))
-                    (equal pl (bidi-block-paragraph-level block))))
-           (rel-p (bidi-reset-classes (bidi-char-list-classes (cdr block))
-                                      (bidi-block-resolved lout block)
+                    (equal pl (bidi-seg-paragraph-level seg))))
+           (rel-p (bidi-reset-classes (bidi-char-list-classes (cdr seg))
+                                      (bidi-seg-resolved lout seg)
                                       pl
                                       flag)
-                  (bidi-plain-final (cdr block)
-                                    (bidi-block-paragraph-level block))
-                  (bidi-block-paragraph-level block)
-                  (- (bidi-block-level lout block)
-                     (bidi-block-paragraph-level block))))
-  :use (block-shift-facts
+                  (bidi-seg-final seg)
+                  (bidi-seg-paragraph-level seg)
+                  (- (bidi-seg-level lout seg)
+                     (bidi-seg-paragraph-level seg))))
+  :use (seg-shift-facts
         (:instance rel-p-of-bidi-reset-classes
-                   (cls (bidi-char-list-classes (cdr block)))
-                   (q (bidi-plain-resolved
-                       (cdr block)
-                       (bidi-block-paragraph-level block)))
-                   (p (bidi-block-paragraph-level block))
-                   (d (- (bidi-block-level lout block)
-                         (bidi-block-paragraph-level block))))
-        (:instance bidi-plain-resolved-of-+-of-even
-                   (chars (cdr block))
-                   (level (bidi-block-paragraph-level block))
-                   (d (- (bidi-block-level lout block)
-                         (bidi-block-paragraph-level block))))
-        (:instance bidi-trailing-at-level-p-of-bidi-plain-resolved
-                   (chars (cdr block))
-                   (level (bidi-block-paragraph-level block)))
-        (:instance bidi-levels-at-least-p-of-bidi-plain-resolved
-                   (chars (cdr block))
-                   (level (bidi-block-paragraph-level block))))
-  :enable (bidi-block-resolved bidi-plain-final))
+                   (cls (bidi-char-list-classes (cdr seg)))
+                   (q (bidi-seg-alone-resolved seg))
+                   (p (bidi-seg-paragraph-level seg))
+                   (d (- (bidi-seg-level lout seg)
+                         (bidi-seg-paragraph-level seg)))))
+  :enable (bidi-seg-resolved
+           bidi-seg-final
+           bidi-seg-alone-resolved
+           bidi-levels-at-least-p-of-bidi-fix-resolved
+           bidi-trailing-at-level-p-of-bidi-fix-resolved))
 
-;;;;;;;;;;;;;;;;;;;; two positions in different blocks
+;;;;;;;;;;;;;;;;;;;; two positions in different segments
 
 ; A level that is LOUT or higher,
-; or that is PL when PL has the direction of the order of the blocks.
+; or that is PL when PL has the direction of the order of the segments.
 (local
  (defun ok-level (v pl lout rtl)
    (or (and (equal v pl)
@@ -1075,25 +1226,28 @@
   :induct (two-lists cls r)
   :enable (len nat-listp bidi-reset-classes bidi-levels-at-least-p))
 
-(defrulel bidi-levels-at-least-p-of-bidi-block-resolved
+(defrulel bidi-levels-at-least-p-of-bidi-seg-resolved
   (implies (natp lout)
-           (bidi-levels-at-least-p (bidi-block-resolved lout block) lout))
-  :use (block-shift-facts
-        (:instance bidi-levels-at-least-p-of-bidi-plain-resolved
-                   (chars (cdr block))
-                   (level (bidi-block-level lout block)))
-        (:instance monotone
-                   (l (bidi-plain-resolved (cdr block)
-                                           (bidi-block-level lout block)))
-                   (e (bidi-block-level lout block))))
-  :enable bidi-block-resolved
+           (bidi-levels-at-least-p (bidi-seg-resolved lout seg) lout))
+  :use (seg-shift-facts
+        (:instance raised
+                   (l (bidi-seg-alone-resolved seg))
+                   (p (bidi-seg-paragraph-level seg))
+                   (d (- (bidi-seg-level lout seg)
+                         (bidi-seg-paragraph-level seg)))))
+  :enable (bidi-seg-resolved
+           bidi-seg-alone-resolved
+           bidi-levels-at-least-p-of-bidi-fix-resolved)
   :prep-lemmas
-  ((defruled monotone
-     (implies (and (bidi-levels-at-least-p l e)
-                   (<= lout e))
-              (bidi-levels-at-least-p l lout))
+  ((defruled raised
+     (implies (and (bidi-levels-at-least-p l p)
+                   (nat-listp l)
+                   (natp p)
+                   (natp d)
+                   (<= lout (+ p d)))
+              (bidi-levels-at-least-p (nat-list-add l d) lout))
      :induct (len l)
-     :enable (len bidi-levels-at-least-p))))
+     :enable (len bidi-levels-at-least-p nat-list-add nat-listp))))
 
 (defrulel bidi-reset-in-classes-p-when-bidi-trailing-flag
   (implies (and (bidi-trailing-flag cls flag)
@@ -1112,21 +1266,21 @@
          (consp chars))
   :expand ((bidi-char-list-classes chars)))
 
-; If everything from the start of the blocks is white space
+; If everything from the start of the segments is white space
 ; up to a separator, then rule L1 changes the level of a character,
 ; and so the paragraph embedding level has the direction of the order.
-(defruledl direction-when-bidi-blocks-trailing-flag
-  (implies (and (bidi-blocks-trailing-flag blocks flag)
-                (bidi-blocks-agree-p blocks pl rtl flag)
+(defruledl direction-when-bidi-segs-trailing-flag
+  (implies (and (bidi-segs-trailing-flag segs flag)
+                (bidi-segs-agree-p segs pl rtl flag)
                 (natp pl)
-                (< 0 (bidi-blocks-count blocks)))
+                (< 0 (bidi-segs-count segs)))
            (equal (evenp pl) (not rtl)))
-  :induct (len blocks)
-  :enable (len bidi-blocks-trailing-flag)
-  :hints ('(:cases ((consp (bidi-char-list-classes (cdar blocks))))
+  :induct (len segs)
+  :enable (len bidi-segs-trailing-flag)
+  :hints ('(:cases ((consp (bidi-char-list-classes (cdar segs))))
             :expand ((:free (flag)
                       (bidi-trailing-flag
-                       (bidi-char-list-classes (cdar blocks))
+                       (bidi-char-list-classes (cdar segs))
                        flag))))))
 
 (defrulel bidi-char-list-classes-when-not-consp-local
@@ -1140,16 +1294,16 @@
          nil)
   :enable bidi-reset-classes)
 
-(defrulel len-of-bidi-block-resolved
-  (equal (len (bidi-block-resolved lout block))
-         (len (cdr block)))
-  :enable bidi-block-resolved)
+(defrulel len-of-bidi-seg-resolved
+  (equal (len (bidi-seg-resolved lout seg))
+         (len (cdr seg)))
+  :enable bidi-seg-resolved)
 
-(defrulel len-of-bidi-blocks-final
-  (equal (len (bidi-blocks-final blocks lout pl flag))
-         (segs-len blocks))
-  :induct (len blocks)
-  :enable (len bidi-blocks-final bidi-block-resolved))
+(defrulel len-of-bidi-segs-final
+  (equal (len (bidi-segs-final segs lout pl flag))
+         (segs-len segs))
+  :induct (len segs)
+  :enable (len bidi-segs-final bidi-seg-resolved))
 
 (defrulel prefix-ok-p-of-cons
   (equal (prefix-ok-p n (cons a l) pl lout rtl)
@@ -1171,26 +1325,26 @@
                   (and flag t)))
   :enable bidi-trailing-flag)
 
-; The levels up to a character of a block are levels as above.
-(defruledl prefix-ok-p-of-bidi-blocks-final
-  (implies (and (bidi-blocks-agree-p blocks pl rtl flag)
+; The levels up to a character of a segment are levels as above.
+(defruledl prefix-ok-p-of-bidi-segs-final
+  (implies (and (bidi-segs-agree-p segs pl rtl flag)
                 (natp pl)
                 (natp lout)
                 (natp b)
                 (natp s)
                 (<= s b)
-                (< b (+ s (bidi-blocks-count blocks))))
-           (prefix-ok-p (seg-pos b blocks s)
-                        (bidi-blocks-final blocks lout pl flag)
+                (< b (+ s (bidi-segs-count segs))))
+           (prefix-ok-p (seg-pos b segs s)
+                        (bidi-segs-final segs lout pl flag)
                         pl lout rtl))
-  :induct (seg-pos b blocks s)
-  :enable (bidi-blocks-final len)
+  :induct (seg-pos b segs s)
+  :enable (bidi-segs-final len)
   :disable (ok-level bidi-reset-in-classes-p)
-  :hints ('(:use ((:instance direction-when-bidi-blocks-trailing-flag
-                             (blocks (cdr blocks))))
-            :cases ((consp (cdar blocks))))))
+  :hints ('(:use ((:instance direction-when-bidi-segs-trailing-flag
+                             (segs (cdr segs))))
+            :cases ((consp (cdar segs))))))
 
-;;;;;;;;;;;;;;;;;;;; the pairs of positions of the blocks
+;;;;;;;;;;;;;;;;;;;; the pairs of positions of the segments
 
 (defrulel not-before-when-not-member
   (implies (not (member-equal b l))
@@ -1198,30 +1352,26 @@
   :induct (len l)
   :enable len)
 
-(defrulel nat-listp-of-bidi-plain-final-local
-  (nat-listp (bidi-plain-final chars level)))
 
-; Both positions are in the first block.
-(defruledl before-in-first-block
-  (implies (and (consp blocks)
+
+(defruledl before-in-first-seg
+  (implies (and (consp segs)
                 (natp a)
                 (natp b)
                 (natp s)
                 (<= s a)
                 (< a b)
-                (< b (+ s (len (cdar blocks)))))
-           (equal (before a b (bidi-blocks-order blocks rtl s))
+                (< b (+ s (len (cdar segs)))))
+           (equal (before a b (bidi-segs-order segs rtl s))
                   (evenp (low-between
                           (- a s)
                           (- b s)
-                          (bidi-plain-final
-                           (cdar blocks)
-                           (bidi-block-paragraph-level (car blocks)))))))
-  :expand ((bidi-blocks-order blocks rtl s)))
+                          (bidi-seg-final (car segs))))))
+  :expand ((bidi-segs-order segs rtl s)))
 
-(defruledl low-between-in-first-block
-  (implies (and (consp blocks)
-                (bidi-blocks-agree-p blocks pl rtl flag)
+(defruledl low-between-in-first-seg
+  (implies (and (consp segs)
+                (bidi-segs-agree-p segs pl rtl flag)
                 (natp pl)
                 (natp lout)
                 (natp a)
@@ -1229,67 +1379,63 @@
                 (natp s)
                 (<= s a)
                 (< a b)
-                (< b (+ s (len (cdar blocks)))))
-           (equal (evenp (low-between (seg-pos a blocks s)
-                                      (seg-pos b blocks s)
-                                      (bidi-blocks-final blocks lout pl flag)))
+                (< b (+ s (len (cdar segs)))))
+           (equal (evenp (low-between (seg-pos a segs s)
+                                      (seg-pos b segs s)
+                                      (bidi-segs-final segs lout pl flag)))
                   (evenp (low-between
                           (- a s)
                           (- b s)
-                          (bidi-plain-final
-                           (cdar blocks)
-                           (bidi-block-paragraph-level (car blocks)))))))
-  :expand ((bidi-blocks-final blocks lout pl flag)
-           (bidi-blocks-agree-p blocks pl rtl flag)
-           (seg-pos a blocks s)
-           (seg-pos b blocks s))
+                          (bidi-seg-final (car segs))))))
+  :expand ((bidi-segs-final segs lout pl flag)
+           (bidi-segs-agree-p segs pl rtl flag)
+           (seg-pos a segs s)
+           (seg-pos b segs s))
   :disable (bidi-reset-in-classes-p)
-  :use ((:instance block-shift-facts (block (car blocks)))
-        (:instance rel-p-of-block
-                   (block (car blocks))
-                   (flag (bidi-blocks-trailing-flag (cdr blocks) flag)))
+  :use ((:instance seg-shift-facts (seg (car segs)))
+        (:instance rel-p-of-seg
+                   (seg (car segs))
+                   (flag (bidi-segs-trailing-flag (cdr segs) flag)))
         (:instance evenp-of-low-between-when-rel-p
                    (blk (bidi-reset-classes
-                         (bidi-char-list-classes (cdar blocks))
-                         (bidi-block-resolved lout (car blocks))
+                         (bidi-char-list-classes (cdar segs))
+                         (bidi-seg-resolved lout (car segs))
                          pl
-                         (bidi-blocks-trailing-flag (cdr blocks) flag)))
-                   (alone (bidi-plain-final
-                           (cdar blocks)
-                           (bidi-block-paragraph-level (car blocks))))
-                   (p (bidi-block-paragraph-level (car blocks)))
-                   (d (- (bidi-block-level lout (car blocks))
-                         (bidi-block-paragraph-level (car blocks))))
+                         (bidi-segs-trailing-flag (cdr segs) flag)))
+                   (alone (bidi-seg-final (car segs)))
+                   (p (bidi-seg-paragraph-level (car segs)))
+                   (d (- (bidi-seg-level lout (car segs))
+                         (bidi-seg-paragraph-level (car segs))))
                    (x (- a s))
                    (y (- b s)))))
 
-; The first position is in the first block, and the second is not.
-(defruledl before-across-blocks
-  (implies (and (consp blocks)
+; The first position is in the first segment, and the second is not.
+(defruledl before-across-segs
+  (implies (and (consp segs)
                 (natp a)
                 (natp b)
                 (natp s)
                 (<= s a)
-                (< a (+ s (len (cdar blocks))))
-                (<= (+ s (len (cdar blocks))) b)
-                (< b (+ s (bidi-blocks-count blocks))))
-           (equal (before a b (bidi-blocks-order blocks rtl s))
+                (< a (+ s (len (cdar segs))))
+                (<= (+ s (len (cdar segs))) b)
+                (< b (+ s (bidi-segs-count segs))))
+           (equal (before a b (bidi-segs-order segs rtl s))
                   (not rtl)))
-  :expand ((bidi-blocks-order blocks rtl s)
-           (bidi-blocks-count blocks)))
+  :expand ((bidi-segs-order segs rtl s)
+           (bidi-segs-count segs)))
 
 (defrulel nth-of-closing-isolate
-  (implies (consp blocks)
-           (equal (nth (+ 1 (len (cdar blocks)))
-                       (bidi-blocks-final blocks lout pl flag))
-                  (if (bidi-blocks-trailing-flag (cdr blocks) flag)
+  (implies (consp segs)
+           (equal (nth (+ 1 (len (cdar segs)))
+                       (bidi-segs-final segs lout pl flag))
+                  (if (bidi-segs-trailing-flag (cdr segs) flag)
                       pl
                     lout)))
-  :expand ((bidi-blocks-final blocks lout pl flag)))
+  :expand ((bidi-segs-final segs lout pl flag)))
 
-(defruledl low-between-across-blocks
-  (implies (and (consp blocks)
-                (bidi-blocks-agree-p blocks pl rtl flag)
+(defruledl low-between-across-segs
+  (implies (and (consp segs)
+                (bidi-segs-agree-p segs pl rtl flag)
                 (natp pl)
                 (natp lout)
                 (< pl lout)
@@ -1298,88 +1444,88 @@
                 (natp b)
                 (natp s)
                 (<= s a)
-                (< a (+ s (len (cdar blocks))))
-                (<= (+ s (len (cdar blocks))) b)
-                (< b (+ s (bidi-blocks-count blocks))))
-           (equal (evenp (low-between (seg-pos a blocks s)
-                                      (seg-pos b blocks s)
-                                      (bidi-blocks-final blocks lout pl flag)))
+                (< a (+ s (len (cdar segs))))
+                (<= (+ s (len (cdar segs))) b)
+                (< b (+ s (bidi-segs-count segs))))
+           (equal (evenp (low-between (seg-pos a segs s)
+                                      (seg-pos b segs s)
+                                      (bidi-segs-final segs lout pl flag)))
                   (not rtl)))
-  :expand ((seg-pos a blocks s)
-           (seg-pos b blocks s))
-  :disable (bidi-blocks-agree-p bidi-blocks-final)
-  :use ((:instance prefix-ok-p-of-bidi-blocks-final)
+  :expand ((seg-pos a segs s)
+           (seg-pos b segs s))
+  :disable (bidi-segs-agree-p bidi-segs-final)
+  :use ((:instance prefix-ok-p-of-bidi-segs-final)
         (:instance range-ok-p-when-prefix-ok-p
-                   (x (seg-pos a blocks s))
-                   (y (seg-pos b blocks s))
-                   (l (bidi-blocks-final blocks lout pl flag)))
+                   (x (seg-pos a segs s))
+                   (y (seg-pos b segs s))
+                   (l (bidi-segs-final segs lout pl flag)))
         (:instance ok-level-of-low-between
-                   (x (seg-pos a blocks s))
-                   (y (seg-pos b blocks s))
-                   (l (bidi-blocks-final blocks lout pl flag)))
+                   (x (seg-pos a segs s))
+                   (y (seg-pos b segs s))
+                   (l (bidi-segs-final segs lout pl flag)))
         (:instance low-between-upper-bound
-                   (x (seg-pos a blocks s))
-                   (y (seg-pos b blocks s))
-                   (z (+ 1 (len (cdar blocks))))
-                   (l (bidi-blocks-final blocks lout pl flag)))
+                   (x (seg-pos a segs s))
+                   (y (seg-pos b segs s))
+                   (z (+ 1 (len (cdar segs))))
+                   (l (bidi-segs-final segs lout pl flag)))
         (:instance seg-pos-bound (a b))))
 
-; Both positions are after the first block.
-(defruledl before-after-first-block
-  (implies (and (consp blocks)
+; Both positions are after the first segment.
+(defruledl before-after-first-seg
+  (implies (and (consp segs)
                 (natp a)
                 (natp b)
                 (natp s)
-                (<= (+ s (len (cdar blocks))) a)
-                (<= (+ s (len (cdar blocks))) b)
-                (< a (+ s (bidi-blocks-count blocks)))
-                (< b (+ s (bidi-blocks-count blocks))))
-           (equal (before a b (bidi-blocks-order blocks rtl s))
+                (<= (+ s (len (cdar segs))) a)
+                (<= (+ s (len (cdar segs))) b)
+                (< a (+ s (bidi-segs-count segs)))
+                (< b (+ s (bidi-segs-count segs))))
+           (equal (before a b (bidi-segs-order segs rtl s))
                   (before a b
-                          (bidi-blocks-order (cdr blocks)
+                          (bidi-segs-order (cdr segs)
                                              rtl
-                                             (+ s (len (cdar blocks)))))))
-  :expand ((bidi-blocks-order blocks rtl s)
-           (bidi-blocks-count blocks)))
+                                             (+ s (len (cdar segs)))))))
+  :expand ((bidi-segs-order segs rtl s)
+           (bidi-segs-count segs)))
 
-(defruledl low-between-after-first-block
-  (implies (and (consp blocks)
+(defruledl low-between-after-first-seg
+  (implies (and (consp segs)
                 (natp a)
                 (natp b)
                 (natp s)
-                (<= (+ s (len (cdar blocks))) a)
+                (<= (+ s (len (cdar segs))) a)
                 (< a b)
-                (< b (+ s (bidi-blocks-count blocks))))
-           (equal (low-between (seg-pos a blocks s)
-                               (seg-pos b blocks s)
-                               (bidi-blocks-final blocks lout pl flag))
+                (< b (+ s (bidi-segs-count segs))))
+           (equal (low-between (seg-pos a segs s)
+                               (seg-pos b segs s)
+                               (bidi-segs-final segs lout pl flag))
                   (low-between
-                   (seg-pos a (cdr blocks) (+ s (len (cdar blocks))))
-                   (seg-pos b (cdr blocks) (+ s (len (cdar blocks))))
-                   (bidi-blocks-final (cdr blocks) lout pl flag))))
-  :expand ((bidi-blocks-final blocks lout pl flag)
-           (bidi-blocks-count blocks)
-           (seg-pos a blocks s)
-           (seg-pos b blocks s))
+                   (seg-pos a (cdr segs) (+ s (len (cdar segs))))
+                   (seg-pos b (cdr segs) (+ s (len (cdar segs))))
+                   (bidi-segs-final (cdr segs) lout pl flag))))
+  :expand ((bidi-segs-final segs lout pl flag)
+           (bidi-segs-count segs)
+           (seg-pos a segs s)
+           (seg-pos b segs s))
   :use (:instance seg-pos-is-increasing
-                  (blocks (cdr blocks))
-                  (s (+ s (len (cdar blocks))))))
+                  (segs (cdr segs))
+                  (s (+ s (len (cdar segs))))))
 
-(defrulel bidi-blocks-agree-p-of-cdr
-  (implies (and (bidi-blocks-agree-p blocks pl rtl flag)
-                (consp blocks))
-           (bidi-blocks-agree-p (cdr blocks) pl rtl flag)))
+(defrulel bidi-segs-agree-p-of-cdr
+  (implies (and (bidi-segs-agree-p segs pl rtl flag)
+                (consp segs))
+           (bidi-segs-agree-p (cdr segs) pl rtl flag)))
 
 (local
- (defun pair-induction (a blocks s)
-   (cond ((atom blocks) (list a s))
-         ((< a (+ s (len (cdar blocks)))) (list a s))
-         (t (pair-induction a (cdr blocks) (+ s (len (cdar blocks))))))))
+ (defun pair-induction (a segs s)
+   (cond ((atom segs) (list a s))
+         ((< a (+ s (len (cdar segs)))) (list a s))
+         (t (pair-induction a (cdr segs) (+ s (len (cdar segs))))))))
 
-; Rule L2 on the levels of the blocks gives, for two characters,
-; the order that they have in the basic ordering of the blocks.
-(defruledl evenp-of-low-between-of-bidi-blocks-final
-  (implies (and (bidi-blocks-agree-p blocks pl rtl flag)
+; Rule L2 on the levels of the segments gives, for two characters,
+; the order that they have in the basic ordering of the segments.
+(defruledl evenp-of-low-between-of-bidi-segs-final
+  (implies (and (bidi-segs-agree-p segs pl rtl flag)
                 (natp pl)
                 (natp lout)
                 (< pl lout)
@@ -1389,21 +1535,21 @@
                 (natp s)
                 (<= s a)
                 (< a b)
-                (< b (+ s (bidi-blocks-count blocks))))
-           (equal (evenp (low-between (seg-pos a blocks s)
-                                      (seg-pos b blocks s)
-                                      (bidi-blocks-final blocks lout pl flag)))
-                  (before a b (bidi-blocks-order blocks rtl s))))
-  :induct (pair-induction a blocks s)
-  :enable (before-in-first-block
-           low-between-in-first-block
-           before-across-blocks
-           low-between-across-blocks
-           before-after-first-block
-           low-between-after-first-block)
-  :disable (bidi-blocks-order bidi-blocks-final seg-pos bidi-blocks-agree-p)
-  :expand ((bidi-blocks-count blocks))
-  :hints ('(:cases ((< b (+ s (len (cdar blocks))))))))
+                (< b (+ s (bidi-segs-count segs))))
+           (equal (evenp (low-between (seg-pos a segs s)
+                                      (seg-pos b segs s)
+                                      (bidi-segs-final segs lout pl flag)))
+                  (before a b (bidi-segs-order segs rtl s))))
+  :induct (pair-induction a segs s)
+  :enable (before-in-first-seg
+           low-between-in-first-seg
+           before-across-segs
+           low-between-across-segs
+           before-after-first-seg
+           low-between-after-first-seg)
+  :disable (bidi-segs-order bidi-segs-final seg-pos bidi-segs-agree-p)
+  :expand ((bidi-segs-count segs))
+  :hints ('(:cases ((< b (+ s (len (cdar segs))))))))
 
 ;;;;;;;;;;;;;;;;;;;; the order of the line
 
@@ -1427,68 +1573,68 @@
 
 (defrulel member-of-line-origins
   (implies a
-           (iff (member-equal a (line-origins blocks))
+           (iff (member-equal a (line-origins segs))
                 (and (natp a)
-                     (< a (bidi-blocks-count blocks))))))
+                     (< a (bidi-segs-count segs))))))
 
 (defrulel origins-increasing-p-of-line-origins
-  (origins-increasing-p (line-origins blocks) 0)
-  :use (:instance origins-increasing-p-of-append-of-bidi-blocks-origins
+  (origins-increasing-p (line-origins segs) 0)
+  :use (:instance origins-increasing-p-of-append-of-bidi-segs-origins
                   (s 0)
                   (y (list nil)))
-  :disable origins-increasing-p-of-append-of-bidi-blocks-origins)
+  :disable origins-increasing-p-of-append-of-bidi-segs-origins)
 
 (defrulel len-of-line-origins
-  (equal (len (line-origins blocks))
-         (+ 2 (segs-len blocks)))
+  (equal (len (line-origins segs))
+         (+ 2 (segs-len segs)))
   :enable len)
 
-(defrulel len-of-bidi-line-final
-  (equal (len (bidi-line-final blocks lout pl))
-         (+ 2 (segs-len blocks)))
-  :enable (len bidi-line-final))
+(defrulel len-of-bidi-segs-line-final
+  (equal (len (bidi-segs-line-final segs lout pl))
+         (+ 2 (segs-len segs)))
+  :enable (len bidi-segs-line-final))
 
 (local (in-theory (disable line-origins)))
 
 ; The order of the line, without the inserted characters.
 (local
- (defun line-order (blocks lout pl)
-   (sop (bidi-order-of-levels (bidi-line-final blocks lout pl))
-        (line-origins blocks))))
+ (defun line-order (segs lout pl)
+   (sop (bidi-order-of-levels (bidi-segs-line-final segs lout pl))
+        (line-origins segs))))
 
 (defrulel no-duplicatesp-equal-of-line-order
   (implies (and (natp lout)
                 (natp pl))
-           (no-duplicatesp-equal (line-order blocks lout pl)))
+           (no-duplicatesp-equal (line-order segs lout pl)))
   :use (:instance no-duplicatesp-equal-of-sop
-                  (origins (line-origins blocks))
+                  (origins (line-origins segs))
                   (lo 0)
                   (l (bidi-order-of-levels
-                      (bidi-line-final blocks lout pl))))
+                      (bidi-segs-line-final segs lout pl))))
   :disable no-duplicatesp-equal-of-sop)
 
 (defrulel member-of-line-order
   (implies (and (natp lout)
                 (natp pl))
-           (iff (member-equal a (line-order blocks lout pl))
+           (iff (member-equal a (line-order segs lout pl))
                 (and (natp a)
-                     (< a (bidi-blocks-count blocks)))))
+                     (< a (bidi-segs-count segs)))))
   :use ((:instance member-of-sop-forward
-                   (origins (line-origins blocks))
+                   (origins (line-origins segs))
                    (l (bidi-order-of-levels
-                       (bidi-line-final blocks lout pl))))
+                       (bidi-segs-line-final segs lout pl))))
         (:instance member-of-sop
                    (b a)
-                   (origins (line-origins blocks))
+                   (origins (line-origins segs))
                    (lo 0)
                    (l (bidi-order-of-levels
-                       (bidi-line-final blocks lout pl))))
+                       (bidi-segs-line-final segs lout pl))))
         (:instance seg-pos-bound (s 0)))
   :enable origin-position-in-line-origins
   :disable (member-of-sop seg-pos-bound))
 
 (defruledl before-in-line-order
-  (implies (and (bidi-blocks-agree-p blocks pl rtl t)
+  (implies (and (bidi-segs-agree-p segs pl rtl t)
                 (natp pl)
                 (natp lout)
                 (< pl lout)
@@ -1496,30 +1642,30 @@
                 (natp a)
                 (natp b)
                 (< a b)
-                (< b (bidi-blocks-count blocks)))
-           (and (equal (before a b (line-order blocks lout pl))
-                       (before a b (bidi-blocks-order blocks rtl 0)))
-                (equal (before b a (line-order blocks lout pl))
-                       (not (before a b (bidi-blocks-order blocks rtl 0))))))
+                (< b (bidi-segs-count segs)))
+           (and (equal (before a b (line-order segs lout pl))
+                       (before a b (bidi-segs-order segs rtl 0)))
+                (equal (before b a (line-order segs lout pl))
+                       (not (before a b (bidi-segs-order segs rtl 0))))))
   :enable (origin-position-in-line-origins
-           bidi-line-final)
-  :disable (bidi-blocks-agree-p bidi-blocks-order bidi-blocks-final seg-pos
+           bidi-segs-line-final)
+  :disable (bidi-segs-agree-p bidi-segs-order bidi-segs-final seg-pos
                                 before-of-sop)
-  :use ((:instance evenp-of-low-between-of-bidi-blocks-final
+  :use ((:instance evenp-of-low-between-of-bidi-segs-final
                    (s 0)
                    (flag t))
         (:instance before-of-sop
-                   (origins (line-origins blocks))
+                   (origins (line-origins segs))
                    (lo 0)
                    (l (bidi-order-of-levels
-                       (bidi-line-final blocks lout pl))))
+                       (bidi-segs-line-final segs lout pl))))
         (:instance before-of-sop
                    (a b)
                    (b a)
-                   (origins (line-origins blocks))
+                   (origins (line-origins segs))
                    (lo 0)
                    (l (bidi-order-of-levels
-                       (bidi-line-final blocks lout pl))))
+                       (bidi-segs-line-final segs lout pl))))
         (:instance seg-pos-bound (a b) (s 0))
         (:instance seg-pos-is-increasing (s 0))))
 
@@ -1527,94 +1673,271 @@
   (true-listp (sop l origins))
   :rule-classes :type-prescription)
 
-(defruledl member-of-bidi-blocks-order-forward
+(defruledl member-of-bidi-segs-order-forward
   (implies (and (natp s)
-                (member-equal x (bidi-blocks-order blocks rtl s)))
+                (member-equal x (bidi-segs-order segs rtl s)))
            (and (natp x)
                 (<= s x)
-                (< x (+ s (bidi-blocks-count blocks)))))
+                (< x (+ s (bidi-segs-count segs)))))
   :use (:instance natp-when-member-of-nat-listp
-                  (l (bidi-blocks-order blocks rtl s)))
-  :disable (bidi-blocks-order natp-when-member-of-nat-listp))
+                  (l (bidi-segs-order segs rtl s)))
+  :disable (bidi-segs-order natp-when-member-of-nat-listp))
 
-(defruledl line-order-is-bidi-blocks-order
-  (implies (and (bidi-blocks-agree-p blocks pl rtl t)
+(defruledl line-order-is-bidi-segs-order
+  (implies (and (bidi-segs-agree-p segs pl rtl t)
                 (natp pl)
                 (natp lout)
                 (< pl lout)
                 (equal (evenp lout) (not rtl)))
-           (equal (line-order blocks lout pl)
-                  (bidi-blocks-order blocks rtl 0)))
-  :disable (line-order bidi-blocks-agree-p bidi-blocks-order order-diff
-                       member-of-bidi-blocks-order
+           (equal (line-order segs lout pl)
+                  (bidi-segs-order segs rtl 0)))
+  :disable (line-order bidi-segs-agree-p bidi-segs-order order-diff
+                       member-of-bidi-segs-order
                        natp-when-member-of-nat-listp)
-  :use ((:instance member-of-bidi-blocks-order
+  :use ((:instance member-of-bidi-segs-order
                    (s 0)
-                   (x (car (order-diff (line-order blocks lout pl)
-                                       (bidi-blocks-order blocks rtl 0)))))
-        (:instance member-of-bidi-blocks-order
+                   (x (car (order-diff (line-order segs lout pl)
+                                       (bidi-segs-order segs rtl 0)))))
+        (:instance member-of-bidi-segs-order
                    (s 0)
-                   (x (cdr (order-diff (line-order blocks lout pl)
-                                       (bidi-blocks-order blocks rtl 0)))))
+                   (x (cdr (order-diff (line-order segs lout pl)
+                                       (bidi-segs-order segs rtl 0)))))
         (:instance orders-equal-by-pairs
-                   (l1 (line-order blocks lout pl))
-                   (l2 (bidi-blocks-order blocks rtl 0)))
+                   (l1 (line-order segs lout pl))
+                   (l2 (bidi-segs-order segs rtl 0)))
         (:instance before-in-line-order
-                   (a (car (order-diff (line-order blocks lout pl)
-                                       (bidi-blocks-order blocks rtl 0))))
-                   (b (cdr (order-diff (line-order blocks lout pl)
-                                       (bidi-blocks-order blocks rtl 0)))))
+                   (a (car (order-diff (line-order segs lout pl)
+                                       (bidi-segs-order segs rtl 0))))
+                   (b (cdr (order-diff (line-order segs lout pl)
+                                       (bidi-segs-order segs rtl 0)))))
         (:instance before-in-line-order
-                   (b (car (order-diff (line-order blocks lout pl)
-                                       (bidi-blocks-order blocks rtl 0))))
-                   (a (cdr (order-diff (line-order blocks lout pl)
-                                       (bidi-blocks-order blocks rtl 0)))))
+                   (b (car (order-diff (line-order segs lout pl)
+                                       (bidi-segs-order segs rtl 0))))
+                   (a (cdr (order-diff (line-order segs lout pl)
+                                       (bidi-segs-order segs rtl 0)))))
         (:instance before-is-antisymmetric
-                   (l (bidi-blocks-order blocks rtl 0))
-                   (a (car (order-diff (line-order blocks lout pl)
-                                       (bidi-blocks-order blocks rtl 0))))
-                   (b (cdr (order-diff (line-order blocks lout pl)
-                                       (bidi-blocks-order blocks rtl 0)))))
-        (:instance member-of-bidi-blocks-order-forward
+                   (l (bidi-segs-order segs rtl 0))
+                   (a (car (order-diff (line-order segs lout pl)
+                                       (bidi-segs-order segs rtl 0))))
+                   (b (cdr (order-diff (line-order segs lout pl)
+                                       (bidi-segs-order segs rtl 0)))))
+        (:instance member-of-bidi-segs-order-forward
                    (s 0)
-                   (x (cdr (order-diff (line-order blocks lout pl)
-                                       (bidi-blocks-order blocks rtl 0)))))
-        (:instance member-of-bidi-blocks-order-forward
+                   (x (cdr (order-diff (line-order segs lout pl)
+                                       (bidi-segs-order segs rtl 0)))))
+        (:instance member-of-bidi-segs-order-forward
                    (s 0)
-                   (x (car (order-diff (line-order blocks lout pl)
-                                       (bidi-blocks-order blocks rtl 0)))))))
+                   (x (car (order-diff (line-order segs lout pl)
+                                       (bidi-segs-order segs rtl 0)))))))
 
 ; The theorem of this book.
-(defruled bidi-blocks-order-of-line
-  (b* ((rtl (equal (bidi-class-kind (bidi-char->class ai))
-                   :right-to-left-isolate)))
-    (implies (and (member-equal (bidi-class-kind (bidi-char->class ai))
-                                '(:left-to-right-isolate
-                                  :right-to-left-isolate))
-                  (bidi-blocks-ok-p blocks)
-                  (equal (bidi-class-kind (bidi-char->class pdi))
-                         :pop-directional-isolate)
-                  (bidi-blocks-agree-p blocks
-                                       (bidi-line-paragraph-level direction)
-                                       rtl
-                                       t))
-             (equal (source-origins-of-positions
-                     (bidi-order-of-chars (bidi-line-chars ai blocks pdi)
-                                          direction
-                                          0)
-                     (cons nil
-                           (append (bidi-blocks-origins blocks 0)
-                                   (list nil))))
-                    (bidi-blocks-order blocks rtl 0))))
-  :enable (bidi-order-of-chars-of-line
-           bidi-line-outer-level
-           least-greater-level
-           line-origins)
-  :disable (bidi-blocks-agree-p bidi-blocks-order bidi-blocks-origins)
-  :use (:instance line-order-is-bidi-blocks-order
-                  (pl (bidi-line-paragraph-level direction))
-                  (lout (bidi-line-outer-level
-                         (bidi-line-paragraph-level direction)
-                         ai))
-                  (rtl (equal (bidi-class-kind (bidi-char->class ai))
-                              :right-to-left-isolate))))
+(defruled bidi-segs-order-of-line
+  (implies (and (bidi-segs-agree-p segs pl rtl t)
+                (natp pl)
+                (natp lout)
+                (< pl lout)
+                (equal (evenp lout) (not rtl)))
+           (equal (source-origins-of-positions
+                   (bidi-order-of-levels (bidi-segs-line-final segs lout pl))
+                   (cons nil
+                         (append (bidi-segs-origins segs 0)
+                                 (list nil))))
+                  (bidi-segs-order segs rtl 0)))
+  :enable line-origins
+  :disable (bidi-segs-agree-p bidi-segs-order bidi-segs-origins)
+  :use line-order-is-bidi-segs-order)
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+; The levels.
+;
+; The characters of a segment have, in the line, the levels
+; that they have when the segment is a paragraph of its own,
+; plus an even number, before rule L1.  Rule L1 gives the level
+; of the paragraph to the same characters in both, or to a character
+; of the line that has the level of the paragraph of its segment:
+; under the condition BIDI-SEGS-AGREE-P the two levels of a character
+; are both even or both odd.
+
+; The levels of the characters of the segments,
+; each segment being a paragraph of its own.
+(define bidi-segs-levels ((segs bidi-seg-listp))
+  :returns (levels nat-listp)
+  (if (endp segs)
+      nil
+    (append (bidi-seg-final (car segs))
+            (bidi-segs-levels (cdr segs))))
+  :guard-hints (("Goal" :in-theory (enable bidi-seg-listp bidi-seg-p)))
+  :hooks nil)
+
+; The levels of the characters of the segments in the line.
+(local
+ (defun segs-kept (segs lout pl flag)
+   (if (endp segs)
+       nil
+     (append (bidi-reset-classes
+              (bidi-char-list-classes (cdar segs))
+              (bidi-seg-resolved lout (car segs))
+              pl
+              (bidi-segs-trailing-flag (cdr segs) flag))
+             (segs-kept (cdr segs) lout pl flag)))))
+
+(defrulel source-levels-of-originals-of-append
+  (implies (equal (len levels1) (len origins1))
+           (equal (source-levels-of-originals (append levels1 levels2)
+                                              (append origins1 origins2))
+                  (append (source-levels-of-originals levels1 origins1)
+                          (source-levels-of-originals levels2 origins2))))
+  :induct (source-levels-of-originals levels1 origins1)
+  :enable (source-levels-of-originals len append))
+
+(defruledl source-levels-of-originals-of-source-origins-from-of-len
+  (implies (and (nat-listp levels)
+                (natp position))
+           (equal (source-levels-of-originals
+                   levels
+                   (source-origins-from (len levels) position))
+                  levels))
+  :induct (levels-induction levels position)
+  :enable (source-levels-of-originals len nat-listp)
+  :expand ((:free (n) (source-origins-from n position)))
+  :prep-lemmas
+  ((defun levels-induction (levels position)
+     (if (endp levels)
+         position
+       (levels-induction (cdr levels) (+ 1 position))))))
+
+(defrulel source-levels-of-originals-of-source-origins-from
+  (implies (and (nat-listp levels)
+                (natp position)
+                (equal n (len levels)))
+           (equal (source-levels-of-originals
+                   levels
+                   (source-origins-from n position))
+                  levels))
+  :enable source-levels-of-originals-of-source-origins-from-of-len)
+
+(defrulel source-levels-of-originals-of-bidi-segs-final
+  (implies (and (natp lout)
+                (natp pl)
+                (natp position))
+           (equal (source-levels-of-originals
+                   (bidi-segs-final segs lout pl flag)
+                   (bidi-segs-origins segs position))
+                  (segs-kept segs lout pl flag)))
+  :induct (bidi-segs-origins segs position)
+  :enable (bidi-segs-final
+           bidi-segs-origins
+           source-levels-of-originals))
+
+(defrulel source-levels-same-directions-p-of-append
+  (implies (and (source-levels-same-directions-p a1 b1)
+                (source-levels-same-directions-p a2 b2))
+           (source-levels-same-directions-p (append a1 a2)
+                                            (append b1 b2)))
+  :induct (source-levels-same-directions-p a1 b1)
+  :enable (source-levels-same-directions-p append))
+
+(defrulel bidi-trailing-flag-when-flag
+  (implies (bidi-trailing-flag classes flag)
+           (bidi-trailing-flag classes t))
+  :induct (len classes)
+  :enable (len bidi-trailing-flag))
+
+(defrulel bidi-trailing-classes-p-when-bidi-trailing-flag
+  (implies (and (bidi-trailing-flag classes t)
+                (not (bidi-reset-in-classes-p classes flag)))
+           (bidi-trailing-classes-p classes))
+  :induct (len classes)
+  :enable (len
+           bidi-trailing-flag
+           bidi-reset-in-classes-p
+           bidi-trailing-classes-p
+           bidi-trailing-class-p))
+
+; Rule L1 in the line and in the segment as a paragraph.
+(defrulel source-levels-same-directions-p-of-bidi-reset-classes
+  (implies (and (natp d)
+                (evenp d)
+                (natp p)
+                (natp pl)
+                (nat-listp levels)
+                (equal (len levels) (len classes))
+                (bidi-trailing-at-level-p classes levels p)
+                (or (not (bidi-reset-in-classes-p classes flag))
+                    (equal p pl)))
+           (source-levels-same-directions-p
+            (bidi-reset-classes classes (nat-list-add levels d) pl flag)
+            (bidi-reset-classes classes levels p t)))
+  :induct (bidi-reset-classes classes levels p t)
+  :enable (bidi-reset-classes
+           bidi-reset-in-classes-p
+           bidi-trailing-at-level-p
+           bidi-trailing-classes-p
+           bidi-trailing-class-p
+           source-levels-same-directions-p
+           nat-list-add
+           nat-listp
+           len))
+
+; The same, for the levels of a segment.
+(defruled source-levels-same-directions-p-of-seg
+  (implies (and (natp lout)
+                (natp pl)
+                (or (not (bidi-reset-in-classes-p
+                          (bidi-char-list-classes (cdr seg))
+                          flag))
+                    (equal (bidi-seg-paragraph-level seg) pl)))
+           (source-levels-same-directions-p
+            (bidi-reset-classes (bidi-char-list-classes (cdr seg))
+                                (bidi-seg-resolved lout seg)
+                                pl
+                                flag)
+            (bidi-seg-final seg)))
+  :enable (bidi-seg-resolved
+           bidi-seg-final
+           bidi-seg-alone-resolved
+           bidi-trailing-at-level-p-of-bidi-fix-resolved)
+  :disable (bidi-reset-in-classes-p
+            source-levels-same-directions-p-of-bidi-reset-classes)
+  :use (seg-shift-facts
+        (:instance source-levels-same-directions-p-of-bidi-reset-classes
+                   (classes (bidi-char-list-classes (cdr seg)))
+                   (levels (bidi-seg-alone-resolved seg))
+                   (d (- (bidi-seg-level lout seg)
+                         (bidi-seg-paragraph-level seg)))
+                   (p (bidi-seg-paragraph-level seg)))))
+
+(local (in-theory (enable source-levels-same-directions-p-of-seg)))
+
+(defrulel source-levels-same-directions-p-of-segs-kept
+  (implies (and (natp lout)
+                (natp pl)
+                (bidi-segs-agree-p segs pl rtl flag))
+           (source-levels-same-directions-p (segs-kept segs lout pl flag)
+                                            (bidi-segs-levels segs)))
+  :induct (len segs)
+  :enable (len bidi-segs-agree-p bidi-segs-levels)
+  :disable (bidi-reset-in-classes-p))
+
+(defrulel true-listp-of-segs-kept
+  (true-listp (segs-kept segs lout pl flag))
+  :rule-classes :type-prescription
+  :induct (len segs)
+  :enable len)
+
+; The theorem on the levels.
+(defruled bidi-segs-levels-of-line
+  (implies (and (bidi-segs-agree-p segs pl rtl t)
+                (natp pl)
+                (natp lout))
+           (source-levels-same-directions-p
+            (source-levels-of-originals
+             (bidi-segs-line-final segs lout pl)
+             (cons nil
+                   (append (bidi-segs-origins segs 0)
+                           (list nil))))
+            (bidi-segs-levels segs)))
+  :enable (bidi-segs-line-final
+           source-levels-of-originals)
+  :disable (bidi-segs-agree-p bidi-segs-origins bidi-reset-in-classes-p))

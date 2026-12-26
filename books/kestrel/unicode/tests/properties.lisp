@@ -3354,3 +3354,233 @@
 (test (equal (len (nfc-quick-check-maybe-code-points *v18*)) 132))
 (test (equal (nfc-quick-check-maybe-code-points *v18*)
              (nfkc-quick-check-maybe-code-points *v18*)))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+; Age.
+
+; The letter A is from Unicode 1.1; U+20AC EURO SIGN and U+FFFC OBJECT
+; REPLACEMENT CHARACTER are the two code points of Unicode 2.1
+; (UAX #44, Section 5.14, has the first as its example).
+(test (equal (code-point-age (char-code #\A) *v16*) (age-v1-1)))
+(test (equal (code-point-age #x20AC *v17*) (age-v2-1)))
+(test (equal (age-ranges (age-v2-1) *v18*)
+             (list (range #x20AC #x20AC) (range #xFFFC #xFFFC))))
+(test (equal (age-name (code-point-age #x0220 *v18*)) "3.2"))
+(test (equal (age-name (code-point-age #x1F600 *v18*)) "6.1"))
+
+; The surrogates, the Hangul syllables and the last noncharacter have the
+; age 2.0; the noncharacters from U+FDD0 on have 3.1, and U+FFFE has 1.1.
+(test (equal (code-point-age #xD800 *v16*) (age-v2-0)))
+(test (equal (code-point-age #xAC00 *v16*) (age-v2-0)))
+(test (equal (code-point-age #x10FFFF *v16*) (age-v2-0)))
+(test (equal (code-point-age #xFDD0 *v16*) (age-v3-1)))
+(test (equal (code-point-age #xFFFE *v16*) (age-v1-1)))
+
+; U+0378 is reserved in every supported version.
+(test (equal (code-point-age #x0378 *v18*) (age-unassigned)))
+(test (equal (age-name (code-point-age #x0378 *v18*)) "NA"))
+
+; The numbers of the code points of some values.
+(test (equal (range-list-size (age-ranges (age-v1-1) *v16*)) 33979))
+(test (equal (range-list-size (age-ranges (age-v16-0) *v16*)) 5185))
+(test (equal (range-list-size (age-ranges (age-v17-0) *v16*)) 0))
+(test (equal (range-list-size (age-ranges (age-v17-0) *v17*)) 4803))
+(test (equal (range-list-size (age-ranges (age-v17-0) *v18*)) 4803))
+(test (equal (range-list-size (age-ranges (age-v18-0) *v18*)) 13007))
+(test (equal (range-list-size (age-ranges (age-unassigned) *v16*)) 819467))
+(test (equal (range-list-size (age-ranges (age-unassigned) *v17*)) 814664))
+(test (equal (range-list-size (age-ranges (age-unassigned) *v18*)) 801657))
+
+; The order of the values, and the code points of a version or before it.
+(test (age<= (age-v2-1) (age-v3-0)))
+(test (age<= (age-v9-0) (age-v10-0)))
+(test (age<= (age-v12-0) (age-v12-1)))
+(test (not (age<= (age-v3-0) (age-v2-1))))
+(test (not (age<= (age-unassigned) (age-v18-0))))
+(test (not (age<= (age-v1-1) (age-unassigned))))
+(test (age-at-most-p #x20AC (age-v2-1) *v16*))
+(test (age-at-most-p #x20AC (age-v3-0) *v16*))
+(test (not (age-at-most-p #x20AC (age-v2-0) *v16*)))
+(test (not (age-at-most-p #x0378 (age-v18-0) *v18*)))
+(test (equal (range-list-size (age-at-most-ranges (age-v3-0) *v18*))
+             188809))
+(test (equal (range-list-size (age-at-most-ranges (age-v16-0) *v18*))
+             294645))
+(test (equal (age-at-most-ranges (age-unassigned) *v18*) nil))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+; Indic_Positional_Category.
+
+; Four vowel signs of Devanagari, on the four sides of the consonant.
+(test (equal (code-point-indic-positional-category #x093F *v16*)
+             (indic-positional-category-left)))
+(test (equal (code-point-indic-positional-category #x0940 *v16*)
+             (indic-positional-category-right)))
+(test (equal (code-point-indic-positional-category #x0941 *v17*)
+             (indic-positional-category-bottom)))
+(test (equal (code-point-indic-positional-category #x0947 *v18*)
+             (indic-positional-category-top)))
+
+; U+09CB BENGALI VOWEL SIGN O has a part on each side of the consonant, and
+; U+0F73 TIBETAN VOWEL SIGN II a part above it and a part below it.
+(test (equal (indic-positional-category-name
+              (code-point-indic-positional-category #x09CB *v18*))
+             "Left_And_Right"))
+(test (equal (indic-positional-category-name
+              (code-point-indic-positional-category #x0F73 *v18*))
+             "Top_And_Bottom"))
+
+; U+0E40 THAI CHARACTER SARA E is stored before its consonant.
+(test (equal (code-point-indic-positional-category #x0E40 *v18*)
+             (indic-positional-category-visual-order-left)))
+(test (logical-order-exception-p #x0E40 *v18*))
+
+; The letter a has no position.
+(test (equal (indic-positional-category-name
+              (code-point-indic-positional-category (char-code #\a) *v18*))
+             "NA"))
+
+; The numbers of the code points of some values.
+(test (equal (range-list-size
+              (indic-positional-category-ranges
+               (indic-positional-category-right) *v16*))
+             313))
+(test (equal (range-list-size
+              (indic-positional-category-ranges
+               (indic-positional-category-right) *v17*))
+             316))
+(test (equal (range-list-size
+              (indic-positional-category-ranges
+               (indic-positional-category-top) *v16*))
+             445))
+(test (equal (range-list-size
+              (indic-positional-category-ranges
+               (indic-positional-category-top) *v18*))
+             450))
+(test (equal (range-list-size
+              (indic-positional-category-ranges
+               (indic-positional-category-visual-order-left) *v18*))
+             19))
+(test (equal (range-list-size
+              (indic-positional-category-ranges
+               (indic-positional-category-overstruck) *v18*))
+             10))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+; CESU-8.
+
+(test (equal (cesu-8-encode '(#x4D #x61 #xF0000))
+             '(#x4D #x61 #xED #xAE #x80 #xED #xB0 #x80)))
+(test (equal (cesu-8-encode '(#x0000 #x007F #x0080 #x07FF #x0800 #xFFFF))
+             '(#x00 #x7F #xC2 #x80 #xDF #xBF #xE0 #xA0 #x80 #xEF #xBF #xBF)))
+(test (equal (cesu-8-encode '(#x10000 #x10FFFF))
+             '(#xED #xA0 #x80 #xED #xB0 #x80 #xED #xAF #xBF #xED #xBF #xBF)))
+(test (mv-let (ok svs)
+        (cesu-8-decode '(#x4D #x61 #xED #xAE #x80 #xED #xB0 #x80))
+        (and ok (equal svs '(#x4D #x61 #xF0000)))))
+(test (cesu-8-well-formed-p '(#xED #xA0 #x80 #xED #xB0 #x80)))
+(test (not (cesu-8-well-formed-p '(#xF0 #x90 #x80 #x80)))) ; UTF-8 of U+10000
+(test (not (cesu-8-well-formed-p '(#xED #xA0 #x80)))) ; one surrogate
+(test (not (cesu-8-well-formed-p '(#xED #xB0 #x80 #xED #xA0 #x80))))
+(test (not (cesu-8-well-formed-p '(#xC0 #x80)))) ; not the shortest form
+(test (not (cesu-8-well-formed-p '(#xE0 #x9F #xBF))))
+(test (not (cesu-8-well-formed-p '(#xE2 #x82)))) ; cut short
+(test (not (utf-8-well-formed-p '(#xED #xA0 #x80 #xED #xB0 #x80))))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+; The code point boundaries of UTF-8.
+
+; U+0061, U+00E9, U+20AC and U+1F600: 1, 2, 3 and 4 bytes.
+(defconst *boundaries-bytes*
+  '(#x61 #xC3 #xA9 #xE2 #x82 #xAC #xF0 #x9F #x98 #x80))
+
+(test (equal (acl2::ustring=>utf8 '(#x61 #xE9 #x20AC #x1F600))
+             *boundaries-bytes*))
+(test (equal (utf-8-code-point-offsets '(#x61 #xE9 #x20AC #x1F600) 0)
+             '(0 1 3 6 10)))
+(test (utf-8-code-point-boundary-p 0 *boundaries-bytes*))
+(test (utf-8-code-point-boundary-p 1 *boundaries-bytes*))
+(test (not (utf-8-code-point-boundary-p 2 *boundaries-bytes*)))
+(test (utf-8-code-point-boundary-p 3 *boundaries-bytes*))
+(test (not (utf-8-code-point-boundary-p 4 *boundaries-bytes*)))
+(test (not (utf-8-code-point-boundary-p 5 *boundaries-bytes*)))
+(test (utf-8-code-point-boundary-p 6 *boundaries-bytes*))
+(test (not (utf-8-code-point-boundary-p 7 *boundaries-bytes*)))
+(test (not (utf-8-code-point-boundary-p 9 *boundaries-bytes*)))
+(test (utf-8-code-point-boundary-p 10 *boundaries-bytes*))
+(test (not (utf-8-code-point-boundary-p 11 *boundaries-bytes*)))
+(test (utf-8-code-point-boundary-p 0 nil))
+(test (not (utf-8-code-point-boundary-p 1 nil)))
+; In ill-formed bytes, no offset after the first error is a boundary.
+(test (utf-8-code-point-boundary-p 1 '(#x61 #xFF #x62)))
+(test (not (utf-8-code-point-boundary-p 2 '(#x61 #xFF #x62))))
+(test (not (utf-8-code-point-boundary-p 3 '(#x61 #xFF #x62))))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+; The code points that are escaped.
+
+(test (escaped-code-point-p #x0000 *v17*))
+(test (escaped-code-point-p #x001F *v17*))
+(test (not (escaped-code-point-p #x0020 *v17*)))
+(test (not (escaped-code-point-p #x007E *v17*)))
+(test (escaped-code-point-p #x007F *v17*))
+(test (escaped-code-point-p #x00A0 *v17*)) ; NO-BREAK SPACE
+(test (not (escaped-code-point-p #x00A1 *v17*)))
+(test (escaped-code-point-p #x00AD *v17*)) ; SOFT HYPHEN
+(test (escaped-code-point-p #x0300 *v17*))
+(test (not (escaped-code-point-p #x0903 *v17*))) ; a spacing mark
+(test (not (escaped-code-point-p #x115F *v17*))) ; HANGUL CHOSEONG FILLER
+(test (escaped-code-point-p #x2028 *v17*)) ; LINE SEPARATOR
+(test (escaped-code-point-p #x3000 *v17*)) ; IDEOGRAPHIC SPACE
+(test (escaped-code-point-p #xD800 *v17*))
+(test (escaped-code-point-p #xE000 *v17*))
+(test (escaped-code-point-p #xFF9E *v17*))
+(test (escaped-code-point-p #xFFFE *v17*))
+(test (not (escaped-code-point-p #x1F600 *v17*)))
+(test (escaped-code-point-p #x10FFFF *v17*))
+; The scalar values that are escaped: all but the surrogates.
+(test (equal (range-list-size
+              (ranges-difference (escaped-code-point-ranges *v17*)
+                                 (list (range #xD800 #xDFFF))))
+             954586))
+; A code point that Unicode 17.0.0 assigns.
+(test (escaped-code-point-p #x088F *v16*))
+(test (not (escaped-code-point-p #x088F *v17*)))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+; The lines of a paragraph, for the Unicode Bidirectional Algorithm.
+
+; U+0061, a space, U+05D0, a space, U+05D1.
+(defconst *lines-text* '(#x61 #x20 #x5D0 #x20 #x5D1))
+
+(test (equal (bidi-levels-of-line *lines-text* *ltr* 0 5 *v17*)
+             (bidi-levels *lines-text* *ltr* *v17*)))
+(test (equal (bidi-display-order-of-line *lines-text* *ltr* 0 5 *v17*)
+             (bidi-display-order *lines-text* *ltr* *v17*)))
+(test (equal (bidi-levels-of-line *lines-text* *ltr* 0 4 *v17*)
+             '(0 0 1 0)))
+(test (equal (bidi-display-order-of-line *lines-text* *ltr* 0 4 *v17*)
+             '(0 1 2 3)))
+(test (equal (bidi-display-order-of-line *lines-text* *ltr* 4 5 *v17*)
+             '(4)))
+(test (equal (bidi-display-order-of-line *lines-text* *ltr* 2 5 *v17*)
+             '(4 3 2)))
+(test (equal (bidi-levels-of-line *lines-text* *rtl* 0 2 *v17*)
+             '(2 1)))
+(test (equal (bidi-display-order-of-line *lines-text* *rtl* 0 2 *v17*)
+             '(1 0)))
+(test (equal (bidi-levels-of-line *lines-text* *ltr* 3 3 *v17*) nil))
+; A line of a text that the crate unicode-bidi 0.3.18 resolves otherwise
+; (see the README): a, U+05D0, LRI, x, PDI, [, b, ] from right to left.
+(test (equal (bidi-levels '(#x61 #x5D0 #x2066 #x78 #x2069 #x5B #x62 #x5D)
+                          *rtl* *v17*)
+             '(2 1 1 2 1 1 2 1)))
+(test (equal (bidi-levels '(#x5D0 #x61 #x2066 #x78 #x2069 #x5B #x62 #x5D)
+                          *rtl* *v17*)
+             '(1 2 2 2 2 2 2 2)))

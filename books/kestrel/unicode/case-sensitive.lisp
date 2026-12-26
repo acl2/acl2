@@ -23,7 +23,7 @@
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 (defxdoc+ case-sensitive
-  :parents (unicode)
+  :parents (unicode unspecified-behavior)
   :short "The code points that are case sensitive,
           a property of [ICU]."
   :long

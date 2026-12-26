@@ -10,7 +10,7 @@
 """Test the input layer on whole files, against rustc.
 
 usage: input_format.py hand [--toolchain T]...
-       input_format.py gen DIR
+       input_format.py gen DIR [TESTS.json...]
        input_format.py rustc DIR [--toolchain T] [--edition E] [--jobs N]
        input_format.py compare DIR RUSTC.json ACL2.lsp [--examples N]
 
@@ -28,6 +28,10 @@ gen writes the generated tests: DIR/cases.json, a list of
 {"id": str, "probe": str, "nolf": bool, "hex": str} with the bytes of
 each file in hexadecimal, and DIR/cases.lsp, with the same bytes as a
 list ("id" b1 b2 ...) for rust$::rv-go-input of the ACL2 driver.
+Each TESTS.json, a file of short inputs that gen_tests.py writes, adds
+a file made of each of its inputs, under the id of the input: the
+category lexeywan has inputs that start with a byte order mark, a
+shebang, or a frontmatter.
 
 rustc compiles each generated file as a library and writes
 DIR/rustc-T-E.json: for each id, the errors as [code, line, message].
@@ -349,13 +353,17 @@ def generate():
         yield 'utf8', '', False, b'// ' + s + b'\n' + b(F)
 
 
-def run_gen(d):
+def run_gen(d, tests_files):
     os.makedirs(d, exist_ok=True)
     cases, counts = [], collections.Counter()
     for cat, probe, nolf, data in generate():
         cases.append({'id': f'{cat}:{counts[cat]}', 'probe': probe, 'nolf': nolf,
                       'hex': data.hex()})
         counts[cat] += 1
+    for tests_file in tests_files:
+        for t in json.load(open(tests_file, encoding='utf-8')):
+            cases.append({'id': t['id'], 'probe': '', 'nolf': False, 'hex': b(t['text']).hex()})
+            counts[t['id'].split(':')[0]] += 1
     json.dump(cases, open(os.path.join(d, 'cases.json'), 'w'), indent=0)
     with open(os.path.join(d, 'cases.lsp'), 'w') as f:
         f.write('(\n')
@@ -410,13 +418,36 @@ def run_rustc(d, toolchain, edition, jobs):
     print(f'{len(res)} files, {sum(not e for e in res.values())} compile; wrote {out}')
 
 
-# The beginnings of the messages of rustc's lexer.
+# The beginnings of the messages of rustc's lexer
+# (compiler/rustc_parse/src/lexer of rustc 1.87.0 and 1.100.0),
+# with those about escapes, those about a frontmatter (only in rustc
+# 1.100.0), and the one about an identifier with an emoji, which the
+# lexer finds and rustc reports once the file is parsed.
 LEX = ('unknown start of token', 'unterminated', 'bare CR not allowed',
        'unknown character escape', 'unknown byte escape', 'empty character literal',
        'character literal may only contain one codepoint',
        'character constant must be escaped', 'byte constant must be escaped',
        'prefix `', 'invalid ', 'numeric character escape', 'incorrect unicode escape',
-       'out of range hex escape', 'found invalid character', 'reserved ')
+       'out of range hex escape', 'found invalid character', 'reserved ',
+       'expected at least one digit in exponent', 'no valid digits found for number',
+       'binary float literal', 'octal float literal', 'hexadecimal float literal',
+       'too many `#` symbols', 'underscore literal suffix',
+       'lifetimes cannot start with a number', 'overlong unicode escape',
+       'empty unicode escape', 'unicode escape in byte string',
+       'null characters in C string literals', 'non-ASCII character in ',
+       'identifiers cannot contain emoji', 'unclosed frontmatter',
+       'frontmatter close does not match', 'too many `-` symbols',
+       'extra characters after frontmatter close')
+# The endings of the others.
+LEX_END = (' cannot be a raw identifier', ' cannot be a raw lifetime')
+# rustc reports an identifier with an emoji only once the file is parsed,
+# so on a file that does not parse it does not tell.
+EMOJI = re.compile('[\U0001F000-\U0001FAFF]')
+# rustc 1.100.0 reads a frontmatter at the start of a file, and the input
+# layer, as rustc 1.87.0, takes the dashes as tokens (see the xdoc topic
+# rust$::input-format): both versions reject such a file, at different
+# stages, so its class can differ with rustc 1.100.0 (not with 1.87.0).
+FRONTMATTER = re.compile('[' + BOM + ' \t\n\r\x0b\x0c]*---')
 DELIM = (('mismatched closing delimiter', ':MISMATCHED'),
          ('this file contains an unclosed delimiter', ':UNCLOSED'),
          ('unexpected closing delimiter', ':UNEXPECTED'))
@@ -426,7 +457,7 @@ def rustc_class(errs):
     msgs = [e[2] for e in errs]
     if any('did not contain valid UTF-8' in m for m in msgs):
         return ':UTF8'
-    if any(m.startswith(LEX) for m in msgs):
+    if any(m.startswith(LEX) or m.endswith(LEX_END) for m in msgs):
         return ':ERR'
     for m in msgs:
         for p, k in DELIM:
@@ -458,6 +489,8 @@ def run_compare(d, rustc_file, acl2_file, examples):
             re.finditer(r'\("([^"]+)"\s+(:[A-Z0-9-]+)\s+(\d+)\)', open(acl2_file).read())}
     classes, shebangs, later = collections.Counter(), collections.Counter(), collections.Counter()
     theirs_all, rows = collections.Counter(), []
+    # Results of rustc 1.87.0, which reads no frontmatter, are named so by run_rustc.
+    frontmatter = not os.path.basename(rustc_file).startswith('rustc-1.87.0-')
     for c in cases:
         errs = rustc[c['id']]
         text = bytes.fromhex(c['hex']).decode('utf-8', 'replace')
@@ -467,9 +500,14 @@ def run_compare(d, rustc_file, acl2_file, examples):
         ours, n = acl2[c['id']]
         theirs = rustc_class(errs)
         theirs_all[theirs] += 1
-        classes['agree' if ours == theirs else 'DISAGREE'] += 1
-        if ours != theirs:
-            rows.append(('class', c['id'], text, f'rustc {theirs}, ACL2 {ours}', errs[:1]))
+        if theirs == ':OK' and ours == ':ERR' and errs and EMOJI.search(text):
+            classes['rustc does not tell: an emoji, in a file that does not parse'] += 1
+        elif ours != theirs and frontmatter and FRONTMATTER.match(text):
+            classes['differ: a frontmatter, which rustc 1.100.0 reads'] += 1
+        else:
+            classes['agree' if ours == theirs else 'DISAGREE'] += 1
+            if ours != theirs:
+                rows.append(('class', c['id'], text, f'rustc {theirs}, ACL2 {ours}', errs[:1]))
         if theirs == ':OK' and errs:
             later[re.sub(r'`[^`]*`', '`..`', errs[0][2])] += 1
         if c['probe']:
@@ -509,6 +547,7 @@ def main():
     p.add_argument('--toolchain', action='append')
     p = sub.add_parser('gen')
     p.add_argument('dir')
+    p.add_argument('tests', nargs='*')
     p = sub.add_parser('rustc')
     p.add_argument('dir')
     p.add_argument('--toolchain', default='1.87.0')
@@ -523,7 +562,7 @@ def main():
     if a.cmd == 'hand':
         return run_hand(a.toolchain or ['1.87.0'])
     if a.cmd == 'gen':
-        return run_gen(a.dir)
+        return run_gen(a.dir, a.tests)
     if a.cmd == 'rustc':
         return run_rustc(a.dir, a.toolchain, a.edition, a.jobs)
     return run_compare(a.dir, a.rustc_file, a.acl2_file, a.examples)

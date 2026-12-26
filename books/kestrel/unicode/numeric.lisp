@@ -11,6 +11,7 @@
 
 (include-book "numeric-type-tables")
 (include-book "maps")
+(include-book "map-value-ranges")
 (include-book "decimal-digits")
 (include-book "general-category")
 
@@ -181,6 +182,37 @@
               rational-option-p-of-code-point-numeric-value)
     :enable rational-option-p
     :use rational-option-p-of-code-point-numeric-value))
+
+;;;;;;;;;;;;;;;;;;;;
+
+(define numeric-value-ranges ((value? rational-option-p) (ver versionp))
+  :returns (ranges range-listp)
+  :short "The ranges of the code points
+          that have a given @('Numeric_Value'), or that have none,
+          in a version of Unicode."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "The argument is a number, or @('nil')
+     for the code points that have no numeric value.
+     The ranges are in normal form.
+     They are computed from the whole map at each call
+     (see @(tsee map-value-ranges)).
+     The list is empty for a number that no code point has."))
+  (map-value-ranges (rational-option-fix value?) nil (numeric-values ver))
+  :hooks (:fix)
+
+  ///
+
+  (defret ranges-normalized-p-of-numeric-value-ranges
+    (ranges-normalized-p ranges))
+
+  (defruled code-point-in-numeric-value-ranges
+    (equal (code-point-in-ranges-p cp (numeric-value-ranges value? ver))
+           (equal (code-point-numeric-value cp ver)
+                  (rational-option-fix value?)))
+    :enable (code-point-numeric-value
+             numeric-value-map-lookup)))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 

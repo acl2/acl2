@@ -21,12 +21,11 @@
 (include-book "kestrel/data/tset/diff-defs" :dir :system)
 (include-book "kestrel/data/tset/cardinality-defs" :dir :system)
 (include-book "kestrel/data/tset/to-oset-defs" :dir :system)
+(include-book "kestrel/data/tset/stobj" :dir :system)
 (include-book "kestrel/data/tmap/map-defs" :dir :system)
 (include-book "kestrel/data/tmap/keys-defs" :dir :system)
 (include-book "kestrel/data/tmap/lookup-defs" :dir :system)
-(include-book "kestrel/data/tmap/update-defs" :dir :system)
-(include-book "kestrel/data/tmap/delete-defs" :dir :system)
-(include-book "kestrel/data/tmap/cursor/defs" :dir :system)
+(include-book "kestrel/data/tmap/stobj" :dir :system)
 
 (include-book "../graph-defs")
 (include-book "../nodes-defs")
@@ -56,7 +55,6 @@
 (local (include-book "kestrel/data/tmap/update" :dir :system))
 (local (include-book "kestrel/data/tmap/delete" :dir :system))
 (local (include-book "kestrel/data/tmap/extensionality" :dir :system))
-(local (include-book "kestrel/data/tmap/cursor/top" :dir :system))
 
 (local (include-book "../graph"))
 (local (include-book "../nodes"))
@@ -158,42 +156,35 @@
 ;; also keeps the frontier: the nodes not yet removed without a counter.
 ;; Removing a node decrements the counters of its successors, and a counter
 ;; which reaches zero is deleted and its node added to the frontier.
+;;
+;; The counters are kept in the stobj hmap, and the nodes not yet removed in the
+;; stobj hset. Logically, these are a tmap and a tset.
 
-(define kahn-increment-oset ((targets set::setp) (counters tmap::mapp))
+(define kahn-increment-oset ((targets set::setp) tmap::hmap)
   :returns (counters$ tmap::mapp)
   :parents (kahn-increment)
   :short "Increment the counter of each node in an oset."
   (b* (((when (set::emptyp targets))
-        (tmap::fix counters))
-       (node (set::head targets)))
-    (kahn-increment-oset
-      (set::tail targets)
-      (mbe :logic (tmap::update
-                    node
-                    (+ 1 (nfix (tmap::lookup node counters :default 0)))
-                    counters)
-           ;; One search of the counters, editing at the cursor it reaches.
-           :exec (b* ((cursor (tmap::seek node counters)))
-                   (tmap::from-cursor
-                     (if (tmap::entryp cursor)
-                         (tmap::update-entry
-                           (+ 1 (nfix (tmap::entry-val cursor)))
-                           cursor)
-                       (tmap::update-hole node 1 cursor))))))))
+        (tmap::hmap-fix tmap::hmap))
+       (node (set::head targets))
+       (count (nfix (tmap::hmap-lookup node tmap::hmap :default 0)))
+       (tmap::hmap (tmap::hmap-update node (+ 1 count) tmap::hmap)))
+    (kahn-increment-oset (set::tail targets) tmap::hmap)))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(define kahn-increment ((targets tset::setp) (counters tmap::mapp))
+(define kahn-increment ((targets tset::setp) tmap::hmap)
   :returns (counters$ tmap::mapp)
   :parents (cyclicp)
   :short "Increment the counter of each node in a set."
   (mbe :logic (b* (((when (tset::emptyp targets))
-                    (tmap::fix counters))
+                    (tmap::hmap-fix tmap::hmap))
                    (node (tset::min targets))
-                   (count (nfix (tmap::lookup node counters :default 0))))
-                (kahn-increment (tset::delete node targets)
-                                (tmap::update node (+ 1 count) counters)))
-       :exec (kahn-increment-oset (tset::to-oset targets) counters))
+                   (count (nfix (tmap::hmap-lookup node tmap::hmap :default 0)))
+                   (tmap::hmap
+                     (tmap::hmap-update node (+ 1 count) tmap::hmap)))
+                (kahn-increment (tset::delete node targets) tmap::hmap))
+       :exec (kahn-increment-oset (tset::to-oset targets) tmap::hmap))
   :measure (tset::cardinality targets)
   ;; Verified below
   :verify-guards nil)
@@ -231,35 +222,33 @@
 
 (define kahn-counters-oset
   ((set set::setp)
-   (counters tmap::mapp)
+   tmap::hmap
    (graph graphp))
   :returns (counters$ tmap::mapp)
   :parents (kahn-counters)
   :short "Count, for each node, the nodes of an oset with an edge to it."
   (b* (((when (set::emptyp set))
-        (tmap::fix counters))
-       (node (set::head set)))
-    (kahn-counters-oset (set::tail set)
-                        (kahn-increment (successors node graph) counters)
-                        graph)))
+        (tmap::hmap-fix tmap::hmap))
+       (node (set::head set))
+       (tmap::hmap (kahn-increment (successors node graph) tmap::hmap)))
+    (kahn-counters-oset (set::tail set) tmap::hmap graph)))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 (define kahn-counters
   ((set tset::setp)
-   (counters tmap::mapp)
+   tmap::hmap
    (graph graphp))
   :returns (counters$ tmap::mapp)
   :parents (cyclicp)
   :short "Count, for each node, the nodes of a set with an edge to it."
   (mbe :logic (b* (((when (tset::emptyp set))
-                    (tmap::fix counters))
-                   (node (tset::min set)))
-                (kahn-counters (tset::delete node set)
-                               (kahn-increment (successors node graph)
-                                               counters)
-                               graph))
-       :exec (kahn-counters-oset (tset::to-oset set) counters graph))
+                    (tmap::hmap-fix tmap::hmap))
+                   (node (tset::min set))
+                   (tmap::hmap
+                     (kahn-increment (successors node graph) tmap::hmap)))
+                (kahn-counters (tset::delete node set) tmap::hmap graph))
+       :exec (kahn-counters-oset (tset::to-oset set) tmap::hmap graph))
   :measure (tset::cardinality set)
   ;; Verified below
   :verify-guards nil)
@@ -306,64 +295,51 @@
 (define kahn-decrement-oset
   ((targets set::setp)
    (frontier tset::setp)
-   (counters tmap::mapp))
+   tmap::hmap)
   :returns (mv (frontier$ tset::setp)
                (counters$ tmap::mapp))
   :parents (kahn-decrement)
   :short "Decrement the counter of each node in an oset, moving each node whose
           counter reaches zero to the frontier."
   (b* (((when (set::emptyp targets))
-        (mv (tset::fix frontier)
-            (tmap::fix counters)))
+        (b* ((tmap::hmap (tmap::hmap-fix tmap::hmap)))
+          (mv (tset::fix frontier) tmap::hmap)))
        (node (set::head targets))
-       ((mv frontier counters)
-        (mbe :logic
-             (b* ((count (nfix (tmap::lookup node counters :default 0))))
-               (if (eql count 1)
-                   (mv (tset::insert node frontier)
-                       (tmap::delete node counters))
-                 (mv frontier
-                     (tmap::update node (- count 1) counters))))
-             ;; One search of the counters, editing at the cursor it reaches.
-             :exec
-             (b* ((cursor (tmap::seek node counters))
-                  (count (if (tmap::entryp cursor)
-                             (nfix (tmap::entry-val cursor))
-                           0)))
-               (if (eql count 1)
-                   (mv (tset::insert node frontier)
-                       (tmap::from-cursor (tmap::delete-entry cursor)))
-                 (mv frontier
-                     (tmap::from-cursor
-                       (if (tmap::entryp cursor)
-                           (tmap::update-entry (- count 1) cursor)
-                         (tmap::update-hole node (- count 1) cursor)))))))))
-    (kahn-decrement-oset (set::tail targets) frontier counters)))
+       (count (nfix (tmap::hmap-lookup node tmap::hmap :default 0)))
+       ((when (eql count 1))
+        (b* ((tmap::hmap (tmap::hmap-delete node tmap::hmap)))
+          (kahn-decrement-oset (set::tail targets)
+                               (tset::insert node frontier)
+                               tmap::hmap)))
+       (tmap::hmap (tmap::hmap-update node (- count 1) tmap::hmap)))
+    (kahn-decrement-oset (set::tail targets) frontier tmap::hmap)))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 (define kahn-decrement
   ((targets tset::setp)
    (frontier tset::setp)
-   (counters tmap::mapp))
+   tmap::hmap)
   :returns (mv (frontier$ tset::setp)
                (counters$ tmap::mapp))
   :parents (cyclicp)
   :short "Decrement the counter of each node in a set, moving each node whose
           counter reaches zero to the frontier."
-  (mbe :logic (b* (((when (tset::emptyp targets))
-                    (mv (tset::fix frontier)
-                        (tmap::fix counters)))
-                   (node (tset::min targets))
-                   (count (nfix (tmap::lookup node counters :default 0)))
-                   ((when (eql count 1))
-                    (kahn-decrement (tset::delete node targets)
-                                    (tset::insert node frontier)
-                                    (tmap::delete node counters))))
-                (kahn-decrement (tset::delete node targets)
-                                frontier
-                                (tmap::update node (- count 1) counters)))
-       :exec (kahn-decrement-oset (tset::to-oset targets) frontier counters))
+  (mbe :logic
+       (b* (((when (tset::emptyp targets))
+             (b* ((tmap::hmap (tmap::hmap-fix tmap::hmap)))
+               (mv (tset::fix frontier) tmap::hmap)))
+            (node (tset::min targets))
+            (count (nfix (tmap::hmap-lookup node tmap::hmap :default 0)))
+            ((when (eql count 1))
+             (b* ((tmap::hmap (tmap::hmap-delete node tmap::hmap)))
+               (kahn-decrement (tset::delete node targets)
+                               (tset::insert node frontier)
+                               tmap::hmap)))
+            (tmap::hmap (tmap::hmap-update node (- count 1) tmap::hmap)))
+         (kahn-decrement (tset::delete node targets) frontier tmap::hmap))
+       :exec
+       (kahn-decrement-oset (tset::to-oset targets) frontier tmap::hmap))
   :measure (tset::cardinality targets)
   ;; Verified below
   :verify-guards nil)
@@ -413,32 +389,38 @@
 ;; node is one of them only makes termination evident.
 
 (define kahn-loop
-  ((remaining tset::setp)
+  (tset::hset
    (frontier tset::setp)
-   (counters tmap::mapp)
+   tmap::hmap
    (order true-listp)
    (graph graphp))
   :returns (mv (order$ true-listp
                        :hyp (true-listp order))
-               (remaining$ tset::setp))
+               (remaining$ tset::setp)
+               (counters$ tmap::mapp))
   :parents (cyclicp)
   :short "Kahn's algorithm with counters and a frontier, accumulating the order
           of removal."
   (b* (((when (tset::emptyp frontier))
-        (mv order (tset::fix remaining)))
+        (b* ((tset::hset (tset::hset-fix tset::hset))
+             (tmap::hmap (tmap::hmap-fix tmap::hmap)))
+          (mv order tset::hset tmap::hmap)))
        (node (tset::min frontier))
-       ((unless (tset::in node remaining))
-        (mv order (tset::fix remaining)))
-       ((mv frontier counters)
+       ((unless (tset::hset-in node tset::hset))
+        (b* ((tset::hset (tset::hset-fix tset::hset))
+             (tmap::hmap (tmap::hmap-fix tmap::hmap)))
+          (mv order tset::hset tmap::hmap)))
+       ((mv frontier tmap::hmap)
         (kahn-decrement (successors node graph)
                         (tset::delete node frontier)
-                        counters)))
-    (kahn-loop (tset::delete node remaining)
+                        tmap::hmap))
+       (tset::hset (tset::hset-delete node tset::hset)))
+    (kahn-loop tset::hset
                frontier
-               counters
+               tmap::hmap
                (cons node order)
                graph))
-  :measure (tset::cardinality remaining))
+  :measure (tset::cardinality tset::hset))
 
 ;;;;;;;;;;;;;;;;;;;;
 
@@ -661,13 +643,20 @@
   :parents (cyclicp)
   :short "Run Kahn's algorithm on a @(see graph), returning the order of removal
           and the nodes left."
-  (b* ((nodes (nodes graph))
-       (counters (kahn-counters nodes (tmap::empty) graph)))
-    (kahn-loop nodes
-               (tset::diff nodes (tmap::keys counters))
-               counters
-               nil
-               graph)))
+  (with-local-stobj tset::hset
+    (mv-let (order remaining tset::hset)
+        (with-local-stobj tmap::hmap
+          (mv-let (order remaining tset::hset tmap::hmap)
+              (b* ((nodes (nodes graph))
+                   (tset::hset (tset::hset-thaw nodes tset::hset))
+                   (tmap::hmap (kahn-counters nodes tmap::hmap graph))
+                   (sources (tset::diff nodes (tmap::hmap-keys tmap::hmap)))
+                   ((mv order tset::hset tmap::hmap)
+                    (kahn-loop tset::hset sources tmap::hmap nil graph))
+                   (remaining (tset::hset-freeze tset::hset)))
+                (mv order remaining tset::hset tmap::hmap))
+            (mv order remaining tset::hset)))
+      (mv order remaining))))
 
 ;;;;;;;;;;;;;;;;;;;;
 
