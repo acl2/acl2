@@ -10,12 +10,13 @@
 
 (in-package "RUST")
 
-(include-book "../inference")
+(include-book "../elaborator")
 (include-book "../../resolve/resolver")
 (include-book "../../syntax/parser-entry-points")
 
 ; Tests of the types of inference, their unification, and the fallback;
-; then tests of inference and of the judgment of inference on crates.
+; then tests of inference, of the judgment of inference,
+; and of the elaborator on crates.
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -109,15 +110,17 @@
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 ; Each test of a crate parses it and resolves its names.
-; A test of a crate that inference accepts gives its elaboration as Rust:
-; the elaboration that the typings of inference write in the crate
-; is that crate, without node information,
-; and the judgment of inference relates the crate to the typings.
+; A test of a crate that elaborates gives its elaboration as Rust:
+; the elaborator returns that crate, without node information,
+; and the judgment of inference relates the crate
+; to the typings of inference.
 ; A test of a crate that inference rejects gives
 ; the keyword and the description of the error.
+; A test of a crate that inference accepts and that does not elaborate,
+; because its elaboration is not well typed, gives only the crate.
 ; A test is in the versions 1.87.0 and 1.100.0 and the editions 2021 and 2024,
 ; unless it gives some of them.
-; rustc 1.87.0 and 1.100.0 accept the crates that inference accepts,
+; rustc 1.87.0 and 1.100.0 accept the crates that elaborate,
 ; in the same versions and editions,
 ; and their elaborations, with the same types of the bindings
 ; and of the integer literals,
@@ -141,12 +144,24 @@
        ((unless (rust$::cratep crate)) nil)
        ((mv erp typings) (infer-crate crate version edition))
        ((when erp) nil)
+       ((mv erp new-crate) (elaborate-crate crate version edition))
+       ((when erp) nil)
        (parsed (rust$::parse-utf-8-string elaborated edition version "test"))
        ((unless (rust$::parsed-unitp parsed)) nil))
     (and (crate-inference-p crate version edition typings)
-         (equal (rust$::crate-erase-info (crate-elaborate crate typings))
+         (equal (rust$::crate-erase-info new-crate)
                 (rust$::crate-erase-info
                  (rust$::parsed-unit->crate parsed))))))
+
+(defun ill-typed-elaboration-p (string version edition)
+  (b* ((crate (resolved-crate-of-string string version edition))
+       ((unless (rust$::cratep crate)) nil)
+       ((mv erp typings) (infer-crate crate version edition))
+       ((when erp) nil)
+       ((mv erp &) (elaborate-crate crate version edition)))
+    (and (crate-inference-p crate version edition typings)
+         (equal (first erp) :outside-r0)
+         (equal (third erp) "a type that the elaboration does not state"))))
 
 (defun inference-error (string version edition)
   (b* ((crate (resolved-crate-of-string string version edition))
@@ -170,6 +185,13 @@
                   expected)
            (inference-error-in-p string expected (cdr combos)))))
 
+(defun ill-typed-elaboration-in-p (string combos)
+  (or (endp combos)
+      (and (ill-typed-elaboration-p string
+                                    (first (car combos))
+                                    (second (car combos)))
+           (ill-typed-elaboration-in-p string (cdr combos)))))
+
 (defmacro test-elaborates-to (string elaborated
                               &optional (combos '*versions-and-editions*))
   `(assert-event (elaborates-to-in-p ,string ,elaborated ,combos)))
@@ -178,9 +200,13 @@
                                 &optional (combos '*versions-and-editions*))
   `(assert-event (inference-error-in-p ,string ',expected ,combos)))
 
+(defmacro test-ill-typed-elaboration
+  (string &optional (combos '*versions-and-editions*))
+  `(assert-event (ill-typed-elaboration-in-p ,string ,combos)))
+
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-; Crates that inference accepts.
+; Crates that elaborate.
 
 ; Literals: a literal that nothing fixes falls back to i32.
 ; Operators: the operands of an operator unify,
@@ -236,8 +262,9 @@
     let e: [u8; 0] = [];
   }")
 
-; Empty arrays with an expected array type,
-; which may come from the first element of an array.
+; Empty arrays: the type of the elements may come from the expected type,
+; from the first element of an array of arrays,
+; or, if a let states it in the elaboration, from a later use.
 
 (test-elaborates-to
  "fn f(a: [u8; 0]) -> [u8; 0] { [] }
@@ -247,6 +274,9 @@
     f([]);
     let b = [f(a), []];
     let c: ([u8; 0], i64) = ([], 1);
+    let d = [];
+    let e: [u16; 0] = d;
+    let ref g: [u8; 0] = [];
   }"
  "fn f(a: [u8; 0]) -> [u8; 0] { [] }
   fn main() {
@@ -255,6 +285,9 @@
     crate::f([]);
     let b: [[u8; 0]; 2] = [crate::f(a), []];
     let c: ([u8; 0], i64) = ([], 1i64);
+    let d: [u16; 0] = [];
+    let e: [u16; 0] = d;
+    let ref g: [u8; 0] = [];
   }")
 
 ; Branches, loops, and labeled blocks:
@@ -438,26 +471,38 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-; Crates outside R0: an empty array without an expected array type,
-; the type of whose elements comes from a use of the array.
-; A let whose pattern has a binding written with ref
-; checks its initializer with no expected type.
+; Crates outside R0, whose elaborations are not well typed.
+; Only a use gives the type of the elements of an empty array.
 
-(test-inference-error
- "struct S(u8); fn main() { S([][0]); }"
- (:outside-r0 "an empty array without an expected array type"))
+(test-ill-typed-elaboration "struct S(u8); fn main() { S([][0]); }")
 
-(test-inference-error
- "fn f() -> [u8; 0] { ([], 1u8).0 } fn main() {}"
- (:outside-r0 "an empty array without an expected array type"))
+(test-ill-typed-elaboration
+ "fn f() -> [u8; 0] { ([], 1u8).0 } fn main() {}")
 
-(test-inference-error
- "fn main() { let a = []; let b: [u8; 0] = a; }"
- (:outside-r0 "an empty array without an expected array type"))
+; Only a use gives the type of an expression all of whose values diverge.
+; In 1.100.0 this includes the elements of a tuple.
 
-(test-inference-error
- "fn main() { let ref a: [u8; 0] = []; }"
- (:outside-r0 "an empty array without an expected array type"))
+(test-ill-typed-elaboration
+ "fn main() { match (return) { 1u8 => {}, _ => {} } }")
+
+(test-ill-typed-elaboration "fn main() { [return][0] = 1u8; }")
+
+(test-ill-typed-elaboration
+ "fn main() { (return, 1u8).0 = 2u8; }"
+ (list (list (version-1.100.0) (edition-2021))
+       (list (version-1.100.0) (edition-2024))))
+
+; The value of a break is checked with the type of the one before it,
+; and the elements of an array with those of the type of a cast.
+
+(test-ill-typed-elaboration
+ "fn main() {
+    let mut x = 1u8;
+    loop { if true { break (&1u8, 1u8); } break (&mut x, 1u8); };
+  }")
+
+(test-ill-typed-elaboration
+ "fn main() { let mut x = 1u8; [&mut x] as [&u8; 1]; }")
 
 ; Crates outside R0: operations that the standard library defines.
 
@@ -484,6 +529,12 @@
 (test-inference-error
  "fn main() { !return; }"
  (:outside-r0 "a negation that the standard library defines"))
+
+; A crate outside R0: a cast that gives the type of its operand.
+
+(test-inference-error
+ "fn main() { let a = [] as [u8; 0]; }"
+ (:outside-r0 "a cast of a value whose type is not known"))
 
 ; Crates outside R0: operations with two operands,
 ; the type of one of which is not known yet.
@@ -527,6 +578,13 @@
  "struct S; fn main() { let a = [S; 2]; }"
  (:invalid "a cast, negation, index, or repeat of another type"))
 
+; A cast from a type that is not an array type
+; to the type of an empty array (E0605).
+
+(test-inference-error
+ "fn main() { let a = 1u8 as [u8; 0]; }"
+ (:invalid "a cast, negation, index, or repeat of another type"))
+
 ; Operations that the standard library does not define (E0277, E0369),
 ; and a negation of an operand whose type is not known yet (E0282).
 
@@ -547,6 +605,12 @@
 (test-inference-error
  "fn main() { let a = [1, 2]; let i = 0u8; a[i]; }"
  (:invalid "an index that is not a usize"))
+
+; A type that inference leaves unknown (E0282).
+
+(test-inference-error
+ "fn main() { let a = []; }"
+ (:invalid "a type that inference leaves unknown"))
 
 ; The first coercion of a value of type ! unifies its type (E0308).
 

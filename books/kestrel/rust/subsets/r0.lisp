@@ -44,12 +44,12 @@
      the names of the crate are not beyond R0
      (see @(tsee crate-names-beyond-r0-p)),
      as @('Some(1)') or @('f64') are;
-     each empty array has an expected array type
-     (see @(tsee expectation-array-p)),
-     as in @('let a: [u8; 0] = [];'), but not in @('[][0]');
-     and the operations of the crate's elaboration are not beyond R0
+     the operations of the crate's elaboration are not beyond R0
      (see @(tsee crate-operations-beyond-r0-p)),
-     as @('&1u8 + 2u8') is.
+     as @('&1u8 + 2u8') is;
+     and the elaboration states the types that the crate needs
+     (see @(tsee crate-elaborates-to-p)),
+     as it cannot do for the elements of @('[]') in @('f([][0])').
      The conditions on names and on operations
      are stated with the judgments of name resolution and of typing:
      what a judgment accepts only with its rules for what is beyond R0
