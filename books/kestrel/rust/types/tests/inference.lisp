@@ -76,6 +76,30 @@
 (assert-event
  (unify-fails-p (ity-var 1) (ity-tuple (list (ity-var 1))) *ist3*))
 
+; A variable that the first elements of two tuples bind
+; is replaced in the second ones, which may bind another variable,
+; or fail: for a variable in the type that would replace it,
+; and for the kind of a variable.
+
+(assert-event
+ (b* (((mv okp ist) (unify-types (ity-tuple (list (ity-var 1) (ity-var 1)))
+                                 (ity-tuple (list (ity-var 2) (ity-bool)))
+                                 *ist3*))
+      (vars (infer-state->vars ist)))
+   (and okp
+        (equal (ity-resolve (ity-var 1) vars) (ity-bool))
+        (equal (ity-resolve (ity-var 2) vars) (ity-bool)))))
+
+(assert-event
+ (unify-fails-p (ity-tuple (list (ity-var 1) (ity-var 1)))
+                (ity-tuple (list (ity-var 2) (ity-tuple (list (ity-var 2)))))
+                *ist3*))
+
+(assert-event
+ (unify-fails-p (ity-tuple (list (ity-var 1) (ity-var 1)))
+                (ity-tuple (list (ity-var 0) (ity-bool)))
+                *ist3*))
+
 ; The fallback: i32 for an integer literal;
 ; () or ! for a diverging expression;
 ; none for a general variable.
@@ -384,6 +408,48 @@
        (list (version-1.100.0) (edition-2021))
        (list (version-1.100.0) (edition-2024))))
 
+; Places of type !, here *r (see place-reads):
+; a place that is read coerces to any type,
+; and a block without a tail that reads it has any type;
+; a place that is not read does not make its block diverge.
+
+(test-elaborates-to
+ "fn f() {
+    match &(return) {
+      r => {
+        let a: u8 = *r;
+        let b: u8 = { *r; };
+        let c: u8 = { let d: u8 = *r; };
+        let e: u8 = { match *r { g => {} }; };
+        let h: u8 = { &{ *r }; };
+        let i = { &*r; };
+        match *r { _ => {} }
+      }
+    }
+  }
+  fn main() {}"
+ "fn f() {
+    match &(return) {
+      r => {
+        let a: u8 = *r;
+        let b: u8 = { *r; };
+        let c: u8 = { let d: u8 = *r; };
+        let e: u8 = { match *r { g => {} }; };
+        let h: u8 = { &{ *r }; };
+        let i: () = { &*r; };
+        match *r { _ => {} }
+      }
+    }
+  }
+  fn main() {}")
+
+; The pattern _ of a let does not read a place of type !, so its type is !.
+; rustc 1.87.0 rejects the elaboration (E0658).
+
+(test-elaborates-to
+ "fn main() { let _ = *&(return); }"
+ "fn main() { let _: ! = *&(return); }")
+
 ; A let or a match whose pattern has a binding written with ref
 ; checks its initializer or its scrutinee with no expected type.
 
@@ -556,6 +622,8 @@
 
 (test-ill-typed-elaboration "fn main() { [return][0] = 1u8; }")
 
+(test-ill-typed-elaboration "fn main() { let _: u8 = [return][0]; }")
+
 (test-ill-typed-elaboration
  "fn main() { (return, 1u8).0 = 2u8; }"
  (list (list (version-1.100.0) (edition-2021))
@@ -599,11 +667,25 @@
  "fn main() { !return; }"
  (:outside-r0 "a negation that the standard library defines"))
 
-; A crate outside R0: a cast that gives the type of its operand.
+; Crates outside R0: casts that give the types of their operands.
 
 (test-inference-error
  "fn main() { let a = [] as [u8; 0]; }"
  (:outside-r0 "a cast of a value whose type is not known"))
+
+(test-inference-error
+ "fn main() { let a = [[]; 2] as [[u8; 0]; 2]; }"
+ (:outside-r0 "a cast of a value whose type is not known"))
+
+; Crates outside R0: casts of enumerations without fields to integer types.
+
+(test-inference-error
+ "enum E { A, B } fn main() { let e = E::A; let a = e as u8; }"
+ (:outside-r0 "a cast of an enumeration"))
+
+(test-inference-error
+ "enum G { A(), B {} } fn main() { G::A() as u8; [] as [u8; 0]; }"
+ (:outside-r0 "a cast of an enumeration"))
 
 ; Crates outside R0: a cast to a type with the placeholder _.
 
@@ -664,6 +746,22 @@
  "fn main() { let a = 1u8 as [u8; 0]; }"
  (:invalid "a cast, negation, index, or repeat of another type"))
 
+; Casts of enumerations to char (E0604),
+; and of enumerations with fields (E0605);
+; a crate that also has a cast outside R0 is invalid.
+
+(test-inference-error
+ "enum E { A, B } fn main() { E::A as char; }"
+ (:invalid "a cast, negation, index, or repeat of another type"))
+
+(test-inference-error
+ "enum E { A, B } enum F { A(u8), B } fn main() { E::A as u8; F::B as u8; }"
+ (:invalid "a cast, negation, index, or repeat of another type"))
+
+(test-inference-error
+ "fn main() { [] as [u8; 0]; let a = 65; a as char; }"
+ (:invalid "a cast, negation, index, or repeat of another type"))
+
 ; Operations that the standard library does not define (E0277, E0369),
 ; and a negation of an operand whose type is not known yet (E0282).
 
@@ -691,6 +789,10 @@
  "fn main() { let a = []; }"
  (:invalid "a type that inference leaves unknown"))
 
+(test-inference-error
+ "fn main() { let a = [[]; 2]; }"
+ (:invalid "a cast, negation, index, or repeat of another type"))
+
 ; Lets with the placeholder _ in their types:
 ; initializers that do not coerce to the type (E0308);
 ; and placeholders for types that nothing gives (E0282),
@@ -715,6 +817,52 @@
 (test-inference-error
  "fn main() { let a: (_, u8) = return; }"
  (:invalid "a type that inference leaves unknown"))
+
+; Places of type ! that are not read (E0308; see place-reads):
+; they do not coerce,
+
+(test-inference-error
+ "fn main() { let _: u8 = *&(return); }"
+ (:invalid "an initializer of another type"))
+
+(test-inference-error
+ "fn main() { let (_ | 0..=255): u8 = (*&(return)); }"
+ (:invalid "an initializer of another type"))
+
+; and do not make a block diverge:
+; the operand of a borrow, the initializer of a let,
+; the scrutinees of a match and of an if let,
+; and the left side of an assignment.
+
+(test-inference-error
+ "fn main() { match &(return) { r => { let a: u8 = { &*r; }; } } }"
+ (:invalid "a block of another type"))
+
+(test-inference-error
+ "fn main() { match &(return) { r => { let a: u8 = { let _ = *r; }; } } }"
+ (:invalid "a block of another type"))
+
+(test-inference-error
+ "fn main() {
+    match &(return) {
+      r => { let a: u8 = { match *r { _ => {} b => {} }; }; }
+    }
+  }"
+ (:invalid "a block of another type"))
+
+(test-inference-error
+ "fn main() {
+    match &(return) { r => { let a: u8 = { if let _ = *r {}; }; } }
+  }"
+ (:invalid "a block of another type"))
+
+(test-inference-error
+ "fn main() {
+    match &mut (return) {
+      r => { let y = return; let a: u8 = { *r = y; }; }
+    }
+  }"
+ (:invalid "a block of another type"))
 
 ; The placeholder _ in the type of a parameter or of a result (E0121).
 

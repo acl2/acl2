@@ -93,6 +93,7 @@
 (include-book "bidi-lines")
 (include-book "bidi-boundary-neutrals")
 (include-book "bidi-bracket-pair-directions")
+(include-book "bidi-plain-bracket-pairs")
 (include-book "mixed-scripts")
 (include-book "confusable-kinds")
 (include-book "bidi-confusable-kinds")
@@ -196,6 +197,7 @@
 (include-book "regular-expression-captures")
 (include-book "regular-expression-match-orders")
 (include-book "regular-expression-ordered-captures")
+(include-book "regular-expression-match-iterations")
 (include-book "variation-sequences")
 (include-book "emoji-sequences")
 (include-book "emoji-qualification")
@@ -1556,7 +1558,12 @@
       @('kestrel/unicode/bidi-bracket-pair-directions')
       for @(tsee bidi-paragraph-directed-pairs),
       which loads the rules of the algorithm up to the resolved levels
-      (@('bidi-resolved-levels')) and not the rest.")
+      (@('bidi-resolved-levels')) and not the rest.
+      @('kestrel/unicode/bidi-plain-bracket-pairs')
+      for the two theorems about those pairs in a plain paragraph
+      (see @(see bidi-plain-bracket-pairs)),
+      which loads @('bidi-bracket-pair-directions')
+      and @('bidi-confinement').")
     (xdoc::li
      "@('kestrel/unicode/normalization') for @(tsee nfd), @(tsee nfc),
       @(tsee nfkd) and @(tsee nfkc),
@@ -1715,6 +1722,11 @@
       that match with the stretches of the groups;
       it loads @('regular-expression-captures')
       and @('regular-expression-match-orders').
+      @('kestrel/unicode/regular-expression-match-iterations')
+      for @(tsee regular-expression-all-matches),
+      the matches of a text one after the other
+      in an iteration that has a name;
+      it loads @('regular-expression-match-orders').
       @('kestrel/unicode/string-classes')
       for @(tsee string-class), the character classes with strings
       and the properties of strings,
@@ -1799,12 +1811,22 @@
      An unspecified behavior is one that the specifications
      do not address, so that implementations have to choose:
      see @(see unspecified-behavior).
-     These definitions do not name an implementation,
-     and are not by themselves a model of one.
-     Definitions for one implementation by name
-     are not in the books of this library:
-     their place is the directory @('implementations'),
-     which the file @('README.md') describes.")
+     These definitions are not stated
+     with the way an implementation works,
+     and are not by themselves a model of one.")
+   (xdoc::p
+    "This library does not depend on a model of a programming language,
+     and it has no specification of one implementation.
+     A definition is here when it can be stated
+     without naming an implementation,
+     with the Unicode data and the other definitions of this library,
+     and it is of use beyond one implementation, actual or future.
+     A definition that can only be stated
+     in terms of how one implementation works
+     (its syntax, its interface, the automaton that it builds)
+     belongs with the model of the programming language
+     of that implementation, which builds on this library.
+     The file @('README.md') says more.")
    (xdoc::h3 "Versions")
    (xdoc::p
     "The properties of code points depend on the version of Unicode.
@@ -2161,8 +2183,9 @@
      and what the specification asks for.
      They are stated with the Unicode data
      and the other definitions of this library,
-     not with the way an implementation works, and do not name one;
-     @(see unicode-coverage) says which implementations have them.
+     not with the way an implementation works;
+     @(see unicode-coverage), and a comment in the book of each,
+     say which implementations are known to have them.
      They are not, by themselves, a model of an implementation.
      See also @(see unspecified-behavior),
      for what the specifications do not address.")
@@ -2204,15 +2227,17 @@
      and that the specification of its subject does not address it.
      They are stated with the Unicode data
      and the other definitions of this library,
-     not with the way an implementation works, and do not name one;
-     @(see unicode-coverage) says which implementations have them.
+     not with the way an implementation works;
+     @(see unicode-coverage), and a comment in the book of each,
+     say which implementations are known to have them.
      They are not, by themselves, a model of an implementation:
      one that has them may differ from this library in other ways,
      which need definitions that are not here.
      A behavior that can only be stated
      with the way one implementation works
      is not in the books of this library:
-     its place is the directory @('implementations') of the library.
+     its place is with the model of the programming language
+     of that implementation, which builds on this library.
      See also @(see nonconforming-behavior),
      for what is not what a specification asks for.")
    (xdoc::p
@@ -2241,6 +2266,13 @@
       where the third order starts each repetition
       without the captures of the repeated part, as [ECMA-262] says:
       see @(see regular-expression-ordered-captures).")
+    (xdoc::li
+     "The matches of a regular expression in a text,
+      one after the other, in three iterations with a name for each,
+      which differ in what follows a match of the empty stretch:
+      see @(see regular-expression-match-iterations).
+      The three give the same list, by a theorem,
+      for a regular expression that cannot match the empty stretch.")
     (xdoc::li
      "The strings that are numerals
       for the values of the numeric properties,
