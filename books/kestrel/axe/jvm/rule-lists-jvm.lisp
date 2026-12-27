@@ -753,6 +753,9 @@
             jvm::equal-of-nil-and-arraycopy
             jvm::equal-of-arraycopy-and-nil
             jvm::arraycopy-redef ; todo: drop or delay
+            bv-array-read-of-take-better ; maybe drop once we improve how arraycopy is handled?
+
+            not-equal-of-constant-and-bv-array-read ; todo: push back into more fundamental rule-list
 
             jvm::make-method-designator
             jvm::sub-classp
@@ -964,6 +967,8 @@
             ;; null-ref
             equal-of-nil-and-null-ref
             equal-of-null-ref-and-nil
+            not-equal-of-nil-and-s
+            not-equal-of-nil-and-bv-array-if ; todo: any more needed?
 
             ;; atom ;fri dec 24 16:38:27 2010
             jvm::initialize-static-fields-unroll ;todo: what if we don't do this?  can we handle this with rules?
@@ -1595,7 +1600,8 @@
   (append '(;addressp-when-address-or-nullp-and-not-null-refp ;loops with address-or-nullp
             equal-of-addressfix-same
             jvm::execute-model-static-boolean-method
-            boolif booland ; why?
+            ;boolif ; why? ; note that Axe (specifically STP) does better with boolif than with myif
+            booland ; why?
             myif-becomes-bv-array-if-axe ; proofs using this essentially require some of the rules just below too ; todo: push back to more fundamental rule set, maybe even into the unroller
             bv-arrayp-of-bv-array-write ; needed for myif-becomes-bv-array-if-axe
             bv-arrayp-of-bv-array-if
