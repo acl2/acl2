@@ -14,10 +14,7 @@
 
 (include-book "std/util/define-sk" :dir :system)
 
-(local (include-book "kestrel/arithmetic-light/mod" :dir :system))
-(local (include-book "kestrel/arithmetic-light/expt" :dir :system))
 (local (include-book "kestrel/arithmetic-light/types" :dir :system))
-(local (include-book "kestrel/typed-lists-light/character-listp" :dir :system))
 (local (include-book "kestrel/utilities/ordinals" :dir :system))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -136,11 +133,6 @@
     :pred match-value-listp
     :measure (two-nats-measure (acl2-count x) 0)))
 
-(fty::defoption integer-option
-  acl2::int
-  :short "Fixtype of optional integers."
-  :pred integer-optionp)
-
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 (acl2::controlled-configuration)
@@ -155,39 +147,7 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-; Integers and characters.
-
-(define integer-type-min ((type integer-typep))
-  :returns (min integerp :rule-classes :type-prescription)
-  :short "The least value of an integer type."
-  (if (integer-type-signedp type)
-      (- (expt 2 (1- (integer-type-bits type))))
-    0))
-
-(define integer-type-max ((type integer-typep))
-  :returns (max integerp :rule-classes :type-prescription)
-  :short "The greatest value of an integer type."
-  (if (integer-type-signedp type)
-      (1- (expt 2 (1- (integer-type-bits type))))
-    (1- (expt 2 (integer-type-bits type)))))
-
-(define integer-wrap ((n integerp) (type integer-typep))
-  :returns (m integerp :rule-classes :type-prescription)
-  :short "The value of an integer modulo the range of an integer type."
-  :long
-  (xdoc::topstring
-   (xdoc::p
-    "This is the value of the type with the same bits
-     as the integer in the width of the type,
-     as rustc gives an integer literal too large for its type
-     when the lint @('overflowing_literals') is allowed:
-     @('256u8') is @('0'), and @('-129i8') is @('127')."))
-  (b* ((bits (integer-type-bits type))
-       (m (mod (lifix n) (expt 2 bits))))
-    (if (and (integer-type-signedp type)
-             (<= (expt 2 (1- bits)) m))
-        (- m (expt 2 bits))
-      m)))
+; Integers.
 
 (define integer-type-value-p ((n integerp) (type integer-typep))
   :returns (yes/no booleanp)
@@ -213,85 +173,6 @@
      :isize t
      :otherwise (and (<= (integer-type-min type) n)
                      (<= n (integer-type-max type))))))
-
-(define char-code-value-p ((n integerp))
-  :returns (yes/no booleanp)
-  :short "Check if an integer is the code point of a value of @('char'):
-          a Unicode scalar value, which is not a surrogate."
-  (b* ((n (lifix n)))
-    (or (and (<= 0 n) (<= n #xd7ff))
-        (and (<= #xe000 n) (<= n #x10ffff)))))
-
-(define utf-8-chars-code ((chars character-listp))
-  :returns (code natp :rule-classes :type-prescription)
-  :short "The code point that some characters start with,
-          taken as the bytes of UTF-8."
-  (b* (((unless (consp chars)) 0)
-       (b0 (char-code (car chars)))
-       (rest (cdr chars))
-       (b1 (if (consp rest) (mod (char-code (car rest)) 64) 0))
-       (b2 (if (and (consp rest) (consp (cdr rest)))
-               (mod (char-code (cadr rest)) 64)
-             0))
-       (b3 (if (and (consp rest) (consp (cdr rest)) (consp (cddr rest)))
-               (mod (char-code (caddr rest)) 64)
-             0)))
-    (cond ((< b0 #x80) b0)
-          ((< b0 #xe0) (+ (* 64 (mod b0 32)) b1))
-          ((< b0 #xf0) (+ (* 4096 (mod b0 16)) (* 64 b1) b2))
-          (t (+ (* 262144 (mod b0 8)) (* 4096 b1) (* 64 b2) b3))))
-  :guard-hints (("Goal" :in-theory (enable character-listp))))
-
-(define hex-chars-value ((chars character-listp) (value natp))
-  :returns (new-value natp :rule-classes :type-prescription)
-  :short "The value of the hexadecimal digits among some characters,
-          after the digits already read, whose value is @('value')."
-  :long
-  (xdoc::topstring
-   (xdoc::p
-    "The other characters, such as @('_') and the braces of
-     @('\\u{1F600}'), are ignored."))
-  (b* ((value (lnfix value))
-       ((when (endp chars)) value)
-       (k (char-code (car chars)))
-       (digit (cond ((and (<= 48 k) (<= k 57)) (nfix (- k 48)))
-                    ((and (<= 65 k) (<= k 70)) (nfix (- k 55)))
-                    ((and (<= 97 k) (<= k 102)) (nfix (- k 87)))
-                    (t nil))))
-    (hex-chars-value (cdr chars)
-                     (if digit (+ (* 16 value) digit) value)))
-  :guard-hints (("Goal" :in-theory (enable character-listp))))
-
-(define char-lit-code ((lit rust$::char-litp))
-  :returns (code natp :rule-classes :type-prescription)
-  :short "The code point of a character literal."
-  :long
-  (xdoc::topstring
-   (xdoc::p
-    "The text of the literal is as written, in UTF-8:
-     one character, or an escape,
-     which is that of a quote or a backslash,
-     @('\\n'), @('\\r'), @('\\t'), @('\\0'),
-     @('\\x') and two hexadecimal digits,
-     or @('\\u{...}') with hexadecimal digits and underscores
-     ["
-    (xdoc::ahref "https://doc.rust-lang.org/1.87.0/reference/tokens.html"
-                 "Reference: Tokens, Character literals")
-    "]."))
-  (b* ((chars (coerce (rust$::char-lit->text lit) 'list))
-       ((unless (and (consp chars) (eql (car chars) #\\)))
-        (utf-8-chars-code chars))
-       (rest (cdr chars))
-       ((unless (consp rest)) 0)
-       (e (car rest)))
-    (case e
-      (#\n 10)
-      (#\r 13)
-      (#\t 9)
-      (#\0 0)
-      ((#\x #\u) (hex-chars-value (cdr rest) 0))
-      (otherwise (char-code e))))
-  :guard-hints (("Goal" :in-theory (enable character-listp))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
