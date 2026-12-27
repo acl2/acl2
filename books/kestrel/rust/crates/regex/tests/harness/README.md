@@ -1,8 +1,8 @@
-# Differential tests of the translation of patterns of the crate regex
+# Differential tests of the books for the crate regex
 
-These files compare the translation of patterns
-(the books `abstract-syntax`, `unicode-classes` and `translation`
-in `kestrel/rust/crates/regex`) with the crate `regex` itself:
+These files compare the translation of patterns and the methods
+(the books `abstract-syntax`, `unicode-classes`, `translation`
+and `methods` in `kestrel/rust/crates/regex`) with the crate `regex` itself:
 on random patterns and random texts,
 on the names of Unicode classes,
 and on the Perl classes and the matching without regard to case.
@@ -38,8 +38,10 @@ The arguments are the version of Unicode of the tables of the crate
 a seed for the pseudorandom choices, and the number of patterns.
 The file has, for each pattern, a comment line with the pattern
 as it was given to the crate, and one ACL2 object
-with the pattern in a notation of its abstract syntax
-and what the crate returned for eight texts:
+with the pattern in a notation of its abstract syntax,
+what the method `capture_names` of the crate gives,
+and what its methods `is_match`, `find`, `find_iter` and `captures`
+returned for eight texts, with the offsets in bytes:
 the comment at the start of `regex-driver/src/main.rs` has the details.
 The program prints, on the standard error,
 how many of the patterns the crate rejected,
@@ -72,13 +74,18 @@ with and without a translation;
 those that it rejects as too big, with and without a translation
 (the translation does not look at the size, so they should have one);
 the patterns that the crate accepts and that have no translation;
-those for which the crate reports a number of capture groups
-that is not the expected one, and those for which it is the expected one
-and less than the number of capture groups of the pattern;
-and, apart for the patterns in which no repetition repeats a part
-that can match an empty stretch and for the others,
-the patterns, the texts, the texts on which the list of the matches
-differs, and those on which only the captures of the first match differ.
+those for which the crate reports names of capture groups
+that are not those of the function `regex-capture-names`,
+and those for which they are those names
+and fewer than the capture groups of the pattern;
+then, apart for the patterns in which no repetition repeats a part
+that can match the empty string and for the others,
+the patterns, the texts, the texts on which the match of `find`
+or the matches of `find_iter` differ,
+and those on which only the result of `captures` differs;
+and, for all these texts together, those on which
+the result of `is_match` differs and those on which
+the start of the match of `find` differs.
 The comparison of 10,000 patterns takes some three minutes.
 
 ## The names of Unicode classes

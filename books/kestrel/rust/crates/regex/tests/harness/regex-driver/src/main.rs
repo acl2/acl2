@@ -32,17 +32,20 @@
 //! if Regex::new rejects the pattern, with a syntax error or because the
 //! compiled pattern is too big, and otherwise
 //!
-//!   (number tree groups (text matches captures) ...)
+//!   (number tree names (text is-match find matches captures) ...)
 //!
 //! where tree is the pattern in the notation that the book ../driver.lisp
-//! reads (see the functions tree_of_set and tree_of_pattern); groups is
-//! the number of capture groups, which is captures_len() less one; each
-//! text is a list of scalar values; matches is the list of the (start
-//! end) of the matches that find_iter returns; and captures is nil if
-//! Regex::captures finds no match and otherwise a list with, for each
-//! group in the order of their numbers, nil if the group did not match
-//! and (start end) if it did.  Each start and each end counts scalar
-//! values and not bytes.  On the standard error the program writes how
+//! reads (see the functions tree_of_set and tree_of_pattern); names is
+//! the list of what capture_names gives, a string or nil for each group
+//! from the group 0, so that its length is captures_len(); each text is
+//! a list of scalar values; is-match is t or nil, the result of
+//! is_match; find is nil or the (start end) of the match that find
+//! returns; matches is the list of the (start end) of the matches that
+//! find_iter returns; and captures is nil if Regex::captures finds no
+//! match and otherwise a list with, for each group from the group 0, nil
+//! if the group did not match and (start end) if it did.  Each start and
+//! each end is an offset in the bytes of the text, as the crate returns
+//! it.  On the standard error the program writes how
 //! many patterns the crate rejected, how many patterns clear the flag u
 //! in some change of flags and how many of those the crate rejected, how
 //! many patterns set the flag i, how many patterns have a Unicode
@@ -1564,8 +1567,12 @@ fn main() {
                 continue;
             }
         };
-        let groups = compiled.captures_len() - 1;
-        write!(out, "({number} {tree} {groups}").unwrap();
+        let names: Vec<String> = compiled
+            .capture_names()
+            .map(|name| name.map_or(String::from("nil"), lisp_string))
+            .collect();
+        assert_eq!(names.len(), compiled.captures_len());
+        write!(out, "({number} {tree} ({})", names.join(" ")).unwrap();
         for _ in 0..8 {
             let mut text = String::new();
             let mut scalars = Vec::new();
@@ -1576,23 +1583,27 @@ fn main() {
             }
             let scalars: Vec<String> =
                 scalars.iter().map(|cp| cp.to_string()).collect();
-            write!(out, "\n (({}) (", scalars.join(" ")).unwrap();
-            let span = |m: regex::Match| {
-                let start = text[..m.start()].chars().count();
-                let end = text[..m.end()].chars().count();
-                format!("({start} {end})")
+            let span = |m: regex::Match| format!("({} {})", m.start(), m.end());
+            let option = |m: Option<regex::Match>| {
+                m.map_or(String::from("nil"), span)
             };
+            write!(
+                out,
+                "\n (({}) {} {} (",
+                scalars.join(" "),
+                tree_of_bool(compiled.is_match(&text)),
+                option(compiled.find(&text))
+            )
+            .unwrap();
             let matches: Vec<String> =
                 compiled.find_iter(&text).map(span).collect();
             write!(out, "{}) ", matches.join(" ")).unwrap();
             match compiled.captures(&text) {
                 None => write!(out, "nil)").unwrap(),
                 Some(captures) => {
-                    let captures: Vec<String> = (1..=groups)
-                        .map(|group| match captures.get(group) {
-                            Some(m) => span(m),
-                            None => String::from("nil"),
-                        })
+                    assert_eq!(captures.len(), names.len());
+                    let captures: Vec<String> = (0..captures.len())
+                        .map(|group| option(captures.get(group)))
                         .collect();
                     write!(out, "({}))", captures.join(" ")).unwrap();
                 }

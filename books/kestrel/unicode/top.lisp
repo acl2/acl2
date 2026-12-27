@@ -79,6 +79,7 @@
 (include-book "utf-32")
 (include-book "encoding-schemes")
 (include-book "encoding-form-conversions")
+(include-book "code-unit-offsets")
 (include-book "binary-order")
 (include-book "cesu-8")
 (include-book "property-relations")
@@ -318,6 +319,14 @@
       with the proofs that each conversion
       gives what decoding and then encoding gives:
       see @(see encoding-form-conversions).")
+    (xdoc::li
+     "The number of code units of a text in each encoding form,
+      and the offsets, in code units, of the positions of a text,
+      which count code points, with the position of an offset,
+      the proofs that the two are inverses of each other,
+      and the proof that in UTF-8 these offsets
+      are the code point boundaries of the encoding of the text:
+      see @(see code-unit-offsets).")
     (xdoc::li
      "The @('General_Category') property,
       which says whether a code point is a letter, a mark, a number,
@@ -1746,6 +1755,11 @@
       which loads @('utf-8-substitution'), @('utf-16') and @('utf-32'),
       and no table.
       @('kestrel/unicode/cesu-8') for CESU-8,
+      which loads @('utf-8-substitution') and @('utf-16'),
+      and no table.
+      @('kestrel/unicode/code-unit-offsets')
+      for the number of code units of a text
+      and the offsets of its positions,
       which loads @('utf-8-substitution') and @('utf-16'),
       and no table.
       The code point boundaries of UTF-8

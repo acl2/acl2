@@ -10,51 +10,56 @@
 
 (in-package "RUST")
 
-(include-book "../../translation")
+(include-book "../../methods")
 
-(include-book "kestrel/unicode/regular-expression-match-iterations" :dir :system)
-(include-book "kestrel/unicode/regular-expression-ordered-captures" :dir :system)
 (include-book "std/io/read-file-objects" :dir :system)
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 ; The ACL2 side of the differential tests of the translation of patterns
-; (see the xdoc topic regex-differential-testing,
+; and of the methods (see the xdoc topic regex-differential-testing,
 ; and README.md in this directory).
 ; The program in the directory regex-driver writes a file
-; with one object for each pattern, of the form
+; with one object for each pattern, of one of the forms
 ;
 ;   (number tree :rejected)
+;   (number tree :too-big)
 ;
-; if the crate rejects the pattern, and otherwise of one of the forms
+; if the crate rejects the pattern, with a syntax error
+; or because the compiled pattern is too big,
+; and otherwise of one of the forms
 ;
-;   (number tree groups (text matches captures) ... (text matches captures))
+;   (number tree names (text is-match find matches captures) ...)
 ;   (number tree :set (first . last) ... (first . last))
 ;
 ; where tree is the pattern, in a notation that the functions below
 ; turn into a value of the fixtype regex-pattern.
-; In the first form, groups is the number of capture groups
-; that the crate reports; each text is a list of scalar values;
+; In the first form, names is the list of what the method capture_names
+; of the crate gives, a string or nil for each group from the group 0;
+; each text is a list of scalar values;
+; is-match is the result of the method is_match;
+; find is nil or the (start end) of the match of the method find;
 ; matches is the list of the (start end) of the matches
-; that the method find_iter of the crate returns;
+; that the method find_iter returns;
 ; and captures is nil if the method captures finds no match
-; and otherwise a list with, for each group in the order of their numbers,
+; and otherwise a list with, for each group from the group 0,
 ; nil if the group did not match and (start end) if it did.
-; The positions count scalar values.
+; Each start and each end is an offset in the bytes of the text.
 ; The second form is for a pattern that is one class:
 ; it has the ranges of the scalar values that the class matches.
+; One more form has no pattern:
 ;
-; The function regex-harness-compare translates each pattern
+;   (number :case-variants scalar ...)
+;
+; with the scalar values that have others under simple case folding.
+;
+; The function regex-harness-compare compares, for each pattern,
+; whether it has a translation
 ; (the function regex-pattern-regular-expression,
 ; with the flags that hold where a pattern starts),
-; and compares what the Unicode library has
-; for the regular expression of the translation with what the crate found.
-; This book chooses, for that, the definitions of the Unicode library
-; that the comparisons of its README.md found nearest to the crate:
-; the matches of a text are those of the :passing order
-; with the :skipping iteration,
-; and the captures are those of the first match in the :passing order.
-; The functions are not in the manual:
+; and what the functions of the book methods return
+; with what the methods of the crate returned.
+; The functions here are not in the manual:
 ; they are tools for testing, not part of the library.
 ;
 ; A class of a regular expression is evaluated many times,
@@ -62,9 +67,16 @@
 ; and so are the two that say which names of a Unicode class
 ; the crate accepts.
 
+; The functions of the methods translate the pattern each time,
+; so the translation is memoized too; and so that it is found again,
+; the flags at the start of a pattern, which are an argument of it,
+; are memoized, to be the same object each time.
+
 (memoize 'unicode::character-class-ranges)
 (memoize 'regex-property-name-class)
 (memoize 'regex-property-value-class)
+(memoize 'regex-flags-at-start)
+(memoize 'regex-pattern-regular-expression)
 
 (program)
 
@@ -234,111 +246,76 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-; The matches and the captures of the Unicode library, in the form of the file.
+; What the functions of the methods return, in the form of the file.
 
-(defun regex-harness-stretches (matches)
+(defun regex-harness-match (match?)
+  (and match?
+       (list (regex-match->start match?)
+             (regex-match->end match?))))
+
+(defun regex-harness-matches (matches)
   (if (endp matches)
       nil
-    (cons (list (unicode::match-stretch->start (car matches))
-                (unicode::match-stretch->end (car matches)))
-          (regex-harness-stretches (cdr matches)))))
+    (cons (regex-harness-match (car matches))
+          (regex-harness-matches (cdr matches)))))
 
-(defun regex-harness-captures (index n captures)
-  (declare (xargs :measure (nfix (- (+ 1 n) index))))
-  (if (or (not (natp index)) (not (natp n)) (> index n))
-      nil
-    (b* ((capture? (unicode::group-capture-with-index index captures)))
-      (cons (and capture?
-                 (list (unicode::group-capture->start capture?)
-                       (unicode::group-capture->end capture?)))
-            (regex-harness-captures (+ 1 index) n captures)))))
+; Check that the text of each case is a list of scalar values.
+
+(defun regex-harness-texts-ok-p (cases)
+  (or (atom cases)
+      (and (unicode::scalar-value-listp (first (car cases)))
+           (regex-harness-texts-ok-p (cdr cases)))))
 
 ; Compare the texts of one pattern.
-; Return two numbers: the texts on which the list of the matches differs,
-; and the texts on which it is the same and the captures differ.
+; Return four numbers: the texts on which the match of find
+; or the list of the matches of find_iter differs;
+; those on which they are the same and the captures differ;
+; those on which the result of is_match differs;
+; and those on which the start of the match of find differs.
 
-(defun regex-harness-texts (number tree regex groups cases ver shown)
-  (b* (((when (endp cases)) (mv 0 0))
-       (text (first (car cases)))
-       (their-matches (second (car cases)))
-       (their-captures (third (car cases)))
-       (our-matches (regex-harness-stretches
-                     (unicode::regular-expression-all-matches
-                      (unicode::match-iteration-skipping)
-                      (unicode::match-order-passing)
-                      regex text ver)))
-       ((mv found & & captures)
-        (unicode::regular-expression-ordered-search-captures
-         (unicode::match-order-passing) regex text ver))
-       (our-captures (and found
-                          (regex-harness-captures 1 groups captures)))
-       (same (equal our-matches their-matches))
+(defun regex-harness-texts (number tree pattern cases ver shown)
+  (b* (((when (endp cases)) (mv 0 0 0 0))
+       (case (car cases))
+       (text (first case))
+       (their-is (second case))
+       (their-find (third case))
+       (their-matches (fourth case))
+       (their-captures (fifth case))
+       (our-is (regex-is-match pattern text ver))
+       (our-find (regex-harness-match (regex-find pattern text ver)))
+       (our-matches (regex-harness-matches
+                     (regex-find-iter pattern text ver)))
+       (our-captures (regex-harness-matches
+                      (regex-captures pattern text ver)))
+       (same-is (equal our-is their-is))
+       (same-start (equal (car our-find) (car their-find)))
+       (same (and (equal our-find their-find)
+                  (equal our-matches their-matches)))
        (same-captures (or (not same)
                           (equal our-captures their-captures)))
+       (- (and (not same-is)
+               (< shown 20)
+               (cw "~x0: ~x1~%  on ~x2: is_match ~x3 here, ~x4 there.~%"
+                   number tree text our-is their-is)))
        (- (and (not same)
                (< shown 20)
-               (cw "~x0: ~x1~%  on ~x2: ~x3 here, ~x4 there.~%"
-                   number tree text our-matches their-matches)))
+               (cw "~x0: ~x1~%  on ~x2: ~x3 and ~x4 here, ~x5 and ~x6 ~
+                    there.~%"
+                   number tree text
+                   our-find our-matches their-find their-matches)))
        (- (and (not same-captures)
                (< shown 20)
                (cw "~x0: ~x1~%  on ~x2: captures ~x3 here, ~x4 there.~%"
                    number tree text our-captures their-captures)))
-       ((mv n m)
-        (regex-harness-texts number tree regex groups (cdr cases) ver
-                             (if (and same same-captures)
+       ((mv n m is start)
+        (regex-harness-texts number tree pattern (cdr cases) ver
+                             (if (and same same-captures same-is)
                                  shown
                                (+ 1 shown)))))
     (mv (+ (if same 0 1) n)
-        (+ (if same-captures 0 1) m))))
-
-; The number of capture groups that the crate reports for a pattern,
-; which is one less than the result of its method captures_len.
-; It is not always the number of capture groups of the pattern:
-; a repetition whose largest number of repetitions is 0 is the empty
-; expression for the crate (the function Hir::repetition of the file
-; src/hir/mod.rs of regex-syntax 0.8.12), so the groups inside it are gone
-; (issue 1445 of rust-lang/regex), and the crate reports the largest number
-; of a group that is left.
-; The first function returns that number, or 0 if no group is left,
-; and the number of the next group after the pattern.
-
-(defun regex-harness-zero-operator-p (operator)
-  (regex-repetition-operator-case
-   operator
-   :exactly (equal operator.count 0)
-   :between (equal operator.max 0)
-   :otherwise nil))
-
-(mutual-recursion
-
- (defun regex-harness-reported-groups (pattern index)
-   (regex-pattern-case
-    pattern
-    :concatenation (regex-harness-reported-groups-list pattern.items index)
-    :alternation (regex-harness-reported-groups-list pattern.items index)
-    :repetition (b* (((mv largest new-index)
-                      (regex-harness-reported-groups pattern.sub index)))
-                  (mv (if (regex-harness-zero-operator-p pattern.operator)
-                          0
-                        largest)
-                      new-index))
-    :capture (b* (((mv largest new-index)
-                   (regex-harness-reported-groups pattern.sub (+ 1 index))))
-               (mv (max index largest) new-index))
-    :named-capture (b* (((mv largest new-index)
-                         (regex-harness-reported-groups pattern.sub
-                                                        (+ 1 index))))
-                     (mv (max index largest) new-index))
-    :group (regex-harness-reported-groups pattern.sub index)
-    :otherwise (mv 0 index)))
-
- (defun regex-harness-reported-groups-list (patterns index)
-   (b* (((when (endp patterns)) (mv 0 index))
-        ((mv largest1 index)
-         (regex-harness-reported-groups (car patterns) index))
-        ((mv largest2 index)
-         (regex-harness-reported-groups-list (cdr patterns) index)))
-     (mv (max largest1 largest2) index))))
+        (+ (if same-captures 0 1) m)
+        (+ (if same-is 0 1) is)
+        (+ (if same-start 0 1) start))))
 
 ; For a pattern that is one class: check that the scalar values
 ; of the class of the translation are those of the ranges of the crate,
@@ -377,26 +354,27 @@
          (subsetp-equal cps ours)
          (subsetp-equal ours cps))))
 
-; COUNTS is a list of nineteen numbers.
+; COUNTS is a list of twenty-one numbers.
 ; The first five are the patterns that the crate rejects
 ; with a syntax error and that have no translation;
 ; those that the crate rejects so and that have a translation;
 ; those that the crate accepts and that have no translation;
 ; those that the crate accepts, that have a translation,
-; and for which the number of capture groups that the crate reports
-; is not that of the function regex-harness-reported-groups;
-; and those for which it is that number
-; and not the number of capture groups of the pattern
-; (the function regex-pattern-capture-count).
+; and for which the names that the crate reports for the capture groups
+; are not those of the function regex-capture-names;
+; and those for which they are those names
+; and fewer than the capture groups of the pattern
+; (the function regex-pattern-capture-count), with the group 0.
 ; The patterns of the first four kinds are not compared further.
 ; The others, those of the fifth kind among them,
-; are counted apart for the regular expressions
+; are counted apart for the patterns
 ; in which no repetition repeats a part that can match an empty stretch
-; (the function unicode::regular-expression-repeated-parts-nonempty-p),
+; (the function regex-pattern-repeated-parts-nonempty-p),
 ; and for the others, where the order of the matches of a repetition
 ; depends on rules about its empty matches.
 ; For the first kind and then for the second, the numbers are
-; the patterns, the texts, the texts on which the matches differ,
+; the patterns, the texts, the texts on which the match of find
+; or the matches of find_iter differ,
 ; and the texts on which the captures alone differ.
 ; The next two numbers are for the patterns that are one class,
 ; which are not among those of the two kinds:
@@ -406,9 +384,12 @@
 ; because the compiled pattern is too big:
 ; those that have a translation, as the translation
 ; does not look at the size, and those that have none.
-; The last two are for the objects that are not patterns
+; The next two are for the objects that are not patterns
 ; but lists of the scalar values with case variants:
 ; those that are the list of the Unicode library, and the others.
+; The last two are, for the patterns of the two kinds together,
+; the texts on which the result of is_match differs,
+; and those on which the start of the match of find differs.
 
 (defun regex-harness-count (index amount counts)
   (update-nth index (+ amount (nth index counts)) counts))
@@ -439,7 +420,7 @@
        (shown (+ (nth 1 counts) (nth 2 counts) (nth 3 counts)
                  (nth 7 counts) (nth 8 counts)
                  (nth 11 counts) (nth 12 counts) (nth 14 counts)
-                 (nth 16 counts)))
+                 (nth 16 counts) (nth 19 counts)))
        ((when (and too-big (not erp)))
         (regex-harness-objects (cdr objects) ver
                                (regex-harness-count 15 1 counts)))
@@ -474,30 +455,32 @@
                                  (regex-harness-count (if same 13 14)
                                                       1
                                                       counts))))
-       (groups (third object))
+       (names (third object))
        (cases (cdddr object))
-       ((unless (unicode::code-point-list-listp (strip-cars cases)))
+       ((unless (regex-harness-texts-ok-p cases))
         (er hard? 'regex-harness-compare "Malformed: ~x0." object))
-       ((mv reported &) (regex-harness-reported-groups pattern 1))
-       ((unless (equal groups reported))
+       (our-names (regex-capture-names pattern))
+       ((unless (equal names our-names))
         (prog2$ (and (< shown 20)
-                     (cw "~x0: ~x1~%  ~x2 groups here, ~x3 there.~%"
-                         number tree reported groups))
+                     (cw "~x0: ~x1~%  groups ~x2 here, ~x3 there.~%"
+                         number tree our-names names))
                 (regex-harness-objects (cdr objects) ver
                                        (regex-harness-count 3 1 counts))))
-       (counts (if (equal groups (regex-pattern-capture-count pattern))
+       (counts (if (equal (len names)
+                          (+ 1 (regex-pattern-capture-count pattern)))
                    counts
                  (regex-harness-count 4 1 counts)))
-       ((mv n m)
-        (regex-harness-texts number tree regex groups cases ver shown))
-       (base (if (unicode::regular-expression-repeated-parts-nonempty-p
-                  regex)
+       ((mv n m is start)
+        (regex-harness-texts number tree pattern cases ver shown))
+       (base (if (regex-pattern-repeated-parts-nonempty-p pattern ver)
                  5
                9))
        (counts (regex-harness-count base 1 counts))
        (counts (regex-harness-count (+ 1 base) (len cases) counts))
        (counts (regex-harness-count (+ 2 base) n counts))
-       (counts (regex-harness-count (+ 3 base) m counts)))
+       (counts (regex-harness-count (+ 3 base) m counts))
+       (counts (regex-harness-count 19 is counts))
+       (counts (regex-harness-count 20 start counts)))
     (regex-harness-objects (cdr objects) ver counts)))
 
 ; Compare the patterns of a file.  For example:
@@ -514,14 +497,14 @@
         (prog2$ (er hard? 'regex-harness-compare "Cannot read ~x0." filename)
                 state))
        (counts (regex-harness-objects objects ver
-                                      '(0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0)))
+                                      (make-list 21 :initial-element 0)))
        (- (cw "Rejected by the crate with a syntax error: ~
                ~x0 patterns with no translation, ~
                ~x1 with a translation.~%~
                Rejected by the crate as too big: ~
                ~x5 patterns with a translation, ~x6 with none.~%~
                Accepted by the crate: ~x2 patterns with no translation; ~
-               ~x3 with an unexpected number of capture groups; ~
+               ~x3 with unexpected names of capture groups; ~
                ~x4 with fewer capture groups than the pattern has, ~
                as expected.~%"
               (nth 0 counts) (nth 1 counts) (nth 2 counts) (nth 3 counts)
@@ -537,6 +520,9 @@
                and the captures alone on ~x3.~%"
               (nth 9 counts) (nth 10 counts) (nth 11 counts)
               (nth 12 counts)))
+       (- (cw "All these texts: is_match differs on ~x0, ~
+               and the start of the match of find on ~x1.~%"
+              (nth 19 counts) (nth 20 counts)))
        (- (cw "Patterns that are one class: ~
                ~x0 with the same scalar values, ~x1 with others.~%"
               (nth 13 counts) (nth 14 counts)))

@@ -23,19 +23,20 @@
 
 (defxdoc+ regex-differential-testing
   :parents (regex-crate)
-  :short "How the translation of patterns is tested
-          against the crate @('regex')."
+  :short "How the translation of patterns and the methods
+          are tested against the crate @('regex')."
   :long
   (xdoc::topstring
    (xdoc::p
-    "That the abstract syntax and the translation
-     (see @(see regex-abstract-syntax) and @(see regex-translation))
+    "That the abstract syntax, the translation and the methods
+     (see @(see regex-abstract-syntax), @(see regex-translation)
+     and @(see regex-methods))
      describe what the crate does with a pattern
      is not something to prove:
      the crate is a program, and its documentation is prose.
      So that part is tested,
      by giving the same patterns and the same texts
-     to the crate and to the translation
+     to the crate and to the functions here
      and comparing the results.")
    (xdoc::p
     "There are three comparisons with the same program and the same book:
@@ -51,10 +52,12 @@
      It writes each one as a pattern, gives it to @('Regex::new'),
      and writes the same value in a notation that an ACL2 book reads.
      For a pattern that the crate accepts,
-     it also writes what the crate returns for eight random texts.
+     it also writes what the methods of the crate return
+     for the pattern and for eight random texts.
      The ACL2 side translates each pattern
      with the flags that hold where a pattern starts
-     (see @(tsee regex-pattern-regular-expression)).
+     (see @(tsee regex-pattern-regular-expression)),
+     and calls the functions of @(see regex-methods).
      The comparison is on the following.")
    (xdoc::ul
     (xdoc::li
@@ -66,29 +69,27 @@
       a pattern that is too big has a translation,
       which does not look at the size (see @(see regex-translation)).")
     (xdoc::li
-     "The number of capture groups:
-      that of the method @('captures_len'), less one for the whole match,
-      and that of @(tsee regex-pattern-capture-count).
-      The two are not always the same: see below.")
+     "The capture groups:
+      what the method @('capture_names') gives,
+      whose length is the result of @('captures_len'),
+      and @(tsee regex-capture-names).
+      They are not always as many as the capture groups of the pattern:
+      see below.")
+    (xdoc::li
+     "For each text, whether there is a match:
+      the method @('is_match') and @(tsee regex-is-match).")
+    (xdoc::li
+     "The first match of each text:
+      the method @('find') and @(tsee regex-find).")
     (xdoc::li
      "The matches of each text, one after the other:
-      those of the method @('find_iter'),
-      and those of the regular expression of the translation
-      in the @(':passing') order with the @(':skipping') iteration
-      (see @(tsee unicode::regular-expression-all-matches)).")
+      the method @('find_iter') and @(tsee regex-find-iter).")
     (xdoc::li
-     "The captures of the first match of each text:
-      those of the method @('captures'),
-      and those of the regular expression of the translation
-      in the @(':passing') order
-      (see @(tsee unicode::regular-expression-ordered-search-captures))."))
+     "The first match of each text with the match of each group:
+      the method @('captures') and @(tsee regex-captures)."))
    (xdoc::p
-    "The order and the iteration are those of the Unicode library
-     that its own comparisons found nearest to the crate
-     (see @(see regex-crate)).
-     The positions count scalar values:
-     the program turns the offsets in bytes that the crate returns
-     into numbers of scalar values.")
+    "The offsets are in the bytes of the text, as the crate returns them.
+     The texts have scalar values of one, two, three and four bytes.")
    (xdoc::h3 "The random patterns")
    (xdoc::p
     "The patterns have literals, the dot, the Perl classes,
@@ -260,27 +261,33 @@
       and 231 are nested about as deep as the limit,
       of which the crate rejects 133.")
     (xdoc::li
+     "For every pattern that the crate accepts,
+      the names that it reports for the capture groups
+      are those of @(tsee regex-capture-names).
+      For 12 patterns they are fewer than the capture groups
+      of the pattern.")
+    (xdoc::li
      "In 5,193 of the patterns that the crate accepts,
-      no repetition repeats a part that can match the empty stretch
-      (see @(tsee unicode::regular-expression-repeated-parts-nonempty-p)).
+      no repetition repeats a part that can match the empty string
+      (see @(tsee regex-pattern-repeated-parts-nonempty-p)).
       On each of their 41,544 texts,
-      the matches and the captures are the same.")
+      the results of the four methods that search are the same.")
     (xdoc::li
      "On the 14,536 texts of the other 1,817 patterns,
-      the matches differ on six texts,
-      and the captures on one other.
+      the match of @('find') or the matches of @('find_iter')
+      differ on six texts, and the result of @('captures') on one other.
       The seven are texts of three patterns,
       each of which has a greedy repetition of a lazy one
       (@('X*?*'), @('(?:X*?)*'), @('X*?{2,}')):
       where the @(':passing') order finds one match,
       the crate finds two or more matches inside it.
       This is the difference in the order of the matches
-      of a repetition whose repeated part can match the empty stretch,
-      which a specification of the methods has to deal with
+      of a repetition whose repeated part can match the empty string
       (see @(see regex-crate)).")
     (xdoc::li
-     "For 12 patterns the crate reports fewer capture groups
-      than the pattern has; for all the others, the same number."))
+     "On all the 56,080 texts, of the two kinds of patterns,
+      the result of @('is_match') and the start of the match
+      of @('find') are the same."))
    (xdoc::h3 "What the file of the crate on Unicode does not say")
    (xdoc::p
     "The comparison of the names shows two things
@@ -307,17 +314,21 @@
      In the source, the translator of @('regex-syntax') makes
      such a repetition the empty expression
      (the function @('Hir::repetition') of the file @('src/hir/mod.rs')
-     of its version 0.8.12), and no other form loses a group.
+     of its version 0.8.12), and no other form loses a group;
+     and @('regex-automata') 0.4.19 records the groups that it compiles,
+     with a group of no name for each number that it has not seen
+     below the number of one that it compiles
+     (the function @('add_capture_start')
+     of its file @('src/nfa/thompson/builder.rs')).
      This is issue 1445 of the repository @('rust-lang/regex'),
      which is open as of this writing.
      The numbers of the other groups do not change,
      and a group inside such a repetition has no capture in any match,
      so the captures of the translation, which keeps every group,
      are those of the crate for the groups that the crate reports.
-     The ACL2 side of the comparison computes the number
-     that the crate reports from the pattern,
-     and it was that number for every pattern.
-     The specification of the two methods has to say this
-     (see @(see regex-crate))."))
+     The functions @(tsee regex-captures-len)
+     and @(tsee regex-capture-names) say this
+     (see @(tsee regex-reported-groups)),
+     and their results were those of the crate for every pattern."))
   :order-subtopics t
   :default-parent t)
