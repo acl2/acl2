@@ -1437,6 +1437,33 @@
                                   :range-to-inclusive-pattern t
                                   :otherwise nil))
 
+(define binding-infer ((name stringp)
+                       (ref booleanp)
+                       (mut booleanp)
+                       (expected ityp)
+                       (mode binding-modep)
+                       (edition editionp))
+  :returns (mv (okp booleanp) (local ityped-localp))
+  :short "The local that a binding makes, with its type,
+          given the type of what it binds."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "The binding is @('x'), possibly with @('ref') and @('mut').
+     The edition 2024 rejects @('mut') and @('ref')
+     under a default binding mode that is not by value."))
+  (b* ((type (cond (ref (make-ity-reference :mut mut :type expected))
+                   (mut (ity-fix expected))
+                   (t (binding-mode-case
+                       mode
+                       :move (ity-fix expected)
+                       :ref (make-ity-reference :mut mode.mut
+                                                :type expected))))))
+    (mv (not (and (edition-case edition :2024)
+                  (binding-mode-case mode :ref)
+                  (or ref mut)))
+        (make-ityped-local :name name :type type))))
+
 (define ity-list-last ((m natp) (itys ity-listp))
   :returns (suffix ity-listp)
   :short "The last types of a list, as many as a number,
@@ -1666,21 +1693,14 @@
        pattern
        :wildcard-pattern (mv t nil (istate-fix ist))
        :identifier-pattern
-       (b* (((when (and edition-2024
-                        mode-ref
-                        (or pattern.ref pattern.mut)))
-             (mv nil nil (istate-fix ist)))
-            (type (cond (pattern.ref (make-ity-reference :mut pattern.mut
-                                                         :type expected))
-                        (pattern.mut expected)
-                        (t (binding-mode-case
-                            mode
-                            :move expected
-                            :ref (make-ity-reference :mut mode.mut
-                                                     :type expected)))))
-            (local (make-ityped-local
-                    :name (rust$::identifier->name pattern.name)
-                    :type type))
+       (b* (((mv okp local) (binding-infer
+                             (rust$::identifier->name pattern.name)
+                             pattern.ref
+                             pattern.mut
+                             expected
+                             mode
+                             (ienv->edition env)))
+            ((unless okp) (mv nil nil (istate-fix ist)))
             ((mv okp locals ist1) (pattern-no-top-alt-option-infer
                                    pattern.subpattern
                                    expected
@@ -1917,9 +1937,16 @@
                                     in-let
                                     env
                                     ist))
+         ((mv rest-binding name ref mut) (pattern-rest-binding (car patterns)))
          ((mv okp locals1 ist1)
-          (if (pattern-rest-binding-p (car patterns))
-              (pattern-infer (car patterns) rest-type mode in-let env ist)
+          (if rest-binding
+              (b* (((mv okp local) (binding-infer name
+                                                  ref
+                                                  mut
+                                                  rest-type
+                                                  mode
+                                                  (ienv->edition env))))
+                (mv okp (list local) (istate-fix ist)))
             (pattern-infer (car patterns) elem mode in-let env ist)))
          ((unless okp) (mv nil nil (istate-fix ist)))
          ((mv okp locals2 ist2) (slice-pattern-list-infer (cdr patterns)

@@ -15,6 +15,8 @@
 (include-book "temporaries")
 (include-book "matching")
 (include-book "evaluation")
+(include-book "interpreter")
+(include-book "interpreter-correctness")
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -39,6 +41,10 @@
      (see @(see evaluation-operations)),
      how long locals and temporaries live (see @(see temporaries)),
      how patterns match (see @(see matching)),
-     and the relation between a crate and the outcome of its run
-     (see @(see evaluation)).
-     An interpreter that computes the outcome is to follow.")))
+     the relation between a crate and the outcome of its run
+     (see @(see evaluation)),
+     and an interpreter that computes the outcome
+     (see @(see interpreter)).
+     That the interpreter does what the relation says
+     is tested, and is to be proved
+     (see @(see interpreter-correctness)).")))
