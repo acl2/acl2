@@ -13,7 +13,7 @@
 
 ;; STATUS: In-progress
 
-(include-book "../utilities/myif") ; reduce?
+(include-book "../utilities/myif-def")
 (include-book "bool-fix")
 (include-book "boolor")
 (include-book "boolxor")
@@ -21,6 +21,7 @@
 (include-book "boolif")
 (include-book "iff")
 (include-book "not")
+(local (include-book "../utilities/myif"))
 
 ;;These rules and boolif-when-quotep-arg1 should prevent boolif from ever having a constant in any argument position:
 

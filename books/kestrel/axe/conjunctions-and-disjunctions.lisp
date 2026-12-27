@@ -25,6 +25,7 @@
 (local (include-book "kestrel/lists-light/true-list-fix" :dir :system))
 (local (include-book "kestrel/lists-light/cdr" :dir :system))
 (local (include-book "kestrel/arithmetic-light/natp" :dir :system))
+(local (include-book "kestrel/utilities/myif" :dir :system))
 
 (local (in-theory (enable ;NOT-CDDR-OF-NTH-WHEN-DARG-LISTP
 ;                   not-cddr-when-dag-exprp-and-quotep
