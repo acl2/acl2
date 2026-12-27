@@ -569,7 +569,7 @@
                                          ;MYIF-OF-NIL-BECOMES-BOOLAND
                                          ;MYIF-BECOMES-BOOLIF-AXE
                                          )
-                                       (boolif-removal-rules)
+                                       (boolif-removal-rules) ; because rule-alists-for-unroll brings in the boolif-removal-rules
                                        (sbvlt-of-bvif-rules) ; caused problems with BinarySearch ; todo: make cheap versions?
                                        remove-rules)
                                nil ; extra-assumption-rules ; consider adding support for this
@@ -892,7 +892,7 @@
                                 (prune-precise '10000) ; todo: can explode
                                 (prune-approx 't)
                                 (monitor 'nil)
-                                (print 'nil)
+                                (print ':brief)
                                 (assume-object-params-non-null 't)
                                 (assume-java-type-ranges 't)
                                 (extra-classes 'nil))
