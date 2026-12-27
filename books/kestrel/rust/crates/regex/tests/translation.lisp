@@ -13,7 +13,8 @@
 ; Each example has, in a comment, the pattern as it is written.
 ; Where an example gives matches or captures,
 ; they are those that the crate returned for that pattern and that text,
-; at its version 1.13.2, with the methods find_iter and captures;
+; at its version 1.13.2, with the methods find_iter and captures,
+; the offsets in bytes turned into numbers of scalar values;
 ; where it says that there is no translation and that the crate rejects
 ; the pattern, the crate did so.
 
@@ -31,7 +32,7 @@
 ; Abbreviations for writing patterns.
 
 (defmacro lit (char)
-  `(regex-pattern-literal (char-code ,char)))
+  `(regex-pattern-literal (char-code ,char) nil))
 
 (defmacro cat (&rest items)
   `(regex-pattern-concatenation (list ,@items)))
@@ -67,6 +68,10 @@
 (defconst *r* (regex-flag-crlf))
 
 (defconst *swap* (regex-flag-swap-greed))
+
+(defconst *i* (regex-flag-case-insensitive))
+
+(defconst *u* (regex-flag-unicode))
 
 ; (?flags) and (?flags:exp), with the flags that are set
 ; and those that are cleared.
@@ -111,6 +116,8 @@
 
 ; The matches of a pattern in a text, each as its start and its end,
 ; or :none if the pattern has no translation.
+; The text is a list of scalar values, or a string as above.
+; The start and the end count scalar values.
 ; The matches are those of the regular expression of the translation
 ; in the :passing order with the :skipping iteration
 ; (see the book harness/driver);
@@ -125,7 +132,7 @@
       (unicode::match-iteration-skipping)
       (unicode::match-order-passing)
       regex
-      (text-code-points text)
+      (if (stringp text) (text-code-points text) text)
       (unicode::version-v16.0.0)))))
 
 ; The captures of the first match of a pattern in a text,
@@ -553,21 +560,218 @@
                          "a")
                 :none))
 
-; The patterns with no translation that the crate accepts:
-; the flag i, the Unicode mode turned off, and the Unicode classes
-; are not translated yet.
+; The flag i, where the Unicode mode is on:
+; the simple case foldings of Unicode.
 
-; (?i)a
-(assert! (equal (matches (cat (set-flags ((regex-flag-case-insensitive)))
+; (?i)k
+(assert! (equal (matches (cat (set-flags (*i*)) (lit #\k))
+                         '(#x6B #x4B #x212A))
+                '((0 1) (1 2) (2 3))))
+
+; (?i)\x{E9}
+(assert! (equal (matches (cat (set-flags (*i*))
+                              (regex-pattern-literal #xE9 nil))
+                         '(#xE9 #xC9))
+                '((0 1) (1 2))))
+
+; (?i)\x{DF}
+(assert! (equal (matches (cat (set-flags (*i*))
+                              (regex-pattern-literal #xDF nil))
+                         '(#xDF #x1E9E #x53 #x53))
+                '((0 1) (1 2))))
+
+; (?i)a(?-i)a
+(assert! (equal (matches (cat (set-flags (*i*))
+                              (lit #\a)
+                              (set-flags () (*i*))
                               (lit #\a))
-                         "A")
+                         "AaAA")
+                '((0 2))))
+
+; (?i:a)a
+(assert! (equal (matches (cat (group (*i*) () (lit #\a)) (lit #\a))
+                         "AaAA")
+                '((0 2))))
+
+; The flag is applied to the characters and the ranges of a class,
+; before any negation and any set operation.
+
+; (?i)[^k]
+(assert! (equal (matches (cat (set-flags (*i*))
+                              (brackets (set-lit #\k) :negated t))
+                         '(#x6B #x4B #x212A #x61))
+                '((3 4))))
+
+; (?i)[k&&[^K]]
+(assert! (equal (matches (cat (set-flags (*i*))
+                              (brackets
+                               (regex-class-set-intersection
+                                (set-lit #\k)
+                                (regex-class-set-bracketed
+                                 t (set-lit #\K)))))
+                         '(#x6B #x4B #x212A))
+                nil))
+
+; (?i)[[:^lower:]]+
+(assert! (equal (matches (cat (set-flags (*i*))
+                              (rep (brackets
+                                    (regex-class-set-ascii
+                                     (regex-ascii-class-lower) t))
+                                   *plus*))
+                         '(#x61 #x5A #x212A #x17F #x31))
+                '((4 5))))
+
+; (?i)[a-c--B]+
+(assert! (equal (matches (cat (set-flags (*i*))
+                              (rep (brackets
+                                    (regex-class-set-difference
+                                     (set-range #\a #\c)
+                                     (set-lit #\B)))
+                                   *plus*))
+                         "aAbBcC")
+                '((0 2) (4 6))))
+
+; The Unicode mode off: the ASCII classes and the ASCII word boundaries.
+
+; (?-u)\w+
+(assert! (equal (matches (cat (set-flags () (*u*))
+                              (rep (regex-pattern-perl-class *word* nil)
+                                   *plus*))
+                         '(#x61 #x5F #x31 #xE9 #x301))
+                '((0 3))))
+
+; \b
+(assert! (equal (matches (regex-pattern-assertion
+                          (regex-assertion-word-boundary))
+                         '(#xE9 #x20 #x61 #x20 #xE9 #x31))
+                '((0 0) (1 1) (2 2) (3 3) (4 4) (6 6))))
+
+; (?-u)\b
+(assert! (equal (matches (cat (set-flags () (*u*))
+                              (regex-pattern-assertion
+                               (regex-assertion-word-boundary)))
+                         '(#xE9 #x20 #x61 #x20 #xE9 #x31))
+                '((2 2) (3 3) (5 5) (6 6))))
+
+; (?-u)\B
+(assert! (equal (matches (cat (set-flags () (*u*))
+                              (regex-pattern-assertion
+                               (regex-assertion-not-word-boundary)))
+                         '(#xE9 #x20 #x61 #x20 #xE9 #x31))
+                '((0 0) (1 1) (4 4))))
+
+; (?-u)[\w--\d]+
+(assert! (equal (matches (cat (set-flags () (*u*))
+                              (rep (brackets
+                                    (regex-class-set-difference
+                                     (regex-class-set-perl *word* nil)
+                                     (regex-class-set-perl *digit* nil)))
+                                   *plus*))
+                         "a1_")
+                '((0 1) (2 3))))
+
+; (?-u:(?u:.))
+(assert! (equal (matches (group () (*u*) (group (*u*) () *dot*))
+                         '(#xE9))
+                '((0 1))))
+
+; A character that is not ASCII, outside a class, stands for itself
+; where the Unicode mode is off, unless it is written as \x
+; with two hexadecimal digits: then the crate rejects the pattern.
+
+; (?-u)\x{E9}
+(assert! (equal (matches (cat (set-flags () (*u*))
+                              (regex-pattern-literal #xE9 nil))
+                         '(#xE9))
+                '((0 1))))
+
+; (?-u)\xE9
+(assert! (equal (matches (cat (set-flags () (*u*))
+                              (regex-pattern-literal #xE9 t))
+                         '(#xE9))
                 :none))
 
-; (?-u)a
-(assert! (equal (matches (cat (set-flags () ((regex-flag-unicode)))
-                              (lit #\a))
+; \xE9
+(assert! (equal (matches (regex-pattern-literal #xE9 t) '(#xE9))
+                '((0 1))))
+
+; The flag i where the Unicode mode is off: the ASCII letters only.
+
+; (?i-u)k
+(assert! (equal (matches (cat (set-flags (*i*) (*u*)) (lit #\k))
+                         '(#x6B #x4B #x212A))
+                '((0 1) (1 2))))
+
+; (?i-u)\x{E9}
+(assert! (equal (matches (cat (set-flags (*i*) (*u*))
+                              (regex-pattern-literal #xE9 nil))
+                         '(#xE9 #xC9))
+                '((0 1))))
+
+; (?i-u)[Z-a]+
+(assert! (equal (matches (cat (set-flags (*i*) (*u*))
+                              (rep (brackets (set-range #\Z #\a)) *plus*))
+                         "zA_")
+                '((0 3))))
+
+; (?i-u)[[:upper:]--a]+
+(assert! (equal (matches (cat (set-flags (*i*) (*u*))
+                              (rep (brackets
+                                    (regex-class-set-difference
+                                     (regex-class-set-ascii
+                                      (regex-ascii-class-upper) nil)
+                                     (set-lit #\a)))
+                                   *plus*))
+                         "aAbB")
+                '((2 4))))
+
+; The patterns that the crate rejects where the Unicode mode is off,
+; which have no translation.
+
+; (?-u).
+(assert! (equal (matches (cat (set-flags () (*u*)) *dot*) "a")
+                :none))
+
+; (?-u)\D
+(assert! (equal (matches (cat (set-flags () (*u*))
+                              (regex-pattern-perl-class *digit* t))
                          "a")
                 :none))
+
+; (?-u)[^a]
+(assert! (equal (matches (cat (set-flags () (*u*))
+                              (brackets (set-lit #\a) :negated t))
+                         "b")
+                :none))
+
+; (?-u)[a&&[^b]]
+(assert! (equal (matches (cat (set-flags () (*u*))
+                              (brackets
+                               (regex-class-set-intersection
+                                (set-lit #\a)
+                                (regex-class-set-bracketed
+                                 t (set-lit #\b)))))
+                         "a")
+                :none))
+
+; (?-u)[[:^alpha:]&&[:ascii:]]
+(assert! (equal (matches (cat (set-flags () (*u*))
+                              (brackets
+                               (regex-class-set-intersection
+                                (regex-class-set-ascii
+                                 (regex-ascii-class-alpha) t)
+                                (regex-class-set-ascii
+                                 (regex-ascii-class-ascii) nil))))
+                         "1")
+                :none))
+
+; (?-u)[\x{E9}]
+(assert! (equal (matches (cat (set-flags () (*u*))
+                              (brackets (regex-class-set-literal #xE9)))
+                         '(#xE9))
+                :none))
+
+; The Unicode classes are not translated yet.
 
 ; \pL
 (assert! (equal (matches (regex-pattern-unicode-class
@@ -575,3 +779,70 @@
                           nil)
                          "a")
                 :none))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+; Two facts that the translation relies on,
+; in each supported version of Unicode.
+
+(defmacro assert-in-all-versions (form)
+  `(progn (assert! (let ((ver (unicode::version-v16.0.0))) ,form))
+          (assert! (let ((ver (unicode::version-v17.0.0))) ,form))
+          (assert! (let ((ver (unicode::version-v18.0.0))) ,form))))
+
+(defconst *unicode-mode* (regex-flags-at-start))
+
+(defconst *ascii-mode* (change-regex-flags *unicode-mode* :unicode nil))
+
+; The Perl classes of the Unicode mode are closed
+; under the simple case foldings, so the flag i does not change them.
+
+(defun perl-class-closed-p (kind ver)
+  (b* (((mv & class) (regex-perl-class-translation kind nil *unicode-mode*)))
+    (equal (unicode::character-class-ranges
+            (unicode::character-class-case-closure class)
+            ver)
+           (unicode::character-class-ranges class ver))))
+
+(assert-in-all-versions
+ (and (perl-class-closed-p (regex-perl-class-digit) ver)
+      (perl-class-closed-p (regex-perl-class-space) ver)
+      (perl-class-closed-p (regex-perl-class-word) ver)))
+
+; For ASCII characters, the letters of the other case
+; where the Unicode mode is off are the ASCII characters
+; of the closure under the simple case foldings.
+
+(defun ascii-closure-agrees-p (ranges ver)
+  (equal (unicode::character-class-ranges
+          (unicode::character-class-range-list
+           (regex-ascii-case-closure ranges))
+          ver)
+         (unicode::character-class-ranges
+          (unicode::character-class-intersection
+           (unicode::character-class-case-closure
+            (unicode::character-class-range-list ranges))
+           (unicode::character-class-range-list
+            (list (unicode::range #x00 #x7F))))
+          ver)))
+
+(defun ascii-closure-agrees-on-code-points-p (cp ver)
+  (declare (xargs :measure (nfix (- #x80 (nfix cp)))))
+  (or (not (natp cp))
+      (> cp #x7F)
+      (and (ascii-closure-agrees-p (list (unicode::range cp cp)) ver)
+           (ascii-closure-agrees-on-code-points-p (+ 1 cp) ver))))
+
+(assert-in-all-versions
+ (and (ascii-closure-agrees-on-code-points-p 0 ver)
+      (ascii-closure-agrees-p (list (unicode::range #x00 #x7F)) ver)
+      (ascii-closure-agrees-p (list (unicode::range #x5A #x61)) ver)
+      (ascii-closure-agrees-p (regex-ascii-class-ranges
+                               (regex-ascii-class-lower))
+                              ver)
+      (ascii-closure-agrees-p (regex-ascii-class-ranges
+                               (regex-ascii-class-xdigit))
+                              ver)
+      (ascii-closure-agrees-p (regex-ascii-class-ranges
+                               (regex-ascii-class-punct))
+                              ver)))

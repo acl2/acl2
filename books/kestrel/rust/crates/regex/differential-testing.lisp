@@ -87,10 +87,15 @@
      capture groups with names and without, groups that change flags,
      and items that change flags,
      also as whole alternatives and inside groups.
-     The flags are @('m'), @('s'), @('R'), @('U') and @('x').
-     The texts and the literals are from fourteen scalar values,
-     among them U+000A and U+000D,
-     two other line terminators, and four that are not ASCII.")
+     The changes of flags have the seven flags.
+     The flag @('u') is changed less often than the others,
+     since the crate rejects most patterns in which it is cleared.
+     Some literals are written as @('\\x') with two hexadecimal digits.
+     The texts and the literals are from twenty scalar values,
+     among them U+000A and U+000D, two other line terminators,
+     letters of both cases, and the two characters that are not ASCII
+     and match @('k') and @('s') without regard to case,
+     U+212A KELVIN SIGN and U+017F LATIN SMALL LETTER LONG S.")
    (xdoc::p
     "About one pattern in forty has a range of a bracketed class,
      or the two numbers of a repetition, in the wrong order,
@@ -104,8 +109,8 @@
      that give the matches in order take long on those.")
    (xdoc::h3 "What is not compared")
    (xdoc::p
-    "The patterns have no flag @('i'), no @('(?-u)')
-     and no Unicode class, which have no translation yet.
+    "The patterns have no Unicode class,
+     which has no translation yet.
      The flag @('x') is in the patterns,
      but the program writes no white space in a pattern,
      so the comparison says nothing on what that flag lets a pattern have.
@@ -121,28 +126,32 @@
      and 10,000 patterns (the seed 1):")
    (xdoc::ul
     (xdoc::li
-     "The crate rejects 265 patterns.
-      They are the patterns with no translation.")
+     "The crate rejects 1,061 patterns.
+      They are the patterns with no translation.
+      The flag @('u') is cleared somewhere in 1,838 patterns,
+      of which the crate rejects 891;
+      the flag @('i') is set somewhere in 3,803 patterns.")
     (xdoc::li
-     "In 6,328 of the others,
+     "In 6,046 of the patterns that the crate accepts,
       no repetition repeats a part that can match the empty stretch
       (see @(tsee unicode::regular-expression-repeated-parts-nonempty-p)).
-      On each of their 50,624 texts,
+      On each of their 48,368 texts,
       the matches and the captures are the same.")
     (xdoc::li
-     "On the 27,256 texts of the other 3,407 patterns,
-      the matches differ on one text,
+     "On the 23,144 texts of the other 2,893 patterns,
+      the matches differ on two texts,
       and the captures on no other.
-      The pattern of that text has @('.*?+'),
-      a greedy repetition of a lazy one:
-      the crate finds a match that ends one scalar value earlier
-      than the first match of the @(':passing') order.
+      The patterns of the two texts have a greedy repetition
+      of a lazy one, @('X*?*') and @('.{0,}?+'):
+      in each text the crate finds two matches, one after the other,
+      where the @(':passing') order finds one match
+      from the start of the first to the end of the second.
       This is the difference in the order of the matches
       of a repetition whose repeated part can match the empty stretch,
       which a specification of the methods has to deal with
       (see @(see regex-crate)).")
     (xdoc::li
-     "For 72 patterns the crate reports fewer capture groups
+     "For 61 patterns the crate reports fewer capture groups
       than the pattern has; for all the others, the same number."))
    (xdoc::h3 "The capture groups that the crate does not count")
    (xdoc::p
