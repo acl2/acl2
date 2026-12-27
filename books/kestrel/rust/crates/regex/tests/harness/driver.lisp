@@ -67,10 +67,12 @@
 
 (defun regex-harness-flag (x)
   (case x
+    (:case-insensitive (regex-flag-case-insensitive))
     (:multi-line (regex-flag-multi-line))
     (:dot-matches-new-line (regex-flag-dot-matches-new-line))
     (:crlf (regex-flag-crlf))
     (:swap-greed (regex-flag-swap-greed))
+    (:unicode (regex-flag-unicode))
     (:ignore-whitespace (regex-flag-ignore-whitespace))
     (t (er hard? 'regex-harness-compare "Unknown flag ~x0." x))))
 
@@ -173,7 +175,7 @@
  (defun regex-harness-pattern (tree)
    (case (car tree)
      (:empty (regex-pattern-empty))
-     (:literal (regex-pattern-literal (second tree)))
+     (:literal (regex-pattern-literal (second tree) (third tree)))
      (:dot (regex-pattern-dot))
      (:perl-class (regex-pattern-perl-class
                    (regex-harness-perl-class (second tree))

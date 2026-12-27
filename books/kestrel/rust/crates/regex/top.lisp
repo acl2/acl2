@@ -47,7 +47,8 @@
      (see @(see regex-abstract-syntax)),
      and the translation of a pattern
      to a regular expression of the Unicode library,
-     for some of the flags (see @(see regex-translation)),
+     for every form but the Unicode classes
+     (see @(see regex-translation)),
      which is tested against the crate
      (see @(see regex-differential-testing)).
      This topic says why the specification is here,
@@ -138,12 +139,10 @@
       each form is under the flags that hold where it is:
       @('m') and @('R') choose the lines,
       @('s') what the dot matches,
-      and @('U') which repetitions are greedy.
-      Still to translate are the forms where the Unicode mode is off
-      (the flag @('u')), which have the classes
-      and the word boundary of ASCII;
-      the matching without regard to case (the flag @('i'));
-      and the Unicode classes,
+      @('U') which repetitions are greedy,
+      @('u') the classes and the word boundary of Unicode or of ASCII,
+      and @('i') the matching without regard to case.
+      Still to translate are the Unicode classes,
       with the names of properties that the crate accepts.
       Then fixtypes that mirror the trees of the crate's own parser,
       the types @('Ast') and @('Hir') of @('regex-syntax'),
@@ -184,9 +183,6 @@
       and it has to say which version of the crate it is of,
       since issue 779 of the crate counts a difference of this kind
       as a bug.")
-    (xdoc::li
-     "The matching without regard to case where the Unicode mode is off
-      (@('(?i)') with @('(?-u)')), which has not been compared.")
     (xdoc::li
      "The replacement of the matches and the splitting of a text at them,
       which are built on the iteration.")

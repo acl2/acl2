@@ -38,7 +38,9 @@ with the pattern in a notation of its abstract syntax
 and what the crate returned for eight texts:
 the comment at the start of `regex-driver/src/main.rs` has the details.
 The program prints, on the standard error,
-how many of the patterns the crate rejected.
+how many of the patterns the crate rejected,
+how many clear the flag `u` and how many of those the crate rejected,
+and how many set the flag `i`.
 `cargo run` leaves a directory `regex-driver/target`,
 which git ignores.
 
@@ -63,4 +65,4 @@ and, apart for the patterns in which no repetition repeats a part
 that can match an empty stretch and for the others,
 the patterns, the texts, the texts on which the list of the matches
 differs, and those on which only the captures of the first match differ.
-The comparison of 10,000 patterns takes some five minutes.
+The comparison of 10,000 patterns takes some six minutes.

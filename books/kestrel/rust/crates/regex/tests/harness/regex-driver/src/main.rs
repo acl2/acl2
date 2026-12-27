@@ -35,21 +35,28 @@
 //! Regex::captures finds no match and otherwise a list with, for each
 //! group in the order of their numbers, nil if the group did not match
 //! and (start end) if it did.  Each start and each end counts scalar
-//! values and not bytes.
+//! values and not bytes.  On the standard error the program writes how
+//! many patterns the crate rejected, how many patterns clear the flag u
+//! in some change of flags and how many of those the crate rejected, and
+//! how many patterns set the flag i.
 //!
 //! The pattern is written from the same value as the tree, so the
 //! comparison also checks how this program writes each form.  A pattern
 //! is written without white space; a character is written as itself if
-//! it is an ASCII letter or digit and as \x{...} otherwise.
+//! it is an ASCII letter or digit, and otherwise as \x{...} or, for
+//! some of the characters below 0x100, as \x with two digits.  The tree
+//! of a literal outside a bracketed class says which; inside a class the
+//! tree does not say, since there it makes no difference.
 //!
-//! The patterns have the flags m, s, R, U and x, in groups and in items
-//! that change flags, and no Unicode class.  About one pattern in forty
-//! has a range of a bracketed class or a repetition whose two bounds are
-//! in the wrong order.  To bound the work of the comparison, a pattern
-//! is inside at most three repetitions, of which at most two have
-//! numbers; a repetition with numbers has at most three repetitions; and
-//! a repetition of a part that can match an empty stretch is not inside
-//! another such repetition.
+//! The patterns have the seven flags, in groups and in items that change
+//! flags, and no Unicode class.  The flag u is changed less often than
+//! the others, since the crate rejects most patterns in which it is
+//! cleared.  About one pattern in forty has a range of a bracketed class
+//! or a repetition whose two bounds are in the wrong order.  To bound the
+//! work of the comparison, a pattern is inside at most three repetitions,
+//! of which at most two have numbers; a repetition with numbers has at
+//! most three repetitions; and a repetition of a part that can match an
+//! empty stretch is not inside another such repetition.
 
 use regex::Regex;
 use std::env;
@@ -88,14 +95,18 @@ impl Rng {
     }
 }
 
-/// The scalar values of the literals and of the texts.  The first eight
-/// are chosen three times in four: two letters, a digit, a connector, a
-/// space, the two line terminators of the flags, and a letter with a
-/// mark.  The others are a capital letter, a hyphen, two line terminators
-/// that the flags do not have, a combining mark and an emoji.
-const ALPHABET: [u32; 14] = [
-    0x61, 0x62, 0x31, 0x5F, 0x20, 0x0A, 0x0D, 0xE9, 0x41, 0x2D, 0x85, 0x2028,
-    0x301, 0x1F600,
+/// The scalar values of the literals and of the texts.  The first ten
+/// are chosen three times in four: three small letters and a capital
+/// one, a digit, a connector, a space, the two line terminators of the
+/// flags, and a letter with a mark.  The others are two capital letters,
+/// one of them with a mark, the small letter s, the two characters that
+/// are not ASCII and match k and s without regard to case, a hyphen, two
+/// line terminators that the flags do not have, a combining mark and an
+/// emoji.
+const COMMON: usize = 10;
+const ALPHABET: [u32; 20] = [
+    0x61, 0x62, 0x6B, 0x4B, 0x31, 0x5F, 0x20, 0x0A, 0x0D, 0xE9, 0x41, 0xC9,
+    0x73, 0x212A, 0x17F, 0x2D, 0x85, 0x2028, 0x301, 0x1F600,
 ];
 
 const ASCII_CLASSES: [&str; 14] = [
@@ -118,15 +129,19 @@ const ASSERTIONS: [(&str, &str, &str); 10] = [
     ("word-end-half", "\\b{end-half}", "\\b{end-half}"),
 ];
 
-/// The flags that the patterns have: the letter and the name of the
-/// abstract syntax.
-const FLAGS: [(char, &str); 5] = [
+/// The flags: the letter and the name of the abstract syntax.
+const FLAGS: [(char, &str); 7] = [
+    ('i', "case-insensitive"),
     ('m', "multi-line"),
     ('s', "dot-matches-new-line"),
     ('R', "crlf"),
     ('U', "swap-greed"),
+    ('u', "unicode"),
     ('x', "ignore-whitespace"),
 ];
+
+/// The index of the flag u in FLAGS.
+const UNICODE: usize = 5;
 
 /// A change of flags: indices in FLAGS, set and cleared.
 struct Change {
@@ -142,7 +157,8 @@ enum SetOp {
 }
 
 enum Set {
-    Literal(u32),
+    /// A character, and whether it is written as \x with two digits.
+    Literal(u32, bool),
     Range(u32, u32),
     Ascii(&'static str, bool),
     Perl(char, bool),
@@ -162,7 +178,8 @@ enum Operator {
 
 enum Pattern {
     Empty,
-    Literal(u32),
+    /// A character, and whether it is written as \x with two digits.
+    Literal(u32, bool),
     Dot,
     Perl(char, bool),
     Bracketed(bool, Set),
@@ -182,7 +199,7 @@ enum Pattern {
 fn nullable(pattern: &Pattern) -> bool {
     match pattern {
         Pattern::Empty | Pattern::Assertion(..) | Pattern::SetFlags(_) => true,
-        Pattern::Literal(_)
+        Pattern::Literal(..)
         | Pattern::Dot
         | Pattern::Perl(..)
         | Pattern::Bracketed(..) => false,
@@ -218,6 +235,21 @@ fn repeats_nullable(pattern: &Pattern) -> bool {
     }
 }
 
+/// Whether a pattern has a change of flags that a test accepts.
+fn changes(pattern: &Pattern, test: &dyn Fn(&Change) -> bool) -> bool {
+    match pattern {
+        Pattern::Concatenation(items) | Pattern::Alternation(items) => {
+            items.iter().any(|item| changes(item, test))
+        }
+        Pattern::Repetition(sub, _, _)
+        | Pattern::Capture(sub)
+        | Pattern::NamedCapture(_, _, sub) => changes(sub, test),
+        Pattern::Group(change, sub) => test(change) || changes(sub, test),
+        Pattern::SetFlags(change) => test(change),
+        _ => false,
+    }
+}
+
 /// What the generator keeps from one choice to the next.
 struct Generator {
     rng: Rng,
@@ -232,7 +264,7 @@ impl Generator {
         if self.rng.chance(4) {
             ALPHABET[self.rng.below(ALPHABET.len())]
         } else {
-            ALPHABET[self.rng.below(8)]
+            ALPHABET[self.rng.below(COMMON)]
         }
     }
 
@@ -241,7 +273,16 @@ impl Generator {
         let mut set = Vec::new();
         let mut clear = Vec::new();
         for flag in 0..FLAGS.len() {
-            match self.rng.below(6) {
+            let choice = if flag == UNICODE {
+                match self.rng.below(24) {
+                    0 | 1 => 0,
+                    2 | 3 | 4 => 2,
+                    _ => 3,
+                }
+            } else {
+                self.rng.below(6)
+            };
+            match choice {
                 0 | 1 => set.push(flag),
                 2 => clear.push(flag),
                 _ => (),
@@ -256,7 +297,10 @@ impl Generator {
     /// An item of a union: not a union and not a set operation.
     fn set_item(&mut self, depth: usize) -> Set {
         match self.rng.below(if depth == 0 { 7 } else { 9 }) {
-            0 | 1 | 2 => Set::Literal(self.scalar()),
+            0 | 1 | 2 => {
+                let cp = self.scalar();
+                Set::Literal(cp, cp < 0x100 && self.rng.chance(5))
+            }
             3 | 4 => {
                 let low = self.scalar();
                 let high = low + self.rng.below(40) as u32;
@@ -335,7 +379,10 @@ impl Generator {
     /// item of a concatenation, as it is.
     fn atom(&mut self, depth: usize, reps: usize, nest: usize) -> Pattern {
         match self.rng.below(if depth == 0 { 12 } else { 18 }) {
-            0 | 1 | 2 | 3 => Pattern::Literal(self.scalar()),
+            0 | 1 | 2 | 3 => {
+                let cp = self.scalar();
+                Pattern::Literal(cp, cp < 0x100 && self.rng.chance(5))
+            }
             4 | 5 => Pattern::Dot,
             6 => Pattern::Perl(
                 ['d', 's', 'w'][self.rng.below(3)],
@@ -482,6 +529,14 @@ fn written_scalar(cp: u32) -> String {
     }
 }
 
+fn written_literal(cp: u32, fixed_hex: bool) -> String {
+    if fixed_hex {
+        format!("\\x{cp:02X}")
+    } else {
+        written_scalar(cp)
+    }
+}
+
 fn written_perl(letter: char, negated: bool) -> String {
     let letter = if negated {
         letter.to_ascii_uppercase()
@@ -507,7 +562,7 @@ fn written_change(change: &Change) -> String {
 
 fn written_set(set: &Set) -> String {
     match set {
-        Set::Literal(cp) => written_scalar(*cp),
+        Set::Literal(cp, fixed_hex) => written_literal(*cp, *fixed_hex),
         Set::Range(low, high) => {
             format!("{}-{}", written_scalar(*low), written_scalar(*high))
         }
@@ -544,7 +599,7 @@ fn written_operator(op: &Operator) -> String {
 fn written_pattern(pattern: &Pattern) -> String {
     match pattern {
         Pattern::Empty => String::new(),
-        Pattern::Literal(cp) => written_scalar(*cp),
+        Pattern::Literal(cp, fixed_hex) => written_literal(*cp, *fixed_hex),
         Pattern::Dot => String::from("."),
         Pattern::Perl(letter, negated) => written_perl(*letter, *negated),
         Pattern::Bracketed(negated, set) => {
@@ -618,7 +673,7 @@ fn tree_of_sets(sets: &[Set]) -> String {
 
 fn tree_of_set(set: &Set) -> String {
     match set {
-        Set::Literal(cp) => format!("(:literal {cp})"),
+        Set::Literal(cp, _) => format!("(:literal {cp})"),
         Set::Range(low, high) => format!("(:range {low} {high})"),
         Set::Ascii(name, negated) => {
             format!("(:ascii :{name} {})", tree_of_bool(*negated))
@@ -664,7 +719,9 @@ fn tree_of_patterns(patterns: &[Pattern]) -> String {
 fn tree_of_pattern(pattern: &Pattern) -> String {
     match pattern {
         Pattern::Empty => String::from("(:empty)"),
-        Pattern::Literal(cp) => format!("(:literal {cp})"),
+        Pattern::Literal(cp, fixed_hex) => {
+            format!("(:literal {cp} {})", tree_of_bool(*fixed_hex))
+        }
         Pattern::Dot => String::from("(:dot)"),
         Pattern::Perl(letter, negated) => format!(
             "(:perl-class {} {})",
@@ -728,6 +785,9 @@ fn main() {
     let out = io::stdout();
     let mut out = io::BufWriter::new(out.lock());
     let mut rejected = 0;
+    let mut ascii = 0;
+    let mut ascii_rejected = 0;
+    let mut caseless = 0;
     for number in 0..count {
         generator.names = 0;
         generator.wrong_order = generator.rng.chance(8);
@@ -736,10 +796,20 @@ fn main() {
         let written = written_pattern(&pattern);
         let tree = tree_of_pattern(&pattern);
         writeln!(out, "; {number} {written}").unwrap();
+        let clears_u = changes(&pattern, &|c| c.clear.contains(&UNICODE));
+        if clears_u {
+            ascii += 1;
+        }
+        if changes(&pattern, &|c| c.set.contains(&0)) {
+            caseless += 1;
+        }
         let compiled = match Regex::new(&written) {
             Ok(compiled) => compiled,
             Err(_) => {
                 rejected += 1;
+                if clears_u {
+                    ascii_rejected += 1;
+                }
                 writeln!(out, "({number} {tree} :rejected)").unwrap();
                 continue;
             }
@@ -782,4 +852,8 @@ fn main() {
     }
     out.flush().unwrap();
     eprintln!("{count} patterns, {rejected} rejected, Unicode {version}");
+    eprintln!(
+        "{ascii} patterns clear the flag u, {ascii_rejected} of them rejected"
+    );
+    eprintln!("{caseless} patterns set the flag i");
 }

@@ -92,8 +92,18 @@
        (equal (unicode::regular-expression-group-indices
                (unicode::regular-expression-group index sub))
               (cons (nfix index)
-                    (unicode::regular-expression-group-indices sub))))
+                    (unicode::regular-expression-group-indices sub)))
+       (equal (unicode::regular-expression-group-indices
+               (unicode::regular-expression-preceded-by class))
+              nil)
+       (equal (unicode::regular-expression-group-indices
+               (unicode::regular-expression-followed-by class))
+              nil))
   :expand ((unicode::regular-expression-group-indices
+            (unicode::regular-expression-preceded-by class))
+           (unicode::regular-expression-group-indices
+            (unicode::regular-expression-followed-by class))
+           (unicode::regular-expression-group-indices
             (unicode::regular-expression-empty))
            (unicode::regular-expression-group-indices
             (unicode::regular-expression-class class))
@@ -108,9 +118,15 @@
            (unicode::regular-expression-group-indices
             (unicode::regular-expression-group index sub))))
 
+(defrulel group-indices-of-regex-literal-translation
+  (equal (unicode::regular-expression-group-indices
+          (mv-nth 1 (regex-literal-translation char fixed-hex flags)))
+         nil)
+  :enable regex-literal-translation)
+
 (defrulel group-indices-of-regex-dot-translation
   (equal (unicode::regular-expression-group-indices
-          (regex-dot-translation flags))
+          (mv-nth 1 (regex-dot-translation flags)))
          nil)
   :enable regex-dot-translation)
 
@@ -118,7 +134,13 @@
   (equal (unicode::regular-expression-group-indices
           (regex-assertion-translation kind flags))
          nil)
-  :enable regex-assertion-translation)
+  :enable (regex-assertion-translation
+           unicode::regular-expression-class-boundary
+           unicode::regular-expression-not-class-boundary
+           unicode::regular-expression-class-start
+           unicode::regular-expression-class-end
+           unicode::regular-expression-not-preceded-by
+           unicode::regular-expression-not-followed-by))
 
 (defrulel group-indices-of-regex-repetition-translation
   (b* (((mv erp regex)
