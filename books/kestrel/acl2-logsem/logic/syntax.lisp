@@ -199,7 +199,7 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(std::deflist form-literal-listp (x)
+(std::deflist form-list-literalp (x)
   :guard (form-listp x)
   :short "Check if all the formulas in a list are literals."
   (form-literalp x))

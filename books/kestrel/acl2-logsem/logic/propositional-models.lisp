@@ -625,7 +625,7 @@
 
   (defruledl not-prop-form-truth-when-member-equal-of-literals
     (implies (and (form-listp lits)
-                  (form-literal-listp lits)
+                  (form-list-literalp lits)
                   (not (consp (form-list-clashes lits lits)))
                   (member-equal lit lits))
              (not (prop-form-truth
@@ -633,18 +633,18 @@
     :enable (prop-form-truth
              form-literalp
              in-of-form-list-negated-atoms)
-    :disable form-literalp-when-member-equal-of-form-literal-listp
+    :disable form-literalp-when-member-equal-of-form-list-literalp
     :use ((:instance member-equal-of-form-list-clashes
                      (form lit)
                      (forms1 lits)
                      (forms2 lits))
-          (:instance form-literalp-when-member-equal-of-form-literal-listp
+          (:instance form-literalp-when-member-equal-of-form-list-literalp
                      (a lit)
                      (x lits))))
 
   (defruledl prop-form-list-falsep-when-subsetp-equal-of-literals
     (implies (and (form-listp lits)
-                  (form-literal-listp lits)
+                  (form-list-literalp lits)
                   (not (consp (form-list-clashes lits lits)))
                   (subsetp-equal forms lits))
              (prop-form-list-falsep
@@ -655,7 +655,7 @@
 
   (defruled prop-form-list-falsep-of-literals
     (implies (and (form-listp lits)
-                  (form-literal-listp lits)
+                  (form-list-literalp lits)
                   (not (consp (form-list-clashes lits lits))))
              (prop-form-list-falsep
               lits (prop-interp (form-list-negated-atoms lits))))
@@ -667,7 +667,7 @@
                     (forms form-listp)
                     (lits form-listp))
   :guard (and (or (consp forms) (consp lits))
-              (form-literal-listp lits))
+              (form-list-literalp lits))
   :returns (mv (yes/no booleanp)
                (proof theoremp-proofp)
                (interp prop-interpp))
@@ -872,7 +872,7 @@
 
   (defret prop-form-list-falsep-of-prop-prove
     (implies (and (form-listp lits)
-                  (form-literal-listp lits)
+                  (form-list-literalp lits)
                   (not yes/no))
              (prop-form-list-falsep (append forms lits) interp))
     :hints
