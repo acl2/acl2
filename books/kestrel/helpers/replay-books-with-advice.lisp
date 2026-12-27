@@ -66,13 +66,13 @@
              (group-pairs new-pairs (acons car cdrs acc)))))))
 
 ;move
-(defun string-starts-any-withp (string prefixes)
+(defun string-starts-with-anyp (string prefixes)
   (declare (xargs :guard (and (stringp string)
                               (string-listp prefixes))))
   (if (endp prefixes)
       nil
     (or (string-starts-withp string (first prefixes))
-        (string-starts-any-withp string (rest prefixes)))))
+        (string-starts-with-anyp string (rest prefixes)))))
 
 (defun clear-keys-with-matching-prefixes (alist prefixes acc)
   (declare (xargs :guard (and (alistp alist)
@@ -83,7 +83,7 @@
       (reverse acc)
     (let* ((pair (first alist))
            (key (car pair)))
-      (if (string-starts-any-withp key prefixes)
+      (if (string-starts-with-anyp key prefixes)
           ;; Drop it:
           (clear-keys-with-matching-prefixes (rest alist) prefixes acc)
         (clear-keys-with-matching-prefixes (rest alist) prefixes (cons pair acc))))))
