@@ -17,18 +17,22 @@
 (include-book "rules-in-rule-lists-jvm")
 (include-book "../utilities") ;; for symbolic-array and bit-blasted-symbolic-array
 (include-book "../math-rules")
-(include-book "lifter-utilities") ; for field-pair-okayp, etc
+(include-book "lifter-utilities") ; for param-slot-to-name-alistp, etc
 (include-book "../step-increments")
-(include-book "std/system/fresh-namep" :dir :system)
+(include-book "../dag-size-fast")
+(include-book "../dag-to-term")
+;(include-book "std/system/fresh-namep" :dir :system)
 (include-book "kestrel/jvm/method-designator-strings" :dir :system)
 (include-book "kestrel/jvm/symbolic-execution" :dir :system)
 (include-book "kestrel/utilities/progn" :dir :system)
 (include-book "kestrel/bv/rules2" :dir :system) ; for sbvlt-of-bvsx-and-0
 (include-book "kestrel/utilities/strip-stars-from-name" :dir :system)
-(include-book "kestrel/utilities/system/fresh-names" :dir :system)
-(include-book "kestrel/alists-light/assoc-equal" :dir :system)
+;(include-book "kestrel/utilities/system/fresh-names" :dir :system)
+;(include-book "kestrel/alists-light/assoc-equal" :dir :system)
 (include-book "kestrel/jvm/read-class" :dir :system) ; convenient to have, if not strictly needed
 (include-book "kestrel/jvm/read-jar" :dir :system) ; convenient to have, if not strictly needed
+(include-book "kestrel/lists-light/contains-anyp-eq" :dir :system)
+(include-book "std/system/untranslate-dollar" :dir :system)
 (local (include-book "kestrel/utilities/acl2-count" :dir :system))
 
 (local (in-theory (enable member-equal-becomes-memberp))) ;todo
@@ -112,37 +116,6 @@
 ;;     (:int 32)
 ;;     (:long 64)))
 
-;; An array-length-alist maps arrays (indicated by symbol names) to their types.
-;; TODO: Should the keys in array-length-alist be strings?
-;; TODO: Also, throw an error if an invalid key is given (the set of valid names depends on whether we have debugging info?)
-(defund array-length-alistp (alist)
-  (declare (xargs :guard t))
-  (and (symbol-alistp alist)
-       (all-natp (strip-cdrs alist))))
-
-(defthm array-length-alistp-forward-to-alistp
-  (implies (array-length-alistp alist)
-           (alistp alist))
-  :hints (("Goal" :in-theory (enable array-length-alistp))))
-
-;; (defthm natp-of-cdr-of-assoc-equal-when-array-length-alistp
-;;   (implies (array-length-alistp alist)
-;;            (iff (natp (cdr (assoc-equal name alist)))
-;;                 (assoc-equal name alist)))
-;;   :hints (("Goal" :in-theory (enable array-length-alistp strip-cdrs all-natp lookup-equal assoc-equal symbol-alistp))))
-
-(defthm natp-of-lookup-equal-when-array-length-alistp
-  (implies (array-length-alistp alist)
-           (iff (natp (lookup-equal name alist))
-                (lookup-equal name alist)))
-  :hints (("Goal" :induct (assoc-equal name alist)
-           :in-theory (enable assoc-equal lookup-equal ARRAY-LENGTH-ALISTP))))
-
-(defthmd symbol-listp-of-strip-cars-when-array-length-alistp
-  (implies (array-length-alistp alist)
-           (symbol-listp (strip-cars alist)))
-  :hints (("Goal" :in-theory (enable array-length-alistp))))
-
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 ;move
@@ -159,12 +132,22 @@
             (pseudo-termp (lookup-equal current-slot param-slot-to-name-alist)))
    :hints (("Goal" :in-theory (enable param-slot-to-name-alistp)))))
 
+;; For proving the MBT below
+;move?
+(local
+ (defthm reference-typep-helper
+   (implies (and (jvm::typep ty)
+                 (not (jvm::bit-vector-typep ty))
+                 (not (memberp ty '(:float :double))))
+            (jvm::reference-typep ty))
+   :hints (("Goal" :in-theory (enable jvm::typep jvm::primitive-typep)))))
+
 ;; assumes locals-term is a term that represents the locals in the appropriate state
 ;; TODO: Compare to make-input-assumptions and param-assumptions-and-vars-aux
 ;; TODO: Should we assume that params that are references are non-null?  We do for arrays...
 ;; TODO: Add an option to avoid generating non-null assumptions for arrays (implied by array-refp) and references.
 ;; TODO: Add option for stricter assumptions about subtypes of int
-(defund parameter-assumptions-aux (current-slot parameter-types param-slot-to-name-alist array-length-alist locals-term heap-term vars-for-array-elements method-designator-string assume-object-params-non-null)
+(defund parameter-assumptions-aux (current-slot parameter-types param-slot-to-name-alist array-length-alist locals-term heap-term vars-for-array-elements method-designator-string assume-object-params-non-null assume-java-type-ranges)
   (declare (xargs :guard (and (natp current-slot)
                               (true-listp parameter-types)
                               (jvm::all-typep parameter-types)
@@ -174,7 +157,8 @@
                               (pseudo-termp heap-term)
                               (member-eq vars-for-array-elements '(t nil :bits))
                               (method-designator-stringp method-designator-string)
-                              (booleanp assume-object-params-non-null))
+                              (booleanp assume-object-params-non-null)
+                              (booleanp assume-java-type-ranges))
                   :guard-hints (("Goal" :in-theory (e/d (symbolp-of-lookup-equal-when-param-slot-to-name-alistp
                                                          param-slot-to-name-alistp)
                                                         (natp))))))
@@ -191,8 +175,7 @@
                             ;; corresponding variable, and a type
                             ;; hypothesis about that variable.
                             `((equal ,local-term ,parameter-name)
-                              ,@(type-assumptions-for-param type parameter-name))
-                          ;; Reference type:
+                              ,@(type-assumptions-for-param type parameter-name assume-java-type-ranges))
                           (if (jvm::class-or-interface-namep type)
                               (cons `(equal ,local-term ,parameter-name) ; introduce the variable for the param
                                     ;; For now, we assume the runtime class (in the non-null case) is exactly the declared class, not a subclass:
@@ -206,11 +189,9 @@
                                                  (let ((array-ref `(get-field ,parameter-name '("java.lang.String" "value" :array :char) ,heap-term))
                                                        (contents-var (pack-in-package-of-symbol parameter-name parameter-name ".CONTENTS")))
                                                    `((set::in ,array-ref (rkeys ,heap-term)) ; drop?
-                                                     ;; todo: also specify the type of the backing array?
                                                      (not (null-refp ,array-ref)) ; drop?
-                                                     ;; (equal (get-field (get-field ,parameter-name '("java.lang.String" "value" :array :char) ,heap-term)
-                                                     ;;                   '(:special-data . :class)
-                                                     ;;                   ,heap-term)
+                                                     ;; implied by array-refp?:
+                                                     ;; (equal (get-field ,array-ref '(:special-data . :class) ,heap-term)
                                                      ;;        (jvm::make-one-dim-array-type ':char))
                                                      (array-refp ,array-ref
                                                                  (cons (len ,contents-var)
@@ -223,6 +204,7 @@
                                                      (all-unsigned-byte-p '16 ,contents-var)))))
                                       `((address-or-nullp ,parameter-name)
                                         (has-class-or-nullp ,parameter-name ',type ,heap-term))))
+                            ;; Must be an array-type:
                             (if (jvm::is-one-dim-array-typep type)
                                 ;; One-dimensional array (TODO: Consider if we get NULL -- should it be an option to assume non-null?):
                                 (let ((component-type (jvm::get-array-component-type type))
@@ -241,10 +223,12 @@
                                           ;; One-dimensional array of BVs of known (constant) length:
                                           (append (if (eq t vars-for-array-elements)
                                                       ;; Puts in a var for each element (byte, int, etc.) of the array:
+                                                      ;; todo: add type assumptions for each var?
                                                       `((equal ,contents-term
                                                                ,(symbolic-array parameter-name maybe-len (jvm::size-of-array-element component-type))))
                                                     (if (eq :bits vars-for-array-elements)
                                                         ;; Puts in a var for each bit of each element (byte, int, etc.) of the array:
+                                                        ;; todo: add type assumptions for each bit var?
                                                         `((equal ,contents-term
                                                                  ,(let ((element-size (jvm::size-of-array-element component-type)))
                                                                     (if (= 1 element-size)
@@ -279,11 +263,11 @@
                                         ;; One-dimensional array of floats/doubles:
                                         (if maybe-len
                                             ;; One-dimensional array of floats/doubles of known (constant) length:
-                                            (append (if vars-for-array-elements ;fixme: what about arrays of floats and doubles!
+                                            (append (if vars-for-array-elements
+                                                        ;; todo: add support for this:
                                                         (prog2$ (er hard? 'parameter-assumptions-aux "Unsupported case: float array param with known length and vars-for-array-elements requested.")
                                                                 nil
-                                                        ;; `((equal ,contents-term
-                                                                ;;          ,(symbolic-array parameter-name maybe-len (jvm::size-of-array-element component-type))))
+                                                                ;; `((equal ,contents-term ,(symbolic-array parameter-name maybe-len (jvm::size-of-array-element component-type))))
                                                                 )
                                                       ;; Don't put in individual vars for array elements:
                                                       `((equal ,contents-term ,parameter-name)
@@ -294,6 +278,7 @@
                                                                   (cons ',maybe-len 'nil) ;; here we use the constant known length
                                                                   ',component-type
                                                                   ,heap-term)))
+                                          ;; todo: print a warning like the above
                                           ;; One-dimensional array of floats/doubles of unknown length:
                                           `((equal ,contents-term ,parameter-name) ;; replaces the array contents with the var
                                             (true-listp ,parameter-name) ;todo: add all-floatp or something?
@@ -303,9 +288,11 @@
                                                         ,heap-term)))
                                       ;; (prog2$ (cw "NOTE: We do not yet fully support generating parameter assumptions for arrays of floats or doubles but ~x0 in method ~x1 method-designator-string is such a param" parameter-name method-designator-string)
                                       ;;           nil)
-                                      ;; One-dimensional array of references (TODO: handle this better):
-                                      `((equal ,local-term ,parameter-name)
-                                        (address-or-nullp ,parameter-name)))))
+                                      (if (mbt (jvm::reference-typep component-type))
+                                          ;; One-dimensional array of references (TODO: handle this better):
+                                          `((equal ,local-term ,parameter-name)
+                                            (address-or-nullp ,parameter-name))
+                                        (er hard? 'parameter-assumptions-aux "Unexpected type.")))))
                               ;; Multi-dimensional array (TODO: Handle):
                               nil))))
            (slot-count (jvm::type-slot-count type)))
@@ -318,7 +305,8 @@
                                          heap-term
                                          vars-for-array-elements
                                          method-designator-string
-                                         assume-object-params-non-null)))))
+                                         assume-object-params-non-null
+                                         assume-java-type-ranges)))))
 
 (defthm pseudo-term-listp-of-parameter-assumptions-aux
   (implies (and (natp current-slot)
@@ -330,7 +318,7 @@
                 (pseudo-termp heap-term)
                 (member-eq vars-for-array-elements '(t nil :bits))
                 (method-designator-stringp method-designator-string))
-           (pseudo-term-listp (parameter-assumptions-aux current-slot parameter-types param-slot-to-name-alist array-length-alist locals-term heap-term vars-for-array-elements method-designator-string assume-object-params-non-null)))
+           (pseudo-term-listp (parameter-assumptions-aux current-slot parameter-types param-slot-to-name-alist array-length-alist locals-term heap-term vars-for-array-elements method-designator-string assume-object-params-non-null assume-java-type-ranges)))
   :hints (("Goal" :in-theory (enable parameter-assumptions-aux
                                      symbolp-of-lookup-equal-when-param-slot-to-name-alistp))))
 
@@ -340,7 +328,7 @@
 ;; corresponding arrays.
 ;; TODO: Should we use strings for parameter names?
 ;; TODO: What if two params of the method have names that differ only in case?
-(defund parameter-assumptions (method-info array-length-alist locals-term heap-term vars-for-array-elements param-slot-to-name-alist method-designator-string assume-object-params-non-null)
+(defund parameter-assumptions (method-info array-length-alist locals-term heap-term vars-for-array-elements param-slot-to-name-alist method-designator-string assume-object-params-non-null assume-java-type-ranges)
   (declare (xargs :guard (and (jvm::method-infop method-info)
                               (array-length-alistp array-length-alist)
                               (pseudo-termp locals-term)
@@ -348,17 +336,19 @@
                               (member-eq vars-for-array-elements '(t nil :bits))
                               (param-slot-to-name-alistp param-slot-to-name-alist)
                               (method-designator-stringp method-designator-string)
-                              (booleanp assume-object-params-non-null))))
+                              (booleanp assume-object-params-non-null)
+                              (booleanp assume-java-type-ranges))))
   (let* ((parameter-types (lookup-eq :parameter-types method-info)) ;does not include "this"
          (staticp (jvm::method-staticp method-info))
          (first-param-slot (if staticp 0 1)) ;skip a slot for "this" if it's an instance method
          ;; If it's an instance method, we assume that "this" is an address (and in particular is not null):
+         ;; todo: should we say what the class is (what if it's a subclass?)?
          (assumptions-about-this (if staticp nil `((addressp (jvm::nth-local '0 ,locals-term))
                                                    ;; This actually follows from the above, but the rule to show that can cause loops:
                                                    (not (null-refp (jvm::nth-local '0 ,locals-term)))))))
     (append assumptions-about-this
             (parameter-assumptions-aux first-param-slot parameter-types param-slot-to-name-alist array-length-alist locals-term heap-term vars-for-array-elements method-designator-string
-                                       assume-object-params-non-null))))
+                                       assume-object-params-non-null assume-java-type-ranges))))
 
 (defthm pseudo-term-listp-of-parameter-assumptions
   (implies (and (jvm::method-infop method-info)
@@ -368,7 +358,7 @@
                 (member-eq vars-for-array-elements '(t nil :bits))
                 (param-slot-to-name-alistp param-slot-to-name-alist)
                 (method-designator-stringp method-designator-string))
-           (pseudo-term-listp (parameter-assumptions method-info array-length-alist locals-term heap-term vars-for-array-elements param-slot-to-name-alist method-designator-string assume-object-params-non-null)))
+           (pseudo-term-listp (parameter-assumptions method-info array-length-alist locals-term heap-term vars-for-array-elements param-slot-to-name-alist method-designator-string assume-object-params-non-null assume-java-type-ranges)))
   :hints (("Goal" :in-theory (enable parameter-assumptions))))
 
 
@@ -396,3 +386,28 @@
 ;; parameter-assumptions could return a map from the names of params to their
 ;; expressions.  then the user could specify that an additional input of
 ;; interest is (:field ... x)
+
+(defconst *incomplete-run-fns*
+  '(run-until-return-from-stack-height
+    jvm::run-n-steps
+    jvm::do-inst))
+
+;; Returns a boolean
+(defund dag-ok-after-symbolic-executionp (dag assumptions error-on-incomplete-runsp state)
+  (declare (xargs :guard (and (pseudo-dagp dag)
+                              (true-listp assumptions)
+                              (booleanp error-on-incomplete-runsp))
+                  :stobjs state))
+  (let ((dag-fns (dag-fns dag)))
+    (if (or (acl2::contains-anyp-eq *incomplete-run-fns* dag-fns) ;todo: pass in a set of functions to look for?
+            (member-eq 'jvm::error-state dag-fns))
+        (progn$ (if (dag-or-quotep-size-less-thanp! dag 10000)
+                    (progn$ (cw "(Result Term:~%")
+                            (cw "~X01" (untranslate$ (elide-in-jvm-term (dag2term dag)) nil state) nil)
+                            (cw ")~%"))
+                  (cw "(Result DAG: ~x0)~%" dag))
+                (cw "(Assumptions were: ~x0)~%" assumptions)
+                (and error-on-incomplete-runsp
+                     ;; todo: pass in ctx:
+                     (er hard? 'unroll-java-code-fn "ERROR: Symbolic simulation did not seem to finish (see DAG and assumptions above).")))
+      t)))

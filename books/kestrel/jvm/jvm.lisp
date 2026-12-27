@@ -4898,7 +4898,7 @@
                 (if (not (class-namep obj-type))
                     (error-state (list "ERROR: Calling :invokevirtual: unexpected class name:" obj-ref) s)
                   (if (not (bound-in-class-tablep obj-type (class-table s)))
-                      (error-state (list "ERROR: Class not bound in class-table:" obj-ref (class-table s)) s)
+                      (error-state (list "ERROR: Class not bound in class-table:" obj-type (class-table s)) s)
                     (let* (;;this is the method lookup precedure described in the spec for invokevirtual
                            ;;(do we do anything that corresponds to "resolution" as described in the spec?)
                            (closest-method-and-class-name (lookup-method obj-type

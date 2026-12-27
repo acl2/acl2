@@ -17,11 +17,13 @@
 (include-book "../priorities")
 (include-book "../dags")
 ;(include-book "../jvm/heap0")
-(include-book "kestrel/jvm/jvm" :dir :system) ;for JVM::CALL-STACK-SIZE
+(include-book "kestrel/jvm/jvm" :dir :system) ; for jvm::current-inst
+(include-book "kestrel/jvm/call-stacks" :dir :system)
 (include-book "kestrel/jvm/method-designator-strings" :dir :system)
 (include-book "kestrel/utilities/quote" :dir :system)
-(local (include-book "kestrel/sequences/defforall" :dir :system))
+(include-book "kestrel/sequences/defforall" :dir :system)
 (local (include-book "kestrel/lists-light/len" :dir :system))
+;(local (include-book "kestrel/lists-light/member-equal" :dir :system)) ; needed without kestrel/jvm/jvm
 
 ;;These rules just get rid of all branches with exception/error states (totally
 ;;unsound, but helpful to guess an invariant to be checked later). ffffffixme:
@@ -282,29 +284,73 @@
       obj
     (er hard? 'check-quotep "expected the object to be a quotep: ~x0." obj)))
 
-;; Make an assumption about term. This is for values stored in stack slots,
+(encapsulate ()
+  (local (include-book "kestrel/bv/logext" :dir :system))
+  (local (include-book "kestrel/bv/bvsx" :dir :system))
+  (local (include-book "kestrel/bv/rules" :dir :system))
+
+  ;; Justifies using (equal (bvsx 32 8 x) x) to check for the valid range of bytes
+  (thm
+   (implies (unsigned-byte-p 32 x)
+            (equal (equal (bvsx 32 8 x) x)
+                   (and (<= (jvm::decode-signed x) 127)
+                        (<= -128 (jvm::decode-signed x)))))
+   :hints (("Goal" ; :cases ((equal 0 (getbit 7 x)))
+            :use ((:instance equal-of-bvsx-and-constant
+                             (k x)
+                             (x x)
+                             (old-size 8)
+                             (new-size 32))
+                  (:instance acl2::split-bv
+                             (x x)
+                             (n 32)
+                             (m 7)))
+            :in-theory (e/d ( ;bvsx
+                             <-of-logext-and-constant-arg1
+                             <-of-logext-and-constant-arg2
+                             bvcat logapp
+                             )
+                            (loghead$inline ; we don't have the macro alias?
+                             logext expt mod equal-of-bvsx-and-constant))))))
+
+;;  Makes a list of assumptions about TERM. This is for values stored in stack slots,
 ;; local vars, instance fields, and static fields.  Not for arrays.
-;;
 ;; ;TODO: Think about inputs that are fields of objects, including "this"
-;;  Make an assumption about term
-;TODO Flesh out (support floats, etc.)
-;TODO: Does this exist elsewhere?
-;; ;see also descriptor-to-predicate
 ;; TODO: Rename, as this only supports scalar types
-(defun type-assumptions-for-param (type term)
-  (declare (xargs :guard (jvm::primitive-typep type))) ;todo: gen? perhaps use addressp.
-  (if (member-eq type '(:byte :boolean :char :short :int))
-      ;; We can't say anything tighter for any of these (e.g.,
-      ;; acl2::java-char-as-int-p), since they are represented as ints and we
-      ;; can't really constrain the bit patterns.
-      `((unsigned-byte-p '32 ,term)) ;use java-intp?
-    (if (eq type :long)
-        `((unsigned-byte-p '64 ,term)) ;use java-longp?
-      (if (eq type :float)
-          `((jvm::java-floatp ,term))
-        (if (eq type :double)
-            `((jvm::java-doublep ,term))
-          (er hard 'type-assumptions-for-param "Unrecognized type: ~x0." type))))))
+;; See also books/kestrel/jvm/int-subtypes.lisp
+(defund type-assumptions-for-param (type term assume-java-type-ranges)
+  (declare (xargs :guard (and (jvm::primitive-typep type) ;todo: gen? perhaps use addressp.
+                              (pseudo-termp term)
+                              (booleanp assume-java-type-ranges))))
+  (case type
+    (:int `((unsigned-byte-p '32 ,term))) ;use java-intp, but we need to expose this to the smt solver
+    ;; Types smaller than int are represented as ints (32 bits) with optional
+    ;; range constraints.
+    (:byte `((unsigned-byte-p '32 ,term)
+             ,@(and assume-java-type-ranges
+                    ;; We could try using an equivalent claim using 2 inequalities:
+                    `((equal (bvsx '32 '8 ,term) ,term)))))
+    (:short `((unsigned-byte-p '32 ,term)
+              ,@(and assume-java-type-ranges
+                     ;; We could try using an equivalent claim using 2 inequalities:
+                     `((equal (bvsx '32 '16 ,term) ,term)))))
+    (:boolean `((unsigned-byte-p '32 ,term)
+                ,@(and assume-java-type-ranges
+                       ;; must be 0 or 1:
+                       `((bvlt '32 ,term '2)))))
+    (:char `(,@(and assume-java-type-ranges
+                    `((bvlt '32 ,term '65536)))
+             (unsigned-byte-p '32 ,term)))
+    (:long `((unsigned-byte-p '64 ,term))) ;use java-longp, but we need to expose this to the smt solver
+    (:float `((jvm::java-floatp ,term)))
+    (:double `((jvm::java-doublep ,term)))
+    ;; unreachable:
+    (acl2::otherwise (er hard 'type-assumptions-for-param "Unrecognized type: ~x0." type))))
+
+(defthm pseudo-term-listp-of-type-assumptions-for-param
+  (implies (pseudo-termp term)
+           (pseudo-term-listp (type-assumptions-for-param type term assume-java-type-ranges)))
+  :hints (("Goal" :in-theory (enable type-assumptions-for-param))))
 
 ;; Sort vars by putting all vars that are also in guide-vars first (in
 ;; the same order as in guide-vars), then the order used by symbol<.
@@ -557,13 +603,7 @@
                   (local-vars-for-pc pc (rest local-variable-table))))
         (local-vars-for-pc pc (rest local-variable-table))))))
 
-;todo: this must already exist somewhere
-(defun reflect-alist (alist)
-  (declare (xargs :guard (alistp alist)))
-  (if (endp alist)
-      nil
-    (let ((entry (first alist)))
-      (acons (cdr entry) (car entry) (reflect-alist (rest alist))))))
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 (defund assumptions-that-classes-are-initialized (class-names state-var)
   (if (endp class-names)
@@ -576,6 +616,8 @@
            (pseudo-term-listp (assumptions-that-classes-are-initialized class-names state-var)))
   :hints (("Goal" :in-theory (enable assumptions-that-classes-are-initialized))))
 
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
 (defund assumptions-that-classes-are-uninitialized (class-names state-var)
   (if (endp class-names)
       nil
@@ -587,125 +629,10 @@
            (pseudo-term-listp (assumptions-that-classes-are-uninitialized class-names state-var)))
   :hints (("Goal" :in-theory (enable assumptions-that-classes-are-uninitialized))))
 
-(defun add-stack-pops-for-parameters-above (parameter-types-above ;; these are in parameter order (early ones correspond to deeper stack items)
-                                            stack-term)
-  (declare (xargs :guard (and (jvm::all-typep parameter-types-above)
-                              (true-listp parameter-types-above))))
-  (if (endp parameter-types-above)
-      stack-term
-    (let* ((parameter-type-just-above (first parameter-types-above))
-           (stack-term (if (member-eq parameter-type-just-above jvm::*two-slot-types*)
-                           `(jvm::pop-long ,stack-term)
-                         `(jvm::pop-operand ,stack-term))))
-      (add-stack-pops-for-parameters-above (rest parameter-types-above) stack-term))))
-
-;;(add-stack-pops-for-parameters-above '(:long :int :int) 'foo) = (JVM::POP-OPERAND (JVM::POP-OPERAND (JVM::POP-LONG FOO)))
-
-(defthm pseudo-termp-of-add-stack-pops-for-parameters-above
-  (implies (and (jvm::all-typep parameter-types-above)
-                (true-listp parameter-types-above)
-                (pseudo-termp stack-term))
-           (pseudo-termp (add-stack-pops-for-parameters-above parameter-types-above stack-term))))
-
-(defun stack-item-term (type ;the type of this stack item
-                        parameter-types-above ;; these are in parameter order (early ones correspond to deeper stack items)
-                        stack-term)
-  (declare (xargs :guard (and (jvm::all-typep parameter-types-above)
-                              (true-listp parameter-types-above)
-                              (jvm::typep type))))
-  (if (member-eq type jvm::*two-slot-types*)
-      `(jvm::top-long ,(add-stack-pops-for-parameters-above parameter-types-above stack-term))
-    `(jvm::top-operand ,(add-stack-pops-for-parameters-above parameter-types-above stack-term))))
-
-(defthm pseudo-termp-of-stack-item-term
-  (implies (and (jvm::all-typep parameter-types-above)
-                (true-listp parameter-types-above)
-                (jvm::typep type)
-                (pseudo-termp stack-term))
-           (pseudo-termp (stack-item-term type parameter-types-above stack-term))))
-
-;; TODO: Compare to parameter-assumptions-aux
-(defund assumptions-about-parameters-on-stack (parameter-types
-                                               slot
-                                               param-slot-to-name-alist array-length-alist th state-var)
-  ;;  (declare (xargs :guard (true-listp parameter-types))) ; todo: uncomment and extend
-  (if (endp parameter-types)
-      nil
-    (let* ((type (first parameter-types))
-           (parameter-types-above (rest parameter-types))
-           (stack-term `(jvm::stack (jvm::thread-top-frame ,th ,state-var))) ;todo: don't repeatedly make this?
-           (stack-item-term (stack-item-term type parameter-types-above stack-term))
-           (parameter-name (lookup slot param-slot-to-name-alist))
-           (assumptions (if (member-eq type jvm::*primitive-types*)
-                            (type-assumptions-for-param ;-type
-                             type stack-item-term) ;todo: may want to expand things like java-short-as-intp
-                          (if (and (jvm::is-one-dim-array-typep type)
-                                   (member-eq (farg1 type) jvm::*bv-types*))
-                              ;;todo: handle other types
-                              ;; but first add support for more types
-                              ;; in array-refp If it's an 1-d array
-                              ;; type of a handled type (and we
-                              ;; know the length), we generate an
-                              ;; array-refp hyp for the local
-                              (let* ((len (lookup-eq parameter-name array-length-alist))
-                                     (array-dims (if len
-                                                     `',(list len) ;need a constant here, not something like (cons '55 'nil)
-                                                   (prog2$ (cw "(Note: Array parameter with unknown length: ~x0.)~%" parameter-name)
-                                                           ;;todo: I had a call of array-contents here and it didn't get expanded (does the simplifier assume terms coming from assumptions are already simplified?!)
-                                                           `(cons (len (get-field ,stack-item-term '("ARRAY" "contents" . "dummy-descriptor") (jvm::heap ,state-var)))
-                                                                  'nil))))
-                                     (component-type (farg1 type)))
-                                `((array-refp ,stack-item-term
-                                              ,array-dims
-                                              ',component-type
-                                              (jvm::heap ,state-var))))
-                            ;;TODO: Handle params that are refs to instances:
-                            (cw  "(Note: Unhandled parameter type (generating no assumptions): ~x0.)~%" type)))))
-      (append assumptions
-              (assumptions-about-parameters-on-stack (rest parameter-types)
-                                                     (+ slot (jvm::type-slot-count type))
-                                                     param-slot-to-name-alist array-length-alist th state-var)))))
-
-
-;only used by compositional lifters
-(defun make-poised-assumptions (staticp method-class method-name method-descriptor parameter-types state-var)
-  (let* ((specialp (equal "<init>" method-name) ;;todo: what about super calls that use invokespecial? always make 2 theorems, one for invokespecial and one for invokevirtual
-                   )
-         (invoke-opcode (if staticp
-                            :invokestatic
-                          (if specialp
-                              :invokespecial
-                            :invokevirtual)))
-         (interface-args (if (or staticp specialp)
-                             (list nil) ;fixme: this assumes all static and special methods are from classes, not interfaces!
-                           nil)))
-    ;;TODO add 1 for "this" if it's an instance method? or not?  I think not..
-    `((equal (lookup-equal (jvm::pc (jvm::thread-top-frame (th) ,state-var))
-                           ;; what's the normal form here?
-                           (jvm::method-program (jvm::method-info (jvm::thread-top-frame (th) ,state-var))))
-             '(,invoke-opcode
-               ,method-class ,method-name ,method-descriptor ,parameter-types ,@interface-args))
-      ,@(if (not staticp)
-            `((addressp (jvm::top-operand ,(jvm::pop-items-off-stack  ; todo: test this with a non-empty list of params!  may need to unroll this (now or when assumptions are simplified)
-                                            parameter-types
-                                            '(jvm::stack (jvm::thread-top-frame (th) s0))))))
-          nil))))
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 (defforall-simple method-designator-stringp)
 (verify-guards all-method-designator-stringp)
-
-(defun param-slot-to-stack-item-alist (parameter-types slot th state-var)
-  (if (endp parameter-types)
-      nil
-    (let* ((type (first parameter-types))
-           (parameter-types-above (rest parameter-types))
-           (stack-term `(jvm::stack (jvm::thread-top-frame ,th ,state-var))) ;todo: don't repeatedly make this?
-           (stack-item-term (stack-item-term type parameter-types-above stack-term)))
-      (acons slot stack-item-term
-             (param-slot-to-stack-item-alist (rest parameter-types)
-                                             (+ slot (jvm::type-slot-count type))
-                                             th
-                                             state-var)))))
 
 (defforall-simple alistp)
 (verify-guards all-alistp)
@@ -722,11 +649,14 @@
 (defthm natp-of-call-stack-size
   (natp (jvm::call-stack-size jvm::stack)))
 
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
 ;a variant of step that we always open
 (defun jvm::step-always-open (jvm::th s)
   (declare (xargs :guard (and (jvm::thread-designatorp jvm::th)
                               (jvm::jvm-statep s))
-                  :verify-guards nil))
+                  :verify-guards nil ; because of do-inst
+                  ))
   (let ((jvm::inst (jvm::current-inst jvm::th s)))
     (jvm::do-inst (jvm::instruction-opcode jvm::inst)
                   jvm::inst jvm::th s)))
@@ -762,6 +692,20 @@
         '':method-info-elided ;; (fifth args)
         (sixth args)))
 
+(defun elide-dag-expr (expr)
+  (declare (xargs :guard (dag-exprp expr)))
+  (if (not (consp expr))
+      expr ; variable
+    (if (eq 'quote (car expr))
+        expr ; quoted constant
+      (let ((fn (ffn-symb expr))
+            (dargs (dargs expr)))
+        (case fn
+          (jvm::make-frame `(,fn ,@(elide-make-frame-args dargs)))
+          (jvm::set-classes `(,fn :elided (farg2 expr))) ; should really use darg2 here
+          (jvm::initialize-one-dim-array `(,fn ,(farg1 expr) ,(farg2 expr) :elided ,(farg4 expr)))
+          (t expr))))))
+
 (defund print-dag-with-elided-method-info-aux (dag first-elementp indent)
   (declare (xargs :guard (and (weak-dagp-aux dag)
                               (booleanp first-elementp)
@@ -769,14 +713,11 @@
   (if (endp dag)
       nil
     (let* ((entry (first dag))
-           (entry (let ((expr (cdr entry)))
-                    (if (and (consp expr)
-                             (eq 'jvm::make-frame (ffn-symb expr)))
-                        (cons (car entry) ; the nodenum
-                              (cons 'jvm::make-frame (elide-make-frame-args (fargs expr))))
-                      entry))))
+           (nodenum (car entry))
+           (expr (cdr entry))
+           (elided-entry (cons nodenum (elide-dag-expr expr))))
       (progn$ (if first-elementp nil (cw "~% ~s0" indent)) ; indents one space more than the open paren
-              (cw "~F0" entry)
+              (cw "~F0" elided-entry)
               (print-dag-with-elided-method-info-aux (rest dag) nil indent)))))
 
 ;; Prints the entire dag, including any irrelevant nodes, but elides large method-infos in make-frame calls.
@@ -785,7 +726,126 @@
 (defund print-dag-with-elided-method-info (dag indent)
   (declare (xargs :guard (and (weak-dagp-aux dag)
                               (stringp indent))))
-  (progn$ (cw "~s0(" indent)
-          (print-dag-with-elided-method-info-aux dag t indent)
-          (cw ")") ; recently removed a newline here
-          ))
+  (if (quotep dag) ; todo: reflect this possibility in the name
+      (cw "~x0" dag)
+    (progn$ (cw "~s0(" indent)
+            (print-dag-with-elided-method-info-aux dag t indent)
+            (cw ")") ; recently removed a newline here
+            )))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+;todo: this must already exist somewhere
+(defun reflect-alist (alist)
+  (declare (xargs :guard (alistp alist)))
+  (if (endp alist)
+      nil
+    (let ((entry (first alist)))
+      (acons (cdr entry) (car entry) (reflect-alist (rest alist))))))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+;; An array-length-alist maps arrays (indicated by symbol names) to their types.
+;; TODO: Should the keys in array-length-alist be strings?
+;; TODO: Also, throw an error if an invalid key is given (the set of valid names depends on whether we have debugging info?)
+(defund array-length-alistp (alist)
+  (declare (xargs :guard t))
+  (and (symbol-alistp alist)
+       (all-natp (strip-cdrs alist))))
+
+(defthm array-length-alistp-forward-to-alistp
+  (implies (array-length-alistp alist)
+           (alistp alist))
+  :hints (("Goal" :in-theory (enable array-length-alistp))))
+
+;; (defthm natp-of-cdr-of-assoc-equal-when-array-length-alistp
+;;   (implies (array-length-alistp alist)
+;;            (iff (natp (cdr (assoc-equal name alist)))
+;;                 (assoc-equal name alist)))
+;;   :hints (("Goal" :in-theory (enable array-length-alistp strip-cdrs all-natp lookup-equal assoc-equal symbol-alistp))))
+
+(defthm natp-of-lookup-equal-when-array-length-alistp
+  (implies (array-length-alistp alist)
+           (iff (natp (lookup-equal name alist))
+                (lookup-equal name alist)))
+  :hints (("Goal" :induct (assoc-equal name alist)
+           :in-theory (enable assoc-equal lookup-equal ARRAY-LENGTH-ALISTP))))
+
+(defthmd symbol-listp-of-strip-cars-when-array-length-alistp
+  (implies (array-length-alistp alist)
+           (symbol-listp (strip-cars alist)))
+  :hints (("Goal" :in-theory (enable array-length-alistp))))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+;; Works for terms or dag-exprs
+(defund maybe-elide-make-frame-args (fn args)
+  (declare (xargs :guard (true-listp args)))
+  (if (and (eq fn 'jvm::make-frame)
+           (= 6 (len args))
+           ;; for termination:
+           (myquotep (fifth args))
+           (consp (unquote (fifth args)))
+           )
+      (elide-make-frame-args args)
+    args))
+
+(local
+  (defthm pseudo-term-listp-of-maybe-elide-make-frame-args
+    (implies (pseudo-term-listp args)
+             (pseudo-term-listp (maybe-elide-make-frame-args fn args)))
+    :hints (("Goal" :in-theory (enable maybe-elide-make-frame-args)))))
+
+(local
+  (defthm len-of-maybe-elide-make-frame-args
+    (equal (len (maybe-elide-make-frame-args fn args))
+           (len args))
+    :hints (("Goal" :in-theory (enable maybe-elide-make-frame-args)))))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(mutual-recursion
+
+ (defund elide-in-jvm-term (term)
+   (declare (xargs :guard (pseudo-termp term)
+                   :hints (("Goal" :in-theory (enable maybe-elide-make-frame-args)))))
+   (if (or (not (consp term)) ; var
+           (eq 'quote (ffn-symb term)))
+       term
+     (let ((fn (ffn-symb term)))
+       (case fn
+         (jvm::make-frame
+          (let* ((args (maybe-elide-make-frame-args fn (fargs term)))
+                 (new-args (elide-in-jvm-terms args)))
+            (cons fn new-args)))
+         (jvm::set-classes
+          `(jvm::set-classes :classes-elided ,(farg2 term))) ;could recur here
+         (t (cons fn (elide-in-jvm-terms (fargs term))))))))
+
+ (defund elide-in-jvm-terms (terms)
+   (declare (xargs :guard (pseudo-term-listp terms)))
+   (if (not (consp terms))
+       nil
+     (cons (elide-in-jvm-term (first terms))
+           (elide-in-jvm-terms (rest terms))))))
+
+(local (make-flag elide-in-jvm-term :hints (("Goal" :in-theory (enable maybe-elide-make-frame-args)))))
+
+(local (defthm-flag-elide-in-jvm-term))
+
+(local
+  (defthm len-of-elide-in-jvm-terms
+    (equal (len (elide-in-jvm-terms terms))
+           (len terms))
+    :hints (("Goal" :in-theory (enable (:i len) elide-in-jvm-terms)))))
+
+(defthm-flag-elide-in-jvm-term
+    (defthm pseudo-termp-of-elide-in-jvm-term
+      (implies (pseudo-termp term)
+               (pseudo-termp (elide-in-jvm-term term)))
+      :flag elide-in-jvm-term)
+    (defthm pseudo-term-listp-of-elide-in-jvm-terms
+      (implies (pseudo-term-listp terms)
+               (pseudo-term-listp (elide-in-jvm-terms terms)))
+      :flag elide-in-jvm-terms)
+  :hints (("Goal" :in-theory (enable elide-in-jvm-term elide-in-jvm-terms))))
