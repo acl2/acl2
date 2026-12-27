@@ -52,7 +52,8 @@
      which is tested against the crate
      (see @(see regex-differential-testing)).
      This topic says why the specification is here,
-     what it builds on, and what it still has to add.")
+     what it builds on, which parts of the crate it follows,
+     and what it still has to add.")
    (xdoc::h3 "Why here")
    (xdoc::p
     "The crate matches regular expressions in Unicode text.
@@ -129,6 +130,60 @@
      are those of the crate on every text of the comparisons
      when no repetition repeats a part that can match the empty stretch;
      so is the list of the @(':skipping') iteration.")
+   (xdoc::h3 "The parts of the crate")
+   (xdoc::p
+    "The crate @('regex') is built on two others.
+     The books here are of its version 1.13.2
+     with @('regex-syntax') 0.8.12 and @('regex-automata') 0.4.19,
+     built with the default features, and of @('Regex::new'),
+     which gives every option of @('RegexBuilder') its default value.")
+   (xdoc::ul
+    (xdoc::li
+     "@('regex-syntax') has the parser of patterns
+      (its file @('src/ast/parse.rs')),
+      which makes a syntax tree and rejects some patterns;
+      the translator of that tree to an intermediate form
+      (@('src/hir/translate.rs')), which applies the flags
+      and rejects some more;
+      the lookup of the names of Unicode classes (@('src/unicode.rs'));
+      and the tables of Unicode (@('src/unicode_tables')).
+      The abstract syntax and the translation here follow these:
+      see @(see regex-translation) for the patterns that are rejected,
+      and @(see regex-unicode-classes) for the names.")
+    (xdoc::li
+     "@('regex-automata') builds an automaton
+      from the intermediate form and searches with it.
+      Nothing here follows its source.
+      It decides which match is found,
+      and it rejects a pattern whose automaton is too big.
+      For the word boundaries of the Unicode mode
+      it uses the table of the word characters of @('regex-syntax'),
+      which is that of the class @('\\w')
+      (its file @('src/util/look.rs'));
+      it has a copy of the table for when it is built
+      without the other, which is the same in the two versions above.")
+    (xdoc::li
+     "@('regex') itself has the options (its file @('src/builders.rs'))
+      and the methods (@('src/regex/string.rs')),
+      each of which is a call of @('regex-automata'):
+      it asks for the leftmost-first match,
+      and for no match that starts or ends
+      inside the encoding of a scalar value."))
+   (xdoc::p
+    "The intermediate form is made with functions
+     that change some expressions
+     (the file @('src/hir/mod.rs') of @('regex-syntax')):
+     a repetition whose two numbers are 0 becomes the empty expression,
+     and one whose two numbers are 1 becomes the repeated part;
+     a repetition of a part that can match only the empty string
+     is repeated at most once;
+     an alternation of single characters or of classes becomes one class;
+     and a common start of the alternatives of an alternation
+     is taken out of it.
+     The first of these is why some capture groups are not counted
+     (see @(see regex-differential-testing)).
+     The translation here makes none of these changes:
+     the regular expression that it gives has every part of the pattern.")
    (xdoc::h3 "What the specification still has to add")
    (xdoc::ol
     (xdoc::li
@@ -154,7 +209,11 @@
       (see @(see rust$::rustc-abstract-syntax-trees));
       and the concrete syntax, with a grammar,
       and parsing specified as it is for Rust
-      (see @(see rust$::syntax-for-tools)).")
+      (see @(see rust$::syntax-for-tools)).
+      The concrete syntax has what the flag @('x') allows,
+      and the characters that the name of a capture group can have,
+      which follow the version of Unicode
+      of the Rust standard library (see @(see regex-translation)).")
     (xdoc::li
      "The methods @('is_match'), @('find'), @('find_iter')
       and @('captures') on a @('&str'):
@@ -198,7 +257,13 @@
       does not conform, or is not specified there;
       which definition of the Unicode library it builds on;
       and where the evidence is:
-      the documentation of the crate, or a comparison with the crate.")
+      the documentation of the crate, a comparison with the crate,
+      or its source, by the name of the file and the version.")
+    (xdoc::li
+     "A statement about what the crate does
+      is taken from its documentation first and checked by a comparison,
+      and then checked against the source of the crate.
+      A statement that only the source supports says so.")
     (xdoc::li
      "Where a definition agrees with one of the Unicode library,
       a theorem says when.")

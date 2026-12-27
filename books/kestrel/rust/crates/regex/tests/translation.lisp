@@ -566,6 +566,135 @@
                          "a")
                 :none))
 
+; a{4294967296}, a{4294967296,}, a{0,4294967296}:
+; a number that does not fit in 32 bits.
+(assert! (equal (matches (rep (lit #\a)
+                              (regex-repetition-operator-exactly 4294967296))
+                         "a")
+                :none))
+
+(assert! (equal (matches (rep (lit #\a)
+                              (regex-repetition-operator-at-least 4294967296))
+                         "a")
+                :none))
+
+(assert! (equal (matches (rep (lit #\a)
+                              (regex-repetition-operator-between 0 4294967296))
+                         "a")
+                :none))
+
+; a{4294967295} has a translation.
+; The crate does not accept it: it finds the compiled pattern too big,
+; which the translation does not look at.
+(assert! (b* (((mv erp &)
+               (regex-pattern-regular-expression
+                (rep (lit #\a) (regex-repetition-operator-exactly 4294967295))
+                (regex-flags-at-start)
+                (unicode::version-v16.0.0))))
+           (not erp)))
+
+; a(?i)*: a repetition of an item that changes flags.
+(assert! (equal (matches (cat (lit #\a) (rep (set-flags (*i*)) *star*)) "a")
+                :none))
+
+; a|*: a repetition of nothing.
+(assert! (equal (matches (alt (lit #\a) (rep (regex-pattern-empty) *star*))
+                         "a")
+                :none))
+
+; (?:)* and (?:(?i))* are repetitions of a group.
+(assert! (equal (matches (rep (group () () (regex-pattern-empty)) *star*)
+                         "ab")
+                '((0 0) (1 1) (2 2))))
+
+(assert! (equal (matches (rep (group () () (set-flags (*i*))) *star*) "ab")
+                '((0 0) (1 1) (2 2))))
+
+; (?ii), (?i-i), (?i-i:a): a flag twice in a change of flags.
+(assert! (equal (matches (cat (set-flags (*i* *i*)) (lit #\a)) "a")
+                :none))
+
+(assert! (equal (matches (cat (set-flags (*i*) (*i*)) (lit #\a)) "a")
+                :none))
+
+(assert! (equal (matches (group (*i*) (*i*) (lit #\a)) "a")
+                :none))
+
+; (?)a: an item that changes no flag.
+(assert! (equal (matches (cat (set-flags ()) (lit #\a)) "a")
+                :none))
+
+; (?<n>a)(?<n>b): two capture groups with the same name.
+(assert! (equal (matches (cat (regex-pattern-named-capture "n" (lit #\a))
+                              (regex-pattern-named-capture "n" (lit #\b)))
+                         "ab")
+                :none))
+
+; (?<n>a)(?<N>b): two names.
+(assert! (equal (matches (cat (regex-pattern-named-capture "n" (lit #\a))
+                              (regex-pattern-named-capture "N" (lit #\b)))
+                         "ab")
+                '((0 2))))
+
+; The nesting of a pattern.  Each number is the smallest value
+; of the option nest_limit of RegexBuilder with which the crate
+; accepts the pattern that the comment has.
+
+(defmacro nesting (depth pattern)
+  `(assert! (equal (regex-pattern-nesting ,pattern) ,depth)))
+
+(nesting 0 (lit #\a)) ; a
+(nesting 1 (cat (lit #\a) (lit #\b))) ; ab
+(nesting 1 (alt (lit #\a) (regex-pattern-empty))) ; a|
+(nesting 1 (regex-pattern-capture (lit #\a))) ; (a)
+(nesting 1 (group (*i*) () (lit #\a))) ; (?i:a)
+(nesting 1 (cat (set-flags (*i*)) (lit #\a))) ; (?i)a
+(nesting 1 (rep (lit #\a) *star*)) ; a*
+(nesting 2 (rep (group () () (regex-pattern-empty)) *star*)) ; (?:)*
+(nesting 3 (rep (regex-pattern-capture (cat (lit #\a) (lit #\b)))
+                *star*)) ; (ab)*
+(nesting 3 (cat (regex-pattern-capture (alt (lit #\a) (lit #\b)))
+                (lit #\c))) ; (a|b)c
+(nesting 1 (brackets (set-lit #\a))) ; [a]
+(nesting 1 (brackets (set-range #\a #\b))) ; [a-b]
+(nesting 2 (brackets (set-union (set-lit #\a) (set-lit #\b)))) ; [ab]
+(nesting 2 (brackets (regex-class-set-bracketed nil (set-lit #\a)))) ; [[a]]
+(nesting 2 (brackets (regex-class-set-intersection (set-lit #\a)
+                                                   (set-lit #\b)))) ; [a&&b]
+(nesting 3 (brackets (set-union (set-lit #\a)
+                                (regex-class-set-bracketed
+                                 nil (set-lit #\b))))) ; [a[b]]
+(nesting 3 (brackets (regex-class-set-intersection
+                      (set-union (set-lit #\a) (set-lit #\b))
+                      (regex-class-set-bracketed
+                       nil (set-lit #\b))))) ; [ab&&[b]]
+(nesting 3 (brackets (regex-class-set-difference
+                      (regex-class-set-intersection (set-lit #\a)
+                                                    (set-lit #\b))
+                      (set-lit #\c)))) ; [a&&b--c]
+
+; The crate accepts a inside 250 capture groups, and not inside 251;
+; and ab inside 249 capture groups, and not inside 250.
+
+(defun inside-capture-groups (n pattern)
+  (if (zp n)
+      pattern
+    (inside-capture-groups (- n 1) (regex-pattern-capture pattern))))
+
+(assert! (equal (matches (inside-capture-groups 250 (lit #\a)) "a")
+                '((0 1))))
+
+(assert! (equal (matches (inside-capture-groups 251 (lit #\a)) "a")
+                :none))
+
+(assert! (equal (matches (inside-capture-groups 249 (cat (lit #\a) (lit #\b)))
+                         "ab")
+                '((0 2))))
+
+(assert! (equal (matches (inside-capture-groups 250 (cat (lit #\a) (lit #\b)))
+                         "ab")
+                :none))
+
 ; The flag i, where the Unicode mode is on:
 ; the simple case foldings of Unicode.
 

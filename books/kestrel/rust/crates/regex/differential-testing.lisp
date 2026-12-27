@@ -18,7 +18,7 @@
 ; This book only documents the differential tests.
 ; The program that runs the crate, and the ACL2 book that compares,
 ; are in tests/harness; its README.md has the commands.
-; The numbers in the section on results are from 2026-12-26:
+; The numbers in the section on results are from 2026-12-27:
 ; update them, with the versions, when the comparison is run again.
 
 (defxdoc+ regex-differential-testing
@@ -38,10 +38,12 @@
      to the crate and to the translation
      and comparing the results.")
    (xdoc::p
-    "There are two comparisons with the same program and the same book:
-     one of random patterns, on what they match in random texts,
-     and one of the names of Unicode classes,
-     on the scalar values that each class has.")
+    "There are three comparisons with the same program and the same book:
+     one of random patterns, on what they match in random texts;
+     one of the names of Unicode classes,
+     on the scalar values that each class has;
+     and one of the Perl classes and of the matching without regard
+     to case, on every scalar value.")
    (xdoc::h3 "What is compared for the random patterns")
    (xdoc::p
     "A program that uses the crate makes random patterns,
@@ -57,7 +59,12 @@
    (xdoc::ul
     (xdoc::li
      "Whether the crate accepts the pattern,
-      and whether the pattern has a translation.")
+      and whether the pattern has a translation.
+      Where the crate rejects a pattern,
+      the program writes whether the error is a syntax error
+      or that the compiled pattern is too big:
+      a pattern that is too big has a translation,
+      which does not look at the size (see @(see regex-translation)).")
     (xdoc::li
      "The number of capture groups:
       that of the method @('captures_len'), less one for the whole match,
@@ -110,7 +117,22 @@
     "About one pattern in forty has a range of a bracketed class,
      or the two numbers of a repetition, in the wrong order,
      so that the patterns that the crate rejects are compared too.
-     To bound the work of the comparison,
+     About one pattern in eight is chosen to get one
+     of six other things, if it has a place for it:
+     a repetition of an item that changes flags, or of nothing;
+     a flag twice in a change of flags;
+     an item that changes no flag;
+     two capture groups with the same name
+     or, one time in three, with names that differ
+     in the case of a letter, which the crate accepts;
+     a number of a repetition from 4,294,967,295 up,
+     of which the first makes the compiled pattern too big
+     and the others are syntax errors;
+     and groups, bracketed classes, concatenations and alternations
+     around the pattern up to a nesting from 246 to 254,
+     where the limit is 250.")
+   (xdoc::p
+    "To bound the work of the comparison,
      a pattern is inside at most three repetitions,
      at most two of them with numbers,
      and a repetition of a part that can match the empty stretch
@@ -144,6 +166,39 @@
      in the text of every scalar value in increasing order.
      The ACL2 side compares whether the class has a translation,
      and the scalar values of the class of the translation.")
+   (xdoc::p
+    "The same comparison is made of the names that the crate itself has.
+     The source of @('regex-syntax') has two tables of names,
+     in the files @('property_names.rs') and @('property_values.rs')
+     of its directory @('src/unicode_tables'):
+     the keys of the properties, and the keys of the values
+     of the seven properties that the crate has with values.
+     The program reads the two files and writes
+     every key of a property, alone and with the value @('yes');
+     every key of a value of @('General_Category')
+     and of @('Script'), alone;
+     and every key of a value with every key of its property
+     and with one key of each of the six other properties.
+     So this comparison does not depend on the names
+     that the Unicode library has.")
+   (xdoc::h3 "The Perl classes and the matching without regard to case")
+   (xdoc::p
+    "The third comparison is of the three Perl classes
+     of the Unicode mode, @('\\d'), @('\\s') and @('\\w'),
+     and of the flag @('i').
+     The program writes the scalar values of each class.
+     With the simple case folding of @('regex-syntax'),
+     it finds every scalar value that has others
+     to which it is equal without regard to case,
+     and writes their list;
+     and for each of them it writes the scalar values
+     that its literal matches under the flag @('i') in the crate.
+     The ACL2 side compares the classes with those of the translation,
+     the list with the code points that the Unicode library has
+     as having case variants
+     (see @(tsee unicode::simple-case-variants)),
+     and each set with the class of the translation of the literal.
+     So the comparison is of every scalar value.")
    (xdoc::h3 "What is not compared")
    (xdoc::p
     "The flag @('x') is in the patterns,
@@ -155,7 +210,12 @@
      the comparison checks how the program writes each form,
      and not that the crate's parser reads a pattern as that value.
      A comparison with the trees of the crate's parser
-     is future work (see @(see regex-crate)).")
+     is future work (see @(see regex-crate)).
+     The names of the capture groups of the patterns
+     are a letter and digits:
+     which characters a name can have is not compared.
+     The patterns that are too big for the crate
+     are those of the numbers near 4,294,967,296 only.")
    (xdoc::h3 "Results")
    (xdoc::p
     "With the version 1.13.2 of the crate,
@@ -165,30 +225,53 @@
      The classes that the crate rejects
      are the classes with no translation,
      and each of the 4,617 others has the same scalar values
-     as the class of its translation.")
+     as the class of its translation.
+     The tables of names of @('regex-syntax') 0.8.12
+     have 271 keys of properties and 908 keys of values,
+     which give 5,512 lines and, with the 40 others, 16,656 classes.
+     The crate accepts 5,386 of them and rejects 11,270,
+     with the same two results.")
+   (xdoc::p
+    "The classes @('\\d'), @('\\s') and @('\\w') have the scalar values
+     of their translations.
+     The scalar values that have others under simple case folding
+     are 2,938, in the crate and in the Unicode library,
+     and the literal of each matches, under the flag @('i'),
+     the scalar values of the class of its translation.")
    (xdoc::p
     "With the same version and 10,000 random patterns (the seed 1):")
    (xdoc::ul
     (xdoc::li
-     "The crate rejects 2,499 patterns.
+     "The crate rejects 2,969 patterns with a syntax error.
       They are the patterns with no translation.
-      The flag @('u') is cleared somewhere in 1,690 patterns,
-      of which the crate rejects 1,043;
-      the flag @('i') is set somewhere in 3,613 patterns;
-      and 4,241 patterns have a Unicode class,
-      of which the crate rejects 2,259.")
+      It rejects 21 more as too big, each of which has a translation.
+      The flag @('u') is cleared somewhere in 1,705 patterns,
+      of which the crate rejects 1,131;
+      the flag @('i') is set somewhere in 3,463 patterns;
+      and 4,204 patterns have a Unicode class,
+      of which the crate rejects 2,387.")
     (xdoc::li
-     "In 5,530 of the patterns that the crate accepts,
+     "Of the six other things for which the crate rejects a pattern:
+      144 patterns have a repetition of an item that changes flags
+      or of nothing, 121 a flag twice, 102 an item that changes no flag,
+      and 162 a number near 4,294,967,296, and the crate rejects them all;
+      193 have two groups whose names are the same
+      or differ in the case of a letter, of which the crate rejects 152;
+      and 231 are nested about as deep as the limit,
+      of which the crate rejects 133.")
+    (xdoc::li
+     "In 5,193 of the patterns that the crate accepts,
       no repetition repeats a part that can match the empty stretch
       (see @(tsee unicode::regular-expression-repeated-parts-nonempty-p)).
-      On each of their 44,240 texts,
+      On each of their 41,544 texts,
       the matches and the captures are the same.")
     (xdoc::li
-     "On the 15,768 texts of the other 1,971 patterns,
+     "On the 14,536 texts of the other 1,817 patterns,
       the matches differ on six texts,
-      and the captures on no other.
-      The six are texts of one pattern,
-      which has a greedy repetition of a lazy one, @('X*?{0,}'):
+      and the captures on one other.
+      The seven are texts of three patterns,
+      each of which has a greedy repetition of a lazy one
+      (@('X*?*'), @('(?:X*?)*'), @('X*?{2,}')):
       where the @(':passing') order finds one match,
       the crate finds two or more matches inside it.
       This is the difference in the order of the matches
@@ -196,7 +279,7 @@
       which a specification of the methods has to deal with
       (see @(see regex-crate)).")
     (xdoc::li
-     "For 33 patterns the crate reports fewer capture groups
+     "For 12 patterns the crate reports fewer capture groups
       than the pattern has; for all the others, the same number."))
    (xdoc::h3 "What the file of the crate on Unicode does not say")
    (xdoc::p
@@ -221,6 +304,10 @@
      which is 2 for @('(b)(a){0}') and 3 for @('(a){0}(b)').
      The method @('capture_names') does not give the name
      of a group inside such a repetition.
+     In the source, the translator of @('regex-syntax') makes
+     such a repetition the empty expression
+     (the function @('Hir::repetition') of the file @('src/hir/mod.rs')
+     of its version 0.8.12), and no other form loses a group.
      This is issue 1445 of the repository @('rust-lang/regex'),
      which is open as of this writing.
      The numbers of the other groups do not change,

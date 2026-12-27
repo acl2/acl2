@@ -294,9 +294,11 @@
 ; The number of capture groups that the crate reports for a pattern,
 ; which is one less than the result of its method captures_len.
 ; It is not always the number of capture groups of the pattern:
-; the crate discards a repetition whose largest number of repetitions is 0,
-; with the groups inside it (issue 1445 of rust-lang/regex),
-; and reports the largest number of a group that is left.
+; a repetition whose largest number of repetitions is 0 is the empty
+; expression for the crate (the function Hir::repetition of the file
+; src/hir/mod.rs of regex-syntax 0.8.12), so the groups inside it are gone
+; (issue 1445 of rust-lang/regex), and the crate reports the largest number
+; of a group that is left.
 ; The first function returns that number, or 0 if no group is left,
 ; and the number of the next group after the pattern.
 
@@ -357,10 +359,28 @@
                (list (unicode::range #xD800 #xDFFF)))
               (unicode::ranges-normalize (regex-harness-ranges pairs)))))
 
-; COUNTS is a list of fifteen numbers.
+; For the object with the scalar values that match others
+; under the flag i: check that they are the code points
+; that the Unicode library has as having case variants,
+; less the surrogates, which have none.
+
+(defun regex-harness-scalar-values (cps)
+  (cond ((endp cps) nil)
+        ((and (<= #xD800 (car cps)) (<= (car cps) #xDFFF))
+         (regex-harness-scalar-values (cdr cps)))
+        (t (cons (car cps) (regex-harness-scalar-values (cdr cps))))))
+
+(defun regex-harness-same-variants-p (cps ver)
+  (b* ((ours (regex-harness-scalar-values
+              (unicode::simple-case-variants ver))))
+    (and (nat-listp cps)
+         (subsetp-equal cps ours)
+         (subsetp-equal ours cps))))
+
+; COUNTS is a list of nineteen numbers.
 ; The first five are the patterns that the crate rejects
-; and that have no translation;
-; those that the crate rejects and that have a translation;
+; with a syntax error and that have no translation;
+; those that the crate rejects so and that have a translation;
 ; those that the crate accepts and that have no translation;
 ; those that the crate accepts, that have a translation,
 ; and for which the number of capture groups that the crate reports
@@ -378,10 +398,17 @@
 ; For the first kind and then for the second, the numbers are
 ; the patterns, the texts, the texts on which the matches differ,
 ; and the texts on which the captures alone differ.
-; The last two numbers are for the patterns that are one class,
+; The next two numbers are for the patterns that are one class,
 ; which are not among those of the two kinds:
 ; the classes with the same scalar values as the crate's,
 ; and the others.
+; The next two are the patterns that the crate rejects
+; because the compiled pattern is too big:
+; those that have a translation, as the translation
+; does not look at the size, and those that have none.
+; The last two are for the objects that are not patterns
+; but lists of the scalar values with case variants:
+; those that are the list of the Unicode library, and the others.
 
 (defun regex-harness-count (index amount counts)
   (update-nth index (+ amount (nth index counts)) counts))
@@ -391,7 +418,17 @@
        (object (car objects))
        (number (first object))
        (tree (second object))
+       ((when (eq tree :case-variants))
+        (b* ((same (regex-harness-same-variants-p (cddr object) ver))
+             (- (and (not same)
+                     (cw "~x0: other scalar values have case variants.~%"
+                         number))))
+          (regex-harness-objects (cdr objects) ver
+                                 (regex-harness-count (if same 17 18)
+                                                      1
+                                                      counts))))
        (rejected (eq (third object) :rejected))
+       (too-big (eq (third object) :too-big))
        (pattern (regex-harness-pattern tree))
        ((unless (regex-patternp pattern))
         (er hard? 'regex-harness-compare "Malformed: ~x0." object))
@@ -401,7 +438,17 @@
                                           ver))
        (shown (+ (nth 1 counts) (nth 2 counts) (nth 3 counts)
                  (nth 7 counts) (nth 8 counts)
-                 (nth 11 counts) (nth 12 counts) (nth 14 counts)))
+                 (nth 11 counts) (nth 12 counts) (nth 14 counts)
+                 (nth 16 counts)))
+       ((when (and too-big (not erp)))
+        (regex-harness-objects (cdr objects) ver
+                               (regex-harness-count 15 1 counts)))
+       ((when too-big)
+        (prog2$ (and (< shown 20)
+                     (cw "~x0: ~x1~%  too big there, no translation here.~%"
+                         number tree))
+                (regex-harness-objects (cdr objects) ver
+                                       (regex-harness-count 16 1 counts))))
        ((when (and rejected erp))
         (regex-harness-objects (cdr objects) ver
                                (regex-harness-count 0 1 counts)))
@@ -467,15 +514,18 @@
         (prog2$ (er hard? 'regex-harness-compare "Cannot read ~x0." filename)
                 state))
        (counts (regex-harness-objects objects ver
-                                      '(0 0 0 0 0 0 0 0 0 0 0 0 0 0 0)))
-       (- (cw "Rejected by the crate: ~x0 patterns with no translation, ~
+                                      '(0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0)))
+       (- (cw "Rejected by the crate with a syntax error: ~
+               ~x0 patterns with no translation, ~
                ~x1 with a translation.~%~
+               Rejected by the crate as too big: ~
+               ~x5 patterns with a translation, ~x6 with none.~%~
                Accepted by the crate: ~x2 patterns with no translation; ~
                ~x3 with an unexpected number of capture groups; ~
                ~x4 with fewer capture groups than the pattern has, ~
                as expected.~%"
               (nth 0 counts) (nth 1 counts) (nth 2 counts) (nth 3 counts)
-              (nth 4 counts)))
+              (nth 4 counts) (nth 15 counts) (nth 16 counts)))
        (- (cw "No repetition of a part that can match an empty stretch: ~
                ~x0 patterns, ~x1 texts; ~
                the matches differ on ~x2, ~
@@ -489,5 +539,8 @@
               (nth 12 counts)))
        (- (cw "Patterns that are one class: ~
                ~x0 with the same scalar values, ~x1 with others.~%"
-              (nth 13 counts) (nth 14 counts))))
+              (nth 13 counts) (nth 14 counts)))
+       (- (cw "Lists of the scalar values with case variants: ~
+               ~x0 the same, ~x1 not.~%"
+              (nth 17 counts) (nth 18 counts))))
     state))
