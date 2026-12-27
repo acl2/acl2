@@ -145,7 +145,9 @@
      One key is an exception:
      if the two letters were dropped and what is left is @('c'),
      the key is @('isc'), which is an alias
-     of the property @('ISO_Comment') in @('PropertyAliases.txt').")
+     of the property @('ISO_Comment') in @('PropertyAliases.txt').
+     This is how the function has what the crate does with such names:
+     it accepts @('C'), and it does not accept @('isC') or @('is_c').")
    (xdoc::p
     "So @('Greek'), @('g_r-e e k'), @('IsGreek') and @('is_greek')
      have the key @('greek'),
@@ -275,7 +277,7 @@
   (xdoc::topstring
    (xdoc::p
     "The first result says that the crate does not accept the name.
-     The crate reads the name in the first of these ways
+     This function reads the name in the first of these ways
      that applies:")
    (xdoc::ol
     (xdoc::li
@@ -284,8 +286,7 @@
      "As the name of a property, if a property has an alias with the key
       and the key is not @('cf'), @('sc') or @('lc').
       The name is accepted only if the property is a binary property
-      that the crate has (see @(see regex-unicode-classes)).
-      It is not read in another way if it is not accepted.")
+      that the crate has (see @(see regex-unicode-classes)).")
     (xdoc::li
      "As a value or a group of @('General_Category').")
     (xdoc::li
@@ -294,11 +295,20 @@
     "The three keys of the second way are those of the properties
      @('Case_Folding'), @('Script') and @('Lowercase_Mapping'),
      and also of the values @('Format'), @('Currency_Symbol')
-     and @('Cased_Letter') of @('General_Category'),
-     which is how the crate reads them.
-     No other key is both a property and a value
-     of @('General_Category') or of @('Script')
-     in the supported versions of Unicode, which a test checks."))
+     and @('Cased_Letter') of @('General_Category').
+     The crate reads them as the values: it accepts the three names,
+     and it has none of the three properties.")
+   (xdoc::p
+    "The order of the ways is a choice of this function
+     that the comparison with the crate cannot check:
+     in the supported versions of Unicode, a test checks
+     that no key other than those three is an alias both of a property
+     and of a value of @('General_Category') or of @('Script'),
+     that no key is an alias of a value of each of the two,
+     and that the keys of the first way are aliases of none of them.
+     So no name shows in which order the crate tries the readings,
+     or whether it tries another one
+     after a property that it does not have."))
   (b* ((key (acl2::str-fix key))
        (none (unicode::character-class-range-list nil))
        ((unless (regex-property-key-exact-p key)) (mv t none))

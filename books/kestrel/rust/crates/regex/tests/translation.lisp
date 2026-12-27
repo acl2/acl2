@@ -1059,7 +1059,8 @@
 ; A key is both an alias of a property and an alias of a value
 ; of General_Category only if it is cf, lc or sc;
 ; no key is both an alias of a property and of a value of Script,
-; or of a value of General_Category and of a value of Script.
+; or of a value of General_Category and of a value of Script;
+; and the keys of Any, ASCII and Assigned are aliases of none of them.
 
 (defun keys-of-line (line)
   (if (endp line)
@@ -1089,7 +1090,9 @@
    (and (equal (intersection-equal properties categories)
                '("cf" "lc" "sc"))
         (not (intersection-equal properties scripts))
-        (not (intersection-equal categories scripts)))))
+        (not (intersection-equal categories scripts))
+        (not (intersection-equal '("any" "ascii" "assigned")
+                                 (append properties categories scripts))))))
 
 ; The keys that start with is: of the aliases of the properties,
 ; only those of ISO_Comment; of the aliases of the values

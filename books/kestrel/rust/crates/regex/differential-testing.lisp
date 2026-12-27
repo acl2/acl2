@@ -213,18 +213,18 @@
      and of the white space it disregards the space only.")
    (xdoc::h3 "The capture groups that the crate does not count")
    (xdoc::p
-    "The crate discards a repetition whose largest number
-     of repetitions is 0, such as @('(a){0}'),
-     with the capture groups inside it,
-     and the method @('captures_len') returns one more
-     than the largest number of a group that is left:
-     2 for @('(b)(a){0}'), and 3 for @('(a){0}(b)').
+    "The method @('captures_len') does not count a capture group
+     that is inside a repetition whose largest number
+     of repetitions is 0, such as @('(a){0}'):
+     it returns one more than the largest number of a group
+     that is not inside such a repetition,
+     which is 2 for @('(b)(a){0}') and 3 for @('(a){0}(b)').
      The method @('capture_names') does not give the name
-     of a group that was discarded.
+     of a group inside such a repetition.
      This is issue 1445 of the repository @('rust-lang/regex'),
      which is open as of this writing.
      The numbers of the other groups do not change,
-     and a group that was discarded has no capture in any match,
+     and a group inside such a repetition has no capture in any match,
      so the captures of the translation, which keeps every group,
      are those of the crate for the groups that the crate reports.
      The ACL2 side of the comparison computes the number

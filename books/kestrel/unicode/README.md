@@ -9294,6 +9294,32 @@ the Python Language Reference documents the language Python.
   about the documentation: the code points of every name that the crate
   accepts are those of the library (see "Comparison with independent
   implementations").
+- `regex` and the matching of the names of properties.  The file
+  `UNICODE.md` of the crate `regex` 1.13.2 says that the names of
+  properties and of their values are matched loosely, without regard
+  for case, white space or underscores.  The crate also disregards the
+  hyphens and an `is` at the start of a name, as rule UAX44-LM3 of
+  UAX #44, Section 5.9.3, does, which the file does not say: it accepts
+  `\p{g-r-e-e-k}`, `\p{IsGreek}` and `\p{isAlphabetic}`.  In two
+  things it does not do what the file says, nor what the rule says.  Of
+  the white space it disregards the space only: it rejects a name with
+  a tab.  And it disregards every character that is not ASCII: it
+  accepts `\p{Gre` followed by U+00E9 and `ek}` as `\p{Greek}`.  It
+  disregards an `is` only if the name starts with it as it is written:
+  it rejects `\p{ isGreek}`, where a space comes first, which this
+  library reads as `\p{Greek}`, since it drops the white space before it
+  looks for the `is`.  The crate also rejects `\p{isC}`, though it
+  accepts `\p{C}`; `isc` is an alias of the property `ISO_Comment`, so
+  here the rule gives a name two readings.  This was found while
+  writing a specification of the crate (see `crates/regex` in the Rust
+  library of the community books, `kestrel/rust`).  Its comparison
+  gives the crate 15,573 classes: the 5,151 names of the alias files of
+  Unicode 16.0.0 (see "Comparison with independent implementations")
+  and 40 other names, each as it is and in two other spellings.  The
+  crate accepts 4,617 of the classes, and they are those that the
+  specification accepts, with the same scalar values.  The searches
+  made on 2026-12-27 in the issues of the crate found no report of
+  this.
 - `unicode-segmentation` and rule WB3c.  The function
   `split_word_bounds` of the Rust crate `unicode-segmentation`, versions
   1.12.0 and 1.13.3, departs from the rules of UAX #29 after a zero width
