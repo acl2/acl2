@@ -56,80 +56,6 @@
 (set-register-invariant-risk nil) ;potentially dangerous but needed for execution speed
 
 
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-
-;; Works for terms or dag-exprs
-(defund maybe-elide-make-frame-args (fn args)
-  (declare (xargs :guard (true-listp args)))
-  (if (and (eq fn 'jvm::make-frame)
-           (= 6 (len args))
-           ;; for termination:
-           (myquotep (fifth args))
-           (consp (unquote (fifth args)))
-           )
-      (elide-make-frame-args args)
-    args))
-
-(local
-  (defthm pseudo-term-listp-of-maybe-elide-make-frame-args
-    (implies (pseudo-term-listp args)
-             (pseudo-term-listp (maybe-elide-make-frame-args fn args)))
-    :hints (("Goal" :in-theory (enable maybe-elide-make-frame-args)))))
-
-(local
-  (defthm len-of-maybe-elide-make-frame-args
-    (equal (len (maybe-elide-make-frame-args fn args))
-           (len args))
-    :hints (("Goal" :in-theory (enable maybe-elide-make-frame-args)))))
-
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-
-(mutual-recursion
-
- (defund elide-in-jvm-term (term)
-   (declare (xargs :guard (pseudo-termp term)
-                   :hints (("Goal" :in-theory (enable maybe-elide-make-frame-args)))))
-   (if (or (not (consp term)) ; var
-           (eq 'quote (ffn-symb term)))
-       term
-     (let ((fn (ffn-symb term)))
-       (case fn
-         (jvm::make-frame
-          (let* ((args (maybe-elide-make-frame-args fn (fargs term)))
-                 (new-args (elide-in-jvm-terms args)))
-            (cons fn new-args)))
-         (jvm::set-classes
-          `(jvm::set-classes :classes-elided ,(farg2 term))) ;could recur here
-         (t (cons fn (elide-in-jvm-terms (fargs term))))))))
-
- (defund elide-in-jvm-terms (terms)
-   (declare (xargs :guard (pseudo-term-listp terms)))
-   (if (not (consp terms))
-       nil
-     (cons (elide-in-jvm-term (first terms))
-           (elide-in-jvm-terms (rest terms))))))
-
-(local (make-flag elide-in-jvm-term :hints (("Goal" :in-theory (enable maybe-elide-make-frame-args)))))
-
-(local (defthm-flag-elide-in-jvm-term))
-
-(local
-  (defthm len-of-elide-in-jvm-terms
-    (equal (len (elide-in-jvm-terms terms))
-           (len terms))
-    :hints (("Goal" :in-theory (enable (:i len) elide-in-jvm-terms)))))
-
-(local
-  (defthm-flag-elide-in-jvm-term
-    (defthm pseudo-termp-of-elide-in-jvm-term
-      (implies (pseudo-termp term)
-               (pseudo-termp (elide-in-jvm-term term)))
-      :flag elide-in-jvm-term)
-    (defthm pseudo-term-listp-of-elide-in-jvm-terms
-      (implies (pseudo-term-listp terms)
-               (pseudo-term-listp (elide-in-jvm-terms terms)))
-      :flag elide-in-jvm-terms)
-    :hints (("Goal" :in-theory (enable elide-in-jvm-term elide-in-jvm-terms)))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -350,8 +276,9 @@
                ((when equivalentp)
                 (cw "Note: Stopping the run because nothing changed.~%")
                 (and print
-                     (prog2$ (cw "(DAG:~%")
-                             (cw "~X01)" dag nil)))
+                     (progn$ (cw "(Final DAG:~%")
+                             (print-dag-with-elided-method-info dag "") ; todo: use the indent?
+                             (cw ")")))
                 (mv (erp-nil) dag hits state))
                (total-steps (+ steps-for-this-iteration total-steps))
                (- (and print

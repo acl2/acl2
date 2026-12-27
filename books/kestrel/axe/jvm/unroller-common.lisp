@@ -387,7 +387,6 @@
 ;; expressions.  then the user could specify that an additional input of
 ;; interest is (:field ... x)
 
-
 (defconst *incomplete-run-fns*
   '(run-until-return-from-stack-height
     jvm::run-n-steps
@@ -404,7 +403,7 @@
             (member-eq 'jvm::error-state dag-fns))
         (progn$ (if (dag-or-quotep-size-less-thanp! dag 10000)
                     (progn$ (cw "(Result Term:~%")
-                            (cw "~X01" (untranslate$ (dag2term dag) nil state) nil)
+                            (cw "~X01" (untranslate$ (elide-in-jvm-term (dag2term dag)) nil state) nil)
                             (cw ")~%"))
                   (cw "(Result DAG: ~x0)~%" dag))
                 (cw "(Assumptions were: ~x0)~%" assumptions)
