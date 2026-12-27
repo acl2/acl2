@@ -495,16 +495,6 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-;; todo: use this
-(defun bool-intro-rules ()
-  (declare (xargs :guard t))
-  '(;; these introduce boolor / booland , which pruning doesn't handle well:
-    boolif-when-quotep-arg2 ; introduces boolor, or booland of not
-    boolif-when-quotep-arg3 ; introduces boolor of not, or booland
-    boolif-x-x-y-becomes-boolor ; introduces boolor
-    boolif-x-y-x-becomes-booland ; introduces booland
-    ))
-
 ;; Returns (mv erp failedp state)
 (defun run-formal-test-on-method (method-id class-name methods-expected-to-fail error-on-unexpectedp method-info-alist assumptions classes-to-assume-initialized class-alist count-hits print extra-rules remove-rules prune-precise prune-approx monitor assume-object-params-non-null assume-java-type-ranges state)
   (declare (xargs :guard (and (jvm::method-idp method-id)
@@ -574,12 +564,12 @@
                                ;; remove-rules, to remove from default set (since boolif isn't handled right by pruning -- todo, maybe it is handled now?):
                                ;; todo: commenting these out caused a loop:
                                (append '(;MYIF-OF-T-BECOMES-BOOLOR
-                                         MYIF-BECOMES-BOOLIF-T-ARG2
-                                         MYIF-BECOMES-BOOLIF-NIL-ARG1
+                                         ;MYIF-BECOMES-BOOLIF-T-ARG2
+                                         ;MYIF-BECOMES-BOOLIF-NIL-ARG1
                                          ;MYIF-OF-NIL-BECOMES-BOOLAND
-                                         MYIF-BECOMES-BOOLIF-AXE
+                                         ;MYIF-BECOMES-BOOLIF-AXE
                                          )
-                                       ;; (bool-intro-rules)
+                                       (boolif-removal-rules)
                                        (sbvlt-of-bvif-rules) ; caused problems with BinarySearch ; todo: make cheap versions?
                                        remove-rules)
                                nil ; extra-assumption-rules ; consider adding support for this
@@ -617,16 +607,16 @@
        ;;        (dag2term dag) ;todo: limit
        ;;        nil))
        ;; put boolifs back:
-       ((mv erp dag state) ; todo: use jvm rewriter here?
-        (simp-dag dag :rules (set-difference-equal
-                               (append (formal-unit-tester-extra-simplification-rules)
-                                       ;; '(booland-becomes-boolif
-                                       ;;   boolor-becomes-boolif)
-                                       )
-                               nil ;; (bool-intro-rules)
-                               )
-                  :check-inputs nil))
-       ((when erp) (mv erp t state))
+       ;; ((mv erp dag state) ; todo: use jvm rewriter here?
+       ;;  (simp-dag dag :rules (set-difference-equal
+       ;;                         (append (formal-unit-tester-extra-simplification-rules)
+       ;;                                 ;; '(booland-becomes-boolif
+       ;;                                 ;;   boolor-becomes-boolif)
+       ;;                                 )
+       ;;                         nil ;; (boolif-removal-rules)
+       ;;                         )
+       ;;            :check-inputs nil))
+       ;; ((when erp) (mv erp t state))
        (- (cw "Done unrolling code (~x0 nodes))~%" (len dag)))
        ;; Handle the :assert case, if applicable:
        ((mv erp dag state)
@@ -638,7 +628,7 @@
                  ((mv erp dag state)
                   (simp-dag dag
                             :rules (append (set-difference-equal (amazing-rules-bv)
-                                                                 (append ;; (bool-intro-rules)
+                                                                 (append ;; (boolif-removal-rules) ; todo: put back
                                                                          remove-rules))
                                            extra-rules)
                             :use-internal-contextsp t
@@ -674,7 +664,7 @@
        ;; Make the rule-alist:
        (rules (append extra-rules
                       (set-difference-eq (formal-unit-tester-extra-simplification-rules)
-                                         (append ;; (bool-intro-rules)
+                                         (append ;; (boolif-removal-rules)
                                           remove-rules))))
        ((mv erp rule-alist) (make-rule-alist rules (w state)))
        ((when erp) (mv :error-making-rule-list t state))
