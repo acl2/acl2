@@ -14,6 +14,7 @@
 (include-book "operations")
 (include-book "temporaries")
 (include-book "matching")
+(include-book "evaluation")
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -37,5 +38,7 @@
      the operators and the casts on values
      (see @(see evaluation-operations)),
      how long locals and temporaries live (see @(see temporaries)),
-     and how patterns match (see @(see matching)).
-     The evaluation of expressions, statements, and crates is to follow.")))
+     how patterns match (see @(see matching)),
+     and the relation between a crate and the outcome of its run
+     (see @(see evaluation)).
+     An interpreter that computes the outcome is to follow.")))
