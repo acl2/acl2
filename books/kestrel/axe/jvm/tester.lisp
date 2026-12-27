@@ -925,6 +925,8 @@
                                          ;;(assumptions 'nil)
                                          (methods ':auto) ;;which methods to test (default is ones whose names start with "test" or "fail_test")
                                          (classes-to-assume-initialized ':system)
+                                         (expected-failures ':auto)
+                                         (error-on-unexpectedp 'nil) ; for non-interactive use, don't cause hard error on unexpected result
                                          (count-hits 'nil)
                                          (extra-rules 'nil)
                                          (remove-rules 'nil)
@@ -940,8 +942,8 @@
                    ;;',assumptions
                    ,methods
                    ,classes-to-assume-initialized
-                   :auto ; methods-expected-to-fail
-                   nil ; error-on-unexpectedp, don't cause hard error on unexpected result
+                   ,expected-failures
+                   ,error-on-unexpectedp
                    ,count-hits
                    ,print
                    ,extra-rules
