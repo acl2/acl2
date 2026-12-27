@@ -546,6 +546,8 @@
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 (define form-list-clashes ((forms1 form-listp) (forms2 form-listp))
+  :guard (and (form-list-literalp forms1)
+              (form-list-literalp forms2))
   :returns (clashes form-listp)
   :short "Atomic formulas in a list whose negations are in another list."
   (b* (((when (endp forms1)) nil)
