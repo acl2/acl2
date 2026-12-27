@@ -52,8 +52,10 @@
   (xdoc::topstring
    (xdoc::p
     "A step goes to a part of the value at a place,
+     to a field that has a name of the struct at a place,
      or to what a pointer at the place points to."))
   (:part ((step pointer-step)))
+  (:named-field ((name string)))
   (:dereference ())
   :pred place-stepp)
 
@@ -76,7 +78,11 @@
      which are read when the place is used:
      in @('p[{ p = &b; 0 }]') the place is
      an element of what @('p') points to,
-     and that is @('b') when the element is read."))
+     and that is @('b') when the element is read.
+     A field with a name is also looked up when the place is used,
+     since the struct has to be read for that:
+     in @('p.x[{ p = &b; 0 }]') nothing is read through @('p')
+     before the assignment."))
   ((allocation nat)
    (steps place-step-list))
   :pred deferred-placep)
@@ -516,17 +522,24 @@
   (fty::defprod function-derivation
     :short "Fixtype of the derivations of a run of a function
             on the values of its arguments."
+    :long
+    (xdoc::topstring
+     (xdoc::p
+      "The body is absent when matching the parameters stops:
+       the pattern in @('fn f(&x: &u8)') reads
+       what the argument points to,
+       which is undefined behavior if that has been freed."))
     ((outcome expression-outcome)
      (state-after eval-state)
-     (body block-derivation))
+     (body block-derivation-option))
     :pred function-derivationp
-    :measure (two-nats-measure (acl2-count x) 5))
+    :measure (two-nats-measure (acl2-count x) 6))
 
   (fty::defoption function-derivation-option
     function-derivation
     :short "Fixtype of optional derivations of a run of a function."
     :pred function-derivation-optionp
-    :measure (two-nats-measure (acl2-count x) 6)))
+    :measure (two-nats-measure (acl2-count x) 7)))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -639,64 +652,80 @@
                          :steps (cons (place-step-fix step)
                                       (deferred-place->steps place))))
 
-(define place-pointer ((place deferred-placep) (st eval-statep))
-  :returns (mv (stop? stop-optionp) (pointer pointerp))
-  :short "The pointer to a place, by reading the pointers on the way to it."
-  (place-steps-pointer (deferred-place->steps place)
-                       (deferred-place->allocation place)
-                       st)
-  :prepwork
-  ((define place-steps-pointer ((steps place-step-listp)
-                                (allocation natp)
-                                (st eval-statep))
-     :returns (mv (stop? stop-optionp) (pointer pointerp))
-     :short "The pointer to where some steps lead from an allocation."
-     (b* (((when (endp steps)) (mv nil (pointer allocation nil)))
-          ((mv stop? pointer) (place-steps-pointer (cdr steps) allocation st))
-          ((when stop?) (mv stop? pointer))
-          (step (car steps)))
-       (place-step-case step
-                        :part (mv nil (pointer-extend step.step pointer))
-                        :dereference
-                        (memory-read-pointer pointer
-                                             (eval-state->memory st))))
-     :verify-guards :after-returns)))
-
-(define place-read ((place deferred-placep) (st eval-statep))
-  :returns (mv (stop? stop-optionp) (val valp))
-  :short "Read the value at a place."
-  (b* (((mv stop? pointer) (place-pointer place st))
-       ((when stop?) (mv stop? (val-unit))))
-    (eval-state-read pointer st)))
-
-(define place-write ((place deferred-placep) (val valp) (st eval-statep))
-  :returns (mv (stop? stop-optionp) (new-st eval-statep))
-  :short "Write a value at a place."
-  (b* (((mv stop? pointer) (place-pointer place st))
-       ((when stop?) (mv stop? (eval-state-fix st))))
-    (eval-state-write pointer val st)))
-
-(define place-named-field ((name stringp)
-                           (place deferred-placep)
-                           (declarations typing-envp)
-                           (st eval-statep))
-  :returns (outcome place-outcomep)
-  :short "The place of a named field of the struct at a place."
+(define pointer-to-named-field ((name stringp)
+                                (pointer pointerp)
+                                (st eval-statep)
+                                (declarations typing-envp))
+  :returns (mv (stop? stop-optionp) (new-pointer pointerp))
+  :short "The pointer to a named field of the struct
+          that a pointer points to."
   :long
   (xdoc::topstring
    (xdoc::p
     "The declaration of the struct gives the index of the field.
      The name of the struct is in its value, which is read for that."))
-  (b* (((mv stop? val) (place-read place st))
-       ((when stop?) (place-outcome-stop stop?))
+  (b* (((mv stop? val) (eval-state-read pointer st))
+       ((when stop?) (mv stop? (pointer-fix pointer)))
        ((unless (val-case val :struct))
-        (place-outcome-stop (stop-stuck "a field of a value without fields")))
+        (mv (stop-stuck "a field of a value without fields")
+            (pointer-fix pointer)))
        ((mv found fields) (env-struct (val-struct->name val) declarations))
        (index? (and found (fields-named-index name fields)))
        ((unless index?)
-        (place-outcome-stop (stop-stuck "a field that does not exist"))))
-    (place-outcome-place
-     (place-extend (place-step-part (pointer-step-field index?)) place))))
+        (mv (stop-stuck "a field that does not exist")
+            (pointer-fix pointer))))
+    (mv nil (pointer-extend (pointer-step-field index?) pointer))))
+
+(define place-pointer ((place deferred-placep)
+                       (st eval-statep)
+                       (declarations typing-envp))
+  :returns (mv (stop? stop-optionp) (pointer pointerp))
+  :short "The pointer to a place, by reading the pointers on the way to it."
+  (place-steps-pointer (deferred-place->steps place)
+                       (deferred-place->allocation place)
+                       st
+                       declarations)
+  :prepwork
+  ((define place-steps-pointer ((steps place-step-listp)
+                                (allocation natp)
+                                (st eval-statep)
+                                (declarations typing-envp))
+     :returns (mv (stop? stop-optionp) (pointer pointerp))
+     :short "The pointer to where some steps lead from an allocation."
+     (b* (((when (endp steps)) (mv nil (pointer allocation nil)))
+          ((mv stop? pointer)
+           (place-steps-pointer (cdr steps) allocation st declarations))
+          ((when stop?) (mv stop? pointer))
+          (step (car steps)))
+       (place-step-case step
+                        :part (mv nil (pointer-extend step.step pointer))
+                        :named-field (pointer-to-named-field step.name
+                                                             pointer
+                                                             st
+                                                             declarations)
+                        :dereference
+                        (memory-read-pointer pointer
+                                             (eval-state->memory st))))
+     :verify-guards :after-returns)))
+
+(define place-read ((place deferred-placep)
+                    (st eval-statep)
+                    (declarations typing-envp))
+  :returns (mv (stop? stop-optionp) (val valp))
+  :short "Read the value at a place."
+  (b* (((mv stop? pointer) (place-pointer place st declarations))
+       ((when stop?) (mv stop? (val-unit))))
+    (eval-state-read pointer st)))
+
+(define place-write ((place deferred-placep)
+                     (val valp)
+                     (st eval-statep)
+                     (declarations typing-envp))
+  :returns (mv (stop? stop-optionp) (new-st eval-statep))
+  :short "Write a value at a place."
+  (b* (((mv stop? pointer) (place-pointer place st declarations))
+       ((when stop?) (mv stop? (eval-state-fix st))))
+    (eval-state-write pointer val st)))
 
 (define place-positional-field ((index rust$::tuple-indexp)
                                 (place deferred-placep))
@@ -708,7 +737,10 @@
     (place-outcome-place
      (place-extend (place-step-part (pointer-step-field index?)) place))))
 
-(define place-element ((index valp) (place deferred-placep) (st eval-statep))
+(define place-element ((index valp)
+                       (place deferred-placep)
+                       (st eval-statep)
+                       (declarations typing-envp))
   :returns (outcome place-outcomep)
   :short "The place of an element of the array at a place."
   :long
@@ -717,7 +749,7 @@
     "The index is compared with the length of the array here,
      when the index expression has been evaluated,
      also if the element is not read."))
-  (b* (((mv stop? val) (place-read place st))
+  (b* (((mv stop? val) (place-read place st declarations))
        ((when stop?) (place-outcome-stop stop?))
        ((unless (and (val-case val :array)
                      (val-case index :int)
@@ -1149,14 +1181,15 @@
                                (op rust$::arithmetic-or-logical-operatorp)
                                (right valp)
                                (checks booleanp)
-                               (st eval-statep))
+                               (st eval-statep)
+                               (declarations typing-envp))
   :returns (mv (stop? stop-optionp) (new-st eval-statep))
   :short "Combine the value at a place with another one, as @('+=') does."
-  (b* (((mv stop? left) (place-read place st))
+  (b* (((mv stop? left) (place-read place st declarations))
        ((when stop?) (mv stop? (eval-state-fix st)))
        ((mv stop? val) (eval-arithmetic-or-logical op left right checks))
        ((when stop?) (mv stop? (eval-state-fix st))))
-    (place-write place val st)))
+    (place-write place val st declarations)))
 
 (define expression-array-elements ((expr rust$::expressionp))
   :returns (mv (okp booleanp) (elements rust$::expression-listp))
@@ -1169,7 +1202,13 @@
      :some (b* ((elements elements?.val))
              (rust$::array-elements-case elements
                                          :list (mv t elements.elements)
-                                         :repeat (mv nil nil))))))
+                                         :repeat (mv nil nil)))))
+  ///
+  (defret expression-list-count-of-expression-array-elements
+    (implies okp
+             (< (rust$::expression-list-count elements)
+                (rust$::expression-count expr)))
+    :rule-classes :linear))
 
 (define expression-array-repeat ((expr rust$::expressionp))
   :returns (mv (okp booleanp) (element rust$::expressionp) (length natp))
@@ -1194,7 +1233,13 @@
                       (mv nil irr 0)))
                   (mv t
                       elements.repeat-operand
-                      (array-length-of-value length?))))))))
+                      (array-length-of-value length?)))))))
+  ///
+  (defret expression-count-of-expression-array-repeat
+    (implies okp
+             (< (rust$::expression-count element)
+                (rust$::expression-count expr)))
+    :rule-classes :linear))
 
 (define struct-expr-field-value ((field rust$::struct-expr-fieldp))
   :returns (expr rust$::expressionp)
@@ -1222,7 +1267,13 @@
     (rust$::let-chain-condition-case
      condition
      :let (mv t condition.pattern condition.scrutinee)
-     :expression (mv nil irr-pattern irr-expr))))
+     :expression (mv nil irr-pattern irr-expr)))
+  ///
+  (defret expression-count-of-conditions-let
+    (implies okp
+             (< (rust$::expression-count scrutinee)
+                (rust$::conditions-count conditions)))
+    :rule-classes :linear))
 
 (define condition-pattern-bind ((pattern rust$::patternp)
                                 (place deferred-placep)
@@ -1233,7 +1284,7 @@
   :returns (mv (outcome condition-outcomep) (new-st eval-statep))
   :short "Match the pattern of a condition with the value at a place:
           the condition holds if it matches, with the locals that it binds."
-  (b* (((mv stop? pointer) (place-pointer place st))
+  (b* (((mv stop? pointer) (place-pointer place st declarations))
        ((when stop?) (mv (condition-outcome-stop stop?) (eval-state-fix st)))
        ((mv stop? ways)
         (pattern-ways pattern pointer (eval-state->memory st) declarations))
@@ -1255,7 +1306,7 @@
                                 (declarations typing-envp))
   :returns (mv (outcome statement-outcomep) (new-st eval-statep))
   :short "Match the pattern of a @('let') statement with the value at a place."
-  (b* (((mv stop? pointer) (place-pointer place st))
+  (b* (((mv stop? pointer) (place-pointer place st declarations))
        ((when stop?) (mv (statement-outcome-stop stop?) (eval-state-fix st)))
        ((mv stop? locals st) (irrefutable-pattern-bind pattern
                                                        pointer
@@ -1274,7 +1325,7 @@
                           (declarations typing-envp))
   :returns (mv (stop? stop-optionp) (candidates match-candidate-listp))
   :short "The candidates of a @('match') whose scrutinee is at a place."
-  (b* (((mv stop? pointer) (place-pointer place st))
+  (b* (((mv stop? pointer) (place-pointer place st declarations))
        ((when stop?) (mv stop? nil)))
     (match-arm-list-candidates arms pointer st declarations)))
 
@@ -1438,7 +1489,8 @@
                  (expression-outcome-stop place.outcome.stop)
                  place.state-after)
           :place (b* (((mv stop? val) (place-read place.outcome.place
-                                                  place.state-after)))
+                                                  place.state-after
+                                                  env.declarations)))
                    (expression-derivation-gives-p
                     deriv
                     (expression-outcome-of stop? val)
@@ -1487,7 +1539,9 @@
                   (expression-outcome-stop operand.outcome.stop)
                   st)
            :place
-           (b* (((mv stop? pointer) (place-pointer operand.outcome.place st))
+           (b* (((mv stop? pointer) (place-pointer operand.outcome.place
+                                                   st
+                                                   env.declarations))
                 ((when stop?)
                  (expression-derivation-gives-p deriv
                                                 (expression-outcome-stop stop?)
@@ -1727,7 +1781,8 @@
                :place (b* (((mv stop? new-st)
                             (place-write left.outcome.place
                                          right.outcome.value
-                                         left.state-after)))
+                                         left.state-after
+                                         env.declarations)))
                         (expression-derivation-gives-p
                          deriv
                          (expression-outcome-of stop? (val-unit))
@@ -1776,7 +1831,8 @@
                                             expr.operator
                                             right.outcome.value
                                             env.overflow-checks
-                                            left.state-after)))
+                                            left.state-after
+                                            env.declarations)))
                  (expression-derivation-gives-p
                   deriv
                   (expression-outcome-of stop? (val-unit))
@@ -1896,7 +1952,8 @@
                        base.state-after)
                 :place
                 (b* (((mv stop? val) (place-read base.outcome.place
-                                                 base.state-after)))
+                                                 base.state-after
+                                                 env.declarations)))
                   (expression-derivation-gives-p
                    deriv
                    (if stop?
@@ -1941,6 +1998,8 @@
         :call-expression
         (b* (((mv found item) (callee-function expr.function env.items))
              ((unless (and found
+                           (not (eq (callee-kind expr.function env.declarations)
+                                    :constructor))
                            (expression-list-evaluation-p expr.arguments
                                                          nil
                                                          env
@@ -2359,10 +2418,9 @@
            (place-outcome-case
             operand.outcome
             :stop operand.outcome
-            :place (place-named-field name
-                                      operand.outcome.place
-                                      env.declarations
-                                      operand.state-after))
+            :place (place-outcome-place
+                    (place-extend (place-step-named-field name)
+                                  operand.outcome.place)))
            operand.state-after))
         :tuple-indexing-expression
         (b* (((unless (place-evaluation-p expr.expression
@@ -2419,7 +2477,8 @@
                 :stop (place-outcome-stop index.outcome.stop)
                 :value (place-element index.outcome.value
                                       operand.outcome.place
-                                      index.state-after))
+                                      index.state-after
+                                      env.declarations))
                index.state-after)))))
         :otherwise nil)
 
@@ -2999,21 +3058,30 @@
                                  nil
                                  st
                                  (eval-env->declarations env)))
-           ((when stop?) nil)
-           ((mv temporaries st) (eval-state-enter-scope st))
-           ((unless (block-evaluation-p item.body.val
-                                        nil
-                                        (change-eval-env env
-                                                         :locals locals
-                                                         :scope temporaries)
-                                        st
-                                        deriv.body))
-            nil)
-           ((block-derivation body) deriv.body))
-        (function-derivation-gives-p
-         deriv
-         (function-outcome body.outcome)
-         (eval-state-exit-scope (eval-state-exit-scope body.state-after)))))
+           ((when stop?)
+            (and (not deriv.body)
+                 (function-derivation-gives-p deriv
+                                              (expression-outcome-stop stop?)
+                                              (eval-state-exit-scope st))))
+           ((mv temporaries st) (eval-state-enter-scope st)))
+        (block-derivation-option-case
+         deriv.body
+         :none nil
+         :some
+         (b* (((unless (block-evaluation-p item.body.val
+                                           nil
+                                           (change-eval-env env
+                                                            :locals locals
+                                                            :scope temporaries)
+                                           st
+                                           deriv.body.val))
+               nil)
+              ((block-derivation body) deriv.body.val))
+           (function-derivation-gives-p
+            deriv
+            (function-outcome body.outcome)
+            (eval-state-exit-scope
+             (eval-state-exit-scope body.state-after)))))))
      :otherwise nil))
 
   ///

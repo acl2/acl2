@@ -414,6 +414,11 @@
                                    :statements nil
                                    :tail nil)))
 
+(defun main-derivation-without-body (outcome)
+  (make-function-derivation :outcome outcome
+                            :state-after (eval-state-initial)
+                            :body nil))
+
 (assert! (crate-evaluation-p *main*
                              (version-1.87.0)
                              (edition-2021)
@@ -424,3 +429,9 @@
                                   (edition-2021)
                                   t
                                   (main-derivation (value (u8 0))))))
+(assert! (not (crate-evaluation-p *main*
+                                  (version-1.87.0)
+                                  (edition-2021)
+                                  t
+                                  (main-derivation-without-body
+                                   (value (val-unit))))))
