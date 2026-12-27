@@ -150,3 +150,9 @@
     (if erp
         (er hard? 'print-dag-nodes-as-terms "Error: ~x0." erp)
       (print-dag-array-nodes-as-terms nodenums 'print-dag-nodes-as-terms-array dag-array (+ 1 (top-nodenum dag))))))
+
+(defund print-dag-node-as-term (nodenum dag)
+  (declare (xargs :guard (and (pseudo-dagp dag)
+                              (natp nodenum)
+                              (< nodenum (+ 1 (top-nodenum dag))))))
+  (print-dag-nodes-as-terms (list nodenum) dag))
