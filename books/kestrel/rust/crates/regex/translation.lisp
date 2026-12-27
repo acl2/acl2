@@ -64,11 +64,31 @@
    (xdoc::h3 "The patterns with no translation")
    (xdoc::p
     "The translation returns an error for a pattern
-     that the crate rejects for one of the following reasons.")
+     that the crate rejects for one of the following reasons.
+     The first five are errors of the parser of the crate,
+     and the others of its translator
+     (the files @('src/ast/parse.rs') and @('src/hir/translate.rs')
+     of @('regex-syntax') 0.8.12).")
    (xdoc::ul
     (xdoc::li
      "A range of a bracketed class whose first character
       is after its last one, or @('{n,m}') with @('n') above @('m').")
+    (xdoc::li
+     "A number of a repetition that is 4,294,967,296 or more:
+      the parser reads the number as 32 bits.")
+    (xdoc::li
+     "A repetition of an item that changes flags, such as @('(?i)*'),
+      or of nothing.")
+    (xdoc::li
+     "A change of flags with a flag twice,
+      among the flags that it sets and those that it clears
+      (@('(?ii)'), @('(?i-i:a)')),
+      and an item that changes no flag (@('(?)')).")
+    (xdoc::li
+     "For a whole pattern (see @(tsee regex-pattern-regular-expression)):
+      two capture groups with the same name,
+      and a pattern that is nested deeper than the limit
+      (see @(tsee regex-pattern-nesting)).")
     (xdoc::li
      "A Unicode class with a name that the crate does not accept
       (see @(see regex-unicode-classes)).")
@@ -86,12 +106,42 @@
      "Where the Unicode mode is off, a character of a bracketed class,
       alone or at an end of a range, that is not ASCII;
       and a Unicode class."))
-   (xdoc::p
-    "The crate also rejects patterns for reasons
-     that the translation does not look at:
-     among them, two capture groups with the same name,
-     and a flag twice in one change of flags.
-     Those belong with the concrete syntax."))
+   (xdoc::h3 "What the translation does not look at")
+   (xdoc::ul
+    (xdoc::li
+     "The size of the compiled pattern.
+      @('Regex::new') returns the error @('CompiledTooBig'),
+      and not a syntax error, when the automaton that it builds
+      for a pattern is larger than a limit
+      (the option @('size_limit') of @('RegexBuilder'),
+      10 MiB for @('Regex::new')):
+      it does so for @('a{1000000}'), which has a translation.
+      The size is that of a data structure of the crate
+      @('regex-automata'), which is not modelled here.
+      So a pattern that the crate accepts has a translation,
+      and a pattern with a translation is accepted
+      unless it is too big.")
+    (xdoc::li
+     "The characters of the name of a capture group.
+      The parser accepts a name that is not empty,
+      that starts with a low line or an alphabetic character,
+      and that goes on with low lines, full stops,
+      square brackets and alphanumeric characters,
+      where alphabetic and alphanumeric are the methods
+      @('is_alphabetic') and @('is_alphanumeric')
+      of the type @('char') of the Rust standard library:
+      so they follow the version of Unicode of that library,
+      which need not be that of the tables of the crate.
+      This belongs with the concrete syntax.")
+    (xdoc::li
+     "The options of @('RegexBuilder') other than the flags:
+      the translation is for the values that @('Regex::new') gives them
+      (among them, the line terminator U+000A
+      and no octal escapes).")
+    (xdoc::li
+     "The features of the crate:
+      the translation is for the crate built with its default features,
+      which include all its Unicode tables.")))
   :order-subtopics t
   :default-parent t)
 
@@ -181,6 +231,22 @@
 
 ;;;;;;;;;;;;;;;;;;;;
 
+(define regex-flag-change-distinct-p ((change regex-flag-changep))
+  :returns (yes/no booleanp)
+  :short "Check that no flag is twice in a change of flags."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "The crate rejects a change of flags that has a flag twice,
+     whether the flag is set twice, cleared twice,
+     or set and cleared: @('(?ii)'), @('(?-ii)'), @('(?i-i)').
+     The flag @('x') counts as the others do."))
+  (b* (((regex-flag-change change) change))
+    (no-duplicatesp-equal (append change.set change.clear)))
+  :hooks (:fix))
+
+;;;;;;;;;;;;;;;;;;;;
+
 (define regex-flags-after-change ((change regex-flag-changep)
                                   (flags regex-flagsp))
   :returns (new-flags regex-flagsp)
@@ -190,8 +256,9 @@
    (xdoc::p
     "The flags of the first list are set
      and then those of the second list are cleared.
-     A change that has a flag twice is not a change
-     that the crate accepts; that is left to the concrete syntax."))
+     The translation uses this for the changes
+     in which no flag is twice
+     (see @(tsee regex-flag-change-distinct-p))."))
   (b* (((regex-flag-change change) change))
     (regex-flags-with-list change.clear
                            nil
@@ -705,11 +772,13 @@
      the flag @('U') swaps the two.
      The first result says that there is no translation:
      that is so for @('{n,m}') with @('n') above @('m'),
-     which the crate rejects."))
+     and for a number that does not fit in 32 bits,
+     both of which the crate rejects."))
   (b* (((regex-flags flags) flags)
        (greedy (if flags.swap-greed
                    (and lazy t)
-                 (not lazy))))
+                 (not lazy)))
+       (none (unicode::regular-expression-empty)))
     (regex-repetition-operator-case
      operator
      :zero-or-more (mv nil
@@ -721,17 +790,22 @@
                       (if greedy
                           (unicode::regular-expression-optional sub)
                         (unicode::regular-expression-lazy-optional sub)))
-     :exactly (mv nil
-                  (unicode::regular-expression-repeat
-                   sub operator.count operator.count greedy))
-     :at-least (mv nil
-                   (unicode::regular-expression-repeat
-                    sub operator.min nil greedy))
-     :between (if (<= operator.min operator.max)
+     :exactly (if (< operator.count #x100000000)
+                  (mv nil
+                      (unicode::regular-expression-repeat
+                       sub operator.count operator.count greedy))
+                (mv t none))
+     :at-least (if (< operator.min #x100000000)
+                   (mv nil
+                       (unicode::regular-expression-repeat
+                        sub operator.min nil greedy))
+                 (mv t none))
+     :between (if (and (<= operator.min operator.max)
+                       (< operator.max #x100000000))
                   (mv nil
                       (unicode::regular-expression-repeat
                        sub operator.min operator.max greedy))
-                (mv t (unicode::regular-expression-empty)))))
+                (mv t none))))
   :hooks (:fix))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -763,7 +837,15 @@
      in the alternatives after it,
      as it does in the crate.
      An alternation with no alternative, which cannot be written,
-     matches nothing."))
+     matches nothing.")
+   (xdoc::p
+    "There is no translation for a repetition of an item
+     that changes flags, or of the empty pattern:
+     the parser of the crate takes what is before a repetition operator,
+     and gives an error if that is nothing or such an item.
+     There is none either for a group or an item
+     whose change of flags has a flag twice,
+     and for an item that changes no flag."))
 
   (define regex-pattern-translation ((pattern regex-patternp)
                                      (flags regex-flagsp)
@@ -818,7 +900,10 @@
        :alternation
        (regex-pattern-list-translation pattern.items t flags index ver)
        :repetition
-       (b* (((mv erp sub new-flags new-index)
+       (b* (((when (member-eq (regex-pattern-kind pattern.sub)
+                              '(:empty :set-flags)))
+             (mv t none flags index))
+            ((mv erp sub new-flags new-index)
              (regex-pattern-translation pattern.sub flags index ver))
             ((when erp) (mv t none flags index))
             ((mv erp regex)
@@ -845,7 +930,9 @@
              flags
              new-index))
        :group
-       (b* (((mv erp sub & new-index)
+       (b* (((unless (regex-flag-change-distinct-p pattern.flags))
+             (mv t none flags index))
+            ((mv erp sub & new-index)
              (regex-pattern-translation
               pattern.sub
               (regex-flags-after-change pattern.flags flags)
@@ -853,10 +940,16 @@
               ver))
             ((when erp) (mv t none flags index)))
          (mv nil sub flags new-index))
-       :set-flags (mv nil
-                      (unicode::regular-expression-empty)
-                      (regex-flags-after-change pattern.flags flags)
-                      index)))
+       :set-flags
+       (b* (((unless (and (regex-flag-change-distinct-p pattern.flags)
+                          (or (consp (regex-flag-change->set pattern.flags))
+                              (consp (regex-flag-change->clear
+                                      pattern.flags)))))
+             (mv t none flags index)))
+         (mv nil
+             (unicode::regular-expression-empty)
+             (regex-flags-after-change pattern.flags flags)
+             index))))
     :measure (regex-pattern-count pattern))
 
   (define regex-pattern-list-translation ((patterns regex-pattern-listp)
@@ -914,6 +1007,19 @@
 
 ;;;;;;;;;;;;;;;;;;;;
 
+(define regex-nest-limit ()
+  :returns (limit natp :rule-classes (:rewrite :type-prescription))
+  :short "The deepest nesting of a pattern that @('Regex::new') accepts."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "This is the value that @('Regex::new') gives
+     the option @('nest_limit') of @('RegexBuilder')
+     (see @(tsee regex-pattern-nesting))."))
+  250)
+
+;;;;;;;;;;;;;;;;;;;;
+
 (define regex-pattern-regular-expression ((pattern regex-patternp)
                                           (flags regex-flagsp)
                                           (ver unicode::versionp))
@@ -927,7 +1033,18 @@
     "The flags are those that hold where the pattern starts:
      @(tsee regex-flags-at-start) for @('Regex::new').
      The version of Unicode is that of the tables of the crate.
-     The first capture group has the number 1."))
-  (b* (((mv erp regex & &) (regex-pattern-translation pattern flags 1 ver)))
+     The first capture group has the number 1.")
+   (xdoc::p
+    "There is no translation, besides the cases
+     of @(tsee regex-pattern-translation),
+     for a pattern that is nested deeper than @(tsee regex-nest-limit),
+     and for a pattern in which two capture groups have the same name:
+     the crate rejects both."))
+  (b* ((none (unicode::regular-expression-empty))
+       ((when (> (regex-pattern-nesting pattern) (regex-nest-limit)))
+        (mv t none))
+       ((unless (no-duplicatesp-equal (regex-pattern-capture-names pattern)))
+        (mv t none))
+       ((mv erp regex & &) (regex-pattern-translation pattern flags 1 ver)))
     (mv erp regex))
   :hooks (:fix))

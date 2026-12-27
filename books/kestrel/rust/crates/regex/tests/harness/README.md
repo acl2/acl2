@@ -4,15 +4,17 @@ These files compare the translation of patterns
 (the books `abstract-syntax`, `unicode-classes` and `translation`
 in `kestrel/rust/crates/regex`) with the crate `regex` itself:
 on random patterns and random texts,
-and on the names of Unicode classes.
+on the names of Unicode classes,
+and on the Perl classes and the matching without regard to case.
 The xdoc topic `rust::regex-differential-testing` says what is compared
 and what was found; this file says how to run the comparison.
 
 ## Requirements
 
 - cargo, with access to crates.io when building.
-  `regex-driver/Cargo.toml` asks for the version 1.13.2 of the crate,
-  and `regex-driver/Cargo.lock` pins the crates that it uses.
+  `regex-driver/Cargo.toml` asks for the version 1.13.2 of the crate
+  and for the version 0.8.12 of `regex-syntax`, on which it is built,
+  and `regex-driver/Cargo.lock` pins the other crates that it uses.
 - ACL2, with the book `kestrel/rust/crates/regex/tests/harness/driver`
   certified.
 
@@ -43,7 +45,13 @@ The program prints, on the standard error,
 how many of the patterns the crate rejected,
 how many clear the flag `u` and how many of those the crate rejected,
 how many set the flag `i`,
-and how many have a Unicode class and how many of those the crate rejected.
+how many have a Unicode class and how many of those the crate rejected,
+and, for each of six things for which the crate rejects a pattern
+(the type `Fault` of `regex-driver/src/main.rs`),
+how many patterns were given it and how many of those the crate rejected.
+For a pattern that the crate rejects, the file says
+whether the error is a syntax error
+or that the compiled pattern is too big.
 `cargo run` leaves a directory `regex-driver/target`,
 which git ignores.
 
@@ -59,7 +67,10 @@ In ACL2, in this directory:
 
 The version is that of the tables of the crate.
 The function prints the first twenty differences, and then the numbers:
-the patterns that the crate rejects, with and without a translation;
+the patterns that the crate rejects with a syntax error,
+with and without a translation;
+those that it rejects as too big, with and without a translation
+(the translation does not look at the size, so they should have one);
 the patterns that the crate accepts and that have no translation;
 those for which the crate reports a number of capture groups
 that is not the expected one, and those for which it is the expected one
@@ -100,6 +111,44 @@ The comparison is the same function, in ACL2, in this directory:
                            "/data/regex-sets.lsp"
                            state)
 
-The last line that it prints has the classes
+The line before the last that it prints has the classes
 with the same scalar values as the class of the translation,
 and the others.  The two steps take about a minute.
+
+## The names that the crate has
+
+The same comparison can be made of the names of the crate's own tables.
+The source of the crate `regex-syntax`, which cargo keeps
+under its registry once the program is built,
+has them in two files of its directory `src/unicode_tables`.
+With `$TABLES` for that directory
+(`~/.cargo/registry/src/*/regex-syntax-0.8.12/src/unicode_tables`):
+
+    cd regex-driver
+    cargo run --release -- 16.0.0 keys \
+      $TABLES/property_names.rs $TABLES/property_values.rs \
+      > $DATA/regex-keys.txt
+    cargo run --release -- 16.0.0 names \
+      < $DATA/regex-keys.txt > $DATA/regex-key-sets.lsp
+
+and then `regex-harness-compare` on `/data/regex-key-sets.lsp` as above.
+The file of names has every key of a property, alone and with a value;
+every key of a value of `General_Category` and of `Script`, alone;
+and every key of a value with every key of its property,
+and with one key of each other property that has values.
+
+## The Perl classes and the matching without regard to case
+
+    cd regex-driver
+    cargo run --release -- 16.0.0 tables > $DATA/regex-tables.lsp
+
+The file has the scalar values of the classes `\d`, `\s` and `\w`;
+the list of the scalar values that have others
+to which they are equal under the simple case folding
+of `regex-syntax`; and, for each of those,
+the scalar values that its literal matches under the flag `i`.
+Then `regex-harness-compare` on `/data/regex-tables.lsp` as above.
+The last line that it prints says whether the list
+is that of the code points that the Unicode library has
+as having case variants; the line before it has the classes.
+These two steps take a few seconds.

@@ -61,12 +61,17 @@
   (xdoc::topstring
    (xdoc::p
     "A step goes to an element of an array, by its index;
+     to the array of some consecutive elements of an array,
+     by the index of the first and their number,
+     as the binding @('r') does in the pattern @('[_, ref r @ ..]');
      to a field of a tuple or a struct, by its index;
      or to a field of a variant, by the name of the variant
      and the index of the field.
      The fields of a struct and of a variant have the order of
      the declaration."))
   (:element ((index nat)))
+  (:elements ((start nat)
+              (length nat)))
   (:field ((index nat)))
   (:variant-field ((variant string)
                    (index nat)))
@@ -278,6 +283,47 @@
                     (val-fix val)))
     :hints (("Goal" :induct t :in-theory (enable val-list-nth)))))
 
+(define val-list-range ((start natp) (length natp) (vals val-listp))
+  :returns (range val-listp)
+  :short "The values of a list from an index on, as many as a length,
+          or fewer if there are fewer."
+  (cond ((endp vals) nil)
+        ((not (zp start)) (val-list-range (1- start) length (cdr vals)))
+        ((zp length) nil)
+        (t (cons (val-fix (car vals))
+                 (val-list-range 0 (1- length) (cdr vals)))))
+  :hooks ((:fix :hints (("Goal" :induct t :in-theory (enable nfix))))))
+
+(define val-list-update-range ((start natp)
+                               (range val-listp)
+                               (vals val-listp))
+  :returns (new-vals val-listp)
+  :short "Replace the values of a list from an index on
+          by those of another list, as many as there are in both."
+  (cond ((endp vals) nil)
+        ((not (zp start))
+         (cons (val-fix (car vals))
+               (val-list-update-range (1- start) range (cdr vals))))
+        ((endp range) (val-list-fix vals))
+        (t (cons (val-fix (car range))
+                 (val-list-update-range 0 (cdr range) (cdr vals)))))
+  :hooks ((:fix :hints (("Goal" :induct t :in-theory (enable nfix)))))
+  ///
+
+  (defret len-of-val-list-update-range
+    (equal (len new-vals) (len vals))
+    :hints (("Goal" :induct t :in-theory (enable len))))
+
+  (defret val-list-range-of-val-list-update-range-same
+    (implies (equal (len (val-list-range start (len range) vals))
+                    (len range))
+             (equal (val-list-range start (len range) new-vals)
+                    (val-list-fix range)))
+    :hints (("Goal"
+             :induct t
+             :expand (len range)
+             :in-theory (enable val-list-range len nfix fix)))))
+
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 ; Paths.
@@ -285,7 +331,7 @@
 (define val-step-fields ((val valp) (step pointer-stepp))
   :returns (mv (stop? stop-optionp) (fields val-listp) (index natp))
   :short "The values among which a step of a path into a value chooses,
-          and the index of the one that it chooses."
+          and the index of the one that it chooses, or of the first of them."
   (pointer-step-case
    step
    :element (val-case val
@@ -293,6 +339,11 @@
                       :otherwise (mv (stop-stuck "an index of a non-array")
                                      nil
                                      0))
+   :elements (val-case val
+                       :array (mv nil val.elements step.start)
+                       :otherwise (mv (stop-stuck "a range of a non-array")
+                                      nil
+                                      0))
    :field (val-case val
                     :tuple (mv nil val.elements step.index)
                     :struct (mv nil val.fields step.index)
@@ -328,6 +379,13 @@
   :short "The part of a value to which a step of a path leads."
   (b* (((mv stop? fields index) (val-step-fields val step))
        ((when stop?) (mv stop? (val-unit)))
+       ((when (pointer-step-case step :elements))
+        (b* ((length (pointer-step-elements->length step))
+             (range (val-list-range index length fields))
+             ((unless (equal (len range) length))
+              (mv (stop-stuck "a step to elements that do not exist")
+                  (val-unit))))
+          (mv nil (val-array range))))
        (part? (val-list-nth index fields))
        ((unless part?)
         (mv (stop-stuck "a step to a part that does not exist") (val-unit))))
@@ -338,7 +396,19 @@
   :short "Replace the part of a value to which a step of a path leads."
   (b* (((mv stop? &) (val-step val step))
        ((when stop?) (mv stop? (val-fix val)))
-       ((mv & fields index) (val-step-fields val step)))
+       ((mv & fields index) (val-step-fields val step))
+       ((when (pointer-step-case step :elements))
+        (b* (((unless (and (val-case part :array)
+                           (equal (len (val-array->elements part))
+                                  (pointer-step-elements->length step))))
+              (mv (stop-stuck "a write of elements of another number")
+                  (val-fix val))))
+          (mv nil
+              (val-with-fields val
+                               (val-list-update-range
+                                index
+                                (val-array->elements part)
+                                fields))))))
     (mv nil (val-with-fields val (val-list-update index part fields)))))
 
 (define val-at-path ((val valp) (path pointer-step-listp))

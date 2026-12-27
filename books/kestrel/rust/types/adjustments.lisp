@@ -234,24 +234,6 @@
      (expression-as-block
       (expression-coerce expr from to)))))
 
-(define local-path-expression ((name rust$::identifierp))
-  :returns (expr rust$::expressionp)
-  :short "The expression that is the name of a local."
-  (b* ((info (rust$::irr-node-info)))
-    (rust$::make-expression-path-expression
-     :info info
-     :attrs nil
-     :path (rust$::path-expression-path-in-expression
-            (rust$::make-path-in-expression
-             :info info
-             :leading-colons nil
-             :segments (list (rust$::make-path-expr-segment
-                              :info info
-                              :ident (rust$::path-ident-segment-identifier
-                                      name)
-                              :generic-args nil
-                              :type-path-fn nil)))))))
-
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 ; Hints.

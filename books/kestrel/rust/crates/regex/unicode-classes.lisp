@@ -53,7 +53,11 @@
      What is here beyond that, and where it differs from that,
      is from a comparison with the crate at its version 1.13.2,
      whose tables are those of Unicode 16.0.0
-     (see @(see regex-differential-testing)).")
+     (see @(see regex-differential-testing)),
+     and it agrees with the source of the crate:
+     the file @('src/unicode.rs') of @('regex-syntax') 0.8.12,
+     whose functions the topics below name,
+     and the tables of names in its directory @('src/unicode_tables').")
    (xdoc::h3 "The key of a name")
    (xdoc::p
     "The crate does not match with regard to more than the file says,
@@ -78,7 +82,12 @@
      @('Modifier_Combining_Mark'), and the eight
      whose names start with @('Other_').
      The crate accepts no binary property with a value,
-     as in @('\\p{Alphabetic=Yes}').")
+     as in @('\\p{Alphabetic=Yes}').
+     Its table of the binary properties has one more entry,
+     with the name @('InCB'), that no pattern reaches:
+     @('InCB') is an alias of the property @('Indic_Conjunct_Break'),
+     which is not binary, and the crate looks for a property
+     under its long name, which that table does not have.")
    (xdoc::p
     "Of the values of the seven other properties,
      the crate does not accept those that no scalar value has:
@@ -94,6 +103,19 @@
      It does accept @('Unassigned') of @('General_Category').
      The names @('Any'), @('ASCII') and @('Assigned')
      are accepted alone and as values of @('General_Category').")
+   (xdoc::p
+    "In the crate, the properties and the values that are accepted
+     are those for which it has a table of scalar values,
+     and the tables are made from the files of Unicode
+     by another program (@('ucd-generate')):
+     its tables of names have every alias,
+     and its tables of scalar values are fewer.
+     The rules above say which those are for Unicode 16.0.0.
+     They were checked on every key of the tables of names of the crate,
+     alone and with every key of a value
+     (see @(see regex-differential-testing));
+     for another version of Unicode they say
+     what the same rules give, which is not checked.")
    (xdoc::p
     "The version of Unicode is an argument of these functions,
      because the names of a version, and the values
@@ -145,7 +167,17 @@
      One key is an exception:
      if the two letters were dropped and what is left is @('c'),
      the key is @('isc'), which is an alias
-     of the property @('ISO_Comment') in @('PropertyAliases.txt').")
+     of the property @('ISO_Comment') in @('PropertyAliases.txt').
+     So the crate accepts @('C'),
+     and it does not accept @('isC') or @('is_c'):
+     it does not have the property @('ISO_Comment').
+     This is the function @('symbolic_name_normalize_bytes')
+     of the file @('src/unicode.rs') of @('regex-syntax') 0.8.12,
+     which works on the bytes of the name;
+     its comments say that it follows rule UAX44-LM3,
+     that the bytes that are not ASCII are dropped
+     so that what is left is UTF-8,
+     and that @('isc') is a special case.")
    (xdoc::p
     "So @('Greek'), @('g_r-e e k'), @('IsGreek') and @('is_greek')
      have the key @('greek'),
@@ -275,11 +307,10 @@
   (xdoc::topstring
    (xdoc::p
     "The first result says that the crate does not accept the name.
-     The crate reads the name in the first of these ways
-     that applies:")
+     The name is read in the first of these ways that applies,
+     which is the order of the function @('canonical_binary')
+     of the file @('src/unicode.rs') of @('regex-syntax') 0.8.12:")
    (xdoc::ol
-    (xdoc::li
-     "As @('Any'), @('ASCII') or @('Assigned').")
     (xdoc::li
      "As the name of a property, if a property has an alias with the key
       and the key is not @('cf'), @('sc') or @('lc').
@@ -287,23 +318,31 @@
       that the crate has (see @(see regex-unicode-classes)).
       It is not read in another way if it is not accepted.")
     (xdoc::li
-     "As a value or a group of @('General_Category').")
+     "As @('Any'), @('ASCII') or @('Assigned'),
+      or as a value or a group of @('General_Category').")
     (xdoc::li
      "As a value of @('Script')."))
    (xdoc::p
-    "The three keys of the second way are those of the properties
+    "The three keys of the first way are those of the properties
      @('Case_Folding'), @('Script') and @('Lowercase_Mapping'),
      and also of the values @('Format'), @('Currency_Symbol')
-     and @('Cased_Letter') of @('General_Category'),
-     which is how the crate reads them.
-     No other key is both a property and a value
-     of @('General_Category') or of @('Script')
-     in the supported versions of Unicode, which a test checks."))
+     and @('Cased_Letter') of @('General_Category').
+     The crate reads them as the values, and a comment of that function
+     says that this is meant.")
+   (xdoc::p
+    "The order is from the source and not from a comparison:
+     in the supported versions of Unicode, a test checks
+     that no key other than those three is an alias both of a property
+     and of a value of @('General_Category') or of @('Script'),
+     that no key is an alias of a value of each of the two,
+     and that the keys of @('Any'), @('ASCII') and @('Assigned')
+     are aliases of none of them.
+     So no name shows in which order the crate tries the readings,
+     or whether it tries another one
+     after a property that it does not have."))
   (b* ((key (acl2::str-fix key))
        (none (unicode::character-class-range-list nil))
        ((unless (regex-property-key-exact-p key)) (mv t none))
-       ((when (member-equal key '("any" "ascii" "assigned")))
-        (mv nil (unicode::character-class-property key)))
        (short (unicode::property-short-name key ver))
        ((when (and (not (equal short ""))
                    (not (member-equal key '("cf" "sc" "lc")))))
@@ -313,6 +352,8 @@
                                               '("CE" "Comp_Ex" "CWKCF")))))
               (mv t none)))
           (mv nil (unicode::character-class-property key))))
+       ((when (member-equal key '("any" "ascii" "assigned")))
+        (mv nil (unicode::character-class-property key)))
        ((when (regex-property-value-accepted-p "gc" key ver))
         (mv nil (unicode::character-class-property-value "gc" key)))
        ((when (regex-property-value-accepted-p "sc" key ver))
@@ -339,7 +380,10 @@
      and the value one that the crate accepts
      (see @(tsee regex-property-value-accepted-p)),
      or @('Any'), @('ASCII') or @('Assigned')
-     for @('General_Category')."))
+     for @('General_Category').
+     In the crate these are the functions @('canonicalize')
+     and @('class') of the file @('src/unicode.rs')
+     of @('regex-syntax') 0.8.12."))
   (b* ((name-key (acl2::str-fix name-key))
        (value-key (acl2::str-fix value-key))
        (none (unicode::character-class-range-list nil))

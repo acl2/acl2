@@ -12,6 +12,8 @@
 //!
 //! Usage: regex-driver VERSION SEED COUNT > FILE
 //!        regex-driver VERSION names < NAMES > FILE
+//!        regex-driver VERSION keys NAMES-RS VALUES-RS > NAMES
+//!        regex-driver VERSION tables > FILE
 //!
 //! VERSION, e.g. 16.0.0, must be the version of Unicode of the tables of
 //! the crate, which is taken to be the newest value of the Age property
@@ -25,8 +27,10 @@
 //! one ACL2 object:
 //!
 //!   (number tree :rejected)
+//!   (number tree :too-big)
 //!
-//! if Regex::new rejects the pattern, and otherwise
+//! if Regex::new rejects the pattern, with a syntax error or because the
+//! compiled pattern is too big, and otherwise
 //!
 //!   (number tree groups (text matches captures) ...)
 //!
@@ -41,8 +45,9 @@
 //! values and not bytes.  On the standard error the program writes how
 //! many patterns the crate rejected, how many patterns clear the flag u
 //! in some change of flags and how many of those the crate rejected, how
-//! many patterns set the flag i, and how many patterns have a Unicode
-//! class and how many of those the crate rejected.
+//! many patterns set the flag i, how many patterns have a Unicode
+//! class and how many of those the crate rejected, and how many patterns
+//! were given each fault and how many of those the crate rejected.
 //!
 //! The pattern is written from the same value as the tree, so the
 //! comparison also checks how this program writes each form.  A pattern
@@ -60,7 +65,10 @@
 //! hyphens, and with is at the start; they have no white space, which
 //! the flag x would take out of a name.  About one pattern in forty has
 //! a range of a bracketed class or a repetition whose two bounds are in
-//! the wrong order.  To bound the work of the comparison, a pattern is
+//! the wrong order.  About one pattern in eight is given one of the
+//! other things for which the parser of the crate rejects a pattern (see
+//! Fault), where the pattern has a place for it.  To bound the work of
+//! the comparison, a pattern is
 //! inside at most three repetitions, of which at most two have numbers;
 //! a repetition with numbers has at most three repetitions; and a
 //! repetition of a part that can match an empty stretch is not inside
@@ -86,8 +94,32 @@
 //! repetitions of the class in the text of every scalar value in
 //! increasing order, where a match that goes across the surrogates is
 //! written as two ranges.
+//!
+//! Keys of the tables of names of the crate
+//!
+//! NAMES-RS and VALUES-RS are the files property_names.rs and
+//! property_values.rs of the directory src/unicode_tables of the source
+//! of the crate regex-syntax, which cargo keeps under its registry.  The
+//! output is a file of names for the use above: every key of a property,
+//! alone and with the value yes; every key of a value of
+//! General_Category and of Script, alone; and every key of a value with
+//! every key of its property, and with one key of each of the other
+//! properties that have values.
+//!
+//! Tables
+//!
+//! The output has, in the second form above, the classes \d, \s and \w,
+//! and the literal of each scalar value that matches other scalar values
+//! under the flag i; and before those literals one object
+//!
+//!   (number :case-variants scalar ...)
+//!
+//! with all the scalar values that have such others, in increasing order,
+//! by the simple case folding of the crate regex-syntax (the method
+//! try_case_fold_simple of its type ClassUnicode).
 
 use regex::Regex;
+use regex_syntax::hir::{ClassUnicode, ClassUnicodeRange};
 use std::env;
 use std::io::{self, BufRead, Write};
 
@@ -256,10 +288,39 @@ enum Operator {
     ZeroOrMore,
     OneOrMore,
     ZeroOrOne,
-    Exactly(u32),
-    AtLeast(u32),
-    Between(u32, u32),
+    Exactly(u64),
+    AtLeast(u64),
+    Between(u64, u64),
 }
+
+/// Something for which the parser of the crate rejects a pattern, or the
+/// crate finds the compiled pattern too big, that a pattern can be given.
+#[derive(Clone, Copy, PartialEq)]
+enum Fault {
+    /// A repetition of an item that changes flags, or of nothing.
+    RepeatedFlags,
+    /// A change of flags with a flag twice.
+    FlagTwice,
+    /// An item that changes no flag.
+    NoFlag,
+    /// Two capture groups with the same name, or with names that differ
+    /// in the case of a letter and are two names for the crate.
+    SameName,
+    /// A number of a repetition near 4,294,967,296: that number or more
+    /// is a syntax error, and the one before it makes the pattern too big.
+    BigNumber,
+    /// Parts nested about as deep as the limit of 250.
+    Deep,
+}
+
+const FAULTS: [(Fault, &str); 6] = [
+    (Fault::RepeatedFlags, "a repetition of a change of flags or nothing"),
+    (Fault::FlagTwice, "a flag twice in a change of flags"),
+    (Fault::NoFlag, "an item that changes no flag"),
+    (Fault::SameName, "two groups with the same name"),
+    (Fault::BigNumber, "a number of a repetition near 4294967296"),
+    (Fault::Deep, "nesting near the limit"),
+];
 
 enum Pattern {
     Empty,
@@ -366,6 +427,39 @@ fn has_unicode(pattern: &Pattern) -> bool {
     }
 }
 
+/// How deep the parts of a set are nested, as the parser counts it.
+fn set_nesting(set: &Set) -> usize {
+    match set {
+        Set::Bracketed(_, set) => 1 + set_nesting(set),
+        Set::Union(items) => {
+            let deepest = items.iter().map(set_nesting).max().unwrap_or(0);
+            deepest + if items.len() > 1 { 1 } else { 0 }
+        }
+        Set::Binary(_, left, right) => {
+            1 + set_nesting(left).max(set_nesting(right))
+        }
+        _ => 0,
+    }
+}
+
+/// How deep the parts of a pattern are nested, as the parser counts it.
+/// The program uses this only to choose how much to put around a
+/// pattern; whether the pattern is too deep is for the crate to say.
+fn nesting(pattern: &Pattern) -> usize {
+    match pattern {
+        Pattern::Bracketed(_, set) => 1 + set_nesting(set),
+        Pattern::Concatenation(items) | Pattern::Alternation(items) => {
+            let deepest = items.iter().map(nesting).max().unwrap_or(0);
+            deepest + if items.len() > 1 { 1 } else { 0 }
+        }
+        Pattern::Repetition(sub, _, _)
+        | Pattern::Capture(sub)
+        | Pattern::NamedCapture(_, _, sub)
+        | Pattern::Group(_, sub) => 1 + nesting(sub),
+        _ => 0,
+    }
+}
+
 /// What the generator keeps from one choice to the next.
 struct Generator {
     rng: Rng,
@@ -373,6 +467,8 @@ struct Generator {
     names: u32,
     /// Whether the pattern may still get bounds in the wrong order.
     wrong_order: bool,
+    /// The fault that the pattern may still get.
+    fault: Option<Fault>,
 }
 
 impl Generator {
@@ -406,6 +502,19 @@ impl Generator {
         }
         if some && set.is_empty() && clear.is_empty() {
             set.push(self.rng.below(FLAGS.len()));
+        }
+        if self.fault == Some(Fault::FlagTwice)
+            && !(set.is_empty() && clear.is_empty())
+        {
+            self.fault = None;
+            let all: Vec<usize> =
+                set.iter().chain(clear.iter()).copied().collect();
+            let flag = all[self.rng.below(all.len())];
+            if self.rng.chance(2) {
+                set.push(flag);
+            } else {
+                clear.push(flag);
+            }
         }
         Change { set, clear }
     }
@@ -574,7 +683,11 @@ impl Generator {
             ))),
             16 => {
                 self.names += 1;
-                let name = format!("n{}", self.names);
+                let mut name = format!("n{}", self.names);
+                if self.fault == Some(Fault::SameName) && self.names > 1 {
+                    self.fault = None;
+                    name = String::from("n1");
+                }
                 let with_p = self.rng.chance(2);
                 let sub = self.alternation(depth - 1, reps, nest);
                 Pattern::NamedCapture(name, with_p, Box::new(sub))
@@ -589,11 +702,11 @@ impl Generator {
 
     fn operator(&mut self) -> Operator {
         match self.rng.below(3) {
-            0 => Operator::Exactly(self.rng.below(4) as u32),
-            1 => Operator::AtLeast(self.rng.below(3) as u32),
+            0 => Operator::Exactly(self.rng.below(4) as u64),
+            1 => Operator::AtLeast(self.rng.below(3) as u64),
             _ => {
-                let min = self.rng.below(3) as u32;
-                let max = (min + self.rng.below(3) as u32).min(3);
+                let min = self.rng.below(3) as u64;
+                let max = (min + self.rng.below(3) as u64).min(3);
                 if self.wrong_order && min < max && self.rng.chance(2) {
                     self.wrong_order = false;
                     Operator::Between(max, min)
@@ -639,11 +752,105 @@ impl Generator {
             }
         }
         let mut pattern = self.atom(depth, reps, nest);
+        if self.fault == Some(Fault::BigNumber) && !nullable(&pattern) {
+            self.fault = None;
+            let big = 1u64 << 32;
+            let op = match self.rng.below(5) {
+                0 => Operator::Exactly(big),
+                1 => Operator::AtLeast(big + self.rng.below(9) as u64),
+                2 => Operator::Between(self.rng.below(3) as u64, big),
+                3 => Operator::Between(big, big + 1),
+                _ => Operator::Exactly(big - 1),
+            };
+            let lazy = self.rng.chance(3);
+            return Pattern::Repetition(Box::new(pattern), op, lazy);
+        }
         for (op, lazy) in operators {
             if nullable(&pattern) && repeats_nullable(&pattern) {
                 break;
             }
             pattern = Pattern::Repetition(Box::new(pattern), op, lazy);
+        }
+        pattern
+    }
+
+    /// An item that changes flags, with the faults that it can have: no
+    /// flag, or a repetition operator after it.
+    fn set_flags(&mut self) -> Pattern {
+        if self.fault == Some(Fault::NoFlag) {
+            self.fault = None;
+            return Pattern::SetFlags(Change {
+                set: Vec::new(),
+                clear: Vec::new(),
+            });
+        }
+        let item = Pattern::SetFlags(self.change(true));
+        if self.fault == Some(Fault::RepeatedFlags) {
+            self.fault = None;
+            let op = self.operator();
+            return Pattern::Repetition(Box::new(item), op, false);
+        }
+        item
+    }
+
+    /// A set nested `levels` bracketed classes deep, each of them an item
+    /// of a union or an operand of a set operation.
+    fn deep_set(&mut self, levels: usize) -> Set {
+        let mut set = Set::Literal(self.scalar(), false);
+        for _ in 0..levels {
+            let inner = Set::Bracketed(false, Box::new(set));
+            let other = Set::Literal(self.scalar(), false);
+            set = match self.rng.below(3) {
+                0 => inner,
+                1 => Set::Union(vec![other, inner]),
+                _ => Set::Binary(
+                    SetOp::SymmetricDifference,
+                    Box::new(other),
+                    Box::new(inner),
+                ),
+            };
+        }
+        set
+    }
+
+    /// A pattern around `pattern` that is nested `target` deep, or one
+    /// more: groups, some of them an item of a concatenation or of an
+    /// alternation, and at most one of them repeated.
+    fn deepened(&mut self, pattern: Pattern, target: usize) -> Pattern {
+        let mut pattern = pattern;
+        let mut repeated = nullable(&pattern) && repeats_nullable(&pattern);
+        while nesting(&pattern) < target {
+            let group = match self.rng.below(4) {
+                0 => Pattern::Capture(Box::new(pattern)),
+                1 => {
+                    self.names += 1;
+                    let name = format!("n{}", self.names);
+                    Pattern::NamedCapture(name, false, Box::new(pattern))
+                }
+                _ => Pattern::Group(
+                    Change {
+                        set: Vec::new(),
+                        clear: Vec::new(),
+                    },
+                    Box::new(pattern),
+                ),
+            };
+            let literal = Pattern::Literal(self.scalar(), false);
+            pattern = match self.rng.below(8) {
+                0 => Pattern::Concatenation(vec![group, literal]),
+                1 => Pattern::Concatenation(vec![literal, group]),
+                2 => Pattern::Alternation(vec![group, literal]),
+                3 if !repeated => {
+                    repeated = true;
+                    let op = if self.rng.chance(2) {
+                        Operator::ZeroOrOne
+                    } else {
+                        Operator::Exactly(1)
+                    };
+                    Pattern::Repetition(Box::new(group), op, false)
+                }
+                _ => group,
+            };
         }
         pattern
     }
@@ -657,14 +864,19 @@ impl Generator {
         nest: usize,
     ) -> Pattern {
         match self.rng.below(12) {
+            0 if self.fault == Some(Fault::RepeatedFlags) => {
+                self.fault = None;
+                let op = self.operator();
+                Pattern::Repetition(Box::new(Pattern::Empty), op, false)
+            }
             0 => Pattern::Empty,
-            1 => Pattern::SetFlags(self.change(true)),
+            1 => self.set_flags(),
             2 | 3 | 4 | 5 => self.item(depth, reps, nest),
             _ => {
                 let mut items = Vec::new();
                 for _ in 0..2 + self.rng.below(3) {
                     if self.rng.chance(6) {
-                        items.push(Pattern::SetFlags(self.change(true)));
+                        items.push(self.set_flags());
                     } else {
                         items.push(self.item(depth, reps, nest));
                     }
@@ -1097,11 +1309,140 @@ fn names(version: &str) {
     eprintln!("Unicode {version}");
 }
 
+/// The pairs ("key", "name") of the lines of a table of names of the
+/// crate regex-syntax, each with the name of the property whose values
+/// the table has, if the line is in such a table.
+fn table_pairs(file: &str) -> Vec<(Option<String>, String, String)> {
+    let text = std::fs::read_to_string(file)
+        .unwrap_or_else(|e| panic!("cannot read {file}: {e}"));
+    let property = Regex::new(r#"^\s*"([A-Za-z_]+)",$"#).unwrap();
+    let pair = Regex::new(r#"^\s*\("([^"]*)", "([^"]*)"\),$"#).unwrap();
+    let mut current = None;
+    let mut pairs = Vec::new();
+    for line in text.lines() {
+        if let Some(found) = property.captures(line) {
+            current = Some(String::from(&found[1]));
+        } else if let Some(found) = pair.captures(line) {
+            pairs.push((
+                current.clone(),
+                String::from(&found[1]),
+                String::from(&found[2]),
+            ));
+        }
+    }
+    pairs
+}
+
+fn keys(names_file: &str, values_file: &str) {
+    let properties = table_pairs(names_file);
+    let values = table_pairs(values_file);
+    let keys_of = |property: &str| -> Vec<&str> {
+        properties
+            .iter()
+            .filter(|(_, _, name)| name == property)
+            .map(|(_, key, _)| key.as_str())
+            .collect()
+    };
+    let mut with_values: Vec<&str> = Vec::new();
+    for (property, _, _) in &values {
+        let property = property.as_deref().expect("a property of values");
+        if !with_values.contains(&property) {
+            with_values.push(property);
+        }
+    }
+    let mut lines = Vec::new();
+    for (_, key, _) in &properties {
+        lines.push(key.clone());
+        lines.push(format!("{key}\tyes"));
+    }
+    for (property, value, _) in &values {
+        let property = property.as_deref().unwrap();
+        if property == "General_Category" || property == "Script" {
+            lines.push(value.clone());
+        }
+        for key in keys_of(property) {
+            lines.push(format!("{key}\t{value}"));
+        }
+        for other in &with_values {
+            lines.push(format!("{}\t{value}", keys_of(other)[0]));
+        }
+    }
+    let mut seen = std::collections::HashSet::new();
+    let out = io::stdout();
+    let mut out = io::BufWriter::new(out.lock());
+    let mut count = 0;
+    for line in &lines {
+        if seen.insert(line) {
+            writeln!(out, "{line}").unwrap();
+            count += 1;
+        }
+    }
+    out.flush().unwrap();
+    eprintln!(
+        "{} keys of properties, {} keys of values of {} properties, \
+         {count} lines",
+        properties.len(),
+        values.len(),
+        with_values.len()
+    );
+}
+
+fn tables(version: &str) {
+    let text: String = (0..=0x10FFFF).filter_map(char::from_u32).collect();
+    let out = io::stdout();
+    let mut out = io::BufWriter::new(out.lock());
+    let mut number = 0;
+    for letter in ['d', 's', 'w'] {
+        let class = Pattern::Perl(letter, false);
+        assert!(write_set(&mut out, number, &class, &text));
+        number += 1;
+    }
+    let mut variants = Vec::new();
+    for c in text.chars() {
+        let mut class = ClassUnicode::new([ClassUnicodeRange::new(c, c)]);
+        class.try_case_fold_simple().expect("the feature unicode-case");
+        let ranges = class.ranges();
+        if !(ranges.len() == 1 && ranges[0].start() == ranges[0].end()) {
+            variants.push(c as u32);
+        }
+    }
+    let list: Vec<String> = variants.iter().map(|cp| cp.to_string()).collect();
+    writeln!(out, "({number} :case-variants {})", list.join(" ")).unwrap();
+    number += 1;
+    for &cp in &variants {
+        let change = Change {
+            set: vec![0],
+            clear: Vec::new(),
+        };
+        let literal = Pattern::Literal(cp, false);
+        let pattern = Pattern::Group(change, Box::new(literal));
+        assert!(write_set(&mut out, number, &pattern, &text));
+        number += 1;
+    }
+    out.flush().unwrap();
+    eprintln!(
+        "{} scalar values match others under the flag i; {number} objects",
+        variants.len()
+    );
+    eprintln!("Unicode {version}");
+}
+
 fn main() {
     let args: Vec<String> = env::args().collect();
-    if args.len() != 4 && !(args.len() == 3 && args[2] == "names") {
+    let mode = args.get(2).map(String::as_str);
+    let ok = match (args.len(), mode) {
+        (3, Some("names")) | (3, Some("tables")) => true,
+        (5, Some("keys")) => true,
+        (4, Some(seed)) => seed.parse::<u64>().is_ok(),
+        _ => false,
+    };
+    if !ok {
         eprintln!("usage: regex-driver VERSION SEED COUNT > FILE");
         eprintln!("       regex-driver VERSION names < NAMES > FILE");
+        eprintln!(
+            "       regex-driver VERSION keys NAMES-RS VALUES-RS > NAMES"
+        );
+        eprintln!("       regex-driver VERSION tables > FILE");
         std::process::exit(2);
     }
     let version = tables_version();
@@ -1109,9 +1450,11 @@ fn main() {
         eprintln!("regex-driver: the crate has the tables of {version}");
         std::process::exit(1);
     }
-    if args.len() == 3 {
-        names(&version);
-        return;
+    match mode {
+        Some("names") => return names(&version),
+        Some("tables") => return tables(&version),
+        Some("keys") => return keys(&args[3], &args[4]),
+        _ => (),
     }
     let seed: u64 = args[2].parse().expect("SEED is a number");
     let count: usize = args[3].parse().expect("COUNT is a number");
@@ -1120,6 +1463,7 @@ fn main() {
         rng,
         names: 0,
         wrong_order: false,
+        fault: None,
     };
     let out = io::stdout();
     let mut out = io::BufWriter::new(out.lock());
@@ -1129,11 +1473,59 @@ fn main() {
     let mut caseless = 0;
     let mut unicode = 0;
     let mut unicode_rejected = 0;
+    let mut too_big = 0;
+    let mut faulty = [0; FAULTS.len()];
+    let mut faulty_rejected = [0; FAULTS.len()];
     for number in 0..count {
         generator.names = 0;
         generator.wrong_order = generator.rng.chance(8);
+        let chosen = if generator.rng.chance(8) {
+            Some(generator.rng.below(FAULTS.len()))
+        } else {
+            None
+        };
+        generator.fault = match chosen {
+            Some(index) if FAULTS[index].0 != Fault::Deep => {
+                Some(FAULTS[index].0)
+            }
+            _ => None,
+        };
         let depth = 1 + generator.rng.below(3);
-        let pattern = generator.alternation(depth, 2, 3);
+        let mut pattern = generator.alternation(depth, 2, 3);
+        let mut given = chosen;
+        if generator.fault == Some(Fault::SameName) {
+            // Two groups around the pattern, with the same name or, one
+            // time in three, with names that differ in the case of a
+            // letter, which are two names for the crate.
+            let first = String::from("n1");
+            let second = if generator.rng.chance(3) {
+                String::from("N1")
+            } else {
+                String::from("n1")
+            };
+            let inner = Pattern::NamedCapture(first, false, Box::new(pattern));
+            let literal = Pattern::Literal(generator.scalar(), false);
+            let outer = Pattern::Concatenation(vec![inner, literal]);
+            pattern = Pattern::NamedCapture(second, true, Box::new(outer));
+        } else if generator.fault.is_some() {
+            // The pattern had no place for the fault.
+            given = None;
+        }
+        if let Some(index) = chosen {
+            if FAULTS[index].0 == Fault::Deep {
+                let target = 246 + generator.rng.below(8);
+                if generator.rng.chance(2) {
+                    let levels = 2 + generator.rng.below(40);
+                    let set = generator.deep_set(levels);
+                    let class = Pattern::Bracketed(false, set);
+                    pattern = Pattern::Alternation(vec![pattern, class]);
+                }
+                pattern = generator.deepened(pattern, target);
+            }
+        }
+        if let Some(index) = given {
+            faulty[index] += 1;
+        }
         let written = written_pattern(&pattern);
         let tree = tree_of_pattern(&pattern);
         writeln!(out, "; {number} {written}").unwrap();
@@ -1150,7 +1542,7 @@ fn main() {
         }
         let compiled = match Regex::new(&written) {
             Ok(compiled) => compiled,
-            Err(_) => {
+            Err(error) => {
                 rejected += 1;
                 if clears_u {
                     ascii_rejected += 1;
@@ -1158,7 +1550,17 @@ fn main() {
                 if with_class {
                     unicode_rejected += 1;
                 }
-                writeln!(out, "({number} {tree} :rejected)").unwrap();
+                if let Some(index) = given {
+                    faulty_rejected[index] += 1;
+                }
+                let how = match error {
+                    regex::Error::CompiledTooBig(_) => {
+                        too_big += 1;
+                        ":too-big"
+                    }
+                    _ => ":rejected",
+                };
+                writeln!(out, "({number} {tree} {how})").unwrap();
                 continue;
             }
         };
@@ -1199,7 +1601,10 @@ fn main() {
         writeln!(out, ")").unwrap();
     }
     out.flush().unwrap();
-    eprintln!("{count} patterns, {rejected} rejected, Unicode {version}");
+    eprintln!(
+        "{count} patterns, {rejected} rejected, {too_big} of them as too \
+         big, Unicode {version}"
+    );
     eprintln!(
         "{ascii} patterns clear the flag u, {ascii_rejected} of them rejected"
     );
@@ -1208,4 +1613,10 @@ fn main() {
         "{unicode} patterns have a Unicode class, {unicode_rejected} of \
          them rejected"
     );
+    for (index, (_, what)) in FAULTS.iter().enumerate() {
+        eprintln!(
+            "{} patterns were given {what}, {} of them rejected",
+            faulty[index], faulty_rejected[index]
+        );
+    }
 }
