@@ -1,0 +1,578 @@
+; Rust Library
+;
+; Copyright (C) 2026 Kestrel Institute (http://www.kestrel.edu)
+;
+; License: A 3-clause BSD license. See the LICENSE file distributed with ACL2.
+;
+; Author: Eric McCarthy (bendyarm on GitHub)
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+; Examples of the translation of patterns of the crate regex
+; to regular expressions of the Unicode library.
+; Each example has, in a comment, the pattern as it is written.
+; Where an example gives matches or captures,
+; they are those that the crate returned for that pattern and that text,
+; at its version 1.13.2, with the methods find_iter and captures;
+; where it says that there is no translation and that the crate rejects
+; the pattern, the crate did so.
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(in-package "RUST")
+
+(include-book "../translation-theorems")
+
+(include-book "kestrel/unicode/regular-expression-match-iterations"
+              :dir :system)
+(include-book "std/testing/assert-bang" :dir :system)
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+; Abbreviations for writing patterns.
+
+(defmacro lit (char)
+  `(regex-pattern-literal (char-code ,char)))
+
+(defmacro cat (&rest items)
+  `(regex-pattern-concatenation (list ,@items)))
+
+(defmacro alt (&rest items)
+  `(regex-pattern-alternation (list ,@items)))
+
+(defmacro rep (sub operator &key lazy)
+  `(regex-pattern-repetition ,sub ,operator ,lazy))
+
+(defmacro brackets (set &key negated)
+  `(regex-pattern-bracketed-class ,negated ,set))
+
+(defmacro set-lit (char)
+  `(regex-class-set-literal (char-code ,char)))
+
+(defmacro set-range (low high)
+  `(regex-class-set-range (char-code ,low) (char-code ,high)))
+
+(defmacro set-union (&rest items)
+  `(regex-class-set-union (list ,@items)))
+
+(defconst *dot* (regex-pattern-dot))
+
+(defconst *star* (regex-repetition-operator-zero-or-more))
+
+(defconst *plus* (regex-repetition-operator-one-or-more))
+
+(defconst *m* (regex-flag-multi-line))
+
+(defconst *s* (regex-flag-dot-matches-new-line))
+
+(defconst *r* (regex-flag-crlf))
+
+(defconst *swap* (regex-flag-swap-greed))
+
+; (?flags) and (?flags:exp), with the flags that are set
+; and those that are cleared.
+
+(defmacro set-flags (set &optional clear)
+  `(regex-pattern-set-flags (regex-flag-change (list ,@set) (list ,@clear))))
+
+(defmacro group (set clear sub)
+  `(regex-pattern-group (regex-flag-change (list ,@set) (list ,@clear))
+                        ,sub))
+
+(defconst *start* (regex-pattern-assertion (regex-assertion-start)))
+
+(defconst *end* (regex-pattern-assertion (regex-assertion-end)))
+
+(defconst *digit* (regex-perl-class-digit))
+
+(defconst *word* (regex-perl-class-word))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+; A text is a string in which the character | stands for U+000A
+; and the character ! for U+000D.
+
+(defun text-code-points-of-chars (chars)
+  (if (endp chars)
+      nil
+    (cons (cond ((eql (car chars) #\|) #x0A)
+                ((eql (car chars) #\!) #x0D)
+                (t (char-code (car chars))))
+          (text-code-points-of-chars (cdr chars)))))
+
+(defun text-code-points (text)
+  (text-code-points-of-chars (coerce text 'list)))
+
+(defun stretches (matches)
+  (if (endp matches)
+      nil
+    (cons (list (unicode::match-stretch->start (car matches))
+                (unicode::match-stretch->end (car matches)))
+          (stretches (cdr matches)))))
+
+; The matches of a pattern in a text, each as its start and its end,
+; or :none if the pattern has no translation.
+; The matches are those of the regular expression of the translation
+; in the :passing order with the :skipping iteration
+; (see the book harness/driver);
+; the version of Unicode is that of the tables of the crate.
+
+(defun matches (pattern text)
+  (b* (((mv erp regex)
+        (regex-pattern-regular-expression pattern (regex-flags-at-start)))
+       ((when erp) :none))
+    (stretches
+     (unicode::regular-expression-all-matches
+      (unicode::match-iteration-skipping)
+      (unicode::match-order-passing)
+      regex
+      (text-code-points text)
+      (unicode::version-v16.0.0)))))
+
+; The captures of the first match of a pattern in a text,
+; for the groups from 1 to N.
+
+(defun captures-from (index n captures)
+  (declare (xargs :measure (nfix (- (+ 1 (nfix n)) (nfix index)))))
+  (if (or (not (natp index)) (not (natp n)) (> index n))
+      nil
+    (b* ((capture? (unicode::group-capture-with-index index captures)))
+      (cons (and capture?
+                 (list (unicode::group-capture->start capture?)
+                       (unicode::group-capture->end capture?)))
+            (captures-from (+ 1 index) n captures)))))
+
+(defun captures (pattern text)
+  (b* (((mv erp regex)
+        (regex-pattern-regular-expression pattern (regex-flags-at-start)))
+       ((when erp) :none)
+       ((mv found & & captures)
+        (unicode::regular-expression-ordered-search-captures
+         (unicode::match-order-passing)
+         regex
+         (text-code-points text)
+         (unicode::version-v16.0.0))))
+    (and found
+         (captures-from 1 (regex-pattern-capture-count pattern) captures))))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+; The flags.
+
+(assert! (equal (regex-flags-after-change
+                 (regex-flag-change (list *m* *s*)
+                                    (list (regex-flag-unicode)))
+                 (regex-flags-at-start))
+                (make-regex-flags :case-insensitive nil
+                                  :multi-line t
+                                  :dot-matches-new-line t
+                                  :crlf nil
+                                  :swap-greed nil
+                                  :unicode nil
+                                  :ignore-whitespace nil)))
+
+; A change of flags holds up to the end of its group,
+; also in the alternatives after it.
+
+; x(?s)|.
+(assert! (equal (matches (alt (cat (lit #\x) (set-flags (*s*))) *dot*)
+                         "|")
+                '((0 1))))
+
+; x|.
+(assert! (equal (matches (alt (lit #\x) *dot*)
+                         "|")
+                nil))
+
+; (?:(?s).).
+(assert! (equal (matches (cat (group () () (cat (set-flags (*s*)) *dot*))
+                              *dot*)
+                         "||")
+                nil))
+(assert! (equal (matches (cat (group () () (cat (set-flags (*s*)) *dot*))
+                              *dot*)
+                         "|a")
+                '((0 2))))
+
+; (?s:.).
+(assert! (equal (matches (cat (group (*s*) () *dot*) *dot*)
+                         "||")
+                nil))
+(assert! (equal (matches (cat (group (*s*) () *dot*) *dot*)
+                         "|a")
+                '((0 2))))
+
+; (?s)(?-s).
+(assert! (equal (matches (cat (set-flags (*s*)) (set-flags () (*s*)) *dot*)
+                         "|")
+                nil))
+
+; (?-s)(?s).
+(assert! (equal (matches (cat (set-flags () (*s*)) (set-flags (*s*)) *dot*)
+                         "|")
+                '((0 1))))
+
+; The lines.
+
+; (?m)^
+(assert! (equal (matches (cat (set-flags (*m*)) *start*)
+                         "a|b!|c!d")
+                '((0 0) (2 2) (5 5))))
+
+; (?mR)^
+(assert! (equal (matches (cat (set-flags (*m* *r*)) *start*)
+                         "a|b!|c!d")
+                '((0 0) (2 2) (5 5) (7 7))))
+
+; (?R)^
+(assert! (equal (matches (cat (set-flags (*r*)) *start*)
+                         "a|b!|c!d")
+                '((0 0))))
+
+; (?mR)$
+(assert! (equal (matches (cat (set-flags (*m* *r*)) *end*)
+                         "a|b!|c!d")
+                '((1 1) (3 3) (6 6) (8 8))))
+
+; (?R)$
+(assert! (equal (matches (cat (set-flags (*r*)) *end*)
+                         "a|b!|c!d")
+                '((8 8))))
+
+; $
+(assert! (equal (matches *end* "a|")
+                '((2 2))))
+
+; (?m)$
+(assert! (equal (matches (cat (set-flags (*m*)) *end*)
+                         "a|b")
+                '((1 1) (3 3))))
+
+; The dot.
+
+; .
+(assert! (equal (matches *dot* "a!|")
+                '((0 1) (1 2))))
+
+; (?R).
+(assert! (equal (matches (cat (set-flags (*r*)) *dot*) "a!|")
+                '((0 1))))
+
+; (?s).
+(assert! (equal (matches (cat (set-flags (*s*)) *dot*) "a!|")
+                '((0 1) (1 2) (2 3))))
+
+; (?sR).
+(assert! (equal (matches (cat (set-flags (*s* *r*)) *dot*) "a!|")
+                '((0 1) (1 2) (2 3))))
+
+; The repetitions, and the flag U.
+
+; a*
+(assert! (equal (matches (rep (lit #\a) *star*) "aaa")
+                '((0 3))))
+
+; (?U)a*
+(assert! (equal (matches (cat (set-flags (*swap*)) (rep (lit #\a) *star*))
+                         "aaa")
+                '((0 0) (1 1) (2 2) (3 3))))
+
+; (?U)a*?
+(assert! (equal (matches (cat (set-flags (*swap*))
+                              (rep (lit #\a) *star* :lazy t))
+                         "aaa")
+                '((0 3))))
+
+; (?U)a+
+(assert! (equal (matches (cat (set-flags (*swap*)) (rep (lit #\a) *plus*))
+                         "aaa")
+                '((0 1) (1 2) (2 3))))
+
+; (?U)a{1,2}?
+(assert! (equal (matches (cat (set-flags (*swap*))
+                              (rep (lit #\a)
+                                   (regex-repetition-operator-between 1 2)
+                                   :lazy t))
+                         "aaa")
+                '((0 2) (2 3))))
+
+; (?U:a*)a*
+(assert! (equal (matches (cat (group (*swap*) () (rep (lit #\a) *star*))
+                              (rep (lit #\a) *star*))
+                         "aaa")
+                '((0 3))))
+
+; a{0}
+(assert! (equal (matches (rep (lit #\a)
+                              (regex-repetition-operator-exactly 0))
+                         "aa")
+                '((0 0) (1 1) (2 2))))
+
+; a{0,}
+(assert! (equal (matches (rep (lit #\a)
+                              (regex-repetition-operator-at-least 0))
+                         "aa")
+                '((0 2))))
+
+; a**
+(assert! (equal (matches (rep (rep (lit #\a) *star*) *star*) "aa")
+                '((0 2))))
+
+; ^*a
+(assert! (equal (matches (cat (rep *start* *star*) (lit #\a)) "a")
+                '((0 1))))
+
+; a|
+(assert! (equal (matches (alt (lit #\a) (regex-pattern-empty)) "ba")
+                '((0 0) (1 2))))
+
+; The bracketed classes.  The set operations are read from left to right.
+
+; [a-c&&b-d--b]
+(assert! (equal (matches (brackets (regex-class-set-difference
+                                    (regex-class-set-intersection
+                                     (set-range #\a #\c)
+                                     (set-range #\b #\d))
+                                    (set-lit #\b)))
+                         "abcd")
+                '((2 3))))
+
+; [a-c~~b-d]
+(assert! (equal (matches (brackets (regex-class-set-symmetric-difference
+                                    (set-range #\a #\c)
+                                    (set-range #\b #\d)))
+                         "abcd")
+                '((0 1) (3 4))))
+
+; [ab&&bc~~cd--d]
+(assert! (equal (matches (brackets (regex-class-set-difference
+                                    (regex-class-set-symmetric-difference
+                                     (regex-class-set-intersection
+                                      (set-union (set-lit #\a) (set-lit #\b))
+                                      (set-union (set-lit #\b) (set-lit #\c)))
+                                     (set-union (set-lit #\c) (set-lit #\d)))
+                                    (set-lit #\d)))
+                         "abcd")
+                '((1 2) (2 3))))
+
+; [a[^b]]
+(assert! (equal (matches (brackets (set-union
+                                    (set-lit #\a)
+                                    (regex-class-set-bracketed t
+                                                               (set-lit #\b))))
+                         "ab")
+                '((0 1))))
+
+; [\d&&[^1]]
+(assert! (equal (matches (brackets (regex-class-set-intersection
+                                    (regex-class-set-perl *digit* nil)
+                                    (regex-class-set-bracketed t
+                                                               (set-lit #\1))))
+                         "12")
+                '((1 2))))
+
+; [[:alpha:]&&[^a]]
+(assert! (equal (matches (brackets (regex-class-set-intersection
+                                    (regex-class-set-ascii
+                                     (regex-ascii-class-alpha) nil)
+                                    (regex-class-set-bracketed t
+                                                               (set-lit #\a))))
+                         "ab1")
+                '((1 2))))
+
+; [[:^alpha:]]
+(assert! (equal (matches (brackets (regex-class-set-ascii
+                                    (regex-ascii-class-alpha) t))
+                         "ab1")
+                '((2 3))))
+
+; [a&&]
+(assert! (equal (matches (brackets (regex-class-set-intersection
+                                    (set-lit #\a)
+                                    (set-union)))
+                         "a")
+                nil))
+
+; [^a&&]
+(assert! (equal (matches (brackets (regex-class-set-intersection
+                                    (set-lit #\a)
+                                    (set-union))
+                                   :negated t)
+                         "a")
+                '((0 1))))
+
+; [\W\d]
+(assert! (equal (matches (brackets (set-union
+                                    (regex-class-set-perl *word* t)
+                                    (regex-class-set-perl *digit* nil)))
+                         "a1 ")
+                '((1 2) (2 3))))
+
+; [^\W\d]
+(assert! (equal (matches (brackets (set-union
+                                    (regex-class-set-perl *word* t)
+                                    (regex-class-set-perl *digit* nil))
+                                   :negated t)
+                         "a1 ")
+                '((0 1))))
+
+; [[:word:]--\d]
+(assert! (equal (matches (brackets (regex-class-set-difference
+                                    (regex-class-set-ascii
+                                     (regex-ascii-class-word) nil)
+                                    (regex-class-set-perl *digit* nil)))
+                         "a1 ")
+                '((0 1))))
+
+; The Perl classes and the word boundaries.
+
+; \w+
+(assert! (equal (matches (rep (regex-pattern-perl-class *word* nil) *plus*)
+                         "ab cd")
+                '((0 2) (3 5))))
+
+; \W
+(assert! (equal (matches (regex-pattern-perl-class *word* t) "ab cd")
+                '((2 3))))
+
+; \s
+(assert! (equal (matches (regex-pattern-perl-class (regex-perl-class-space)
+                                                   nil)
+                         "ab cd")
+                '((2 3))))
+
+; \d+
+(assert! (equal (matches (rep (regex-pattern-perl-class *digit* nil) *plus*)
+                         "a12 3")
+                '((1 3) (4 5))))
+
+; \D+
+(assert! (equal (matches (rep (regex-pattern-perl-class *digit* t) *plus*)
+                         "a12 3")
+                '((0 1) (3 4))))
+
+; \b
+(assert! (equal (matches (regex-pattern-assertion
+                          (regex-assertion-word-boundary))
+                         "ab cd")
+                '((0 0) (2 2) (3 3) (5 5))))
+
+; \B
+(assert! (equal (matches (regex-pattern-assertion
+                          (regex-assertion-not-word-boundary))
+                         "ab cd")
+                '((1 1) (4 4))))
+
+; \b{start}
+(assert! (equal (matches (regex-pattern-assertion
+                          (regex-assertion-word-start))
+                         "ab cd")
+                '((0 0) (3 3))))
+
+; \b{end}
+(assert! (equal (matches (regex-pattern-assertion
+                          (regex-assertion-word-end))
+                         "ab cd")
+                '((2 2) (5 5))))
+
+; \b{start-half}
+(assert! (equal (matches (regex-pattern-assertion
+                          (regex-assertion-word-start-half))
+                         "ab cd")
+                '((0 0) (3 3))))
+
+; \b{end-half}
+(assert! (equal (matches (regex-pattern-assertion
+                          (regex-assertion-word-end-half))
+                         "ab cd")
+                '((2 2) (5 5))))
+
+; \A.
+(assert! (equal (matches (cat (regex-pattern-assertion
+                               (regex-assertion-start-of-haystack))
+                              *dot*)
+                         "ab")
+                '((0 1))))
+
+; .\z
+(assert! (equal (matches (cat *dot*
+                              (regex-pattern-assertion
+                               (regex-assertion-end-of-haystack)))
+                         "ab")
+                '((1 2))))
+
+; The capture groups.
+
+; (a)(?:b)(?P<x>c)(?<y>d)
+(defconst *four*
+  (cat (regex-pattern-capture (lit #\a))
+       (group () () (lit #\b))
+       (regex-pattern-named-capture "x" (lit #\c))
+       (regex-pattern-named-capture "y" (lit #\d))))
+
+(assert! (equal (regex-pattern-capture-count *four*) 3))
+
+(assert! (b* (((mv erp regex)
+               (regex-pattern-regular-expression *four*
+                                                 (regex-flags-at-start))))
+           (and (not erp)
+                (equal (unicode::regular-expression-group-indices regex)
+                       '(1 2 3)))))
+
+(assert! (equal (captures *four* "abcd")
+                '((0 1) (2 3) (3 4))))
+
+; (a)|(b)
+(assert! (equal (captures (alt (regex-pattern-capture (lit #\a))
+                               (regex-pattern-capture (lit #\b)))
+                          "b")
+                '(nil (0 1))))
+
+; (a){0}(b)
+(assert! (equal (captures (cat (rep (regex-pattern-capture (lit #\a))
+                                    (regex-repetition-operator-exactly 0))
+                               (regex-pattern-capture (lit #\b)))
+                          "b")
+                '(nil (0 1))))
+
+; ((?s).)|.
+(assert! (equal (captures (alt (regex-pattern-capture
+                                (cat (set-flags (*s*)) *dot*))
+                               *dot*)
+                          "|")
+                '((0 1))))
+
+; The patterns with no translation that the crate rejects.
+
+; [b-a]
+(assert! (equal (matches (brackets (set-range #\b #\a)) "a")
+                :none))
+
+; a{2,1}
+(assert! (equal (matches (rep (lit #\a)
+                              (regex-repetition-operator-between 2 1))
+                         "a")
+                :none))
+
+; The patterns with no translation that the crate accepts:
+; the flag i, the Unicode mode turned off, and the Unicode classes
+; are not translated yet.
+
+; (?i)a
+(assert! (equal (matches (cat (set-flags ((regex-flag-case-insensitive)))
+                              (lit #\a))
+                         "A")
+                :none))
+
+; (?-u)a
+(assert! (equal (matches (cat (set-flags () ((regex-flag-unicode)))
+                              (lit #\a))
+                         "a")
+                :none))
+
+; \pL
+(assert! (equal (matches (regex-pattern-unicode-class
+                          (regex-unicode-class-property "L")
+                          nil)
+                         "a")
+                :none))
