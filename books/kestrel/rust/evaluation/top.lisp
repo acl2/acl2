@@ -13,6 +13,7 @@
 (include-book "values")
 (include-book "operations")
 (include-book "temporaries")
+(include-book "matching")
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -35,5 +36,6 @@
      There are the values and the memory (see @(see evaluation-values)),
      the operators and the casts on values
      (see @(see evaluation-operations)),
-     and how long locals and temporaries live (see @(see temporaries)).
+     how long locals and temporaries live (see @(see temporaries)),
+     and how patterns match (see @(see matching)).
      The evaluation of expressions, statements, and crates is to follow.")))
