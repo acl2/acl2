@@ -58,6 +58,12 @@
      @('\\pL') and @('\\p{L}'); @('(?P<name>exp)') and @('(?<name>exp)');
      @('\\b{start}') and @('\\<').")
    (xdoc::p
+    "The name of a group, of a property or of a value
+     is an ACL2 string, whose characters have codes below 256.
+     A character of a name that is not ASCII
+     is in the string as the characters
+     whose codes are the bytes of its UTF-8 encoding.")
+   (xdoc::p
     "These fixtypes do not mirror the types of the crate's own parser,
      the crate @('regex-syntax'), whose documentation says
      that it is an implementation detail of @('regex').
@@ -321,7 +327,13 @@
       The boolean says whether the two are joined by @('!='),
       which negates the class."))
    (xdoc::p
-    "The negation by @('\\P') is a boolean where a class is used.")))
+    "The negation by @('\\P') is a boolean where a class is used.
+     A name is as it is written, with its letter cases, its spaces,
+     its underscores and its hyphens,
+     which the crate disregards when it looks for the name
+     (see @(tsee regex-property-key)).
+     It does not have the white space and the comments
+     that the flag @('x') lets a pattern have inside the braces.")))
 
 (defxdoc regex-unicode-classp
   :parents (regex-unicode-class)

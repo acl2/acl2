@@ -26,20 +26,23 @@
 ;
 ;   (number tree :rejected)
 ;
-; if the crate rejects the pattern, and otherwise
+; if the crate rejects the pattern, and otherwise of one of the forms
 ;
 ;   (number tree groups (text matches captures) ... (text matches captures))
+;   (number tree :set (first . last) ... (first . last))
 ;
 ; where tree is the pattern, in a notation that the functions below
-; turn into a value of the fixtype regex-pattern;
-; groups is the number of capture groups that the crate reports;
-; each text is a list of scalar values;
+; turn into a value of the fixtype regex-pattern.
+; In the first form, groups is the number of capture groups
+; that the crate reports; each text is a list of scalar values;
 ; matches is the list of the (start end) of the matches
 ; that the method find_iter of the crate returns;
 ; and captures is nil if the method captures finds no match
 ; and otherwise a list with, for each group in the order of their numbers,
 ; nil if the group did not match and (start end) if it did.
 ; The positions count scalar values.
+; The second form is for a pattern that is one class:
+; it has the ranges of the scalar values that the class matches.
 ;
 ; The function regex-harness-compare translates each pattern
 ; (the function regex-pattern-regular-expression,
@@ -55,9 +58,13 @@
 ; they are tools for testing, not part of the library.
 ;
 ; A class of a regular expression is evaluated many times,
-; so the function that gives its ranges is memoized.
+; so the function that gives its ranges is memoized,
+; and so are the two that say which names of a Unicode class
+; the crate accepts.
 
 (memoize 'unicode::character-class-ranges)
+(memoize 'regex-property-name-class)
+(memoize 'regex-property-value-class)
 
 (program)
 
@@ -92,6 +99,14 @@
     (:space (regex-perl-class-space))
     (:word (regex-perl-class-word))
     (t (er hard? 'regex-harness-compare "Unknown Perl class ~x0." x))))
+
+(defun regex-harness-unicode-class (tree)
+  (case (car tree)
+    (:property (regex-unicode-class-property (second tree)))
+    (:property-value (regex-unicode-class-property-value (second tree)
+                                                         (third tree)
+                                                         (fourth tree)))
+    (t (er hard? 'regex-harness-compare "Unknown Unicode class ~x0." tree))))
 
 (defun regex-harness-ascii-class (x)
   (case x
@@ -148,6 +163,9 @@
      (:perl (regex-class-set-perl
              (regex-harness-perl-class (second tree))
              (third tree)))
+     (:unicode (regex-class-set-unicode
+                (regex-harness-unicode-class (second tree))
+                (third tree)))
      (:bracketed (regex-class-set-bracketed
                   (second tree)
                   (regex-harness-class-set (third tree))))
@@ -180,6 +198,9 @@
      (:perl-class (regex-pattern-perl-class
                    (regex-harness-perl-class (second tree))
                    (third tree)))
+     (:unicode-class (regex-pattern-unicode-class
+                      (regex-harness-unicode-class (second tree))
+                      (third tree)))
      (:bracketed-class (regex-pattern-bracketed-class
                         (second tree)
                         (regex-harness-class-set (third tree))))
@@ -317,7 +338,26 @@
          (regex-harness-reported-groups-list (cdr patterns) index)))
      (mv (max largest1 largest2) index))))
 
-; COUNTS is a list of thirteen numbers.
+; For a pattern that is one class: check that the scalar values
+; of the class of the translation are those of the ranges of the crate,
+; which are pairs (first . last).
+
+(defun regex-harness-ranges (pairs)
+  (if (endp pairs)
+      nil
+    (cons (unicode::range (car (car pairs)) (cdr (car pairs)))
+          (regex-harness-ranges (cdr pairs)))))
+
+(defun regex-harness-same-set-p (regex pairs ver)
+  (and (equal (unicode::regular-expression-kind regex) :class)
+       (equal (unicode::ranges-minus-ranges
+               (unicode::character-class-ranges
+                (unicode::regular-expression-class->class regex)
+                ver)
+               (list (unicode::range #xD800 #xDFFF)))
+              (unicode::ranges-normalize (regex-harness-ranges pairs)))))
+
+; COUNTS is a list of fifteen numbers.
 ; The first five are the patterns that the crate rejects
 ; and that have no translation;
 ; those that the crate rejects and that have a translation;
@@ -338,6 +378,10 @@
 ; For the first kind and then for the second, the numbers are
 ; the patterns, the texts, the texts on which the matches differ,
 ; and the texts on which the captures alone differ.
+; The last two numbers are for the patterns that are one class,
+; which are not among those of the two kinds:
+; the classes with the same scalar values as the crate's,
+; and the others.
 
 (defun regex-harness-count (index amount counts)
   (update-nth index (+ amount (nth index counts)) counts))
@@ -352,10 +396,12 @@
        ((unless (regex-patternp pattern))
         (er hard? 'regex-harness-compare "Malformed: ~x0." object))
        ((mv erp regex)
-        (regex-pattern-regular-expression pattern (regex-flags-at-start)))
+        (regex-pattern-regular-expression pattern
+                                          (regex-flags-at-start)
+                                          ver))
        (shown (+ (nth 1 counts) (nth 2 counts) (nth 3 counts)
                  (nth 7 counts) (nth 8 counts)
-                 (nth 11 counts) (nth 12 counts)))
+                 (nth 11 counts) (nth 12 counts) (nth 14 counts)))
        ((when (and rejected erp))
         (regex-harness-objects (cdr objects) ver
                                (regex-harness-count 0 1 counts)))
@@ -371,6 +417,16 @@
                          number tree))
                 (regex-harness-objects (cdr objects) ver
                                        (regex-harness-count 2 1 counts))))
+       ((when (eq (third object) :set))
+        (b* ((same (regex-harness-same-set-p regex (cdddr object) ver))
+             (- (and (not same)
+                     (< shown 20)
+                     (cw "~x0: ~x1~%  another set of scalar values.~%"
+                         number tree))))
+          (regex-harness-objects (cdr objects) ver
+                                 (regex-harness-count (if same 13 14)
+                                                      1
+                                                      counts))))
        (groups (third object))
        (cases (cdddr object))
        ((unless (unicode::code-point-list-listp (strip-cars cases)))
@@ -411,7 +467,7 @@
         (prog2$ (er hard? 'regex-harness-compare "Cannot read ~x0." filename)
                 state))
        (counts (regex-harness-objects objects ver
-                                      '(0 0 0 0 0 0 0 0 0 0 0 0 0)))
+                                      '(0 0 0 0 0 0 0 0 0 0 0 0 0 0 0)))
        (- (cw "Rejected by the crate: ~x0 patterns with no translation, ~
                ~x1 with a translation.~%~
                Accepted by the crate: ~x2 patterns with no translation; ~
@@ -430,5 +486,8 @@
                the matches differ on ~x2, ~
                and the captures alone on ~x3.~%"
               (nth 9 counts) (nth 10 counts) (nth 11 counts)
-              (nth 12 counts))))
+              (nth 12 counts)))
+       (- (cw "Patterns that are one class: ~
+               ~x0 with the same scalar values, ~x1 with others.~%"
+              (nth 13 counts) (nth 14 counts))))
     state))

@@ -110,5 +110,4 @@
      The first is for the crate @('regex') (see @(see regex-crate)):
      it has an abstract syntax of the patterns of the crate
      and their translation to regular expressions of the Unicode library,
-     for every form but the Unicode classes,
      tested against the crate.")))
