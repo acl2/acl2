@@ -112,6 +112,11 @@
 
 ; Ways.
 
+(define pattern-way-exists-p ((ways pattern-way-listp))
+  :returns (yes/no booleanp)
+  :short "Check if there is a way, that is, if the pattern matches."
+  (consp ways))
+
 (define pattern-ways-of-test ((yes/no booleanp))
   :returns (ways pattern-way-listp)
   :short "The ways of a pattern without bindings:
@@ -490,7 +495,7 @@
                         mem
                         env))
          ((when stop?) (mv stop? nil))
-         ((unless (consp ways)) (mv nil nil))
+         ((unless (pattern-way-exists-p ways)) (mv nil nil))
          ((mv stop? more-ways)
           (tuple-pattern-list-ways (cdr patterns)
                                    (1+ index)
@@ -552,7 +557,7 @@
                         mem
                         env))
          ((when stop?) (mv stop? nil))
-         ((unless (consp ways)) (mv nil nil))
+         ((unless (pattern-way-exists-p ways)) (mv nil nil))
          ((mv stop? more-ways)
           (slice-pattern-list-ways (cdr patterns)
                                    (1+ index)
@@ -601,15 +606,15 @@
        :shorthand
        (b* ((name (rust$::identifier->name field.name))
             (index? (fields-named-index name fields))
-            ((unless (and index? (< index? (lnfix count)))) (mv stuck nil)))
-         (mv nil
-             (list (list (make-pattern-binding
-                          :name name
-                          :ref field.ref
-                          :pointer (pointer-to-field variantp
-                                                     variant
-                                                     index?
-                                                     pointer))))))
+            ((unless (and index? (< index? (lnfix count)))) (mv stuck nil))
+            (binding (make-pattern-binding
+                      :name name
+                      :ref field.ref
+                      :pointer (pointer-to-field variantp
+                                                 variant
+                                                 index?
+                                                 pointer))))
+         (mv nil (pattern-way-list-add (list binding) (list nil))))
        :tuple-index-shorthand (mv stuck nil))))
 
   (define struct-pattern-field-list-ways
@@ -635,7 +640,7 @@
                                      mem
                                      env))
          ((when stop?) (mv stop? nil))
-         ((unless (consp ways)) (mv nil nil))
+         ((unless (pattern-way-exists-p ways)) (mv nil nil))
          ((mv stop? more-ways)
           (struct-pattern-field-list-ways (cdr patterns)
                                           variantp
@@ -947,21 +952,29 @@
 ; How the functions that patterns use agree,
 ; for a place that represents a value.
 
-(defrulel consp-of-pattern-ways-of-test
-  (equal (consp (pattern-ways-of-test yes/no))
+(defrulel pattern-way-exists-p-of-pattern-ways-of-test
+  (equal (pattern-way-exists-p (pattern-ways-of-test yes/no))
          (and yes/no t))
   :enable pattern-ways-of-test)
 
-(defrulel consp-of-pattern-way-list-add
-  (equal (consp (pattern-way-list-add bindings ways))
-         (consp ways))
-  :expand (pattern-way-list-add bindings ways))
+(defrulel pattern-way-exists-p-of-append
+  (equal (pattern-way-exists-p (append ways1 ways2))
+         (or (pattern-way-exists-p ways1)
+             (pattern-way-exists-p ways2)))
+  :enable pattern-way-exists-p)
 
-(defrulel consp-of-pattern-way-list-product
-  (equal (consp (pattern-way-list-product ways1 ways2))
-         (and (consp ways1)
-              (consp ways2)))
+(defrulel pattern-way-exists-p-of-pattern-way-list-add
+  (equal (pattern-way-exists-p (pattern-way-list-add bindings ways))
+         (pattern-way-exists-p ways))
+  :expand (pattern-way-list-add bindings ways)
+  :enable pattern-way-exists-p)
+
+(defrulel pattern-way-exists-p-of-pattern-way-list-product
+  (equal (pattern-way-exists-p (pattern-way-list-product ways1 ways2))
+         (and (pattern-way-exists-p ways1)
+              (pattern-way-exists-p ways2)))
   :induct t
+  :expand (pattern-way-exists-p ways1)
   :enable pattern-way-list-product)
 
 (defrulel literal-pattern-ways-when-represents
@@ -969,7 +982,7 @@
        ((mv okp value) (literal-pattern-value negative literal)))
     (implies (and (pointer-represents-p pointer v mem)
                   (not stop?))
-             (equal (consp ways)
+             (equal (pattern-way-exists-p ways)
                     (and okp
                          (equal value (match-value-fix v))))))
   :enable (literal-pattern-ways
@@ -1026,7 +1039,7 @@
                   (rust$::range-pattern-boundp lower)
                   (rust$::range-pattern-boundp upper)
                   (not stop?))
-             (equal (consp ways)
+             (equal (pattern-way-exists-p ways)
                     (and min?
                          max?
                          (range-match-p v min? max? inclusive)))))
@@ -1043,7 +1056,7 @@
     (implies (and (pointer-represents-p pointer v mem)
                   (rust$::range-pattern-boundp lower)
                   (not stop?))
-             (equal (consp ways)
+             (equal (pattern-way-exists-p ways)
                     (and min?
                          (range-match-p v min? nil inclusive)))))
   :enable (range-pattern-ways
@@ -1059,7 +1072,7 @@
     (implies (and (pointer-represents-p pointer v mem)
                   (rust$::range-pattern-boundp upper)
                   (not stop?))
-             (equal (consp ways)
+             (equal (pattern-way-exists-p ways)
                     (and max?
                          (range-match-p v nil max? inclusive)))))
   :enable (range-pattern-ways
@@ -1199,7 +1212,7 @@
              (implies (and (pointer-represents-p pointer v mem)
                            (not stop?))
                       (equal (pattern-matches-p pattern v env)
-                             (consp ways)))))
+                             (pattern-way-exists-p ways)))))
    :rewrite :direct))
 
 (local
@@ -1213,7 +1226,7 @@
                       (equal (pattern-no-top-alt-list-matches-some-p patterns
                                                                      v
                                                                      env)
-                             (consp ways)))))
+                             (pattern-way-exists-p ways)))))
    :rewrite :direct))
 
 (local
@@ -1225,7 +1238,7 @@
              (implies (and (pointer-represents-p pointer v mem)
                            (not stop?))
                       (equal (pattern-no-top-alt-matches-p pattern v env)
-                             (consp ways)))))
+                             (pattern-way-exists-p ways)))))
    :rewrite :direct))
 
 (local
@@ -1251,7 +1264,7 @@
                            (equal (nfix count) (+ (nfix index) (len vs)))
                            (not stop?))
                       (equal (tuple-pattern-list-matches-p patterns vs env)
-                             (consp ways)))))
+                             (pattern-way-exists-p ways)))))
    :rewrite :direct))
 
 (local
@@ -1275,7 +1288,7 @@
                            (equal (nfix count) (+ (nfix index) (len vs)))
                            (not stop?))
                       (equal (slice-pattern-list-matches-p patterns vs env)
-                             (consp ways)))))
+                             (pattern-way-exists-p ways)))))
    :rewrite :direct))
 
 (local
@@ -1304,7 +1317,7 @@
                                                              vs
                                                              fields
                                                              env)
-                             (consp ways)))))
+                             (pattern-way-exists-p ways)))))
    :rewrite :direct))
 
 (local
@@ -1333,7 +1346,7 @@
                                                                   vs
                                                                   fields
                                                                   env)
-                             (consp ways)))))
+                             (pattern-way-exists-p ways)))))
    :rewrite :direct))
 
 (local (in-theory (disable pattern-agrees-p
@@ -1451,7 +1464,7 @@
                                    ((:e pointer-step-element)
                                     (:e first-field-step)))))))
 
-(defrule consp-of-pattern-ways
+(defrule pattern-ways-agrees-with-pattern-matches-p
   :short "Matching agrees with the check of exhaustiveness."
   :long
   (xdoc::topstring
@@ -1466,7 +1479,7 @@
   (b* (((mv stop? ways) (pattern-ways pattern pointer mem env)))
     (implies (and (pointer-represents-p pointer v mem)
                   (not stop?))
-             (equal (consp ways)
+             (equal (pattern-way-exists-p ways)
                     (pattern-matches-p pattern v env))))
   :use pattern-agrees
   :disable pattern-agrees)
