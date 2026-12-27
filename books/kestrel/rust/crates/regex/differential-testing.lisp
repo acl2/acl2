@@ -37,7 +37,12 @@
      by giving the same patterns and the same texts
      to the crate and to the translation
      and comparing the results.")
-   (xdoc::h3 "What is compared")
+   (xdoc::p
+    "There are two comparisons with the same program and the same book:
+     one of random patterns, on what they match in random texts,
+     and one of the names of Unicode classes,
+     on the scalar values that each class has.")
+   (xdoc::h3 "What is compared for the random patterns")
    (xdoc::p
     "A program that uses the crate makes random patterns,
      as values of the abstract syntax.
@@ -77,10 +82,11 @@
      The positions count scalar values:
      the program turns the offsets in bytes that the crate returns
      into numbers of scalar values.")
-   (xdoc::h3 "The patterns")
+   (xdoc::h3 "The random patterns")
    (xdoc::p
     "The patterns have literals, the dot, the Perl classes,
-     bracketed classes with ranges, ASCII classes, Perl classes,
+     Unicode classes, bracketed classes with ranges, ASCII classes,
+     Perl classes, Unicode classes,
      nested classes and the three set operations,
      the ten assertions, concatenations, alternations,
      greedy and lazy repetitions with numbers and without,
@@ -91,6 +97,10 @@
      The flag @('u') is changed less often than the others,
      since the crate rejects most patterns in which it is cleared.
      Some literals are written as @('\\x') with two hexadecimal digits.
+     The Unicode classes have names from two short lists,
+     some of which the crate does not accept,
+     written with other letter cases, with underscores and hyphens,
+     and with @('is') at the start.
      The texts and the literals are from twenty scalar values,
      among them U+000A and U+000D, two other line terminators,
      letters of both cases, and the two characters that are not ASCII
@@ -107,13 +117,40 @@
      is not inside another such repetition:
      the functions of the Unicode library
      that give the matches in order take long on those.")
+   (xdoc::h3 "The names of Unicode classes")
+   (xdoc::p
+    "The second comparison is of every name that the files of Unicode
+     give to a property or to a value.
+     A function of the Unicode library writes the names
+     of a version of Unicode:
+     every alias of every property; every alias of every value
+     of @('General_Category') and of @('Script'), alone;
+     and, for every property with values in @('PropertyValueAliases.txt')
+     and for @('Script_Extensions'),
+     the short name of the property with every alias of every value,
+     and its long name with the long name of every value.
+     For 16.0.0 these are 5,151 names.
+     The program adds 40 names that the files do not have,
+     such as @('Any'), @('L&'), @('isc') and an empty name.
+     It makes three Unicode classes for each:
+     the names as they are, and two of ten variants,
+     which are small letters, capital letters,
+     separators inside and at the end,
+     @('is') in four places, a tab, a negation,
+     and the flag @('i').
+     For each class it writes whether the crate accepts it,
+     and the scalar values that the class matches,
+     found as the matches of one or more repetitions of the class
+     in the text of every scalar value in increasing order.
+     The ACL2 side compares whether the class has a translation,
+     and the scalar values of the class of the translation.")
    (xdoc::h3 "What is not compared")
    (xdoc::p
-    "The patterns have no Unicode class,
-     which has no translation yet.
-     The flag @('x') is in the patterns,
+    "The flag @('x') is in the patterns,
      but the program writes no white space in a pattern,
      so the comparison says nothing on what that flag lets a pattern have.
+     No name of the comparisons has a character that is not ASCII;
+     an example of the tests has one.
      The program writes each pattern from a value of the abstract syntax:
      the comparison checks how the program writes each form,
      and not that the crate's parser reads a pattern as that value.
@@ -123,36 +160,57 @@
    (xdoc::p
     "With the version 1.13.2 of the crate,
      which has the tables of Unicode 16.0.0,
-     and 10,000 patterns (the seed 1):")
+     the 5,151 names give 15,573 classes with the 40 others.
+     The crate accepts 4,617 of them and rejects 10,956.
+     The classes that the crate rejects
+     are the classes with no translation,
+     and each of the 4,617 others has the same scalar values
+     as the class of its translation.")
+   (xdoc::p
+    "With the same version and 10,000 random patterns (the seed 1):")
    (xdoc::ul
     (xdoc::li
-     "The crate rejects 1,061 patterns.
+     "The crate rejects 2,499 patterns.
       They are the patterns with no translation.
-      The flag @('u') is cleared somewhere in 1,838 patterns,
-      of which the crate rejects 891;
-      the flag @('i') is set somewhere in 3,803 patterns.")
+      The flag @('u') is cleared somewhere in 1,690 patterns,
+      of which the crate rejects 1,043;
+      the flag @('i') is set somewhere in 3,613 patterns;
+      and 4,241 patterns have a Unicode class,
+      of which the crate rejects 2,259.")
     (xdoc::li
-     "In 6,046 of the patterns that the crate accepts,
+     "In 5,530 of the patterns that the crate accepts,
       no repetition repeats a part that can match the empty stretch
       (see @(tsee unicode::regular-expression-repeated-parts-nonempty-p)).
-      On each of their 48,368 texts,
+      On each of their 44,240 texts,
       the matches and the captures are the same.")
     (xdoc::li
-     "On the 23,144 texts of the other 2,893 patterns,
-      the matches differ on two texts,
+     "On the 15,768 texts of the other 1,971 patterns,
+      the matches differ on six texts,
       and the captures on no other.
-      The patterns of the two texts have a greedy repetition
-      of a lazy one, @('X*?*') and @('.{0,}?+'):
-      in each text the crate finds two matches, one after the other,
-      where the @(':passing') order finds one match
-      from the start of the first to the end of the second.
+      The six are texts of one pattern,
+      which has a greedy repetition of a lazy one, @('X*?{0,}'):
+      where the @(':passing') order finds one match,
+      the crate finds two or more matches inside it.
       This is the difference in the order of the matches
       of a repetition whose repeated part can match the empty stretch,
       which a specification of the methods has to deal with
       (see @(see regex-crate)).")
     (xdoc::li
-     "For 61 patterns the crate reports fewer capture groups
+     "For 33 patterns the crate reports fewer capture groups
       than the pattern has; for all the others, the same number."))
+   (xdoc::h3 "What the file of the crate on Unicode does not say")
+   (xdoc::p
+    "The comparison of the names shows two things
+     that the file @('UNICODE.md') of the crate does not say
+     (see @(see regex-unicode-classes)).
+     Its list of the properties that the crate has is not complete:
+     the crate accepts 16 binary properties that are not in it,
+     such as @('Bidi_Mirrored') and @('Other_Alphabetic').
+     And the names are not matched as it says,
+     without regard for case, white space or underscores:
+     the crate also disregards the hyphens, an @('is') at the start,
+     and every character that is not ASCII,
+     and of the white space it disregards the space only.")
    (xdoc::h3 "The capture groups that the crate does not count")
    (xdoc::p
     "The crate discards a repetition whose largest number

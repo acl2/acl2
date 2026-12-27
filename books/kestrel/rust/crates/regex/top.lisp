@@ -11,6 +11,7 @@
 (in-package "RUST")
 
 (include-book "abstract-syntax")
+(include-book "unicode-classes")
 (include-book "translation")
 (include-book "translation-theorems")
 (include-book "differential-testing")
@@ -46,8 +47,7 @@
      It has an abstract syntax of the patterns
      (see @(see regex-abstract-syntax)),
      and the translation of a pattern
-     to a regular expression of the Unicode library,
-     for every form but the Unicode classes
+     to a regular expression of the Unicode library
      (see @(see regex-translation)),
      which is tested against the crate
      (see @(see regex-differential-testing)).
@@ -113,8 +113,9 @@
       the code points of each name of a property
       that the crate accepts in a class
       (the book @('property-classes')).
-      The crate accepts fewer names than that book:
-      for example, it does not accept a binary property with a value."))
+      The crate accepts fewer names than that book,
+      and it does not match the names as that book does:
+      see @(see regex-unicode-classes)."))
    (xdoc::p
     "These were compared with the version 1.13.2 of the crate,
      which is built on @('regex-syntax') 0.8.12
@@ -131,7 +132,7 @@
    (xdoc::h3 "What the specification still has to add")
    (xdoc::ol
     (xdoc::li
-     "The rest of the patterns.
+     "The rest of the syntax of patterns.
       The abstract syntax follows the syntax
       that the documentation of the crate gives,
       with the flags as they are written,
@@ -141,10 +142,11 @@
       @('s') what the dot matches,
       @('U') which repetitions are greedy,
       @('u') the classes and the word boundary of Unicode or of ASCII,
-      and @('i') the matching without regard to case.
-      Still to translate are the Unicode classes,
-      with the names of properties that the crate accepts.
-      Then fixtypes that mirror the trees of the crate's own parser,
+      and @('i') the matching without regard to case;
+      and it says which names of properties the crate accepts
+      (see @(see regex-unicode-classes)).
+      Still to add are fixtypes
+      that mirror the trees of the crate's own parser,
       the types @('Ast') and @('Hir') of @('regex-syntax'),
       for a version of it, with a mapping to them,
       so that our trees can be compared with the trees that the crate makes,

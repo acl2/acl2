@@ -10,7 +10,7 @@
 
 (in-package "RUST")
 
-(include-book "abstract-syntax")
+(include-book "unicode-classes")
 
 (include-book "kestrel/unicode/regular-expression-line-variants" :dir :system)
 
@@ -54,20 +54,24 @@
      which are searched in a @('&str').
      The flag @('x') changes how a pattern is written
      and not what it stands for.
+     The translation takes a version of Unicode,
+     that of the tables of the crate,
+     because the names that a Unicode class can have
+     are those of a version.
      What the translation says of the crate
      has been compared with the crate itself
      (see @(see regex-differential-testing)).")
    (xdoc::h3 "The patterns with no translation")
    (xdoc::p
-    "The translation returns an error for a Unicode class:
-     this is work in progress, and the names of properties
-     that the crate accepts are not here yet.
-     It also returns an error for a pattern that the crate rejects
-     for one of the following reasons.")
+    "The translation returns an error for a pattern
+     that the crate rejects for one of the following reasons.")
    (xdoc::ul
     (xdoc::li
      "A range of a bracketed class whose first character
       is after its last one, or @('{n,m}') with @('n') above @('m').")
+    (xdoc::li
+     "A Unicode class with a name that the crate does not accept
+      (see @(see regex-unicode-classes)).")
     (xdoc::li
      "Where the Unicode mode is off (the flag @('u') is cleared),
       a form that could match a byte that is not ASCII,
@@ -80,7 +84,8 @@
       written as @('\\x') with two hexadecimal digits.")
     (xdoc::li
      "Where the Unicode mode is off, a character of a bracketed class,
-      alone or at an end of a range, that is not ASCII."))
+      alone or at an end of a range, that is not ASCII;
+      and a Unicode class."))
    (xdoc::p
     "The crate also rejects patterns for reasons
      that the translation does not look at:
@@ -446,6 +451,44 @@
 
 ;;;;;;;;;;;;;;;;;;;;
 
+(define regex-unicode-class-translation ((class regex-unicode-classp)
+                                         (negated booleanp)
+                                         (flags regex-flagsp)
+                                         (ver unicode::versionp))
+  :returns (mv (erp booleanp)
+               (new-class unicode::character-class-p))
+  :short "The class of the Unicode library
+          that a Unicode class of a pattern stands for."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "There is no translation where the Unicode mode is off,
+     and for names that the crate does not accept
+     (see @(tsee regex-unicode-class-names-class)).
+     With the flag @('i'), the class of the names
+     is closed under the simple case foldings of Unicode.
+     Then it is negated if the pattern negates it once:
+     with @('\\P') or with @('!='), and not with both.
+     So @('(?i)\\P{Lu}') matches no letter that has an uppercase form."))
+  (b* (((regex-flags flags) flags)
+       (none (regex-empty-class))
+       ((unless flags.unicode) (mv t none))
+       ((mv erp names-class) (regex-unicode-class-names-class class ver))
+       ((when erp) (mv t none))
+       (not-equal (regex-unicode-class-case class
+                                            :property nil
+                                            :property-value class.not-equal))
+       (class (if flags.case-insensitive
+                  (unicode::character-class-case-closure names-class)
+                names-class)))
+    (mv nil
+        (if (if negated (not not-equal) not-equal)
+            (unicode::character-class-complement class)
+          class)))
+  :hooks (:fix))
+
+;;;;;;;;;;;;;;;;;;;;
+
 (defines regex-class-set-translation
   :short "The class of the Unicode library that a set of characters
           of a bracketed class stands for."
@@ -460,7 +503,8 @@
      the crate accepts @('[a&&]'), which matches nothing."))
 
   (define regex-class-set-translation ((set regex-class-setp)
-                                       (flags regex-flagsp))
+                                       (flags regex-flagsp)
+                                       (ver unicode::versionp))
     :returns (mv (erp booleanp)
                  (class unicode::character-class-p))
     (regex-class-set-case
@@ -477,45 +521,54 @@
                  ((when erp) (mv t (regex-empty-class))))
               (regex-class-negation set.negated class flags))
      :perl (regex-perl-class-translation set.kind set.negated flags)
-     :unicode (mv t (regex-empty-class))
+     :unicode (regex-unicode-class-translation set.class
+                                               set.negated
+                                               flags
+                                               ver)
      :bracketed (b* (((mv erp class)
-                      (regex-class-set-translation set.set flags))
+                      (regex-class-set-translation set.set flags ver))
                      ((when erp) (mv t (regex-empty-class))))
                   (regex-class-negation set.negated class flags))
-     :union (regex-class-set-list-translation set.items flags)
+     :union (regex-class-set-list-translation set.items flags ver)
      :intersection
-     (b* (((mv erp left) (regex-class-set-translation set.left flags))
+     (b* (((mv erp left) (regex-class-set-translation set.left flags ver))
           ((when erp) (mv t (regex-empty-class)))
-          ((mv erp right) (regex-class-set-translation set.right flags))
+          ((mv erp right)
+           (regex-class-set-translation set.right flags ver))
           ((when erp) (mv t (regex-empty-class))))
        (mv nil (unicode::character-class-intersection left right)))
      :difference
-     (b* (((mv erp left) (regex-class-set-translation set.left flags))
+     (b* (((mv erp left) (regex-class-set-translation set.left flags ver))
           ((when erp) (mv t (regex-empty-class)))
-          ((mv erp right) (regex-class-set-translation set.right flags))
+          ((mv erp right)
+           (regex-class-set-translation set.right flags ver))
           ((when erp) (mv t (regex-empty-class))))
        (mv nil (unicode::character-class-difference left right)))
      :symmetric-difference
-     (b* (((mv erp left) (regex-class-set-translation set.left flags))
+     (b* (((mv erp left) (regex-class-set-translation set.left flags ver))
           ((when erp) (mv t (regex-empty-class)))
-          ((mv erp right) (regex-class-set-translation set.right flags))
+          ((mv erp right)
+           (regex-class-set-translation set.right flags ver))
           ((when erp) (mv t (regex-empty-class))))
        (mv nil
            (unicode::character-class-symmetric-difference left right))))
     :measure (regex-class-set-count set))
 
   (define regex-class-set-list-translation ((sets regex-class-set-listp)
-                                            (flags regex-flagsp))
+                                            (flags regex-flagsp)
+                                            (ver unicode::versionp))
     :returns (mv (erp booleanp)
                  (class unicode::character-class-p))
     :parents (regex-class-set-translation)
     :short "The class of the Unicode library that the union
             of a list of sets of characters stands for."
     (b* (((when (endp sets)) (mv nil (regex-empty-class)))
-         ((mv erp first) (regex-class-set-translation (car sets) flags))
+         ((mv erp first)
+          (regex-class-set-translation (car sets) flags ver))
          ((when erp) (mv t (regex-empty-class)))
          ((when (endp (cdr sets))) (mv nil first))
-         ((mv erp rest) (regex-class-set-list-translation (cdr sets) flags))
+         ((mv erp rest)
+          (regex-class-set-list-translation (cdr sets) flags ver))
          ((when erp) (mv t (regex-empty-class))))
       (mv nil (unicode::character-class-union first rest)))
     :measure (regex-class-set-list-count sets))
@@ -690,8 +743,9 @@
   (xdoc::topstring
    (xdoc::p
     "The arguments are the pattern, the flags that hold before it,
-     and the number of the next capture group:
-     the groups are numbered from 1
+     the number of the next capture group,
+     and the version of Unicode of the tables of the crate.
+     The groups are numbered from 1
      in the order of their opening parentheses.
      The results are a boolean that says that there is no translation
      (see @(see regex-translation) for the cases),
@@ -713,7 +767,8 @@
 
   (define regex-pattern-translation ((pattern regex-patternp)
                                      (flags regex-flagsp)
-                                     (index natp))
+                                     (index natp)
+                                     (ver unicode::versionp))
     :returns (mv (erp booleanp)
                  (regex unicode::regular-expression-p)
                  (new-flags regex-flagsp)
@@ -738,10 +793,17 @@
                                            flags))
             ((when erp) (mv t none flags index)))
          (mv nil (unicode::regular-expression-class class) flags index))
-       :unicode-class (mv t none flags index)
+       :unicode-class
+       (b* (((mv erp class)
+             (regex-unicode-class-translation pattern.class
+                                              pattern.negated
+                                              flags
+                                              ver))
+            ((when erp) (mv t none flags index)))
+         (mv nil (unicode::regular-expression-class class) flags index))
        :bracketed-class
        (b* (((mv erp class)
-             (regex-class-set-translation pattern.set flags))
+             (regex-class-set-translation pattern.set flags ver))
             ((when erp) (mv t none flags index))
             ((mv erp class)
              (regex-class-negation pattern.negated class flags))
@@ -752,12 +814,12 @@
                       flags
                       index)
        :concatenation
-       (regex-pattern-list-translation pattern.items nil flags index)
+       (regex-pattern-list-translation pattern.items nil flags index ver)
        :alternation
-       (regex-pattern-list-translation pattern.items t flags index)
+       (regex-pattern-list-translation pattern.items t flags index ver)
        :repetition
        (b* (((mv erp sub new-flags new-index)
-             (regex-pattern-translation pattern.sub flags index))
+             (regex-pattern-translation pattern.sub flags index ver))
             ((when erp) (mv t none flags index))
             ((mv erp regex)
              (regex-repetition-translation sub
@@ -768,7 +830,7 @@
          (mv nil regex new-flags new-index))
        :capture
        (b* (((mv erp sub & new-index)
-             (regex-pattern-translation pattern.sub flags (+ 1 index)))
+             (regex-pattern-translation pattern.sub flags (+ 1 index) ver))
             ((when erp) (mv t none flags index)))
          (mv nil
              (unicode::regular-expression-group index sub)
@@ -776,7 +838,7 @@
              new-index))
        :named-capture
        (b* (((mv erp sub & new-index)
-             (regex-pattern-translation pattern.sub flags (+ 1 index)))
+             (regex-pattern-translation pattern.sub flags (+ 1 index) ver))
             ((when erp) (mv t none flags index)))
          (mv nil
              (unicode::regular-expression-group index sub)
@@ -787,7 +849,8 @@
              (regex-pattern-translation
               pattern.sub
               (regex-flags-after-change pattern.flags flags)
-              index))
+              index
+              ver))
             ((when erp) (mv t none flags index)))
          (mv nil sub flags new-index))
        :set-flags (mv nil
@@ -799,7 +862,8 @@
   (define regex-pattern-list-translation ((patterns regex-pattern-listp)
                                           (alternation booleanp)
                                           (flags regex-flagsp)
-                                          (index natp))
+                                          (index natp)
+                                          (ver unicode::versionp))
     :returns (mv (erp booleanp)
                  (regex unicode::regular-expression-p)
                  (new-flags regex-flagsp)
@@ -819,7 +883,7 @@
               flags
               index))
          ((mv erp first flags-after-first index-after-first)
-          (regex-pattern-translation (car patterns) flags index))
+          (regex-pattern-translation (car patterns) flags index ver))
          ((when erp) (mv t none flags index))
          ((when (endp (cdr patterns)))
           (mv nil first flags-after-first index-after-first))
@@ -827,7 +891,8 @@
           (regex-pattern-list-translation (cdr patterns)
                                           alternation
                                           flags-after-first
-                                          index-after-first))
+                                          index-after-first
+                                          ver))
          ((when erp) (mv t none flags index)))
       (mv nil
           (if alternation
@@ -850,7 +915,8 @@
 ;;;;;;;;;;;;;;;;;;;;
 
 (define regex-pattern-regular-expression ((pattern regex-patternp)
-                                          (flags regex-flagsp))
+                                          (flags regex-flagsp)
+                                          (ver unicode::versionp))
   :returns (mv (erp booleanp)
                (regex unicode::regular-expression-p))
   :short "The regular expression of the Unicode library
@@ -860,7 +926,8 @@
    (xdoc::p
     "The flags are those that hold where the pattern starts:
      @(tsee regex-flags-at-start) for @('Regex::new').
+     The version of Unicode is that of the tables of the crate.
      The first capture group has the number 1."))
-  (b* (((mv erp regex & &) (regex-pattern-translation pattern flags 1)))
+  (b* (((mv erp regex & &) (regex-pattern-translation pattern flags 1 ver)))
     (mv erp regex))
   :hooks (:fix))

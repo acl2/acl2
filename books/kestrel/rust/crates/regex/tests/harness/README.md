@@ -1,8 +1,10 @@
 # Differential tests of the translation of patterns of the crate regex
 
 These files compare the translation of patterns
-(the books `abstract-syntax` and `translation` in `kestrel/rust/crates/regex`)
-with the crate `regex` itself, on random patterns and random texts.
+(the books `abstract-syntax`, `unicode-classes` and `translation`
+in `kestrel/rust/crates/regex`) with the crate `regex` itself:
+on random patterns and random texts,
+and on the names of Unicode classes.
 The xdoc topic `rust::regex-differential-testing` says what is compared
 and what was found; this file says how to run the comparison.
 
@@ -24,7 +26,7 @@ and the ACL2 command writes its full path as `/data`
 
     export DATA=/path/to/the/data/directory
 
-## Running the crate
+## Random patterns: running the crate
 
     cd regex-driver
     cargo run --release -- 16.0.0 1 10000 > $DATA/regex-cases.lsp
@@ -40,11 +42,12 @@ the comment at the start of `regex-driver/src/main.rs` has the details.
 The program prints, on the standard error,
 how many of the patterns the crate rejected,
 how many clear the flag `u` and how many of those the crate rejected,
-and how many set the flag `i`.
+how many set the flag `i`,
+and how many have a Unicode class and how many of those the crate rejected.
 `cargo run` leaves a directory `regex-driver/target`,
 which git ignores.
 
-## Comparing
+## Random patterns: comparing
 
 In ACL2, in this directory:
 
@@ -65,4 +68,38 @@ and, apart for the patterns in which no repetition repeats a part
 that can match an empty stretch and for the others,
 the patterns, the texts, the texts on which the list of the matches
 differs, and those on which only the captures of the first match differ.
-The comparison of 10,000 patterns takes some six minutes.
+The comparison of 10,000 patterns takes some three minutes.
+
+## The names of Unicode classes
+
+The names are those of the files of aliases of Unicode,
+which a book of the Unicode library writes.  In ACL2:
+
+    (include-book "kestrel/unicode/validation/compare-regex-properties" :dir :system)
+    (unicode::write-regex-property-names (unicode::version-v16.0.0)
+                                         "/data/regex-names.txt"
+                                         state)
+
+Each line of the file has a name, or the name of a property,
+a tab and the name of a value.  Then, with the crate:
+
+    cd regex-driver
+    cargo run --release -- 16.0.0 names \
+      < $DATA/regex-names.txt > $DATA/regex-sets.lsp
+
+The program makes three Unicode classes for each line
+and for each of 40 more names,
+and writes whether the crate accepts each class
+and the scalar values that the class matches;
+on the standard error it prints how many classes the crate accepted.
+The comparison is the same function, in ACL2, in this directory:
+
+    (include-book "driver")
+    (in-package "RUST")
+    (regex-harness-compare (unicode::version-v16.0.0)
+                           "/data/regex-sets.lsp"
+                           state)
+
+The last line that it prints has the classes
+with the same scalar values as the class of the translation,
+and the others.  The two steps take about a minute.

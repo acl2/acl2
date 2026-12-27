@@ -187,7 +187,7 @@
   (defthm-regex-pattern-translation-flag
     (defthm regex-pattern-translation-groups
       (b* (((mv erp regex & new-index)
-            (regex-pattern-translation pattern flags index))
+            (regex-pattern-translation pattern flags index ver))
            (count (regex-pattern-capture-count pattern)))
         (implies (not erp)
                  (and (equal new-index
@@ -199,7 +199,7 @@
     (defthm regex-pattern-list-translation-groups
       (b* (((mv erp regex & new-index)
             (regex-pattern-list-translation patterns alternation
-                                            flags index))
+                                            flags index ver))
            (count (regex-pattern-list-capture-count patterns)))
         (implies (not erp)
                  (and (equal new-index
@@ -210,10 +210,10 @@
       :flag regex-pattern-list-translation)
     :hints (("Goal"
              :in-theory (enable fix)
-             :expand ((regex-pattern-translation pattern flags index)
+             :expand ((regex-pattern-translation pattern flags index ver)
                       (:free (alternation)
                              (regex-pattern-list-translation
-                              patterns alternation flags index))
+                              patterns alternation flags index ver))
                       (regex-pattern-capture-count pattern)
                       (regex-pattern-list-capture-count patterns)
                       (:free (first) (regex-capture-numbers first 0))
@@ -221,7 +221,8 @@
                              (regex-capture-numbers first (+ 1 count)))))))
 
   (defrule group-indices-of-regex-pattern-regular-expression
-    (b* (((mv erp regex) (regex-pattern-regular-expression pattern flags)))
+    (b* (((mv erp regex)
+          (regex-pattern-regular-expression pattern flags ver)))
       (implies (not erp)
                (equal (unicode::regular-expression-group-indices regex)
                       (regex-capture-numbers
@@ -233,6 +234,7 @@
                            '(:capture :named-capture :group))
              (equal (mv-nth 2 (regex-pattern-translation pattern
                                                          flags
-                                                         index))
+                                                         index
+                                                         ver))
                     (regex-flags-fix flags)))
-    :expand (regex-pattern-translation pattern flags index)))
+    :expand (regex-pattern-translation pattern flags index ver)))
