@@ -12,10 +12,8 @@
 
 (include-book "../../translation")
 
-(include-book "kestrel/unicode/regular-expression-match-iterations"
-              :dir :system)
-(include-book "kestrel/unicode/regular-expression-ordered-captures"
-              :dir :system)
+(include-book "kestrel/unicode/regular-expression-match-iterations" :dir :system)
+(include-book "kestrel/unicode/regular-expression-ordered-captures" :dir :system)
 (include-book "std/io/read-file-objects" :dir :system)
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;

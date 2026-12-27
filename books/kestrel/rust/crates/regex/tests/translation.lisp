@@ -23,8 +23,7 @@
 
 (include-book "../translation-theorems")
 
-(include-book "kestrel/unicode/regular-expression-match-iterations"
-              :dir :system)
+(include-book "kestrel/unicode/regular-expression-match-iterations" :dir :system)
 (include-book "std/testing/assert-bang" :dir :system)
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;

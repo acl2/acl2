@@ -12,8 +12,7 @@
 
 (include-book "translation")
 
-(include-book "kestrel/unicode/regular-expression-ordered-captures"
-              :dir :system)
+(include-book "kestrel/unicode/regular-expression-ordered-captures" :dir :system)
 
 (local (include-book "std/lists/top" :dir :system))
 (local (include-book "arithmetic/top" :dir :system))
