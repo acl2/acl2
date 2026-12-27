@@ -752,7 +752,7 @@
             jvm::len-of-arraycopy
             jvm::equal-of-nil-and-arraycopy
             jvm::equal-of-arraycopy-and-nil
-            jvm::arraycopy-redef ; todo: drop or delay
+            jvm::arraycopy-redef ; introduces subrange, update-subrange2, and maybe take ;  todo: drop or delay, but that caused problems
             bv-array-read-of-take-better ; maybe drop once we improve how arraycopy is handled?
 
             not-equal-of-constant-and-bv-array-read ; todo: push back into more fundamental rule-list
