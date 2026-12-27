@@ -92,6 +92,8 @@
 (include-book "bidi-reordering-pairs")
 (include-book "bidi-lines")
 (include-book "bidi-boundary-neutrals")
+(include-book "bidi-bracket-pair-directions")
+(include-book "bidi-plain-bracket-pairs")
 (include-book "mixed-scripts")
 (include-book "confusable-kinds")
 (include-book "bidi-confusable-kinds")
@@ -105,7 +107,13 @@
 (include-book "block-comments")
 (include-book "source-code-ordering")
 (include-book "source-code-ordering-theorem")
+(include-book "source-code-nested-ordering")
 (include-book "source-code-plain-text")
+(include-book "source-code-plain-text-theorem")
+(include-book "source-code-plain-text-brackets")
+(include-book "source-code-plain-text-corrected")
+(include-book "source-code-plain-text-corrected-theorem")
+(include-book "multiple-visual-forms")
 (include-book "name-tables")
 (include-book "jamo-short-names")
 (include-book "names")
@@ -189,6 +197,7 @@
 (include-book "regular-expression-captures")
 (include-book "regular-expression-match-orders")
 (include-book "regular-expression-ordered-captures")
+(include-book "regular-expression-match-iterations")
 (include-book "variation-sequences")
 (include-book "emoji-sequences")
 (include-book "emoji-qualification")
@@ -410,10 +419,13 @@
       which allows the join controls where their contexts allow them,
       with the proof that it has every identifier
       of the General Security Profile,
-      and the check of the extent of block comments,
+      the check of the extent of block comments,
+      and the check for an entity that is referred to
+      by identifiers of several visual forms,
       of Unicode Source Code Handling:
-      see @(see source-code-security-profile)
-      and @(see block-comment-extent).")
+      see @(see source-code-security-profile),
+      @(see block-comment-extent)
+      and @(see multiple-visual-forms).")
     (xdoc::li
      "The order in which a line of source code is displayed,
       of Unicode Source Code Handling:
@@ -426,10 +438,23 @@
       and with the proof that the two are the same
       for every line that meets three conditions:
       see @(see source-code-ordering).
+      The same for an atom whose text is in a nested computer language,
+      and the ordering for literal text with interspersed syntax,
+      with the examples of the specification:
+      see @(see source-code-nested-ordering).
       The conversion of source code to plain text,
       which puts formatting characters between the atoms
-      and in the comments:
-      see @(see source-code-plain-text).")
+      and in the comments,
+      with the proof that it is idempotent
+      on the lines whose atoms meet three conditions,
+      and the check of the bracket pairs of the converted lines:
+      see @(see source-code-plain-text).
+      That conversion with four changes of this library,
+      for which a line converted without an error
+      is displayed as the specification says
+      on the lines of a check,
+      which is proved for a part of the lines:
+      see @(see corrected-plain-text-conversion).")
     (xdoc::li
      "The four normalization forms, which are
       Normalization Forms D, C, KD and KC (NFD, NFC, NFKD and NFKC),
@@ -1165,9 +1190,33 @@
       which loads @('source-code-ordering')
       and @('bidi-closed-classes')
       (for @(tsee bidi-closed-classes-p));
+      @('kestrel/unicode/source-code-nested-ordering')
+      for @(tsee nested-text-with-isolates)
+      and @(tsee nested-ordering-order),
+      which loads @('source-code-ordering');
       @('kestrel/unicode/source-code-plain-text')
-      for @(tsee plain-text-conversion-of-lines),
-      which loads @('source-code-ordering').")
+      for @(tsee plain-text-conversion-of-lines)
+      and @(tsee directional-formatting-warning-p),
+      which loads @('source-code-ordering');
+      @('kestrel/unicode/source-code-plain-text-theorem')
+      for the theorems about that conversion,
+      which loads @('source-code-plain-text');
+      @('kestrel/unicode/source-code-plain-text-brackets')
+      for @(tsee plain-text-bracket-warning-p),
+      which loads @('source-code-plain-text')
+      and @('bidi-bracket-pair-directions');
+      @('kestrel/unicode/source-code-plain-text-corrected')
+      for @(tsee corrected-plain-text-conversion-of-lines),
+      which loads @('source-code-plain-text-brackets')
+      and @('right-to-left-free');
+      @('kestrel/unicode/source-code-plain-text-corrected-theorem')
+      for the theorems about that conversion,
+      which loads @('source-code-plain-text-corrected'),
+      @('source-code-plain-text-theorem')
+      and @('bidi-self-contained');
+      @('kestrel/unicode/multiple-visual-forms')
+      for @(tsee multiple-visual-forms-p),
+      which loads @('normalization').")
     (xdoc::li
      "@('kestrel/unicode/grapheme-clusters')
       for @(tsee grapheme-clusters) and @(tsee grapheme-boundary-p),
@@ -1505,7 +1554,16 @@
       for the theorems that the algorithm displays a name
       that satisfies @(tsee bidi-rule-wide-p)
       as @(tsee bidi-name-display) says,
-      which loads the whole algorithm.")
+      which loads the whole algorithm.
+      @('kestrel/unicode/bidi-bracket-pair-directions')
+      for @(tsee bidi-paragraph-directed-pairs),
+      which loads the rules of the algorithm up to the resolved levels
+      (@('bidi-resolved-levels')) and not the rest.
+      @('kestrel/unicode/bidi-plain-bracket-pairs')
+      for the two theorems about those pairs in a plain paragraph
+      (see @(see bidi-plain-bracket-pairs)),
+      which loads @('bidi-bracket-pair-directions')
+      and @('bidi-confinement').")
     (xdoc::li
      "@('kestrel/unicode/normalization') for @(tsee nfd), @(tsee nfc),
       @(tsee nfkd) and @(tsee nfkc),
@@ -1664,6 +1722,11 @@
       that match with the stretches of the groups;
       it loads @('regular-expression-captures')
       and @('regular-expression-match-orders').
+      @('kestrel/unicode/regular-expression-match-iterations')
+      for @(tsee regular-expression-all-matches),
+      the matches of a text one after the other
+      in an iteration that has a name;
+      it loads @('regular-expression-match-orders').
       @('kestrel/unicode/string-classes')
       for @(tsee string-class), the character classes with strings
       and the properties of strings,
@@ -1748,12 +1811,22 @@
      An unspecified behavior is one that the specifications
      do not address, so that implementations have to choose:
      see @(see unspecified-behavior).
-     These definitions do not name an implementation,
-     and are not by themselves a model of one.
-     Definitions for one implementation by name
-     are not in the books of this library:
-     their place is the directory @('implementations'),
-     which the file @('README.md') describes.")
+     These definitions are not stated
+     with the way an implementation works,
+     and are not by themselves a model of one.")
+   (xdoc::p
+    "This library does not depend on a model of a programming language,
+     and it has no specification of one implementation.
+     A definition is here when it can be stated
+     without naming an implementation,
+     with the Unicode data and the other definitions of this library,
+     and it is of use beyond one implementation, actual or future.
+     A definition that can only be stated
+     in terms of how one implementation works
+     (its syntax, its interface, the automaton that it builds)
+     belongs with the model of the programming language
+     of that implementation, which builds on this library.
+     The file @('README.md') says more.")
    (xdoc::h3 "Versions")
    (xdoc::p
     "The properties of code points depend on the version of Unicode.
@@ -2018,6 +2091,7 @@
                     identifier-word-boundaries
                     source-code-security-profile
                     block-comment-extent
+                    multiple-visual-forms
                     source-code-ordering
                     scripts
                     pattern-white-space
@@ -2109,8 +2183,9 @@
      and what the specification asks for.
      They are stated with the Unicode data
      and the other definitions of this library,
-     not with the way an implementation works, and do not name one;
-     @(see unicode-coverage) says which implementations have them.
+     not with the way an implementation works;
+     @(see unicode-coverage), and a comment in the book of each,
+     say which implementations are known to have them.
      They are not, by themselves, a model of an implementation.
      See also @(see unspecified-behavior),
      for what the specifications do not address.")
@@ -2152,15 +2227,17 @@
      and that the specification of its subject does not address it.
      They are stated with the Unicode data
      and the other definitions of this library,
-     not with the way an implementation works, and do not name one;
-     @(see unicode-coverage) says which implementations have them.
+     not with the way an implementation works;
+     @(see unicode-coverage), and a comment in the book of each,
+     say which implementations are known to have them.
      They are not, by themselves, a model of an implementation:
      one that has them may differ from this library in other ways,
      which need definitions that are not here.
      A behavior that can only be stated
      with the way one implementation works
      is not in the books of this library:
-     its place is the directory @('implementations') of the library.
+     its place is with the model of the programming language
+     of that implementation, which builds on this library.
      See also @(see nonconforming-behavior),
      for what is not what a specification asks for.")
    (xdoc::p
@@ -2189,6 +2266,13 @@
       where the third order starts each repetition
       without the captures of the repeated part, as [ECMA-262] says:
       see @(see regular-expression-ordered-captures).")
+    (xdoc::li
+     "The matches of a regular expression in a text,
+      one after the other, in three iterations with a name for each,
+      which differ in what follows a match of the empty stretch:
+      see @(see regular-expression-match-iterations).
+      The three give the same list, by a theorem,
+      for a regular expression that cannot match the empty stretch.")
     (xdoc::li
      "The strings that are numerals
       for the values of the numeric properties,

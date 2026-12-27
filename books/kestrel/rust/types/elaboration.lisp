@@ -14,6 +14,7 @@
 (include-book "../editions")
 (include-book "../versions")
 
+(include-book "kestrel/fty/nat-set" :dir :system)
 (include-book "std/strings/decimal" :dir :system)
 
 (local (include-book "kestrel/utilities/ordinals" :dir :system))
@@ -317,7 +318,8 @@
 (acl2::controlled-configuration)
 
 ; A result that is not an error is a value of the ok type.
-(local (in-theory (enable typep-when-result-not-error
+(local (in-theory (enable acl2::natp-when-result-not-error
+                          typep-when-result-not-error
                           signaturesp-when-result-not-error)))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -330,6 +332,7 @@
    (xdoc::p
     "rustc infers the type of each integer literal without a suffix,
      the type of each @('let') without a type,
+     what each placeholder @('_') in the type of a @('let') stands for,
      and the binding modes of patterns.
      It checks each body once, in order,
      giving each expression an expected type or none,
@@ -526,30 +529,54 @@
 
   (fty::deffixequiv-mutual ity-resolve))
 
-(defines ity-occurs-p
-  :short "Check if a variable occurs in a type of inference."
+(defines ity-vars
+  :short "The variables of a type of inference."
   :flag-local nil
 
-  (define ity-occurs-p ((index natp) (ity ityp))
-    :returns (yes/no booleanp)
+  (define ity-vars ((ity ityp))
+    :returns (vars acl2::nat-setp)
     :measure (ity-count ity)
     (ity-case ity
-              :tuple (ity-list-occurs-p index ity.elements)
-              :array (ity-occurs-p index ity.type)
-              :reference (ity-occurs-p index ity.type)
-              :var (equal ity.index (lnfix index))
+              :tuple (ity-list-vars ity.elements)
+              :array (ity-vars ity.type)
+              :reference (ity-vars ity.type)
+              :var (set::insert ity.index nil)
               :otherwise nil))
 
-  (define ity-list-occurs-p ((index natp) (itys ity-listp))
-    :returns (yes/no booleanp)
+  (define ity-list-vars ((itys ity-listp))
+    :returns (vars acl2::nat-setp)
     :measure (ity-list-count itys)
-    (and (consp itys)
-         (or (ity-occurs-p index (car itys))
-             (ity-list-occurs-p index (cdr itys)))))
+    (if (endp itys)
+        nil
+      (set::union (ity-vars (car itys))
+                  (ity-list-vars (cdr itys)))))
+
+  :verify-guards :after-returns
 
   ///
 
-  (fty::deffixequiv-mutual ity-occurs-p))
+  (fty::deffixequiv-mutual ity-vars)
+
+  (defrule ity-list-vars-of-append
+    (equal (ity-list-vars (append itys1 itys2))
+           (set::union (ity-list-vars itys1) (ity-list-vars itys2)))
+    :induct (len itys1)
+    :enable (append len))
+
+  (defrule in-ity-list-vars-when-car-var
+    (implies (and (consp itys)
+                  (ity-case (car itys) :var))
+             (set::in (ity-var->index (car itys)) (ity-list-vars itys)))
+    :enable (ity-vars ity-list-vars))
+
+  (defrule subset-of-ity-vars-of-car
+    (implies (consp itys)
+             (and (set::subset (ity-vars (car itys))
+                               (set::union (ity-list-vars itys) vars))
+                  (set::subset (ity-vars (car itys))
+                               (set::union vars (ity-list-vars itys)))))
+    :expand (ity-list-vars itys)
+    :enable set::expensive-rules))
 
 (defines ity-subst
   :short "Replace a variable in a type of inference."
@@ -584,7 +611,28 @@
   ///
 
   (fty::deffixequiv-mutual ity-subst
-    :hints (("Goal" :in-theory (enable nfix)))))
+    :hints (("Goal" :in-theory (enable nfix))))
+
+  (defthm-ity-subst-flag
+    (defthm in-ity-vars-of-ity-subst
+      (equal (set::in var (ity-vars (ity-subst index replacement ity)))
+             (or (and (set::in (nfix index) (ity-vars ity))
+                      (set::in var (ity-vars replacement)))
+                 (and (set::in var (ity-vars ity))
+                      (not (equal var (nfix index))))))
+      :flag ity-subst)
+    (defthm in-ity-list-vars-of-ity-list-subst
+      (equal (set::in var
+                      (ity-list-vars (ity-list-subst index replacement itys)))
+             (or (and (set::in (nfix index) (ity-list-vars itys))
+                      (set::in var (ity-vars replacement)))
+                 (and (set::in var (ity-list-vars itys))
+                      (not (equal var (nfix index))))))
+      :flag ity-list-subst)
+    :hints (("Goal" :in-theory (enable ity-subst
+                                       ity-list-subst
+                                       ity-vars
+                                       ity-list-vars)))))
 
 (define ivar-list-subst ((index natp) (replacement ityp) (vars ivar-listp))
   :returns (new-vars ivar-listp)
@@ -654,114 +702,212 @@
 (define unify-var ((index natp) (ity ityp) (ist infer-statep))
   :returns (mv (okp booleanp) (new-ist infer-statep))
   :short "Unify a variable without a binding with a type of inference
-          that is not a variable and has no variable with a binding."
-  (b* ((kind (var-kind-of index ist))
+          that has no variable with a binding."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "This binds the variable to the type,
+     but fails if the variable occurs in the type,
+     or if it is an integer variable
+     and the type is neither an integer type nor a variable.
+     If the type is a variable,
+     it keeps the kinds of both (see @(tsee var-kind-join))."))
+  (b* (((when (set::in (lnfix index) (ity-vars ity)))
+        (mv nil (infer-state-fix ist)))
+       (kind (var-kind-of index ist))
+       ((when (ity-case ity :var))
+        (b* ((other (ity-var->index ity))
+             (new-kind (var-kind-join kind (var-kind-of other ist))))
+          (mv t (bind-var index ity (set-var-kind other new-kind ist)))))
        ((when (and (var-kind-case kind :int)
                    (not (ity-case ity :integer))))
-        (mv nil (infer-state-fix ist)))
-       ((when (ity-occurs-p index ity)) (mv nil (infer-state-fix ist))))
-    (mv t (bind-var index ity ist))))
+        (mv nil (infer-state-fix ist))))
+    (mv t (bind-var index ity ist)))
+  ///
 
-(defines unify
+  (defret not-in-ity-vars-when-unify-var
+    (implies (and okp
+                  (natp index))
+             (not (set::in index (ity-vars ity))))
+    :hints (("Goal" :in-theory (enable nfix)))))
+
+(define ity-parts ((a ityp) (b ityp))
+  :returns (mv (okp booleanp) (as ity-listp) (bs ity-listp))
+  :short "The parts of two different types of inference, neither a variable,
+          whose unification unifies the types,
+          if the types have the same form."
+  (ity-case
+   a
+   :tuple (if (and (ity-case b :tuple)
+                   (equal (len a.elements) (len (ity-tuple->elements b))))
+              (mv t a.elements (ity-tuple->elements b))
+            (mv nil nil nil))
+   :array (if (and (ity-case b :array)
+                   (equal a.length (ity-array->length b)))
+              (mv t (list a.type) (list (ity-array->type b)))
+            (mv nil nil nil))
+   :reference (if (and (ity-case b :reference)
+                       (equal a.mut (ity-reference->mut b)))
+                  (mv t (list a.type) (list (ity-reference->type b)))
+                (mv nil nil nil))
+   :otherwise (mv nil nil nil))
+  ///
+
+  (defret true-listp-of-ity-parts.as
+    (true-listp as)
+    :rule-classes :type-prescription)
+
+  (defret true-listp-of-ity-parts.bs
+    (true-listp bs)
+    :rule-classes :type-prescription)
+
+  (defret ity-list-count-of-ity-parts
+    (implies okp
+             (and (< (ity-list-count as) (ity-count a))
+                  (< (ity-list-count bs) (ity-count b))))
+    :rule-classes :linear
+    :hints (("Goal" :in-theory (enable ity-count ity-list-count))))
+
+  (defret ity-list-vars-of-ity-parts
+    (implies okp
+             (and (equal (ity-list-vars as) (ity-vars a))
+                  (equal (ity-list-vars bs) (ity-vars b))))
+    :hints (("Goal" :in-theory (enable ity-vars ity-list-vars)))))
+
+(define ity-lists-var-count ((as ity-listp) (bs ity-listp))
+  :returns (count natp :rule-classes :type-prescription)
+  :short "The number of variables in two lists of types of inference,
+          for the measure of @(tsee unify-lists)."
+  (set::cardinality (set::union (ity-list-vars as) (ity-list-vars bs)))
+  ///
+
+  (local (in-theory (disable set::expand-cardinality-of-union)))
+
+  (defrule ity-lists-var-count-of-cdrs
+    (<= (ity-lists-var-count (cdr as) (cdr bs))
+        (ity-lists-var-count as bs))
+    :rule-classes :linear
+    :prep-lemmas
+    ((defrule lemma
+       (set::subset (set::union (ity-list-vars (cdr as))
+                                (ity-list-vars (cdr bs)))
+                    (set::union (ity-list-vars as) (ity-list-vars bs)))
+       :enable (ity-list-vars set::expensive-rules))))
+
+  (defrule ity-lists-var-count-of-ity-parts
+    (b* (((mv okp a-parts b-parts) (ity-parts (car as) (car bs))))
+      (implies (and (consp as)
+                    (consp bs)
+                    okp)
+               (equal (ity-lists-var-count (append a-parts (cdr as))
+                                           (append b-parts (cdr bs)))
+                      (ity-lists-var-count as bs))))
+    :expand ((ity-list-vars as) (ity-list-vars bs)))
+
+  ; Replacing a variable by a type without it leaves fewer variables.
+
+  (defruledl subset-of-ity-list-vars-of-ity-list-subst
+    (b* ((vars (set::union (ity-list-vars as) (ity-list-vars bs)))
+         (as1 (ity-list-subst index ity (cdr as)))
+         (bs1 (ity-list-subst index ity (cdr bs))))
+      (implies (and (consp as)
+                    (consp bs)
+                    (natp index)
+                    (set::subset (ity-vars ity) vars)
+                    (not (set::in index (ity-vars ity))))
+               (set::subset (set::union (ity-list-vars as1)
+                                        (ity-list-vars bs1))
+                            (set::delete index vars))))
+    :expand ((ity-list-vars as) (ity-list-vars bs))
+    :enable (nfix set::expensive-rules))
+
+  (defrule ity-lists-var-count-of-ity-list-subst
+    (b* ((vars (set::union (ity-list-vars as) (ity-list-vars bs))))
+      (implies (and (consp as)
+                    (consp bs)
+                    (natp index)
+                    (set::in index vars)
+                    (set::subset (ity-vars ity) vars)
+                    (not (set::in index (ity-vars ity))))
+               (< (ity-lists-var-count (ity-list-subst index ity (cdr as))
+                                       (ity-list-subst index ity (cdr bs)))
+                  (ity-lists-var-count as bs))))
+    :rule-classes :linear
+    :use (subset-of-ity-list-vars-of-ity-list-subst
+          (:instance set::subset-cardinality
+                     (x (set::union
+                         (ity-list-vars (ity-list-subst index ity (cdr as)))
+                         (ity-list-vars (ity-list-subst index ity (cdr bs)))))
+                     (y (set::delete index
+                                     (set::union (ity-list-vars as)
+                                                 (ity-list-vars bs))))))
+    :enable set::delete-cardinality
+    :disable set::subset-cardinality))
+
+(define unify-lists ((as ity-listp) (bs ity-listp) (ist infer-statep))
+  :returns (mv (okp booleanp) (new-ist infer-statep))
+  :short "Unify the types of inference of two lists, in order,
+          when no variable in them has a binding."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "The two lists are the pairs of types that are still to be unified.
+     If the first two types are equal, there is nothing to do for them.
+     If one of them is a variable, it is bound to the other type,
+     which replaces it in the rest of the lists.
+     Otherwise their parts, if they have the same form,
+     take their place in the lists (see @(tsee ity-parts)).")
+   (xdoc::p
+    "This terminates because, at each step,
+     the number of variables in the lists decreases,
+     as it does when one is bound,
+     since it does not occur in the type that replaces it;
+     or it does not increase, and the size of the first list decreases.")
+   (xdoc::p
+    "If the unification fails, the state has the bindings made before that."))
+  (b* (((when (endp as)) (mv (endp bs) (infer-state-fix ist)))
+       ((when (endp bs)) (mv nil (infer-state-fix ist)))
+       (a (ity-fix (car as)))
+       (b (ity-fix (car bs)))
+       ((when (equal a b)) (unify-lists (cdr as) (cdr bs) ist))
+       ((when (or (ity-case a :var) (ity-case b :var)))
+        (b* (((mv index ity) (if (ity-case a :var)
+                                 (mv (ity-var->index a) b)
+                               (mv (ity-var->index b) a)))
+             ((mv okp ist1) (unify-var index ity ist))
+             ((unless okp) (mv nil ist1)))
+          (unify-lists (ity-list-subst index ity (cdr as))
+                       (ity-list-subst index ity (cdr bs))
+                       ist1)))
+       ((mv okp a-parts b-parts) (ity-parts a b))
+       ((unless okp) (mv nil (infer-state-fix ist))))
+    (unify-lists (append a-parts (cdr as))
+                 (append b-parts (cdr bs))
+                 ist))
+  :measure (two-nats-measure (ity-lists-var-count as bs) (ity-list-count as))
+  :hints (("Goal" :in-theory (enable nfix ity-list-count)))
+  :prepwork
+  ((defrulel ity-list-count-of-append
+     (equal (ity-list-count (append itys1 itys2))
+            (+ (ity-list-count itys1) (ity-list-count itys2) -1))
+     :induct (len itys1)
+     :enable (append len fix ity-list-count))))
+
+(define unify-types ((a ityp) (b ityp) (ist infer-statep))
+  :returns (mv (okp booleanp) (new-ist infer-statep))
   :short "Unify two types of inference."
   :long
   (xdoc::topstring
    (xdoc::p
     "This binds variables so that the two types become equal,
-     if it can; otherwise it fails, and returns the state unchanged.
-     Unifying two variables binds the first to the second,
-     which keeps the kinds of both (see @(tsee var-kind-join)).
-     The fuel bounds the depth of the recursion;
-     @(tsee unify-types) gives enough."))
-  :flag-local nil
-
-  (define unify ((a ityp) (b ityp) (ist infer-statep) (fuel natp))
-    :returns (mv (okp booleanp) (new-ist infer-statep))
-    :measure (two-nats-measure fuel 0)
-    :hints (("Goal" :in-theory (enable nfix zp)))
-    (b* (((when (zp fuel)) (mv nil (infer-state-fix ist)))
-         (vars (infer-state->vars ist))
-         (a (ity-resolve a vars))
-         (b (ity-resolve b vars)))
-      (cond
-       ((and (ity-case a :var) (ity-case b :var))
-        (b* ((i (ity-var->index a))
-             (j (ity-var->index b))
-             ((when (equal i j)) (mv t (infer-state-fix ist)))
-             (kind (var-kind-join (var-kind-of i ist) (var-kind-of j ist)))
-             (ist1 (set-var-kind j kind ist)))
-          (mv t (bind-var i b ist1))))
-       ((ity-case a :var) (unify-var (ity-var->index a) b ist))
-       ((ity-case b :var) (unify-var (ity-var->index b) a ist))
-       (t
-        (ity-case
-         a
-         :integer (mv (and (ity-case b :integer)
-                           (equal a.type (ity-integer->type b)))
-                      (infer-state-fix ist))
-         :bool (mv (ity-case b :bool) (infer-state-fix ist))
-         :char (mv (ity-case b :char) (infer-state-fix ist))
-         :never (mv (ity-case b :never) (infer-state-fix ist))
-         :struct (mv (and (ity-case b :struct)
-                          (equal a.name (ity-struct->name b)))
-                     (infer-state-fix ist))
-         :enum (mv (and (ity-case b :enum)
-                        (equal a.name (ity-enum->name b)))
-                   (infer-state-fix ist))
-         :tuple (if (ity-case b :tuple)
-                    (unify-list a.elements
-                                (ity-tuple->elements b)
-                                ist
-                                (1- fuel))
-                  (mv nil (infer-state-fix ist)))
-         :array (if (and (ity-case b :array)
-                         (equal a.length (ity-array->length b)))
-                    (unify a.type (ity-array->type b) ist (1- fuel))
-                  (mv nil (infer-state-fix ist)))
-         :reference (if (and (ity-case b :reference)
-                             (equal a.mut (ity-reference->mut b)))
-                        (unify a.type (ity-reference->type b) ist (1- fuel))
-                      (mv nil (infer-state-fix ist)))
-         :var (mv nil (infer-state-fix ist)))))))
-
-  (define unify-list ((as ity-listp)
-                      (bs ity-listp)
-                      (ist infer-statep)
-                      (fuel natp))
-    :returns (mv (okp booleanp) (new-ist infer-statep))
-    :measure (two-nats-measure fuel (1+ (ity-list-count as)))
-    (b* (((when (zp fuel)) (mv nil (infer-state-fix ist)))
-         ((when (endp as)) (mv (endp bs) (infer-state-fix ist)))
-         ((when (endp bs)) (mv nil (infer-state-fix ist)))
-         ((mv okp ist1) (unify (car as) (car bs) ist fuel))
-         ((unless okp) (mv nil (infer-state-fix ist)))
-         ((mv okp ist2) (unify-list (cdr as) (cdr bs) ist1 fuel))
-         ((unless okp) (mv nil (infer-state-fix ist))))
-      (mv t ist2)))
-
-  :verify-guards :after-returns
-
-  ///
-
-  (fty::deffixequiv-mutual unify
-    :hints (("Goal" :in-theory (enable nfix zp)))))
-
-(define unify-types ((a ityp) (b ityp) (ist infer-statep))
-  :returns (mv (okp booleanp) (new-ist infer-statep))
-  :short "Unify two types of inference, with enough fuel."
-  :long
-  (xdoc::topstring
-   (xdoc::p
-    "A path of the recursion binds a variable at each step
-     or goes into a smaller type,
-     so its length is at most the number of variables
-     times the size of the types once resolved, plus one."))
+     if it can; otherwise it fails, and returns the state unchanged."))
   (b* ((vars (infer-state->vars ist))
-       (fuel (nfix (* (1+ (acl2-count vars))
-                      (+ 1
-                         (acl2-count (ity-resolve a vars))
-                         (acl2-count (ity-resolve b vars)))))))
-    (unify a b ist fuel)))
+       ((mv okp ist1) (unify-lists (list (ity-resolve a vars))
+                                   (list (ity-resolve b vars))
+                                   ist)))
+    (if okp
+        (mv t ist1)
+      (mv nil (infer-state-fix ist)))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -832,16 +978,16 @@
      with no more mutability (see @(tsee coerce-autoderef));
      and other types are unified.")
    (xdoc::p
-    "This differs from rustc in two ways.
+    "This differs from rustc in one way.
      When both types are variables without bindings,
      rustc records a coercion that it makes
      once one of them has a binding;
      here they are unified,
      which differs only where rustc needs to know a type
-     before either variable has a binding.
-     And rustc coerces from @('!') only an expression that is read,
-     which a place of type @('!') is not in @('let _ = x;'),
-     while here every expression is read."))
+     before either variable has a binding.")
+   (xdoc::p
+    "A place of type @('!') that is not read is not coerced
+     (see @(tsee istate-coerce-expression))."))
   (b* ((vars (infer-state->vars ist))
        (from (ity-resolve from vars))
        (to (ity-resolve to vars))
@@ -1079,6 +1225,117 @@
        ((mv var ist1) (istate-fresh-var (var-kind-general) ist))
        ((mv vars ist2) (istate-fresh-vars (cdr patterns) ist1)))
     (mv (cons var vars) ist2)))
+
+(defines denoted-itys
+  :short "The types of inference that syntactic types denote."
+  :flag-local nil
+
+  (define denoted-ity ((stype rust$::typep)
+                       (structs string-listp)
+                       (enums string-listp)
+                       (ist istatep))
+    :returns (mv (err fty::reserr-optionp)
+                 (ity ityp)
+                 (new-ist istatep))
+    :parents (elaboration denoted-itys)
+    :short "The type of inference that the type of a @('let') denotes."
+    :long
+    (xdoc::topstring
+     (xdoc::p
+      "This is the type that the syntactic type denotes
+       (see @(tsee denoted-type)),
+       with a new variable for each placeholder @('_').
+       When there is no type,
+       the error is that of @(tsee denoted-type)."))
+    :no-function nil ; for fty::reserrf
+    :measure (rust$::type-count stype)
+    (rust$::type-case
+     stype
+     :parenthesized-type (denoted-ity stype.type structs enums ist)
+     :tuple-type
+     (b* (((mv err itys ist1)
+           (denoted-ity-list stype.elements structs enums ist)))
+       (mv err (ity-tuple itys) ist1))
+     :reference-type
+     (b* (((when (rust$::lifetime-option-case stype.lifetime :some))
+           (mv (fty::reserrf (list :outside-r0
+                                   (rust$::node-info->span stype.info)
+                                   "a lifetime"))
+               (ity-tuple nil)
+               (istate-fix ist)))
+          ((mv err ity ist1) (denoted-ity stype.type structs enums ist))
+          (ity (make-ity-reference :mut stype.mut :type ity)))
+       (mv err
+           (if stype.and-and (make-ity-reference :mut nil :type ity) ity)
+           ist1))
+     :array-type
+     (b* ((length (denoted-array-length stype.length
+                                        (rust$::node-info->span stype.info)))
+          ((when (fty::reserrp length))
+           (mv length (ity-tuple nil) (istate-fix ist)))
+          ((mv err ity ist1) (denoted-ity stype.type structs enums ist)))
+       (mv err (make-ity-array :type ity :length length) ist1))
+     :inferred-type
+     (b* (((mv var ist1) (istate-fresh-var (var-kind-general) ist)))
+       (mv nil var ist1))
+     :otherwise
+     (b* ((type (denoted-type stype structs enums))
+          ((when (fty::reserrp type))
+           (mv type (ity-tuple nil) (istate-fix ist))))
+       (mv nil (type-to-ity type) (istate-fix ist)))))
+
+  (define denoted-ity-list ((stypes rust$::type-listp)
+                            (structs string-listp)
+                            (enums string-listp)
+                            (ist istatep))
+    :returns (mv (err fty::reserr-optionp)
+                 (itys ity-listp)
+                 (new-ist istatep))
+    :parents (elaboration denoted-itys)
+    :short "The types of inference that syntactic types denote, in order."
+    :measure (rust$::type-list-count stypes)
+    (b* (((when (endp stypes)) (mv nil nil (istate-fix ist)))
+         ((mv err ity ist1) (denoted-ity (car stypes) structs enums ist))
+         ((when err) (mv err nil ist1))
+         ((mv err itys ist2) (denoted-ity-list (cdr stypes)
+                                               structs
+                                               enums
+                                               ist1)))
+      (mv err (cons ity itys) ist2)))
+
+  :verify-guards :after-returns
+
+  ///
+
+  (fty::deffixequiv-mutual denoted-itys)
+
+  ; Without placeholders, this is the type that the syntactic type denotes.
+
+  (defthm-denoted-itys-flag
+    (defthm denoted-ity-when-no-placeholder
+      (b* ((type (denoted-type stype structs enums)))
+        (implies (and (not (type-has-placeholder-p stype))
+                      (not (fty::reserrp type)))
+                 (equal (denoted-ity stype structs enums ist)
+                        (mv nil (type-to-ity type) (istate-fix ist)))))
+      :flag denoted-ity)
+    (defthm denoted-ity-list-when-no-placeholder
+      (b* ((types (denoted-type-list stypes structs enums)))
+        (implies (and (not (type-list-has-placeholder-p stypes))
+                      (not (fty::reserrp types)))
+                 (equal (denoted-ity-list stypes structs enums ist)
+                        (mv nil
+                            (type-list-to-ity-list types)
+                            (istate-fix ist)))))
+      :flag denoted-ity-list)
+    :hints (("Goal"
+             :in-theory (enable denoted-type
+                                denoted-type-list
+                                type-has-placeholder-p
+                                type-list-has-placeholder-p
+                                type-to-ity
+                                type-list-to-ity-list)
+             :expand ((:free (types) (type-to-ity (type-tuple types))))))))
 
 (define istate-unify ((a ityp) (b ityp) (ist istatep))
   :returns (mv (okp booleanp) (new-ist istatep))
@@ -2143,6 +2400,54 @@
        ((mv var ist1) (istate-fresh-var (var-kind-diverging) ist)))
     (istate-unify expected var ist1)))
 
+(define expression-idiverges-p ((expr rust$::expressionp)
+                                (read booleanp)
+                                (typing inode-typingp))
+  :returns (yes/no booleanp)
+  :short "Check if an expression with a typing of inference diverges,
+          given whether it is read, if it is a place
+          (see @(tsee expression-diverges-p))."
+  (cond (read (inode-typing->diverges typing))
+        ((rust$::expression-case expr :grouped-expression)
+         (expression-idiverges-p (rust$::grouped-expression->expression expr)
+                                 read
+                                 (inode-typing-list-first
+                                  (inode-typing->parts typing))))
+        ((expression-place-form-p expr)
+         (inode-typing-list-any-diverges (inode-typing->parts typing)))
+        (t (inode-typing->diverges typing)))
+  :measure (rust$::expression-count expr))
+
+(define expression-unread-never-p ((expr rust$::expressionp)
+                                   (read booleanp)
+                                   (type ityp)
+                                   (ist istatep))
+  :returns (yes/no booleanp)
+  :short "Check if an expression with a type is a place of type @('!')
+          that is not read (see @(see place-reads)),
+          given whether a place is read where the expression is."
+  (and (not read)
+       (expression-place-form-p expr)
+       (ity-never-p type ist)))
+
+(define istate-coerce-expression ((expr rust$::expressionp)
+                                  (read booleanp)
+                                  (from ityp)
+                                  (to ityp)
+                                  (ist istatep))
+  :returns (mv (okp booleanp) (new-ist istatep))
+  :short "Coerce an expression of a type to a type,
+          given whether it is read, if it is a place."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "A place of type @('!') that is not read (see @(see place-reads))
+     is not coerced: its type is unified with the other type,
+     so the other type is @('!') or a variable that becomes @('!')."))
+  (if (expression-unread-never-p expr read from ist)
+      (istate-unify from to ist)
+    (istate-coerce from to ist)))
+
 (define ibreakable-target-p ((label stringp) (breakable ibreakablep))
   :returns (yes/no booleanp)
   :short "Check if a @('break') with a label, or with none if it is empty,
@@ -2268,6 +2573,33 @@
        (or (pattern-explicit-ref-p (rust$::match-arm->pattern (car arms)))
            (match-arm-list-explicit-ref-p (cdr arms)))))
 
+(define scrutinee-type-infer ((expr rust$::expressionp)
+                              (read booleanp)
+                              (explicit-ref booleanp)
+                              (var ityp)
+                              (type ityp)
+                              (ist istatep))
+  :returns (mv (okp booleanp) (scrutinee-type ityp) (new-ist istatep))
+  :short "The type of the scrutinee of a @('match')
+          against which the patterns are checked."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "As rustc's @('demand_scrutinee_type'):
+     if a pattern has a binding written with @('ref'),
+     it is the type of the expression;
+     otherwise it is the variable given here,
+     which the type of the expression is required to have
+     (see @(tsee has-type-or-error)),
+     or is unified with
+     if the expression is a place of type @('!') that is not read
+     (see @(see place-reads))."))
+  (b* (((when explicit-ref) (mv t (ity-fix type) (istate-fix ist)))
+       ((mv okp ist1) (if (expression-unread-never-p expr read type ist)
+                          (istate-unify var type ist)
+                        (has-type-or-error type var ist))))
+    (mv okp (ity-fix var) ist1)))
+
 (define istate-coercion-target ((expected expectationp) (ist istatep))
   :returns (mv (type ityp) (new-ist istatep))
   :short "The type that a construct coerces its values to, in a state
@@ -2351,27 +2683,6 @@
                                         :array expected.type.type
                                         :otherwise nil)
                     :otherwise nil))
-
-(define expectation-array-p ((expected expectationp) (ist istatep))
-  :returns (yes/no booleanp)
-  :short "Check if an expectation is to have an array type, resolved,
-          which R0 requires of the expectation of an empty array."
-  :long
-  (xdoc::topstring
-   (xdoc::p
-    "rustc's @('check_expr_array') gives the elements of @('[]')
-     a new variable, whatever the expectation,
-     so the type of the elements may come only from a use of the array,
-     as in @('fn f() -> [u8; 0] { ([], 1u8).0 }').
-     An elaborated crate has nowhere to state the type of that array:
-     the judgment of typing gives an empty array the expected type
-     (see @(tsee expected-array-element)).
-     So an empty array is in R0
-     only where it is checked with an expected array type,
-     as in @('let a: [u8; 0] = [];')."))
-  (b* ((type? (expectation-only-has-type expected (istate->infer ist))))
-    (and type?
-         (ity-case type? :array))))
 
 (define match-coercion-target ((expected expectationp) (ist istatep))
   :returns (mv (type ityp) (new-ist istatep))
@@ -2767,7 +3078,7 @@
                     ref-type)))
          (equal typing
                 (make-ityping type
-                              (inode-typing->diverges sub)
+                              (expression-idiverges-p expr.expression nil sub)
                               (list sub)
                               (inode-typing->after sub))))
        :dereference-expression
@@ -2942,7 +3253,9 @@
          (and okp
               (equal typing
                      (make-ityping (ity-tuple nil)
-                                   (or (inode-typing->diverges left)
+                                   (or (expression-idiverges-p expr.left
+                                                               nil
+                                                               left)
                                        (inode-typing->diverges right))
                                    (list left right)
                                    ist1))))
@@ -2992,8 +3305,7 @@
        (rust$::array-elements-option-case
         expr.elements
         :none
-        (b* (((unless (expectation-array-p expected ist)) nil)
-             ((mv var ist1) (istate-fresh-var (var-kind-general) ist)))
+        (b* (((mv var ist1) (istate-fresh-var (var-kind-general) ist)))
           (equal typing
                  (make-ityping (make-ity-array :type var :length 0)
                                nil
@@ -3420,6 +3732,7 @@
                                        (list scrutinee)
                                        (inode-typing->after scrutinee)))))
             (explicit-ref (match-arm-list-explicit-ref-p expr.arms))
+            (read (match-arm-list-reads-p expr.arms))
             ((mv scrutinee-var ist1) (if explicit-ref
                                          (mv (ity-never) (istate-fix ist))
                                        (istate-fresh-var (var-kind-general)
@@ -3434,15 +3747,12 @@
                                              ist1))
              nil)
             ((mv okp scrutinee-type ist2)
-             (if explicit-ref
-                 (mv t
-                     (inode-typing->type scrutinee)
-                     (inode-typing->after scrutinee))
-               (b* (((mv okp ist2) (has-type-or-error
-                                    (inode-typing->type scrutinee)
-                                    scrutinee-var
-                                    (inode-typing->after scrutinee))))
-                 (mv okp scrutinee-var ist2))))
+             (scrutinee-type-infer expr.scrutinee
+                                   read
+                                   explicit-ref
+                                   scrutinee-var
+                                   (inode-typing->type scrutinee)
+                                   (inode-typing->after scrutinee)))
             ((unless okp) nil)
             ((mv okp pattern-typings localss ist3)
              (match-patterns-infer expr.arms scrutinee-type env ist2))
@@ -3465,7 +3775,9 @@
             (type (icoerce-complete coerce)))
          (equal typing
                 (make-ityping type
-                              (or (inode-typing->diverges scrutinee)
+                              (or (expression-idiverges-p expr.scrutinee
+                                                          read
+                                                          scrutinee)
                                   (inode-typing-list-all-diverge arm-typings)
                                   (ity-never-p type ist5))
                               (cons scrutinee
@@ -3837,6 +4149,7 @@
             (scrutinee (rust$::let-chain-condition-let->scrutinee (car lets)))
             ((mv decl ist1) (istate-fresh-var (var-kind-general) ist))
             (explicit-ref (pattern-explicit-ref-p pattern))
+            (read (pattern-reads-p pattern))
             (init (inode-typing-list-first parts))
             ((unless (expression-inference-p scrutinee
                                              init
@@ -3850,9 +4163,12 @@
                                (istate-unify decl
                                              (inode-typing->type init)
                                              (inode-typing->after init))
-                             (istate-coerce (inode-typing->type init)
-                                            decl
-                                            (inode-typing->after init))))
+                             (istate-coerce-expression
+                              scrutinee
+                              read
+                              (inode-typing->type init)
+                              decl
+                              (inode-typing->after init))))
             ((unless okp) (mv nil (ienv-fix env)))
             ((mv okp locals ist3) (pattern-infer pattern
                                                  decl
@@ -3863,7 +4179,7 @@
             ((unless okp) (mv nil (ienv-fix env))))
          (mv (equal typing
                     (make-ityping (ity-bool)
-                                  (inode-typing->diverges init)
+                                  (expression-idiverges-p scrutinee read init)
                                   (list init (make-ityping decl nil nil ist3))
                                   ist3))
              (ienv-add-locals locals env))))))
@@ -3962,12 +4278,14 @@
     :long
     (xdoc::topstring
      (xdoc::p
-      "A @('let') has a type, or a new variable for one;
+      "A @('let') has a type, with a new variable for each @('_') in it
+       (see @(tsee denoted-ity)), or a new variable for one;
        its initializer is checked with it as expectation
        and coerced to it,
        or checked with no expectation and unified with it
        if the pattern has a binding written with @('ref'),
-       as rustc's @('check_decl_initializer') does;
+       as rustc's @('check_decl_initializer') does
+       (see also @(see place-reads));
        and the pattern is checked against it.
        The typing of a @('let') has the typings of the initializer
        and of the pattern as parts,
@@ -3990,23 +4308,22 @@
                           (rust$::block-expression-option-case stmt.else
                                                                :none)))
              (mv nil (ienv-fix env)))
-            ((mv okp decl ist1)
+            ((mv err decl ist1)
              (rust$::type-option-case
               stmt.type
-              :some (b* ((type (denoted-type stmt.type.val
-                                             (ienv->structs env)
-                                             (ienv->enums env))))
-                      (if (fty::reserrp type)
-                          (mv nil (ity-tuple nil) (istate-fix ist))
-                        (mv t (type-to-ity type) (istate-fix ist))))
+              :some (denoted-ity stmt.type.val
+                                 (ienv->structs env)
+                                 (ienv->enums env)
+                                 ist)
               :none (b* (((mv var ist1) (istate-fresh-var (var-kind-general)
                                                           ist)))
-                      (mv t var ist1))))
-            ((unless okp) (mv nil (ienv-fix env)))
+                      (mv nil var ist1))))
+            ((when err) (mv nil (ienv-fix env)))
+            (expr (rust$::expression-option-some->val stmt.expression))
             (explicit-ref (pattern-no-top-alt-explicit-ref-p stmt.pattern))
+            (read (pattern-no-top-alt-reads-p stmt.pattern))
             (init (inode-typing-list-first parts))
-            ((unless (expression-inference-p (rust$::expression-option-some->val
-                                              stmt.expression)
+            ((unless (expression-inference-p expr
                                              init
                                              env
                                              (if explicit-ref
@@ -4018,9 +4335,12 @@
                                (istate-unify decl
                                              (inode-typing->type init)
                                              (inode-typing->after init))
-                             (istate-coerce (inode-typing->type init)
-                                            decl
-                                            (inode-typing->after init))))
+                             (istate-coerce-expression
+                              expr
+                              read
+                              (inode-typing->type init)
+                              decl
+                              (inode-typing->after init))))
             ((unless okp) (mv nil (ienv-fix env)))
             ((mv okp locals ist3) (pattern-no-top-alt-infer stmt.pattern
                                                             decl
@@ -4031,7 +4351,7 @@
             ((unless okp) (mv nil (ienv-fix env))))
          (mv (equal typing
                     (make-ityping (ity-tuple nil)
-                                  (inode-typing->diverges init)
+                                  (expression-idiverges-p expr read init)
                                   (list init (make-ityping decl nil nil ist3))
                                   ist3))
              (ienv-add-locals locals env)))
@@ -4744,7 +5064,8 @@
     "Each tree is elaborated with its typing with variables
      and the variables after the fallback:
      an integer literal without a suffix gets the suffix of its type,
-     a @('let') without a type gets the type of its pattern,
+     a @('let') without a type, or whose type has a placeholder @('_'),
+     gets the type of its pattern,
      and patterns are elaborated (see @(tsee pattern-elaborate))
      against the types that they were checked against."))
   :flag-local nil
@@ -5166,9 +5487,12 @@
                                                  type
                                                  (binding-mode-move)
                                                  tenv)
-          :type (rust$::type-option-case stmt.type
-                                         :some stmt.type.val
-                                         :none (type-to-syntax type))
+          :type (rust$::type-option-case
+                 stmt.type
+                 :some (if (type-has-placeholder-p stmt.type.val)
+                           (type-to-syntax type)
+                         stmt.type.val)
+                 :none (type-to-syntax type))
           :expression (rust$::expression-option-case
                        stmt.expression
                        :some (expression-elaborate
@@ -5272,3 +5596,37 @@
                          :items (item-list-elaborate (rust$::crate->items crate)
                                                      typings
                                                      tenv))))
+
+(define-sk crate-elaborates-to-p ((crate rust$::cratep)
+                                  (version versionp)
+                                  (edition editionp)
+                                  (new-crate rust$::cratep))
+  :returns (yes/no booleanp)
+  :short "The judgment of elaboration for crates,
+          for a version of rustc and an edition."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "A crate elaborates to the crate in which
+     the typings that the judgment of inference relates it to are written,
+     if that crate is well typed
+     (see @(tsee crate-inference-p), @(tsee crate-elaborate),
+     and @(tsee crate-types-p)).")
+   (xdoc::p
+    "That crate may not be well typed,
+     since types are written only on @('let')s and integer literals,
+     and rustc accepts some crates that need a type elsewhere:
+     where only a use gives the type of the elements of an empty array,
+     as in @('([], 1u8).0') where a @('[u8; 0]') is expected;
+     where only a use gives the type of an expression that diverges,
+     as in @('match (return) { 1u8 => {}, _ => {} }');
+     and where the type of the value of a @('break')
+     is used to check the value of the next one,
+     as in @('loop { if c { break (&1u8, 1u8); } break (&mut x, 1u8); };').
+     Such a crate does not elaborate to any crate, and is outside R0."))
+  (exists (typings)
+          (and (inode-typing-listp typings)
+               (crate-inference-p crate version edition typings)
+               (equal (rust$::crate-fix new-crate)
+                      (crate-elaborate crate typings))
+               (crate-types-p new-crate nil))))

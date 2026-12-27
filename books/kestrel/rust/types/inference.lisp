@@ -75,6 +75,119 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
+; The errors of operations that are not built in:
+; those that the standard library may define,
+; and those on operands whose types are not known yet, are outside R0,
+; and rustc rejects the others.
+
+(define unknown-operand-error ((span rust$::spanp))
+  :returns (info consp :rule-classes :type-prescription)
+  :short "The error of an operation with two operands,
+          when the type of one is a variable without a binding
+          that is not an integer variable."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "rustc then waits until something gives the type:
+     rustc 1.87.0 and 1.100.0 accept
+     @('let x = return; x + 1u8; let y: u8 = x;'),
+     and reject it without the last @('let') (E0277).
+     Inference does not wait, so R0 leaves these operations out."))
+  (list :outside-r0 (rust$::span-fix span)
+        "an operation on an operand whose type is not known yet"))
+
+(define ity-shared-referent ((type ityp) (ist istatep))
+  :returns (referent ityp)
+  :short "The referenced type of a shared reference, or the type itself,
+          resolved (see @(tsee type-shared-referent))."
+  (b* ((type (istate-resolve type ist)))
+    (if (and (ity-case type :reference)
+             (not (ity-reference->mut type)))
+        (ity-reference->type type)
+      type)))
+
+(define arithmetic-or-logical-error
+  ((op rust$::arithmetic-or-logical-operatorp)
+   (left ityp)
+   (right ityp)
+   (assignment booleanp)
+   (span rust$::spanp)
+   (ist istatep))
+  :returns (info consp :rule-classes :type-prescription)
+  :short "The error of an arithmetic or logical operation
+          that is not built in, or of its compound assignment."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "The standard library defines the operation
+     when it is built in on the types that shared references refer to
+     (see @(tsee arithmetic-or-logical-library-type)),
+     and the compound assignment
+     when only the right operand is a reference
+     (see @(tsee compound-assignment-library-p))."))
+  (b* ((left (if assignment
+                 (ity-fix left)
+               (ity-shared-referent left ist)))
+       (right (ity-shared-referent right ist))
+       ((when (or (istate-ty-var-p left ist) (istate-ty-var-p right ist)))
+        (unknown-operand-error span))
+       ((mv type? &) (arithmetic-or-logical-infer op left right ist)))
+    (if type?
+        (list :outside-r0 (rust$::span-fix span)
+              "an operation that the standard library defines")
+      (list :invalid (rust$::span-fix span)
+            "an operation on operands of these types"))))
+
+(define comparison-error ((left ityp)
+                          (right ityp)
+                          (span rust$::spanp)
+                          (ist istatep))
+  :returns (info consp :rule-classes :type-prescription)
+  :short "The error of a comparison that is not built in."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "The standard library defines comparisons
+     of two references, two tuples, or two arrays,
+     if it does so for what they refer to or have as elements
+     (see @(tsee comparable-types-p)), which is not checked here."))
+  (b* (((when (or (istate-ty-var-p left ist) (istate-ty-var-p right ist)))
+        (unknown-operand-error span))
+       (left (istate-resolve left ist))
+       (right (istate-resolve right ist)))
+    (if (and (member-eq (ity-kind left) '(:tuple :array :reference))
+             (equal (ity-kind left) (ity-kind right)))
+        (list :outside-r0 (rust$::span-fix span)
+              "a comparison that the standard library defines")
+      (list :invalid (rust$::span-fix span)
+            "a comparison of operands of these types"))))
+
+(define negation-error ((op rust$::negation-operatorp)
+                        (operand ityp)
+                        (span rust$::spanp)
+                        (ist istatep))
+  :returns (info consp :rule-classes :type-prescription)
+  :short "The error of a negation that is not built in."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "The standard library defines @('!') on @('!'),
+     and the negations of what shared references refer to
+     (see @(tsee negation-library-type)).
+     rustc does not wait for the type of the operand,
+     if it is not known yet (E0282)."))
+  (b* (((mv type? &) (negation-infer op (ity-shared-referent operand ist) ist))
+       (libraryp (or type?
+                     (and (rust$::negation-operator-case op :not)
+                          (ity-never-p operand ist)))))
+    (if libraryp
+        (list :outside-r0 (rust$::span-fix span)
+              "a negation that the standard library defines")
+      (list :invalid (rust$::span-fix span)
+            "a negation of a value of this type"))))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
 ; Expressions, blocks, and statements.
 
 (defines infer-expressions
@@ -139,7 +252,7 @@
                       (make-ity-reference :mut nil :type ref-type)
                     ref-type)))
          (retok (make-ityping type
-                              (inode-typing->diverges sub)
+                              (expression-idiverges-p expr.expression nil sub)
                               (list sub)
                               (inode-typing->after sub))))
        :dereference-expression
@@ -164,8 +277,10 @@
                                               (inode-typing->type sub)
                                               (inode-typing->after sub)))
             ((unless type?)
-             (reterr (list :invalid span
-                           "a negation of a value of this type"))))
+             (reterr (negation-error expr.operator
+                                     (inode-typing->type sub)
+                                     span
+                                     (inode-typing->after sub)))))
          (retok (make-ityping type?
                               (inode-typing->diverges sub)
                               (list sub)
@@ -191,8 +306,12 @@
                                                           rhs
                                                           ist2))
             ((unless type?)
-             (reterr (list :invalid span
-                           "an operation on operands of these types"))))
+             (reterr (arithmetic-or-logical-error expr.operator
+                                                  lhs
+                                                  rhs
+                                                  nil
+                                                  span
+                                                  ist2))))
          (retok (make-ityping type?
                               (or (inode-typing->diverges left)
                                   (inode-typing->diverges right))
@@ -215,9 +334,7 @@
             ((unless okp)
              (reterr (list :invalid span "an operand of no type")))
             ((mv okp ist3) (comparison-infer lhs rhs ist2))
-            ((unless okp)
-             (reterr (list :invalid span
-                           "a comparison of operands of these types"))))
+            ((unless okp) (reterr (comparison-error lhs rhs span ist2))))
          (retok (make-ityping (ity-bool)
                               (or (inode-typing->diverges left)
                                   (inode-typing->diverges right))
@@ -251,7 +368,11 @@
                                 (ienv->structs env)
                                 (ienv->enums env)))
             ((when (fty::reserrp type))
-             (reterr (type-error-info type span "the type of a cast")))
+             (reterr
+              (if (type-has-placeholder-p expr.type)
+                  (list :outside-r0 span
+                        "a cast to a type with the placeholder _")
+                (type-error-info type span "the type of a cast"))))
             (to (type-to-ity type))
             ((erp sub) (infer-expression expr.expression
                                          env
@@ -280,7 +401,7 @@
              (reterr (list :invalid span
                            "an assignment of a value of another type"))))
          (retok (make-ityping (ity-tuple nil)
-                              (or (inode-typing->diverges left)
+                              (or (expression-idiverges-p expr.left nil left)
                                   (inode-typing->diverges right))
                               (list left right)
                               ist1)))
@@ -305,8 +426,12 @@
                               rhs
                               ist2))
             ((unless type?)
-             (reterr (list :invalid span
-                           "an operation on operands of these types"))))
+             (reterr (arithmetic-or-logical-error expr.operator
+                                                  (inode-typing->type left)
+                                                  rhs
+                                                  t
+                                                  span
+                                                  ist2))))
          (retok (make-ityping (ity-tuple nil)
                               (or (inode-typing->diverges left)
                                   (inode-typing->diverges right))
@@ -322,10 +447,7 @@
        (rust$::array-elements-option-case
         expr.elements
         :none
-        (b* (((unless (expectation-array-p expected ist))
-              (reterr (list :outside-r0 span
-                            "an empty array without an expected array type")))
-             ((mv var ist1) (istate-fresh-var (var-kind-general) ist)))
+        (b* (((mv var ist1) (istate-fresh-var (var-kind-general) ist)))
           (retok (make-ityping (make-ity-array :type var :length 0)
                                nil
                                nil
@@ -698,6 +820,7 @@
                                     (list scrutinee)
                                     (inode-typing->after scrutinee)))))
             (explicit-ref (match-arm-list-explicit-ref-p expr.arms))
+            (read (match-arm-list-reads-p expr.arms))
             ((mv scrutinee-var ist1) (if explicit-ref
                                          (mv (ity-never) (istate-fix ist))
                                        (istate-fresh-var (var-kind-general)
@@ -710,15 +833,12 @@
                                                   scrutinee-var))
                                                ist1))
             ((mv okp scrutinee-type ist2)
-             (if explicit-ref
-                 (mv t
-                     (inode-typing->type scrutinee)
-                     (inode-typing->after scrutinee))
-               (b* (((mv okp ist2) (has-type-or-error
-                                    (inode-typing->type scrutinee)
-                                    scrutinee-var
-                                    (inode-typing->after scrutinee))))
-                 (mv okp scrutinee-var ist2))))
+             (scrutinee-type-infer expr.scrutinee
+                                   read
+                                   explicit-ref
+                                   scrutinee-var
+                                   (inode-typing->type scrutinee)
+                                   (inode-typing->after scrutinee)))
             ((unless okp)
              (reterr (list :invalid span "a scrutinee of no type")))
             ((mv okp pattern-typings localss ist3)
@@ -741,7 +861,9 @@
                                ist4))
             (type (icoerce-complete coerce)))
          (retok (make-ityping type
-                              (or (inode-typing->diverges scrutinee)
+                              (or (expression-idiverges-p expr.scrutinee
+                                                          read
+                                                          scrutinee)
                                   (inode-typing-list-all-diverge arm-typings)
                                   (ity-never-p type ist5))
                               (cons scrutinee
@@ -1067,6 +1189,7 @@
             (scrutinee (rust$::let-chain-condition-let->scrutinee (car lets)))
             ((mv decl ist1) (istate-fresh-var (var-kind-general) ist))
             (explicit-ref (pattern-explicit-ref-p pattern))
+            (read (pattern-reads-p pattern))
             ((erp init) (infer-expression scrutinee
                                           env
                                           (if explicit-ref
@@ -1077,9 +1200,12 @@
                                (istate-unify decl
                                              (inode-typing->type init)
                                              (inode-typing->after init))
-                             (istate-coerce (inode-typing->type init)
-                                            decl
-                                            (inode-typing->after init))))
+                             (istate-coerce-expression
+                              scrutinee
+                              read
+                              (inode-typing->type init)
+                              decl
+                              (inode-typing->after init))))
             ((unless okp)
              (reterr (list :invalid span "a scrutinee of another type")))
             ((mv okp locals ist3) (pattern-infer pattern
@@ -1092,7 +1218,7 @@
              (reterr (list :invalid span
                            "a pattern of a type other than the scrutinee's"))))
          (retok (make-ityping (ity-bool)
-                              (inode-typing->diverges init)
+                              (expression-idiverges-p scrutinee read init)
                               (list init (make-ityping decl nil nil ist3))
                               ist3)
                 (ienv-add-locals locals env))))))
@@ -1173,24 +1299,22 @@
                                                                :none)))
              (reterr (list :outside-r0 span
                            "a let without an initializer, or with else")))
-            ((mv type-erp decl ist1)
+            ((mv err decl ist1)
              (rust$::type-option-case
               stmt.type
-              :some (b* ((type (denoted-type stmt.type.val
-                                             (ienv->structs env)
-                                             (ienv->enums env))))
-                      (if (fty::reserrp type)
-                          (mv (type-error-info type span "the type of a let")
-                              (ity-tuple nil)
-                              (istate-fix ist))
-                        (mv nil (type-to-ity type) (istate-fix ist))))
+              :some (denoted-ity stmt.type.val
+                                 (ienv->structs env)
+                                 (ienv->enums env)
+                                 ist)
               :none (b* (((mv var ist1) (istate-fresh-var (var-kind-general)
                                                           ist)))
                       (mv nil var ist1))))
-            ((when type-erp) (reterr type-erp))
+            ((when err)
+             (reterr (type-error-info err span "the type of a let")))
+            (expr (rust$::expression-option-some->val stmt.expression))
             (explicit-ref (pattern-no-top-alt-explicit-ref-p stmt.pattern))
-            ((erp init) (infer-expression (rust$::expression-option-some->val
-                                           stmt.expression)
+            (read (pattern-no-top-alt-reads-p stmt.pattern))
+            ((erp init) (infer-expression expr
                                           env
                                           (if explicit-ref
                                               (expectation-none)
@@ -1200,9 +1324,12 @@
                                (istate-unify decl
                                              (inode-typing->type init)
                                              (inode-typing->after init))
-                             (istate-coerce (inode-typing->type init)
-                                            decl
-                                            (inode-typing->after init))))
+                             (istate-coerce-expression
+                              expr
+                              read
+                              (inode-typing->type init)
+                              decl
+                              (inode-typing->after init))))
             ((unless okp)
              (reterr (list :invalid span "an initializer of another type")))
             ((mv okp locals ist3) (pattern-no-top-alt-infer stmt.pattern
@@ -1214,7 +1341,7 @@
             ((unless okp)
              (reterr (list :invalid span "a pattern of another type"))))
          (retok (make-ityping (ity-tuple nil)
-                              (inode-typing->diverges init)
+                              (expression-idiverges-p expr read init)
                               (list init (make-ityping decl nil nil ist3))
                               ist3)
                 (ienv-add-locals locals env)))
@@ -1251,6 +1378,90 @@
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 ; Functions, items, and crates.
+
+(define ideferred-outside-r0 ((check ideferredp)
+                              (vars ivar-listp)
+                              (tenv typing-envp))
+  :returns (description? acl2::maybe-stringp)
+  :short "The description, as a construct outside R0,
+          of a waiting check that fails,
+          with the variables after the fallback,
+          or @('nil') if rustc rejects the construct too."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "A cast that is a coercion gives a type
+     to what is still unknown in the type of its operand,
+     as in @('[] as [u8; 0]'), which rustc 1.87.0 and 1.100.0 accept.
+     The judgment of inference only checks a cast,
+     so R0 leaves these casts out.
+     It also leaves out the casts of enumerations to integer types
+     (see @(tsee enum-cast-library-p))."))
+  (ideferred-case
+   check
+   :cast (b* ((from (ity-resolve check.from vars)))
+           (cond ((not (ity-groundp from))
+                  "a cast of a value whose type is not known")
+                 ((enum-cast-library-p (ity-to-type from) check.to tenv)
+                  "a cast of an enumeration")
+                 (t nil)))
+   :otherwise nil))
+
+(define ideferred-unknown-copy-p ((check ideferredp) (vars ivar-listp))
+  :returns (yes/no booleanp)
+  :short "Check if a waiting check is that
+          the elements of an array @('[e; n]') are @('Copy'),
+          and their type still has a variable after the fallback."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "A cast may give that type, as in @('[[]; 2] as [[u8; 0]; 2]')
+     (see @(tsee ideferred-outside-r0)),
+     so the failure of this check does not show that rustc rejects it."))
+  (ideferred-case check
+                  :copy (not (ity-groundp (ity-resolve check.type vars)))
+                  :otherwise nil))
+
+(define ideferred-list-failures ((checks ideferred-listp)
+                                 (vars ivar-listp)
+                                 (tenv typing-envp))
+  :returns (mv (invalid booleanp) (description? acl2::maybe-stringp))
+  :short "Check if one of the waiting checks that fail
+          is of a construct that rustc rejects,
+          and describe the first one, which is the last of the list,
+          that is of a construct outside R0, if there is one."
+  (b* (((when (endp checks)) (mv nil nil))
+       ((mv invalid description?)
+        (ideferred-list-failures (cdr checks) vars tenv))
+       ((when (or (ideferred-check-p (car checks) vars)
+                  (ideferred-unknown-copy-p (car checks) vars)))
+        (mv invalid description?))
+       (this? (ideferred-outside-r0 (car checks) vars tenv)))
+    (if this?
+        (mv invalid (or description? this?))
+      (mv t description?))))
+
+(define finish-error ((ist istatep) (env ienvp) (span rust$::spanp))
+  :returns (info consp :rule-classes :type-prescription)
+  :short "The error of a body when a check that waits for the fallback fails
+          (see @(tsee istate-finish))."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "The body is outside R0 if a check fails
+     that is of a construct outside R0,
+     and none that shows that rustc rejects the body."))
+  (b* ((infer (infer-state-fallback (never-fallback (ienv->version env)
+                                                    (ienv->edition env))
+                                    (istate->infer ist)))
+       ((mv invalid description?)
+        (ideferred-list-failures (istate->deferred ist)
+                                 (infer-state->vars infer)
+                                 (ienv-typing-env env))))
+    (if (and description? (not invalid))
+        (list :outside-r0 (rust$::span-fix span) description?)
+      (list :invalid (rust$::span-fix span)
+            "a cast, negation, index, or repeat of another type"))))
 
 (define infer-function ((item rust$::itemp) (env ienvp))
   :guard (rust$::item-case item :function)
@@ -1308,9 +1519,7 @@
        ((mv okp ist3) (istate-finish ist2
                                      (ienv->version env)
                                      (ienv->edition env)))
-       ((unless okp)
-        (reterr (list :invalid span
-                      "a cast, negation, index, or repeat of another type")))
+       ((unless okp) (reterr (finish-error ist2 env span)))
        (parts (append param-typings (list body)))
        ((unless (inode-typing-list-ground-p parts
                                             (infer-state->vars

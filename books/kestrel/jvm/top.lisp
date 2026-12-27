@@ -76,3 +76,4 @@
 (include-book "read-class")
 (include-book "read-class-from-hierarchy")
 (include-book "read-jar") ; requires a ttag for quicklisp
+(include-book "find-class-in-classpath")

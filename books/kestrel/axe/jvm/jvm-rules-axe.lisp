@@ -21,8 +21,11 @@
 (include-book "kestrel/jvm/ads2" :dir :system) ; drop?
 (include-book "../known-booleans")
 (include-book "../bv-list-rules-axe")
+(include-book "kestrel/bv-arrays/bv-array-if" :dir :system) ; todo: split out the def
 (include-book "kestrel/utilities/def-constant-opener" :dir :system)
 (local (include-book "kestrel/jvm/jvm-facts" :dir :system))
+(local (include-book "kestrel/lists-light/true-list-fix" :dir :system))
+(local (include-book "kestrel/lists-light/take" :dir :system))
 
 ;; Declare some JVM-related functions to be known-booleans:
 (add-known-boolean set::in)
@@ -286,3 +289,9 @@
 (defopeners jvm::make-array-type)
 (defopeners jvm::resolve-class)
 (defopeners jvm::reference-typep)
+
+;; needed for a rule about s
+(defthm not-equal-of-nil-and-bv-array-if
+  (implies (posp len)
+           (not (equal nil (bv-array-if element-size len test array1 array2))))
+  :hints (("Goal" :in-theory (enable bv-array-if))))

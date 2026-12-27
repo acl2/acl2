@@ -17,6 +17,8 @@
 (include-book "elaboration")
 (include-book "inference")
 (include-book "inference-correctness")
+(include-book "elaborator")
+(include-book "adjustments")
 (include-book "patterns")
 (include-book "pattern-checker")
 (include-book "pattern-checker-correctness")
@@ -64,6 +66,19 @@
      to which the judgment relates a crate,
      and @(see inference-correctness) proves it sound and complete
      for the judgment.")
+   (xdoc::p
+    "A crate elaborates to the crate in which its inferred types are written,
+     if that crate is well typed (see @(tsee crate-elaborates-to-p)).
+     The @(see elaborator) computes it
+     with inference and the type checker,
+     and is proved sound and complete for this judgment.")
+   (xdoc::p
+    "An elaborated crate adjusts to the crate
+     in which the dereferences that its types imply are written
+     (see @(see adjustments)),
+     such as those of a field access through a reference.
+     The dynamic semantics is defined on adjusted crates,
+     and needs no types.")
    (xdoc::p
     "The patterns of a well-typed elaborated crate must also be
      irrefutable in the @('let')s and the parameters,

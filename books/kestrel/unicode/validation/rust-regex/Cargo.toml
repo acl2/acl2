@@ -8,8 +8,8 @@
 
 # The first matches of random regular expressions in random texts,
 # the sets of scalar values of the names of properties,
-# and the first matches of the regular expressions of ../regex-orders,
-# with the crate regex.
+# and the first matches and all the matches of the regular expressions
+# of ../regex-orders, with the crate regex.
 
 [package]
 name = "regex-matches"
@@ -29,6 +29,10 @@ path = "src/properties.rs"
 [[bin]]
 name = "regex-first-matches"
 path = "src/first_matches.rs"
+
+[[bin]]
+name = "regex-all-matches"
+path = "src/all_matches.rs"
 
 [dependencies]
 regex = "1"

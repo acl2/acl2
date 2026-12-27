@@ -158,6 +158,12 @@ validated.
   display in which the atoms of every line go the same way, left to
   right or right to left, and the Unicode Bidirectional Algorithm orders
   the characters inside each atom (UTS #55, Section 4.1.2).
+- Literal text with interspersed syntax is what a regular expression,
+  a text with markup, or a string literal with escape sequences or
+  placeholders is: text to be read as text, with syntactic elements
+  among it, such as `\s+` in a regular expression or a tag of HTML.
+  Its ordering displays each syntactic element at its place in the
+  text, isolated from it (UTS #55, Section 4.1.4).
 - A Hangul syllable is a character of the Korean alphabet, Hangul, that
   stands for a whole syllable.  It is made of two or three letters, which
   are called jamo: a leading consonant, a vowel and, in some syllables, a
@@ -281,6 +287,7 @@ implementation.
 | Unspecified | `regular-expression-match-orders` | `regular-expression-match-orders` | Two more orders of the matches, and a name for each of the three: `:passing`, the order of the row above, `:ending` and `:rejecting`.  They differ in what a match of the empty stretch by the repeated part does to a repetition, and they are proved to be the same order for a regular expression in which no repetition repeats a part that can match the empty stretch (`regular-expression-repeated-parts-nonempty-p`).  The rule of `:rejecting` for a repetition is that of the specification of JavaScript (ECMA-262); see "Validation" for the engines that have each order. |
 | Unspecified | `regular-expression-captures` | `regular-expression-captures` | The stretches that the groups of a regular expression match.  UTS #18 says nothing about groups. |
 | Unspecified | `regular-expression-ordered-captures` | `regular-expression-ordered-captures` | The stretches of the groups in each of the three named orders of the matches.  In the `:passing` order and in the `:ending` order a capture stays until the group matches again; in the `:rejecting` order each repetition starts without the captures of the groups of the repeated part, which is the rule of ECMA-262.  See "Validation" for the engines that were compared with each. |
+| Unspecified | `regular-expression-match-iterations` | `regular-expression-match-iterations` | The list of the matches of a regular expression in a text, one after the other, in three iterations with a name for each: `:retrying`, `:advancing` and `:skipping`.  UTS #18 does not say how a matcher goes from a match to the next one.  The three differ in what follows a match of the empty stretch, and in whether such a match can come right after another match; they are proved to give the same list for a regular expression that cannot match the empty stretch.  See "Validation" for the engines that have each. |
 | Unspecified | `numeric-value-matching` | `property-aliases` | The strings that are numerals for the values of the numeric properties, such as the number of a combining class in `\p{ccc=230}`, and the number that each stands for.  Rule UAX44-LM1 of UAX #44 has two examples and no syntax for the numerals. |
 | Unspecified | `display-width`, `display-width-of-strings` | `display-width`, `string-display-width` | The number of columns of a character and of a string, by the rules of the Rust crate `unicode-width`.  Unicode does not define this number. |
 | Unspecified | `escaped-code-points` | `escaped-code-points` | The code points that `char::escape_debug` of Rust writes as escapes. |
@@ -288,31 +295,58 @@ implementation.
 | Unspecified | `icu-case-conversions` | `icu-case-conversions` | The case conversions of ICU4X that the Unicode Standard leaves to tailorings: the uppercase for Greek, the titlecase of the Dutch IJ, the Armenian ligature, the titlecase of a segment, and the case closure. |
 | Unspecified | `case-sensitive`, `inert-under-normalization-forms`, `segment-starters` | `case-sensitive`, `normalization-form-inert`, `segment-starter` | Six properties of characters that the ICU library has and Unicode does not define. |
 
+One more definition is of neither category: the conversion of source
+code to plain text with four changes
+(`corrected-plain-text-conversion`, in
+`source-code-plain-text-corrected`) is an algorithm of a specification,
+UTS #55, changed by this library so that what the specification says
+of it holds on the lines of a check.  The functions of the published
+algorithm are kept as they are, next to it
+(`source-code-plain-text`).
+
 The table has what a search of the topics of the library found on
 2026-12-23: the topics that cite a library, a crate or a programming
 language where the others cite a specification, and the topics that
 say that the specifications do not define or do not say something.
 The row of the numerals was added on 2026-12-24, with its definitions.
 
+### What is in this library and what is not
+
+This library does not depend on a model of a programming language, and
+it has no specification of one implementation.  A model of a
+programming language, or of a library of one, needs things from
+Unicode and builds on this library; if this library also built on such
+a model, neither could be used without the other.
+
+So a definition is in this library when it can be stated without naming
+an implementation, with the Unicode data and the other definitions of
+the library, and it is of use beyond one implementation, actual or
+future: a language that is designed later can choose a facility that is
+general enough.  Such a definition stays here also when only one
+implementation is known to have it, as for the display width, the
+escaped code points and the potential mixed-script confusables.  Its
+topic says that the specifications do not define it, and a comment in
+its book, or the topic `unicode-coverage`, names the implementations
+that are known to have it.  The behaviors that implementations choose
+among have a name each here, as the orders of the matches and the
+iterations over them do, so that a model of an implementation says
+which one it has.
+
 A definition that can only be stated in terms of how one implementation
 works (the automaton that it builds, its syntax, its interface) is not
-in the books of the library.  Its place is the directory
-`implementations/`, with one subdirectory for each implementation: see
-`implementations/README.md`.  Nothing is specified there yet.  A
-function that the specifications do not define and that is of use
-beyond one implementation stays in the library, also when only one
-implementation is known to have it, as for the display width, the
-escaped code points and the potential mixed-script confusables: its
-topic says that the specifications do not define it, and names an
-implementation that has it or points to the topic `unicode-coverage`
-for one.  The first subdirectory,
-`implementations/rust-regex/`, is for the Rust crate `regex`, which has
-a nonconforming behavior (its line boundaries) and unspecified ones (its
-order of matches and its captures).  The definitions of the library for
-these agree with the crate on part of the regular expressions and not
-on all: the section "Validation" says how far, and
-`implementations/rust-regex/README.md` lists what a specification of
-the crate has to add.
+here.  Its place is with the model of the programming language of that
+implementation, which includes books of this library.  For the Rust
+crate `regex` that place is `kestrel/rust/crates/regex` in the
+community books.  The crate has a nonconforming behavior (its line
+boundaries) and unspecified ones (its order of matches, its captures
+and its iteration over the matches); the definitions of this library
+for these agree with the crate on part of the regular expressions and
+not on all, and the section "Validation" says how far.
+
+The comparisons of the section "Validation" are not models of
+implementations: each runs an implementation as it is, from outside,
+to check a definition of this library, and its books include books of
+this library only.
 
 ## What is here
 
@@ -346,9 +380,15 @@ the crate has to add.
 | `visibly-mixed-script-chunks` | A condition on an identifier chunk that is executable (`chunk-scripts-blocked-p`) and that is proved to be enough for no string to satisfy the conditions of UTS #55, Section 5.1.2.2, for the chunk, so that the chunk is visibly mixed-script if its restriction level is above Highly Restrictive.  For each script of the chunk, either the script comes with a writing system that uses several scripts, or a check on every code point shows that some code point of the skeleton of the chunk is in the skeleton of no string that is in the General Security Profile and whose resolved script set has the script.  With it, the three chunks that UTS #55 gives as visibly mixed-script are proved to be so in each version, and `micro` followed by U+15AF, which UTS #55 gives as confusing, is proved to be visibly mixed-script from 18.0.0 on.  A condition that every string in the General Security Profile satisfies (`allowed-decomposition-listp` of its NFD form), and the proof that a code point is in the internal skeleton of two lists put together exactly when it is in that of one of them. |
 | `source-code-security-profile` | The General Security Profile for the identifiers of source code of UTS #55, Section 5.1.3 (`source-code-security-profile-p`): the General Security Profile with U+200C ZERO WIDTH NON-JOINER and U+200D ZERO WIDTH JOINER allowed (`source-code-allowed-p`, `security-profile-with-join-controls-p`), and the conditions of UTS #39, Section 3.1.1, on their contexts in the NFC form.  The first part has a quantifier and is not executable.  The proofs of two conditions that can be evaluated and are enough (`source-code-security-profile-p-when-allowed`, `source-code-security-profile-p-when-nfc-is-allowed`), that two canonically equivalent strings are both in the profile or both out of it, that every string in the General Security Profile is in this profile, and that a string whose NFD form has no join control is in the General Security Profile exactly when it is in that profile with the join controls allowed; and the examples of UTS #55: a Persian word with a ZWNJ that is in the profile, two strings with a ZWNJ where it has no effect, and U+01C3 LATIN LETTER RETROFLEX CLICK, which are not. |
 | `block-comments` | The check of the extent of block comments of UTS #55, Section 5.1.5 (`block-comment-warning-p`): whether, for some comment content atom of the text of a comment, the skeleton of the end delimiter of the comment is a contiguous part of the bidirectional skeleton of the atom, in the direction of its first strong character.  The atoms are the parts of the text between its hard line breaks, which are the code points whose `Line_Break` is `BK`, `CR`, `LF` or `NL`; the proof that these are the code points that are a newline sequence by themselves in UTS #18 (`newline-character-p-in-terms-of-line-break`), so that the atoms are the lines of `logical-lines`; and the two examples of UTS #55. |
+| `multiple-visual-forms` | The check of UTS #55, Section 5.1.4, for an entity that is referred to by identifiers of several visual forms (`multiple-visual-forms-p`): whether the identifiers by which a code base refers to one entity, which are given, do not all have the same form under Normalization Form C. |
 | `source-code-ordering` | The order in which a line of source code is displayed, of UTS #55, Section 4.1, for a line given as a list of atoms (`source-atom`), each with its code points and its kind (`source-atom-kind`: whitespace, comment content, numeric, other); how a computer language cuts its text into atoms is not in the library.  The basic ordering of Section 4.1.2 (`basic-ordering-display`, `basic-ordering-order`, `basic-ordering-levels`): the atoms from left to right or from right to left (`atom-order`), each displayed by the Unicode Bidirectional Algorithm as a paragraph of its own, whose direction is that of the atoms, left to right for a numeric atom, and that of the first strong character for a comment content atom (`source-atom-direction`).  The equivalent isolate insertion of Section 4.1.2.1 (`basic-ordering-with-isolates`) and the order in which the algorithm displays the line with the isolates (`basic-ordering-with-isolates-order`), with the levels that it gives (`basic-ordering-with-isolates-levels`) and the check that two lists of levels give each character the same direction (`source-levels-same-directions-p`).  The two lines that UTS #55 gives as examples, for which the two orders are the same (`basic-ordering-examples`), and seven lines for which they differ (`basic-ordering-with-isolates-differences`).  Nested languages (Section 4.1.3) and literal text with interspersed syntax (Section 4.1.4) are not modeled. |
 | `source-code-ordering-theorem` | The proofs that the Unicode Bidirectional Algorithm, after the equivalent isolate insertion of UTS #55, Section 4.1.2.1, displays the characters of a line in the order of the basic ordering, and each character in the same direction, for every line that meets three conditions (`isolate-insertion-conditions-p`, `basic-ordering-with-isolates-order-when-conditions`, `basic-ordering-with-isolates-levels-when-conditions`).  The first two are on each atom displayed alone, as a paragraph (`isolate-insertion-closed-atoms-p`).  The embeddings, the overrides and the isolates of the atom end in it (`bidi-closed-code-points-p`): an embedding or an override may end with the atom, an isolate has its `PDI` in the atom, each `PDI` of the atom closes an isolate of the atom, the atom has no character of the class `B`, and no character that starts an embedding, an override or an isolate is at an embedding level above 119.  And the white space and the isolate formatting characters at the end of the atom have its paragraph embedding level as their explicit level: they are in no embedding, override or isolate of the atom (`bidi-white-end-at-paragraph-level-p`).  The third condition: for each atom in which rule L1 gives the paragraph embedding level of the line to a character (`bidi-reset-by-rule-l1-p`), that level is the paragraph embedding level of the atom displayed alone and the level of the order of the atoms.  An atom may have characters that rule X9 removes, such as U+200C ZERO WIDTH NON-JOINER and U+200D ZERO WIDTH JOINER, of the class `BN`.  The second theorem says that each character has, in the two displays, levels that are both even or both odd, or no level in both (`source-levels-same-directions-p`): it is displayed in the same direction, and with a mirrored glyph in both or in neither.  The theorems hold for both orders of the atoms, for the three directions of the paragraph and in each version.  Another theorem gives the paragraph embedding level of the line with the isolates, for every line whose atoms meet the first two conditions (`isolate-insertion-paragraph-level`, `bidi-paragraph-embedding-level-of-basic-ordering-with-isolates`).  The two lines that UTS #55 gives as examples meet the conditions, and so do a line with U+200D in an identifier and two lines whose comment has two Hebrew letters in an embedding or in an isolate with its `PDI`; the seven lines of `basic-ordering-with-isolates-differences` do not; and a line whose comment has an isolate without its `PDI` does not meet them and has the same two orders (`isolate-insertion-conditions-of-examples`).  A check that is run by hand gives evidence on wider conditions (`tools/isolate-insertion-check`, see "Validation").  A line no atom of which has an explicit directional formatting character or a paragraph separator (`isolate-insertion-unformatted-atoms-p`) meets the first two conditions, so that for such a line the two theorems need only the third (`isolate-insertion-reset-condition-p`, `basic-ordering-with-isolates-order-when-unformatted`, `basic-ordering-with-isolates-levels-when-unformatted`); the paragraph separators are U+000A, U+000D, U+001C to U+001E, U+0085 and U+2029 in each version (`bidi-class-is-paragraph-separator`). |
-| `source-code-plain-text` | The conversion of source code to plain text of UTS #55, Section 5.2 (`plain-text-conversion-of-lines`, `plain-text-conversion-of-atoms`): the algorithm that takes U+200E LEFT-TO-RIGHT MARK and U+200F RIGHT-TO-LEFT MARK out of the whitespace atoms, puts a U+200E after an atom that ends with a character written from right to left, at the first place where it can be put, puts U+2068 FIRST STRONG ISOLATE at the start of a comment that starts with such a character, ends the isolates, the embeddings and the overrides that a comment leaves open, and reports the lines that it cannot convert.  A line is a list of atoms, each with whether a mark can be put before it without a change of the meaning of the program (`conversion-atom`), and the character that ends the line (`conversion-line`), since both depend on the computer language.  The tests of the algorithm on an atom are functions of their own (`atom-starts-right-to-left-p`, `atom-ends-right-to-left-p`, `unmatched-embedding-initiators`, `plain-text-conversion-of-comment`).  What UTS #55 says of the algorithm is not proved; a check that is run by hand evaluates it on small lines (`tools/plain-text-conversion-check`, see "Validation"), and two kinds of lines are converted without an error and are not displayed in the basic ordering as plain text (see "Issues found in the specifications and in other software"). |
+| `source-code-nested-ordering` | The display of a line of source code with nested computer languages (UTS #55, Section 4.1.3) and the ordering for literal text with interspersed syntax (Section 4.1.4), for a line given with its structure, which the library does not compute.  The text of a line, or of a part of a line, in one computer language (`nested-text`) is a list of atoms, for a language in the basic ordering, or a list of runs (`nested-run`), each literal text or a syntactic element, with the direction of the text if the language gives one; an atom (`nested-atom`) is an atom of the basic ordering or has a text in a nested language; a syntactic element is a list of atoms.  The equivalent isolate insertion of Section 4.1.2.1 with its step for an atom in a nested language, and that of Section 4.1.4.1 (`nested-text-with-isolates`); the order and the levels that the Unicode Bidirectional Algorithm then gives the characters of the line (`nested-ordering-with-isolates-order`, `nested-ordering-with-isolates-levels`); and the order described without isolates where UTS #55 does so (`nested-ordering-order`): an atom with a nested text in the basic ordering is displayed as the atoms of that text, and literal text with interspersed syntax by its isolate insertion.  For a line of atoms of the basic ordering these are the functions of `source-code-ordering`, and the insertion inserts characters and changes nothing else; both are proved.  Nothing is proved about when the two orders are the same; the tests have the examples of the two sections, which are displayed in the order in which the HTML of the specification displays them. |
+| `source-code-plain-text` | The conversion of source code to plain text of UTS #55, Section 5.2 (`plain-text-conversion-of-lines`, `plain-text-conversion-of-atoms`): the algorithm that takes U+200E LEFT-TO-RIGHT MARK and U+200F RIGHT-TO-LEFT MARK out of the whitespace atoms, puts a U+200E after an atom that ends with a character written from right to left, at the first place where it can be put, puts U+2068 FIRST STRONG ISOLATE at the start of a comment that starts with such a character, ends the isolates, the embeddings and the overrides that a comment leaves open, and reports the lines that it cannot convert.  A line is a list of atoms, each with whether a mark can be put before it without a change of the meaning of the program (`conversion-atom`), and the character that ends the line (`conversion-line`), since both depend on the computer language.  The tests of the algorithm on an atom are functions of their own (`atom-starts-right-to-left-p`, `atom-ends-right-to-left-p`, `unmatched-embedding-initiators`, `plain-text-conversion-of-comment`).  The diagnostic of Section 5.1.6 (`directional-formatting-warning-p`): whether some atom of a line that is followed by a character that is not a paragraph separator has an isolate initiator without a matching `PDI`, or an embedding initiator, in no isolate, without a matching `PDF`; this is the condition of two errors of the algorithm.  That the algorithm is idempotent is proved in `source-code-plain-text-theorem`.  What UTS #55 says of the display of the converted text is not proved; a check that is run by hand evaluates it on small lines (`tools/plain-text-conversion-check`, see "Validation"), and four kinds of lines are converted without an error and are not displayed in the basic ordering as plain text (see "Issues found in the specifications and in other software"). |
+| `source-code-plain-text-theorem` | Three theorems about that conversion, for the lines each of whose atoms has a code point, has no paragraph separator, and, if it is a whitespace atom, can have a mark put before it (`conversion-atom-regular-p`, `conversion-atoms-regular-p`, `conversion-lines-regular-p`).  The conversion of a converted line gives the same atoms and the same value of the variable `Needs_LRM` after the line (`plain-text-conversion-of-atoms-idempotent`); the conversion of converted lines gives the same lines (`plain-text-conversion-of-lines-idempotent`); and a line that is converted without an error has, after the conversion, no atom for which the diagnostic of Section 5.1.6 warns (`no-directional-formatting-warning-after-conversion`).  The tests have, for each of the three conditions, a line that meets the two others and for which the first theorem does not hold. |
+| `source-code-plain-text-brackets` | The check of UTS #55, Section 5.2.1, for a line of source code that is displayed as plain text (`plain-text-bracket-warning-p`): whether a bracket pair that rule N0 of the Unicode Bidirectional Algorithm sets to `R`, in the line as a paragraph from left to right, has its two brackets in two atoms (`plain-text-directed-bracket-pairs`, `directed-pairs-across-atoms`, `positions-in-one-atom-p`).  The section gives the check for the lines in which a delimiter with a closing bracket, before which no mark can be put, is paired with an opening bracket of the text before it: the conversion emits no error for them, and they are displayed in another order as plain text.  Nothing is proved about the check.  A check that is run by hand counts the lines of two small atoms with brackets that are displayed in another order as plain text and that the check passes (`tools/plain-text-conversion-check`, see "Validation" and "Issues found in the specifications and in other software"). |
+| `source-code-plain-text-corrected` | A variant of that conversion with four changes, which is this library's own and is not in UTS #55 (`corrected-plain-text-conversion-of-lines`, `corrected-plain-text-conversion-of-line`, `corrected-plain-text-conversion-of-atoms`).  Each change is for a rule of the Unicode Bidirectional Algorithm that reaches from one atom into the next.  The test of the end of an atom, after which a mark is asked for, also stops at a character of the class `AN` (`atom-needs-mark-after-p`): for the characters between two numbers a number acts as a character from right to left (rule N1).  The test of the start of an atom before which no mark can be put also stops at an override (`atom-starts-other-direction-p`), which raises the level as an embedding does (rules X4 and X5).  Such an atom is also an error if it starts with a nonspacing mark or a European terminator (`atom-starts-attached-p`), which rules W1 and W5 join to the text before them.  And a converted line is an error if, as plain text, a bracket of an atom with a character from right to left is paired with a bracket of another atom, or if the search for the bracket pairs gives up (`plain-text-bracket-error-p`).  On the lines of the checks that are run by hand, a line that this conversion converts without an error is displayed as plain text in the order of the specification; the first three changes are each needed, and the check of the bracket pairs also reports lines that are displayed in that order (see "Validation"). |
+| `source-code-plain-text-corrected-theorem` | Five theorems about the display of a line after that conversion, for a line without explicit directional formatting (see "Theorems").  A plain line whose atoms are self-contained segments is displayed as plain text in the basic ordering (`plain-text-display-when-self-contained-atoms`).  The atoms that the loop over the atoms gives without an error are self-contained segments, under conditions (`corrected-plain-text-conversion-gives-self-contained-atoms`).  The two together (`plain-text-display-after-corrected-conversion`).  For a plain line, the check of the bracket pairs that the conversion makes is the negation of the condition on the bracket pairs of those theorems (`plain-text-bracket-error-p-when-plain`).  And so the theorem for the conversion of a line, whose error is that of the loop or that of the check (`plain-text-display-after-corrected-conversion-of-line`).  Its conditions: the atoms are regular, the converted line is plain (`bidi-plain-p`), each converted atom with a character from right to left asks for a mark after it (`conversion-atoms-end-right-to-left-p`), and each comment content atom is a paragraph from left to right alone (`comment-atoms-left-to-right-p`).  The first three theorems have the condition on the bracket pairs as a hypothesis (`conversion-atoms-brackets-apart-p`).  A line with a comment written from right to left is not plain after the conversion, and is outside the theorems. |
 | `bidi-trailing-classes`, `bidi-closed-explicit`, `bidi-sequence-levels`, `bidi-isolated-blocks`, `bidi-closed-blocks`, `source-code-ordering-segments`, `source-code-ordering-closed-blocks` | The steps of that proof, which `source-code-ordering-theorem` includes locally: white space and isolate formatting characters at the end of an isolating run sequence get the embedding level when eos has its direction; rules X1 to X8 give each character of a closed text inside an isolate its explicit level in the text alone plus an even number; the levels after rule X10 of the characters of a level that has only white space and isolate formatting characters, of a range of characters whose isolates are matched in it, between lower levels, and of the white space at the end of a paragraph; the definitions of a line made of an isolate initiator, blocks that are each in an isolate, and a `PDI`; the levels that the algorithm gives to such a line when the contents of the blocks are closed, in terms of the characters that rule X9 keeps; the comparison, on each pair of those characters, of the order of display of the line with the basic ordering of its blocks, and the same comparison for the levels; and the order and the levels of all the characters of the line, from those of the characters that rule X9 keeps. |
 | `grapheme-clusters` | The rules of UAX #29, Section 3.1.1, for the boundaries of grapheme clusters (`grapheme-boundary-rule-at`, `grapheme-boundary-p`), with the form of rule GB9c of each version, and the extended grapheme clusters of a list of code points (`grapheme-clusters`), with the proofs that no cluster is empty, that the clusters put together are the list, and that the clusters are the pieces between the positions whose rules make a boundary (`grapheme-pieces`).  The legacy grapheme clusters (`legacy-grapheme-boundary-p`, `legacy-grapheme-clusters`), whose rules leave out GB9a, GB9b and GB9c, with the proof that every boundary of the extended clusters is a boundary of the legacy ones. |
 | `grapheme-clusters-normalization` | The grapheme clusters of canonically equivalent lists (UAX #29, Section 3): the proof that for a list without U+21AE the clusters of its NFD form are the NFD forms of its clusters, for the extended clusters (`grapheme-clusters-of-nfd`) and the legacy ones (`legacy-grapheme-clusters-of-nfd`), so that canonical equivalents without U+21AE have clusters that are canonical equivalents one by one, and a list with U+21AE for which that fails.  The features of UAX #29, Section 6.1: no boundary between two nonspacing marks, nor between a base character and a nonspacing mark after it, in both variants. |
@@ -438,13 +478,15 @@ the crate has to add.
 | `bidi-rearrangement` | The proof that the order of display is a permutation of the positions of the characters that have a level. |
 | `bidi-reordering-pairs` | Rule L2 for two characters at a time: of two characters that have a level, the first one in the text is displayed before the other one exactly when the lowest level from the one to the other is even (`bidi-lowest-level-between`, `bidi-displayed-before-p`, `bidi-displayed-before-p-of-bidi-order-of-levels`). |
 | `bidi-boundary-neutrals` | The characters of the bidirectional class `BN` (Boundary Neutral), such as U+200C ZERO WIDTH NON-JOINER and U+200D ZERO WIDTH JOINER, do not change what the algorithm does with the other characters.  Rule X9 removes them, and the rules before it see them; the theorems say that the paragraph embedding level of a paragraph is that of the paragraph without them (`bidi-remove-boundary-neutrals`), that each other character has the same level in both (`bidi-restore-boundary-neutrals`), and that the order of display is the order of the shorter paragraph with each position replaced by the position of the same character (`bidi-positions-without-boundary-neutrals`, `bidi-original-positions`).  The same is proved for a text of several paragraphs, for a text that is a part of a longer one, and for a list of code points (`bidi-boundary-neutrals-theorems`). |
+| `bidi-bracket-pair-directions` | The bracket pairs of a paragraph, each by the positions of its two brackets in the paragraph and with the direction that rule N0 gives it, `L`, `R` or none (`bidi-paragraph-directed-pairs`; the type `directed-bracket-pair`).  UAX #9 does not define these functions, which are this library's own.  They follow the functions of the algorithm step by step, up to rule N0: the direction of one pair (`bidi-n0-pair-direction`), with the theorem that `bidi-n0-pair` gives that direction to the two brackets or changes nothing (`bidi-n0-pair-in-terms-of-direction`); the pairs of one isolating run sequence (`bidi-sequence-directed-pairs`); and the positions of the characters that rule X9 keeps (`bidi-kept-positions`).  Another function says whether the search for the bracket pairs gives up in a sequence of the paragraph, which then has no pair (`bidi-paragraph-bracket-overflow-p`).  The pairs without their directions (`directed-bracket-pair-list-pairs`).  The tests compare the directions with the levels that the algorithm gives the brackets, on 111,111 small paragraphs.  UTS #55, Section 5.2.1, uses the pairs that the rule sets to `R` (`source-code-plain-text-brackets`), and the check of `source-code-plain-text-corrected` uses them all. |
+| `bidi-plain-bracket-pairs` | Two theorems about those pairs in a plain paragraph, at any paragraph embedding level (topic `bidi-plain-bracket-pairs`).  A plain paragraph is one isolating run sequence, and a paired bracket has the class `ON`, which rules W1 to W7 do not change.  So the pairs, without their directions, are the bracket pairs of the characters of the paragraph taken as one sequence (`bracket-pairs-of-bidi-paragraph-directed-pairs-when-plain`), and the search gives up in the paragraph exactly when it gives up on those characters (`bidi-paragraph-bracket-overflow-p-when-plain`).  The theorem of `source-code-plain-text-corrected-theorem` about the check of the bracket pairs rests on these two. |
 | `bidi-closed-classes` | The paragraphs whose embeddings, overrides and isolates end in the paragraph, given as lists of bidirectional classes (`bidi-closed-classes-p`): rules X1 to X8 find no character of the class `B`, find each character that starts an embedding, an override or an isolate at the embedding level 119 or lower, find for each `PDI` an isolate of the paragraph that it closes, and leave no isolate open at the end.  And the check that the white space and the isolate formatting characters at the end of a paragraph have a given level (`bidi-white-end-at-level-p`).  These are the first two conditions of the theorems of `source-code-ordering-theorem`. |
 | `right-to-left-free` | The code points that can make text be displayed from right to left (`right-to-left-code-point-p`), and the lists that have none (`right-to-left-free-p`).  It loads only `bidi-class`. |
 | `bidi-left-to-right` | The proofs that a list that satisfies `right-to-left-free-p`, in a paragraph that is not set from right to left, gets only even levels and is displayed as it is stored.  And the proof that a paragraph in which no level is odd is displayed as it is stored, whatever the levels are. |
 | `bidi-confinement` | Confinement: a clean cut of a text (`bidi-clean-cut-p`), a text cut into segments whose cuts are all clean (`bidi-confined-p`), and the proofs that such a text is displayed segment by segment and that the two parts of a paragraph joined at a clean cut are each put in the order that they have with their own levels.  Conditions on the segments, on the bidirectional classes and the bracket pairs only, under which a plain text is confined (`bidi-guarded-segments-p`, `bidi-plain-p`). |
 | `bidi-guarded-theorem` | The proof that those conditions are enough: a plain text whose segments are guarded is confined (`bidi-confined-p-when-bidi-guarded-segments-p`). |
 | `bidi-self-contained` | Two more conditions, on the bracket pairs of the text, under which each segment of a plain text is displayed as it is alone (`bidi-self-contained-segments-p`), and the proof: in a paragraph from left to right, the levels are those of each segment alone, and the display is the display of each segment, one after the other. |
-| `bidi-guarded-plain`, `bidi-guarded-weak`, `bidi-guarded-brackets`, `bidi-guarded-neutral` | The steps of those two proofs, which `bidi-guarded-theorem` and `bidi-self-contained` include locally: a plain text is one isolating run sequence, at any paragraph embedding level, and what rule L1 does in it; the invariant of the first proof and rules W1 to W7; facts about the bracket pairs; rules N0 to N2, I1 and I2; and, for the second proof, that each rule does in a stretch of a text what it does to the stretch alone.  Their definitions are for the proofs only; they have comments and no documentation topics, and `top` does not load them. |
+| `bidi-guarded-plain`, `bidi-guarded-weak`, `bidi-guarded-brackets`, `bidi-guarded-neutral` | The steps of those two proofs, which `bidi-guarded-theorem` and `bidi-self-contained` include locally: a plain text is one isolating run sequence, at any paragraph embedding level, and what rule L1 does in it; the invariant of the first proof and rules W1 to W7; facts about the bracket pairs; rules N0 to N2, I1 and I2; and, for the second proof, that each rule does in a stretch of a text what it does to the stretch alone.  Their definitions are for the proofs only; they have comments and no documentation topics, and `top` does not load them.  The books `bidi-plain-bracket-pairs` and `source-code-plain-text-corrected-theorem` include the first and the third locally too. |
 | `bidi-insertion` | The functions of the statements of the theorems of `bidi-insertion-theorem`: the characters after which a nonspacing mark can be inserted, which are not paired brackets and have the class `L`, `R`, `AL`, `ON` or `NSM` (`bidi-char-mark-base-p`); the characters that can be inserted after one of those, which are not paired brackets and have the class `NSM` or the class of the character before (`bidi-char-insertable-p`); and a list with an element inserted or repeated (`insert-after-nth`, `dup-nth`). |
 | `bidi-insertion-theorem` | The proof that such a character, inserted after such a character, gets the level of that character, and that the other characters keep their levels: the paragraph embedding level does not change, and the levels of the paragraph are the levels before the insertion, with the level of the character before the inserted one repeated (`bidi-paragraph-levels-of-mark-insertion`, `bidi-paragraph-all-levels-of-mark-insertion`). |
 | `bidi-insertion-lists`, `bidi-insertion-sequence`, `bidi-insertion-runs`, `bidi-insertion-paragraph` | The steps of that proof, which `bidi-insertion-theorem` includes locally: facts about lists with an element inserted or repeated; rules W1 to I2 on an isolating run sequence; the isolating run sequences of a paragraph; and the other rules.  Their definitions are for the proofs only; they have comments and no documentation topics, and `top` does not load them. |
@@ -520,6 +562,7 @@ the crate has to add.
 | `regular-expression-captures` | An unspecified behavior (see "Definitions that are not from the specifications").  The stretches that the groups of a regular expression match: the matches that start at a position, each with its end and the captures of the groups, in the order of `regular-expression-match-ends` (`regular-expression-capture-matches`), with the proof that their ends are the ends that that function lists, in the same order; the first match of a search with its captures (`regular-expression-search-captures`), with the proof that it is the match of `regular-expression-search`; and the capture of a group in a list of captures (`group-capture-with-index`). |
 | `regular-expression-match-orders` | An unspecified behavior (see "Definitions that are not from the specifications").  Three orders of the matches of a regular expression, each with a name (the type `match-order`): `:passing`, which is the order of `regular-expression-match-ends`; `:ending`, in which a match of the empty stretch by what a repetition repeats ends the repetition wherever it comes (`regular-expression-ending-match-ends`); and `:rejecting`, in which a repetition with numbers has a count of the repetitions that are still to be made and of those that can still be made, and a match of the empty stretch by what it repeats is taken while some are still to be made and rejected afterwards (`regular-expression-rejecting-match-ends`); the proofs that the ends of the second order and those of the third are the ends of the matches (`member-equal-of-regular-expression-ending-match-ends`, `member-equal-of-regular-expression-rejecting-match-ends`), so that the three orders list the same positions; the proof that the first two are the same order where what an `X+` repeats cannot match the empty stretch, with the repetitions with numbers taken as what they stand for (`regular-expression-ending-match-ends-when-repetitions-nonempty`); the proof that the three are the same order where no repetition, with numbers or not, repeats a part that can match the empty stretch (`regular-expression-rejecting-match-ends-when-repeated-parts-nonempty`); and the ends and the first match in the order that has a given name (`regular-expression-ordered-match-ends`, `regular-expression-ordered-search`), with the proofs that the search finds a match, that no match starts before it, that it is `regular-expression-search` for `:passing`, and that it is `regular-expression-search` for the three orders under the condition of the proof before (`regular-expression-ordered-search-when-repeated-parts-nonempty`). |
 | `regular-expression-ordered-captures` | An unspecified behavior (see "Definitions that are not from the specifications").  The stretches that the groups of a regular expression match, in each of the three named orders: the matches that start at a position, each with its end and its captures, in the `:ending` order (`regular-expression-ending-capture-matches`), where a capture stays until the group matches again, as in the `:passing` order, and in the `:rejecting` order (`regular-expression-rejecting-capture-matches`), where each time the part that a repetition repeats is tried it starts without the captures of its groups (`regular-expression-group-indices`, `group-captures-without`), which is step 4 of the operation RepeatMatcher of ECMA-262; the proofs that the ends of those matches are the ends that `regular-expression-ending-match-ends` and `regular-expression-rejecting-match-ends` list, in the same order; and the functions that take the name of an order (`regular-expression-ordered-capture-matches`, `regular-expression-ordered-search-captures`), with the proof that the search with captures finds the match of `regular-expression-ordered-search`. |
+| `regular-expression-match-iterations` | An unspecified behavior (see "Definitions that are not from the specifications").  The matches of a regular expression in a text, one after the other (`regular-expression-all-matches`; the types `match-iteration` and `match-stretch`), in an iteration and an order that have a name.  The first search is from the start of the text, and each of the others from the end of the match before; at that position the empty stretch can be barred, so that the next match is not that stretch.  In the `:retrying` iteration it is barred after an empty match, and the next match is the first match at that position that is not empty, if there is one (`first-position-other-than`).  In the `:advancing` iteration it is barred after an empty match, and the search goes on from the next position.  In the `:skipping` iteration it is barred after every match, and the next match is the first match at that position if it is not empty.  The function for one step (`regular-expression-next-match`), with its bounds.  Four theorems (see "Theorems"): each element of the list is a match; the matches are in order and do not overlap (`match-stretches-in-order-p`); the list of the `:skipping` iteration is that of the `:advancing` iteration without each empty match that starts where the match before it ends (`match-stretches-without-adjacent-empty`); and the three lists are the same for a regular expression that cannot match the empty stretch, as far as its form says. |
 | `quick-check` | The `NF*_Quick_Check` properties (the normalization functions do not use them), with the names of their values (`quick-check-value-name`) and the ranges of the code points of a value of each (`nfc-quick-check-ranges` and the other three). |
 | `quick-check-theorems` | The proof that the quick check is exact for NFD and NFKD, and that the code points that NFC and NFKC change are those whose quick check value is No. |
 | `quick-check-algorithm` | The quick check of a list of code points, which is the algorithm `quickCheck` of UAX #15, Section 9: it goes through the list once and answers Yes, No or Maybe.  `nfd-quick-check-of-list`, `nfc-quick-check-of-list`, `nfkd-quick-check-of-list`, `nfkc-quick-check-of-list`.  It does not load the normalization functions. |
@@ -1251,6 +1294,17 @@ About the regular expressions of UTS #18:
   of the part says; the first two orders already when this holds of the
   `X+` of the regular expression whose repetitions with numbers are
   taken as what they stand for.
+  `regular-expression-match-p-when-member-equal-of-all-matches` and
+  `match-stretches-in-order-p-of-regular-expression-all-matches`: in
+  each of the three named iterations, each element of the list of the
+  matches of a text is a match, the matches come one after the other
+  without overlapping, and the match after an empty match ends after
+  it.  `regular-expression-all-matches-when-skipping`: the list of the
+  `:skipping` iteration is that of the `:advancing` iteration without
+  each empty match that starts where the match before it ends.
+  `regular-expression-all-matches-when-not-nullable`: any two
+  iterations give the same list for a regular expression that cannot
+  match the empty stretch, as far as its form says.
 - `string-class-resolve-correct`: the enhanced set that a character
   class with strings resolves to, by the rules of UTS #18, Annex D, has
   the strings that the operations of the class mean, for every class
@@ -1651,6 +1705,114 @@ About the order in which source code is displayed (UTS #55, Section 4.1):
   U+001D and U+001E; those whose `Bidi_Class` is `S` are U+000B, which
   is a hard line break, the tab and U+001F.  So five separators of the
   algorithm can be inside an atom.
+- `nested-ordering-of-plain-atoms`: for a line whose atoms are all
+  atoms of the basic ordering, the equivalent isolate insertion with
+  the step for nested languages, the order and the levels that it
+  gives, and the order described without isolates, are those of the
+  basic ordering (`nested-text-with-isolates-of-plain-atoms`,
+  `nested-ordering-with-isolates-order-of-plain-atoms`,
+  `nested-ordering-with-isolates-levels-of-plain-atoms`,
+  `nested-ordering-order-of-plain-atoms`).
+  `nested-text-with-isolates-originals`: the insertion inserts
+  characters and changes nothing else; the list of the origins has an
+  element for each character of the line with the isolates
+  (`len-of-nested-text-with-isolates-origins`), and the characters that
+  it does not give as inserted are the characters of the line, in their
+  order (`source-originals-of-nested-text-with-isolates`).  Each is
+  proved by induction on the structure of the text, for every text.
+
+About the conversion of source code to plain text (UTS #55, Section
+5.2).  The three theorems are for the lines each of whose atoms has a
+code point, has no paragraph separator and, if it is a whitespace atom,
+can have a mark put before it (`conversion-atoms-regular-p`); they hold
+for every character that ends the line and for both values of the
+variable `Needs_LRM` before it:
+
+- `plain-text-conversion-of-atoms-idempotent`: the conversion of the
+  atoms that the conversion of a line gives yields the same atoms, and
+  the same value of `Needs_LRM` after the line.
+  `plain-text-conversion-of-lines-idempotent`: the conversion of the
+  lines that the conversion gives yields the same lines.  The proof
+  takes the conversion of one atom apart: a second conversion of an
+  atom changes nothing when the atom is followed by a character that
+  is not a paragraph separator in the second only if it was in the
+  first, and when both are the same if `Needs_LRM` is set after the
+  atom; and that holds of an atom and the atoms after it, before and
+  after their conversion.  The errors that the two conversions report
+  can differ.
+- `no-directional-formatting-warning-after-conversion`: when the
+  conversion of a line reports no error, no atom of the line that it
+  gives is followed by a character that is not a paragraph separator
+  and has an isolate initiator without a matching `PDI`, or an
+  embedding initiator, in no isolate, without a matching `PDF`
+  (`directional-formatting-warning-p`, the diagnostic of UTS #55,
+  Section 5.1.6).
+
+About the conversion of source code to plain text with the four
+changes of this library (`corrected-plain-text-conversion`), for a line
+that is plain: it has no explicit directional formatting character, no
+character that rule X9 removes and no paragraph separator
+(`bidi-plain-p`).  The display is that of the Unicode Bidirectional
+Algorithm for a paragraph from left to right (`bidi-display`), and the
+order of the specification is the basic ordering with the atoms from
+left to right (`basic-ordering-display`):
+
+- `plain-text-display-when-self-contained-atoms`: a plain line whose
+  atoms are self-contained segments
+  (`bidi-self-contained-segments-p`), and whose comment content atoms
+  are each a paragraph from left to right alone, is displayed as plain
+  text in the basic ordering.  This is for any such line, converted or
+  not: it is the theorem about self-contained segments, with the atoms
+  for segments.
+- `corrected-plain-text-conversion-gives-self-contained-atoms`: the
+  atoms that the loop over the atoms of the conversion gives without an
+  error are self-contained segments, when the atoms of the line are
+  regular (`conversion-atoms-regular-p`), the converted line is plain,
+  each converted atom with a character from right to left asks for a
+  mark after it (`conversion-atoms-end-right-to-left-p`), and no
+  bracket of such an atom is paired with a bracket of another atom
+  (`conversion-atoms-brackets-apart-p`).  The proof is by induction on
+  the atoms.  It shows what the variable `Needs_LRM` stands for: when
+  it is set before an atom, the converted text from that atom on turns
+  to left to right before any other letter or number, and does not
+  start with a character that attaches to the text before it, because
+  a mark is put there or the atom passes the two tests of its start.
+  Those are the conditions on the classes of the guarded segments.
+- `plain-text-display-after-corrected-conversion`: the two together.
+  Under the conditions of both, the line that the conversion gives is
+  displayed as plain text in the basic ordering.
+- `plain-text-bracket-error-p-when-plain`: for a plain line, the check
+  of the bracket pairs that the conversion makes
+  (`plain-text-bracket-error-p`) is the negation of the condition on
+  the bracket pairs of the second theorem.  The two are stated in two
+  ways.  The check finds the pairs with the functions that follow the
+  algorithm through its isolating run sequences, and then goes through
+  the pairs, looking for the atoms of the two brackets of each.  The
+  condition takes the pairs of the line as one sequence, and goes
+  through the atoms, looking at every pair for each.  The theorem
+  rests on two facts: in a plain paragraph the pairs of the first kind
+  are those of the second
+  (`bracket-pairs-of-bidi-paragraph-directed-pairs-when-plain` and
+  `bidi-paragraph-bracket-overflow-p-when-plain`, in
+  `bidi-plain-bracket-pairs`); and the opening bracket of a pair is
+  before its closing bracket.
+- `plain-text-display-after-corrected-conversion-of-line`: the third
+  theorem for the conversion of a line
+  (`corrected-plain-text-conversion-of-line`), whose error is that of
+  the loop over the atoms or that of the check of the bracket pairs.
+  The condition on the bracket pairs is no longer a hypothesis: a line
+  of regular atoms that is converted without an error, that is plain
+  after the conversion, and each of whose converted atoms with a
+  character from right to left asks for a mark after it, is displayed
+  as plain text in the basic ordering, when its comment content atoms
+  are paragraphs from left to right.
+
+Two things are not proved.  An atom with a character from right to left
+whose last letter is from left to right, such as the text of a string
+with a Hebrew word and then an English one, is outside the second
+theorem.  And so is every line that is not plain after the conversion:
+a comment written from right to left gets U+2068.  The checks that are
+run by hand have lines of those kinds (see "Validation").
 
 About grapheme clusters (UAX #29).  What says that the rules are right is
 the test `GraphemeBreakTest.txt` (see "Validation"); these theorems are
@@ -2871,7 +3033,15 @@ supported version, and nothing else of this library.
 | `block-comment-warning-p`, `block-comment-atom-warning-p` | `block-comments` | `bidi-skeleton`, `line-boundaries`, `line-break`, and the books that those load | the tables of those books |
 | `basic-ordering-display`, `basic-ordering-order`, `basic-ordering-with-isolates`, `basic-ordering-with-isolates-order`; the types `source-atom`, `source-atom-kind`, `atom-order` | `source-code-ordering` | `bidi-display`, `line-boundaries`, and the books that those load | the tables of those books |
 | `isolate-insertion-conditions-p`, `isolate-insertion-closed-atoms-p`, `bidi-closed-code-points-p`, `bidi-white-end-at-paragraph-level-p`, `bidi-reset-by-rule-l1-p`; the theorems `basic-ordering-with-isolates-order-when-conditions` and `basic-ordering-with-isolates-levels-when-conditions` | `source-code-ordering-theorem` | `source-code-ordering`, `bidi-closed-classes`, and the books that those load | the tables of those books |
-| `plain-text-conversion-of-lines`, `plain-text-conversion-of-atoms`, `plain-text-conversion-of-comment`, `atom-starts-right-to-left-p`, `atom-ends-right-to-left-p`, `unmatched-embedding-initiators`; the types `conversion-atom` and `conversion-line` | `source-code-plain-text` | `source-code-ordering`, and the books that it loads | the tables of those books |
+| `plain-text-conversion-of-lines`, `plain-text-conversion-of-atoms`, `plain-text-conversion-of-comment`, `atom-starts-right-to-left-p`, `atom-ends-right-to-left-p`, `unmatched-embedding-initiators`, `directional-formatting-warning-p`; the types `conversion-atom` and `conversion-line` | `source-code-plain-text` | `source-code-ordering`, and the books that it loads | the tables of those books |
+| `conversion-atom-regular-p`, `conversion-atoms-regular-p`, `conversion-lines-regular-p`; the theorems `plain-text-conversion-of-atoms-idempotent`, `plain-text-conversion-of-lines-idempotent` and `no-directional-formatting-warning-after-conversion` | `source-code-plain-text-theorem` | `source-code-plain-text`, and the books that it loads | the tables of those books |
+| `nested-text-with-isolates`, `nested-ordering-with-isolates-order`, `nested-ordering-with-isolates-levels`, `nested-ordering-order`, `nested-text-code-points`, `text-isolate`; the types `nested-text`, `nested-atom`, `nested-run` and `paragraph-direction-option` | `source-code-nested-ordering` | `source-code-ordering`, and the books that it loads | the tables of those books |
+| `corrected-plain-text-conversion-of-lines`, `corrected-plain-text-conversion-of-line`, `corrected-plain-text-conversion-of-atoms`, `plain-text-bracket-error-p`, `plain-text-bracket-overflow-p`, `atom-needs-mark-after-p`, `atom-starts-other-direction-p`, `atom-starts-attached-p` | `source-code-plain-text-corrected` | `source-code-plain-text-brackets`, `right-to-left-free`, and the books that those load | the tables of those books |
+| `conversion-atom-list-segments`, `conversion-atoms-end-right-to-left-p`, `conversion-atoms-brackets-apart-p`, `comment-atoms-left-to-right-p`, `bidi-segments-closed-from-p`; the five theorems of `corrected-plain-text-conversion-display` | `source-code-plain-text-corrected-theorem` | `source-code-plain-text-corrected`, `source-code-plain-text-theorem`, `bidi-self-contained`, and the books that those load | the tables of those books |
+| `plain-text-bracket-warning-p`, `plain-text-directed-bracket-pairs`, `directed-pairs-across-atoms`, `directed-pairs-with-direction-p`, `positions-in-one-atom-p` | `source-code-plain-text-brackets` | `source-code-plain-text`, `bidi-bracket-pair-directions`, and the books that those load | the tables of those books |
+| `bidi-paragraph-directed-pairs`, `bidi-paragraph-bracket-overflow-p`, `bidi-n0-pair-direction`, `bidi-sequence-directed-pairs`, `bidi-kept-positions`, `directed-bracket-pair-list-pairs`; the type `directed-bracket-pair`; the theorem `bidi-n0-pair-in-terms-of-direction` | `bidi-bracket-pair-directions` | `bidi-resolved-levels`, and the books that it loads | the tables of those books |
+| The two theorems of `bidi-plain-bracket-pairs` | `bidi-plain-bracket-pairs` | `bidi-bracket-pair-directions`, `bidi-confinement`, and the books that those load | the tables of those books |
+| `multiple-visual-forms-p` | `multiple-visual-forms` | `normalization`, and the books that it loads | the tables of those books |
 | `bidi-closed-classes-p`, `bidi-white-end-at-level-p` | `bidi-closed-classes` | `bidi-explicit-levels`, and the books that it loads | the tables of those books |
 | `bidi-lowest-level-between`, `bidi-displayed-before-p` | `bidi-reordering-pairs` | `bidi-rearrangement`, and the books that it loads | the tables of those books |
 | `bidi-remove-boundary-neutrals`, `bidi-restore-boundary-neutrals`, `bidi-positions-without-boundary-neutrals`, `bidi-original-positions`; the theorems of `bidi-boundary-neutrals-theorems` | `bidi-boundary-neutrals` | `bidi-reordering`, and the books that it loads | the tables of those books |
@@ -2986,6 +3156,7 @@ supported version, and nothing else of this library.
 | `regular-expression-capture-matches`, `regular-expression-search-captures`, `group-capture-with-index`; the types `group-capture` and `capture-match` | `regular-expression-captures` | `regular-expressions`, and the books that it loads | the tables of those books |
 | `regular-expression-ordered-match-ends`, `regular-expression-ordered-search`, `regular-expression-ending-match-ends`, `regular-expression-rejecting-match-ends`; the type `match-order` | `regular-expression-match-orders` | `regular-expressions`, and the books that it loads | the tables of those books |
 | `regular-expression-ordered-capture-matches`, `regular-expression-ordered-search-captures`, `regular-expression-ending-capture-matches`, `regular-expression-rejecting-capture-matches`, `regular-expression-group-indices`, `group-captures-without` | `regular-expression-ordered-captures` | `regular-expression-captures`, `regular-expression-match-orders`, and the books that those load | the tables of those books |
+| `regular-expression-all-matches`, `regular-expression-matches-from`, `regular-expression-next-match`, `match-stretches-in-order-p`, `match-stretches-without-adjacent-empty`, `first-position-other-than`; the types `match-iteration` and `match-stretch` | `regular-expression-match-iterations` | `regular-expression-match-orders`, and the books that it loads | the tables of those books |
 | `bidi-char-mark-base-p`, `bidi-char-insertable-p`, `insert-after-nth`, `dup-nth`, and the theorems about the levels after a mark is inserted | `bidi-insertion-theorem` | `bidi-insertion`, `bidi-display`, and the books that those load | the tables of those books |
 | The theorems about the bidirectional algorithm on canonically equivalent texts | `bidi-canonical-equivalence` | `bidi-display`, `bidi-insertion`, `normalization`, and the books that those load | the tables of those books |
 | `bidi-canonical-conditions-p`, and the theorems that the bidirectional algorithm displays canonically equivalent texts in canonically equivalent ways | `bidi-canonical-theorem` | `bidi-canonical-equivalence`, and the books that it loads | the tables of those books |
@@ -4273,10 +4444,123 @@ takes time quadratic in the length of the text.
   in the basic ordering as plain text: an identifier that ends with
   U+0661 ARABIC-INDIC DIGIT ONE, an atom that starts with U+202E
   RIGHT-TO-LEFT OVERRIDE, and the string with an unpaired parenthesis
-  of Section 5.2.1; for the first two, a variant of the algorithm that
-  converts the first as needed and reports the second.  And the block
+  of Section 5.2.1.  And the block
   comment displayed with each atom alone, where the conversion moves a
   space from the left of the letters to their right.
+- `source-code-plain-text-theorem`: lines for the theorems about that
+  conversion.  A line that meets the three conditions, which a second
+  conversion does not change.  Three lines that each meet two of the
+  conditions: with U+2029 PARAGRAPH SEPARATOR at the start of a
+  comment, a second conversion puts a mark before the comment; with a
+  whitespace atom without a code point after a comment, it puts U+2069
+  at the end of the comment; with a whitespace atom that is U+200E and
+  before which no mark can be put, the atoms are the same and
+  `Needs_LRM` after the line is not.  A line that meets the conditions
+  for which the first conversion reports an error and the second none.
+  For the diagnostic of Section 5.1.6: a comment that leaves an isolate
+  open, which the conversion closes without an error, after which the
+  diagnostic does not warn; a string literal with the same characters,
+  for which the conversion reports an error; and an isolate open at the
+  end of a line, which has an effect after its atom when U+2028 ends
+  the line and not when U+000A does.
+- `source-code-plain-text-corrected`: the conversion with the four
+  changes, next to the algorithm of UTS #55.  The statement of Section
+  5.2, for which the two give the same line.  A line for each change,
+  which the algorithm converts without an error and which is displayed
+  in another order as plain text: an identifier that ends with U+0661,
+  after which the conversion with the changes puts a mark; an atom that
+  starts with U+202E after a Hebrew letter; an atom that starts with
+  U+0300 after a Hebrew letter, where the mark is displayed with the
+  letter; an atom that starts with a percent sign after a Hebrew letter
+  and a digit, where the percent sign is displayed with the digit; and
+  the call whose argument is a string with a closing parenthesis
+  between two Hebrew letters.  The last four are errors with the
+  changes.  The example of Section 5.2.1, an error too.  The call
+  `f(a)` and a string with its two parentheses, no error.  A call whose
+  string ends with a closing parenthesis after a Hebrew letter, which
+  is reported and is displayed in the basic ordering.  A line with 64
+  opening brackets, for which the search for the pairs gives up.  And
+  two lines, where the mark goes to the start of the second.
+- `source-code-plain-text-corrected-theorem`: two lines that meet the
+  six conditions of the theorems, the statement of Section 5.2 and the
+  identifier that ends with U+0661; a string with a Hebrew letter and
+  then the letter `a`, which does not meet the condition on the end of
+  an atom and is displayed in the basic ordering; and the call with a
+  parenthesis in its string, which does not meet the condition on the
+  bracket pairs and is not.  And a count on the 13,924 lines of two
+  atoms that are a space or one to three characters among U+05D0 and
+  the parentheses, in each version: 7,399 are plain after a conversion
+  without an error; on all of those the condition on the bracket pairs
+  of the theorems is the negation of the check of the conversion, as
+  the fourth theorem says; and 6,101 meet the six conditions.  The same
+  on 3,721 lines with the letter `a`, of which 2,486 meet the
+  conditions.  And the five conditions of the theorem for the
+  conversion of a line, on the four lines: the two first meet them, the
+  call is an error of that conversion, and the string does not meet
+  the condition on the end of an atom.
+- `source-code-plain-text-brackets`: the check of UTS #55, Section 5.2.1.
+  The string of that section, delimited by a quotation mark and a
+  parenthesis, whose text has an opening parenthesis after a Hebrew
+  letter: the conversion emits no error, rule N0 sets the pair of that
+  parenthesis and the one of the closing delimiter to `R`, the check
+  fails, and the line is displayed in another order as plain text.  The
+  call `f(a)`, whose parentheses are in two atoms and are set to `L`,
+  and a string with a pair of parentheses among Hebrew letters, set to
+  `R` in one atom: the check passes, and both are displayed in the
+  basic ordering.  And the call whose argument is a string that is
+  U+05D0, a closing parenthesis and U+05D1: the conversion emits no
+  error, the check passes, and as plain text the two letters are
+  displayed in the opposite order.  Positions of a line in one atom, in
+  two, and after the line.
+- `bidi-bracket-pair-directions`: the bracket pairs of ten paragraphs,
+  with their directions: the three cases of rule N0, a paragraph from
+  right to left, a pair inside another, a closing bracket that ends an
+  outer pair, a character that rule X9 removes before a pair, and pairs
+  inside an isolate and around one.  And a comparison with the levels
+  of the algorithm: each bracket of a pair to which the rule gives a
+  direction is at an odd level if the direction is `R` and at an even
+  one if it is `L`.  It runs on the 11,111 paragraphs of at most four
+  characters among ten (the letter `a`, U+05D0, the parentheses, the
+  square brackets, the digit `1`, U+2067, U+2069 and U+202B) in each
+  version, and on the 111,111 of at most five in 18.0.0, each in the
+  two directions: none fails, and the latter have 28,892 bracket pairs.
+- `bidi-plain-bracket-pairs`: the two theorems about the bracket pairs
+  of a plain paragraph, evaluated at the paragraph embedding levels 0
+  and 1.  A paragraph with a pair inside another.  A paragraph that is
+  not plain, a parenthesis closed inside an isolate, which has no
+  bracket pair while its characters as one sequence have one.
+  Paragraphs of 63 and of 64 opening parentheses, for the search that
+  gives up.  And the 11,111 paragraphs of at most four characters
+  among ten (the letter `a`, U+05D0, the parentheses, the square
+  brackets, the digits `1` and U+0661, U+0300 and U+2067) in each
+  version: 7,381 are plain, and the two theorems hold on all of those.
+- `source-code-nested-ordering`: the examples of UTS #55, Sections 4.1.3
+  and 4.1.4.  Each is given as a text of the library, with its atoms,
+  runs and syntactic elements, and as the HTML of the specification
+  (revision 5) marks it up, with an isolate for each element that has
+  the attribute `dir`; the two have the same text, and the Unicode
+  Bidirectional Algorithm displays the second in the order that the
+  library gives for the first, with the isolates inserted and without.
+  The examples are a regular expression with Hebrew letters, in the
+  basic ordering and as literal text with interspersed syntax, alone
+  and in a line of Python; a document in the JSON format in a string
+  literal of C#; a string literal of C with an escape sequence; a
+  template literal of JavaScript with a placeholder; and an element of
+  HTML whose attribute `dir` gives the direction of its text, in the
+  basic ordering with the atoms from left to right and from right to
+  left, and with that direction.  For the regular expression, the three
+  displays of the table of the specification, as lists of characters.
+  The regular expression `a[bc]d(e|f[g]h)i|j`, whose ordering the
+  specification goes through in five steps, as a text with five levels
+  of nesting.  And a comment whose nested text leaves an isolate open:
+  the characters that the insertion puts after it, and a line that is
+  displayed in another order when one more U+2069 is put, as a count
+  taken before the insertion in the nested text would ask.
+- `multiple-visual-forms`: the two examples of UTS #55, Section 5.1.4,
+  `so3` and `SO3`, and the letter `r` and U+1D493, each of which has two
+  forms under Normalization Form C; U+00E9 and the letter `e` followed
+  by U+0301, which have one; and lists of one, of none, and of three
+  references.
 - `string-display-width`: the empty string and 36 strings, with their
   widths outside an East Asian context and in one, in each version: one
   for each kind of sequence whose width is not the sum of the widths of
@@ -4419,6 +4703,23 @@ takes time quadratic in the length of the text.
   orders find the letter; the numbers of the groups of a regular
   expression and a list of captures without those of some groups; and
   the first match with captures, which is the first match.
+- `regular-expression-match-iterations`: the three named iterations
+  over the matches of a text.  The two examples of the topic: `a*` in
+  `baaac`, where the `:skipping` iteration does not have the empty
+  stretch after the three letters, and `|a` in `a`, where the
+  `:retrying` iteration has the letter after the empty stretch at 0.
+  `a|` in `a`; `a*|b` in `aab`, on which the three lists differ; the
+  lazy `a??` in `aa`; `a+`, which cannot match the empty stretch, with
+  one list for the three; a text without a match, and the empty text.
+  The check of the order on a list that overlaps and on a list with
+  the same empty stretch twice, and a list without its empty stretches
+  that start where the stretch before ends.  And the theorems,
+  evaluated for eight regular expressions on the 364 texts of at most
+  five characters among `a`, `b` and the space, in the three orders
+  and in each version: the lists are in order, the list of the
+  `:skipping` iteration is that of the `:advancing` iteration without
+  those empty stretches, and the three lists are the same for the
+  regular expressions that cannot match the empty stretch.
 - `regular-expressions`: examples of each function of the books about
   UTS #18.  The number of code points of each of the thirteen
   compatibility properties, in both variants and in each version, which
@@ -6858,6 +7159,113 @@ each, and then the three numbers.  The seed 12 is the same with 12 and
 16000 in the line of `generate.py`; it took about four times as long,
 and more than 5 GB with the three files in one call.
 
+The lists of the matches of the three named iterations
+(`regular-expression-all-matches`, with `:retrying`, `:advancing` and
+`:skipping`) were compared on 2026-12-26 with those of the eight
+engines of the comparison of the orders, in the same versions.  Each
+engine lists the matches of a text one after the other: Perl with the
+modifier `g`; PCRE2 through the function `preg_match_all` of PHP; the
+function `finditer` of Python; the method `find` of the class
+`java.util.regex.Matcher`; the method `scan` of Ruby; the method
+`matchAll` of JavaScript, with the flags `g` and `u`; the method
+`FindAllStringIndex` of Go; and the method `find_iter` of the Rust
+crate.  The programs `all-matches` of `validation/regex-orders`, and
+the program `regex-all-matches` of `validation/rust-regex` for the
+crate, write the list for each pattern and each text of the file that
+`generate.py` makes.  The book `validation/compare-regex-iterations`
+counts, for each engine, the texts on which its list is that of each
+of the nine pairs of an order and an iteration.  It counts apart the
+regular expressions in which no quantifier is on a part that can match
+the empty stretch (`regular-expression-repeated-parts-nonempty-p`): for
+those the three orders are the same, by a theorem, so that a difference
+is one of the iterations.
+
+The seed 1 gives 10,000 regular expressions, after 117 were left out,
+and 80,000 texts.  No engine rejects a pattern.  In 4,593 of the
+regular expressions no quantifier is on a part that can match the empty
+stretch; they have 36,744 texts.  With the version 16.0.0 of the
+library, the texts on which the list of an engine is that of an
+iteration:
+
+| Engine | `:retrying` | `:advancing` | `:skipping` |
+|--------|-------------|--------------|-------------|
+| Perl, PCRE2, Python | 36,744 | 34,312 | 30,650 |
+| Java, Ruby, JavaScript | 34,312 | 36,744 | 32,616 |
+| Go, the Rust crate | 30,650 | 32,616 | 36,744 |
+
+So each engine has one of the three iterations on all those texts.  For
+the 5,407 other regular expressions, with 43,256 texts, the best pair
+for each engine is that iteration with the order of its first match:
+
+| Engine | Order | Iteration | Texts with that list | Others |
+|--------|-------|-----------|----------------------|--------|
+| PCRE2 | `:ending` | `:retrying` | 43,256 | 0 |
+| Python | `:ending` | `:retrying` | 43,246 | 10 |
+| Perl | `:ending` | `:retrying` | 43,238 | 18 |
+| JavaScript | `:rejecting` | `:advancing` | 43,256 | 0 |
+| Ruby | `:ending` | `:advancing` | 43,239 | 17 |
+| Java | `:ending` | `:advancing` | 43,237 | 19 |
+| Go, the Rust crate | `:passing` | `:skipping` | 43,227 | 29 |
+
+Go and the Rust crate write the same file of results.  They, Java and
+Ruby do not have the first match of one of the three orders on every
+text (see the comparison of the orders above), and a list is made of
+first matches, each from the end of the one before.
+
+The texts of Perl and of Python are of another kind.  The first match
+of both is that of the `:ending` order on every text of the comparison
+of the orders.  The `:retrying` iteration also uses the second match of
+the order: after an empty match, the next match is the first match at
+the same position that is not empty.  Perl differs from PCRE2 on 18
+texts of 7 patterns, and Python on 10 texts of 4 of those; each of the
+7 has a repetition with numbers of a part that can match the empty
+stretch.  For `(?:a|b*?|a){0,2}` in `aba`, the three engines list the
+first letter and then the empty stretch at 1.  PCRE2 and the library
+then list the letter `b`, the letter `a` and the empty stretch at 3;
+Perl and Python list `ba`, from 1 to 3, and the empty stretch at 3.  In
+the `:ending` order, a repetition with numbers is the regular
+expression that it stands for, made of copies: a first copy that
+matches the empty stretch does not end the repetition, and the second
+copy can match the letter `b`.  In Perl and in Python the match from 1
+to 3 comes before the match from 1 to 2.  None of the three orders of
+the library gives the list of Perl, or that of Python, on all the
+texts.
+
+To repeat the comparison, which takes about 10 minutes in ACL2:
+
+```
+cert.pl validation/compare-regex-iterations
+cd validation/regex-orders
+python3 generate.py 1 10000 /tmp/patterns.tsv /tmp/trees.lsp
+perl all-matches.pl < /tmp/patterns.tsv > /tmp/perl.lsp
+php -d pcre.jit=0 all-matches.php < /tmp/patterns.tsv > /tmp/pcre2.lsp
+python3 all-matches.py < /tmp/patterns.tsv > /tmp/python.lsp
+java AllMatches.java < /tmp/patterns.tsv > /tmp/java.lsp
+ruby all-matches.rb < /tmp/patterns.tsv > /tmp/ruby.lsp
+node all-matches.js < /tmp/patterns.tsv > /tmp/javascript.lsp
+go run all-matches.go < /tmp/patterns.tsv > /tmp/go.lsp
+(cd ../rust-regex && cargo run --release --bin regex-all-matches) \
+  < /tmp/patterns.tsv > /tmp/rust.lsp
+```
+
+and then, in ACL2, with as many of the files of results as wanted:
+
+```
+(include-book "validation/compare-regex-iterations")
+(in-package "UNICODE")
+(compare-regex-iterations (match-order-ending)
+                          (match-iteration-retrying)
+                          (version-v16.0.0)
+                          "/tmp/trees.lsp"
+                          '("/tmp/perl.lsp" "/tmp/pcre2.lsp"
+                            "/tmp/python.lsp")
+                          state)
+```
+
+For each file it prints the first ten texts on which the list is not
+that of the order and the iteration given, and then the counts for the
+nine pairs.
+
 The RGI emoji sets were compared on 2026-12-02 with those of ICU 76.1
 (Unicode 16.0.0), 78.3 (17.0.0) and 79.1 (18.0.0), built as above, by the
 script `validation/icu-emoji.py` and the book
@@ -7255,10 +7663,19 @@ UTS #55, Section 5.2, says three things of its conversion to plain text
 converted text has the same appearance as the text when both are
 displayed as Section 4.1 says; and that a text converted without an error
 is displayed in that order as plain text, each line as a paragraph from
-left to right, but for the lines of Section 5.2.1.  None is proved.  The
-book `tools/plain-text-conversion-check` defines two checks, run by hand,
-that evaluate the three on small lines, with the atoms from left to
-right.  The display of Section 4.1 is taken in two ways: with the
+left to right, but for the lines of Section 5.2.1.  The first is proved
+for the lines whose atoms meet three conditions
+(`plain-text-conversion-of-atoms-idempotent`, in
+`source-code-plain-text-theorem`); the two others are not proved for
+it, and the third does not hold.  The book
+`tools/plain-text-conversion-check` defines four checks, run by hand.
+The first, the second and the fourth evaluate the three statements on
+small lines, with the atoms from left to right; the third is about the
+lines of Section 5.2.1.  The second and the fourth are also run with
+the conversion that has the changes of this library
+(`corrected-plain-text-conversion-of-atoms`, in
+`source-code-plain-text-corrected`).  The display of Section 4.1 is
+taken in two ways: with the
 equivalent isolate insertion (`basic-ordering-with-isolates-order`), and
 with each atom displayed alone (`basic-ordering-order`), for which rule
 L1 applies at the end of each atom.  Two displays are compared as the
@@ -7271,6 +7688,15 @@ without the characters that are not seen.
 (unicode::plain-text-conversion-check (unicode::version-v18.0.0))
 (unicode::plain-text-conversion-check-digits nil (unicode::version-v18.0.0))
 (unicode::plain-text-conversion-check-digits t (unicode::version-v18.0.0))
+(unicode::plain-text-conversion-check-brackets (unicode::version-v18.0.0))
+(unicode::plain-text-conversion-check-long-brackets
+ (unicode::version-v18.0.0))
+(unicode::plain-text-conversion-check-classes nil (unicode::version-v18.0.0))
+(unicode::plain-text-conversion-check-classes t (unicode::version-v18.0.0))
+(unicode::plain-text-conversion-check-classes-of-three
+ nil (unicode::version-v18.0.0))
+(unicode::plain-text-conversion-check-classes-of-three
+ t (unicode::version-v18.0.0))
 ```
 
 The first check is on the 66,564 lines of two atoms among 258: whitespace
@@ -7294,9 +7720,10 @@ are the same for 16.0.0, 17.0.0 and 18.0.0:
 | Of the others, with a different appearance after the conversion, with each atom alone | 3,771 |
 | Of the others without an error, displayed in another order as plain text than with each atom alone | 846 |
 
-So on these lines the conversion is idempotent, and a line converted
-without an error is displayed as plain text in the order of the
-equivalent isolate insertion.  The 180 cases are lines such as a
+The lines of the two checks meet the three conditions of the theorem,
+so that a second conversion changes none of them.  On these lines a
+line converted without an error is displayed as plain text in the order
+of the equivalent isolate insertion.  The 180 cases are lines such as a
 comment content atom with U+05D0 and a space, followed by a space to
 the end of the line: before the conversion rule L1 puts the space of
 the comment at the level of the paragraph, and after it the U+200E that
@@ -7315,13 +7742,14 @@ another order as plain text.
 The second check is on the 24,389 lines of three atoms among 29, ended
 by U+000A, with two more kinds of characters: U+0661 ARABIC-INDIC DIGIT
 ONE, of the class `AN`, and the overrides U+202D and U+202E.  With `nil`
-the algorithm is that of UTS #55; with `t` it is a variant in which the
-test of the end of an atom also stops at a character of the class `AN`,
-and the two tests of the start of an atom also stop at an override.
-The counts are the same for the three versions:
+the algorithm is that of UTS #55; with `t` it is the loop over the
+atoms of the conversion with the changes, in which the test of the end
+of an atom also stops at a character of the class `AN`, and the test of
+the start of an atom before which no mark can be put also stops at an
+override.  The counts are the same for the three versions:
 
-| Cases | UTS #55 | Variant |
-|-------|---------|---------|
+| Cases | UTS #55 | With the changes |
+|-------|---------|------------------|
 | All | 24,389 | 24,389 |
 | With an error | 8,470 | 12,350 |
 | Whose converted line a second conversion changes | 0 | 0 |
@@ -7329,12 +7757,142 @@ The counts are the same for the three versions:
 | Without an error, displayed in another order as plain text | 2,603 | 0 |
 
 The 2,603 lines are converted without an error and are not displayed
-in the basic ordering as plain text; with the two changes there is no
-such line, and 3,880 more lines are reported as errors.  A run of the
-first check takes about five seconds for a version, and a run of the
-second about two.  When the book is certified, it runs the first check
-on the 3,072 cases whose atoms have one character, and the second on
-the 841 lines of two atoms, with `nil` and with `t`, in 18.0.0.
+in the basic ordering as plain text; with the changes there is no
+such line, and 3,880 more lines are reported as errors.
+
+The third check is about UTS #55, Section 5.2.1.  That section says
+that a line in which a delimiter has a closing bracket can be converted
+without an error and be displayed in another order as plain text, and
+that an implementation may signal an error for such a line: after the
+conversion, the two brackets of every bracket pair that rule N0 of the
+Unicode Bidirectional Algorithm sets to `R` are to be in the same atom
+(`plain-text-bracket-warning-p`).  The check is on the 600,625 lines of
+two atoms among 775, ended by U+000A: a space, and the other atoms and
+the comment content atoms of one to three characters among the letter
+`a`, U+05D0, the parentheses and the square brackets.  The counts are
+the same for the three versions:
+
+| Lines | Count |
+|-------|-------|
+| All | 600,625 |
+| With an error | 48,024 |
+| Without an error, displayed in another order as plain text than with the isolates | 1,674 |
+| Without an error, for which the test of Section 5.2.1 fails | 392 |
+| Of those, displayed in the same order | 0 |
+| Displayed in another order, for which that test passes | 1,282 |
+| Without an error, with a bracket pair in two atoms whose direction is not that of one of its brackets in its atom alone | 1,674 |
+| Of those, displayed in the same order | 0 |
+| Displayed in another order, without such a pair | 0 |
+| Without an error, for which the conversion with the changes reports a bracket pair | 45,892 |
+| Of those, displayed in the same order | 44,218 |
+| Displayed in another order, not reported | 0 |
+
+The test of Section 5.2.1 fails for no line that is displayed in the
+basic ordering, and it passes 1,282 of the 1,674 lines that are not.
+In each of those 1,282 lines rule N0 pairs two brackets that are in two
+atoms and sets them to `L`, and one of the two is displayed from right
+to left when its atom is displayed alone.  The smallest are an opening
+parenthesis followed by an atom that is U+05D0, a closing parenthesis
+and U+05D0.  The three rows before the last three are for a condition
+that is not in UTS #55: a bracket pair to which rule N0 gives a
+direction has its two brackets in two atoms, and one of the two is at a
+level of the other direction in the basic ordering
+(`basic-ordering-levels`).  On these lines it holds of the lines that
+are displayed in another order and of no other.  The last three rows
+are for the check of the conversion with the changes
+(`plain-text-bracket-error-p`): a bracket of an atom with a character
+from right to left is paired with a bracket of another atom.  It
+reports every line that is displayed in another order, and 44,218
+lines that are not.
+
+With longer atoms the first of those two conditions does not hold of
+every line that is displayed in another order.
+`plain-text-conversion-check-long-brackets` takes the same counts on
+the 312,400 lines of a first atom of one or two characters among the
+letter `a`, U+05D0 and the two opening brackets, and a second atom of
+one to five characters among U+05D0 and the four brackets, each before
+which a mark can be put or not.  The counts are the same for the three
+versions:
+
+| Lines | Count |
+|-------|-------|
+| All | 312,400 |
+| With an error | 35,574 |
+| Without an error, displayed in another order as plain text than with the isolates | 7,736 |
+| Of those, for which the test of Section 5.2.1 fails | 0 |
+| Of those, with a bracket pair in two atoms whose direction is not that of one of its brackets in its atom alone | 7,688 |
+| Of those, for which the conversion with the changes reports a bracket pair | 7,736 |
+| Displayed in the same order, for which the conversion with the changes reports a bracket pair | 66,432 |
+
+The 48 lines are those of an opening parenthesis followed by an atom
+such as an opening square bracket, a closing parenthesis, U+05D0, a
+closing square bracket and U+05D0.  Alone, the two square brackets of
+the second atom are a pair, which rule N0 sets to `L`.  In the line the
+two parentheses are a pair, which keeps the square brackets from being
+one [UAX #9, BD16]; rule N0 gives that pair no direction, and the
+closing square bracket is displayed from right to left with the
+letters around it.
+
+The fourth check has a character of each bidirectional class but `B`,
+and no bracket: the letter `a`, U+05D0, U+0627 ARABIC LETTER ALEF, the
+digit `1`, U+0661, the plus sign, the percent sign, the comma, U+0300
+COMBINING GRAVE ACCENT, U+200D ZERO WIDTH JOINER, the tab, the space,
+the exclamation mark, and the nine explicit directional formatting
+characters.  The lines are the 2,313,441 of two atoms among 1,521,
+ended by U+000A: a whitespace atom that is a space, a tab or U+200E,
+and the other atoms (before which a mark can be put or not) and the
+comment content atoms of one or two of those 22 characters.  With `nil`
+the algorithm is that of UTS #55 and with `t` the conversion with the
+changes.  The counts are the same for the three versions:
+
+| Lines | UTS #55 | With the changes |
+|-------|---------|------------------|
+| All | 2,313,441 | 2,313,441 |
+| With an error | 1,162,098 | 1,301,652 |
+| Whose converted line a second conversion changes | 0 | 0 |
+| Without an error, displayed in another order as plain text than with the isolates | 18,594 | 134 |
+| Of those, in which no atom has a `PDI` that matches no isolate initiator of the atom | 17,032 | 0 |
+| Without an error, displayed in another order as plain text than with each atom alone | 22,239 | 3,335 |
+| Of those, in which no comment content atom ends with white space | 17,986 | 0 |
+| Without an error, displayed in another order than both | 18,460 | 0 |
+| Without an error, without such a `PDI` or such a comment, with a different appearance after the conversion | 0 | 0 |
+
+The algorithm of UTS #55 converts 18,460 lines without an error that
+are displayed, as plain text, in another order than both descriptions
+of the basic ordering.  With the changes there is no such line, and
+139,554 more lines are errors.  The 134 and the 3,335 lines that
+remain are lines that the two descriptions of the basic ordering
+display differently themselves: an atom has a `PDI` that matches no
+isolate initiator of the atom, or a comment content atom ends with
+white space (see `basic-ordering-with-isolates-differences`).  The
+same counts on the 328,509 lines of three atoms of one character
+(`plain-text-conversion-check-classes-of-three`), where the variable
+`Needs_LRM` goes across an atom without a letter:
+
+| Lines | UTS #55 | With the changes |
+|-------|---------|------------------|
+| All | 328,509 | 328,509 |
+| With an error | 158,715 | 180,658 |
+| Whose converted line a second conversion changes | 0 | 0 |
+| Without an error, displayed in another order as plain text than with the isolates | 2,309 | 0 |
+| Without an error, displayed in another order as plain text than with each atom alone | 2,309 | 0 |
+| Without an error, displayed in another order than both | 2,309 | 0 |
+
+The lines of the fourth check have no bracket, so the fourth change,
+the check of the bracket pairs, plays no part in it.  The tests
+`source-code-plain-text-corrected` have, for each of the three other
+changes, a line that needs it.  The test of the start of a comment
+content atom is that of UTS #55 in both columns.
+
+A run of the first check takes about five seconds for a version, a
+run of the second about two, a run of the third about twenty and ten
+for its two sets of lines, and a run of the fourth about forty-five
+and fifteen.  When the book is certified, it runs the first check on
+the 3,072 cases whose atoms have one character, the second on the 841
+lines of two atoms, with `nil` and with `t`, the third on the 13,924
+lines whose atoms have U+05D0 and the parentheses only, and the fourth
+on the 4,761 lines of two atoms of one character, with `nil` and with
+`t`, in 18.0.0.
 
 ## Issues found in the specifications and in other software
 
@@ -8198,9 +8756,9 @@ its Annex D on 2026-12-24.
 - UTS #55, Section 5.2, says that a text that its conversion to plain
   text converts without an error is displayed in the order of Section
   4.1 as plain text, each line as a paragraph from left to right, but
-  for the strings with brackets of Section 5.2.1.  Two kinds of lines
-  are converted without an error and are displayed in another order
-  (revision 5).
+  for the strings with brackets of Section 5.2.1.  Three kinds of
+  lines without brackets are converted without an error and are
+  displayed in another order (revision 5).
   - A line with a character of the bidirectional class `AN`, Arabic
     Number.  The algorithm asks for a U+200E LEFT-TO-RIGHT MARK after an
     atom when the last character of the atom of the classes `L`, `R`,
@@ -8223,13 +8781,41 @@ its Annex D on 2026-12-24.
     U+05D0, that character is the letter `a`: there is no error, and
     as plain text the letter `a` is displayed before the Hebrew
     letter.  The list of the test of the start of a comment has no
-    override either.
+    override either; on the lines of the checks that makes no
+    difference.
+  - A line in which an atom before which no mark can be put starts
+    with a nonspacing mark or with a European terminator.  Those two
+    classes, `NSM` and `ET`, are not in the list of ten.  For U+05D0
+    followed by such an atom that is U+0300 COMBINING GRAVE ACCENT and
+    the letter `a`, the first character of the ten classes is the
+    letter: there is no error.  As plain text rule W1 gives the mark
+    the class of the Hebrew letter, and the mark is displayed with
+    that letter, from right to left; in its own atom it is displayed
+    from left to right.  For U+05D0 and the digit `1` followed by such
+    an atom that is a percent sign and the letter `a`, rule W5 makes
+    the percent sign a part of the number, and it is displayed with
+    the digit, before the Hebrew letter.
 
-  With `AN` in the first list and the two overrides in the two others,
-  no line of the second check of `tools/plain-text-conversion-check`
-  is converted without an error and displayed in another order (see
-  "A check of the conversion of source code to plain text"), and the
-  tests `source-code-plain-text` have the two lines above.  Three more
+  With `AN` in the first list, the two overrides in the list of the
+  test of an atom before which no mark can be put, and an error when
+  such an atom starts with a nonspacing mark or a European terminator,
+  no line of the second and the fourth checks of
+  `tools/plain-text-conversion-check` is converted without an error
+  and displayed in another order than both descriptions of the basic
+  ordering (see "A check of the conversion of source code to plain
+  text").  The fourth check has a character of each bidirectional
+  class but `B`; the algorithm as it is published converts 18,460 of
+  its 2,313,441 lines without an error that are displayed in another
+  order.  Those three changes, and a check of the bracket pairs for
+  the item about Section 5.2.1 below, are the conversion of
+  `source-code-plain-text-corrected`, which is this library's own; its
+  tests have the lines above, and
+  `source-code-plain-text-corrected-theorem` proves, for the lines
+  of regular atoms without explicit directional formatting that meet
+  two more conditions (on the last letter of an atom with a character
+  from right to left, and on the comments), that a line that it
+  converts without an error is displayed as plain text in the basic
+  ordering.  Three more
   things about the same section.  Its listing has thirteen `if` and
   twelve `end if`: the test of whether a mark can be put before the
   atom is not closed, and the lines after its `else` are indented as
@@ -8247,8 +8833,131 @@ its Annex D on 2026-12-24.
   written from right to left that ends with white space, such as a
   block comment with a space before its closing delimiter (the item
   above about Section 4.1.2.1 says that UTS #55 does not say where
-  rule L1 applies).  The statement that the algorithm is idempotent
-  holds on all the lines of the two checks.
+  rule L1 applies).  The statement that the algorithm is idempotent is
+  proved for the lines each of whose atoms has a code point and no
+  paragraph separator, and whose whitespace atoms can have a mark put
+  before them (`plain-text-conversion-of-atoms-idempotent`, in
+  `source-code-plain-text-theorem`).  The tests of that book have lists
+  of atoms outside those conditions that a second conversion changes;
+  they are lists such as a comment content atom right after an
+  identifier, without a delimiter between the two.
+
+- UTS #55, Sections 4.1.2.1, 4.1.4 and 4.1.4.1, about the nested computer
+  languages and the literal text with interspersed syntax (revision 5).
+  Four things.
+  - The count of the isolate initiators without a matching `PDI`.  The
+    procedure of Section 4.1.2.1 has a step for an atom in a nested
+    computer language, which applies a procedure to the text of the
+    atom and so inserts characters into it; the next step counts the
+    isolate initiators of the text of the atom that have no matching
+    `PDI` in it, and puts one `PDI` more than that after the atom.  The
+    procedure of Section 4.1.4.1 counts the same in a line after it has
+    inserted characters into the syntactic elements of the line.
+    Neither says whether the count is taken in the text as it was or in
+    the text with the inserted characters.  The library takes the
+    second (`nested-atom-with-isolates`, `nested-text-with-isolates`).
+    With the first, an isolate initiator that an inner step has closed
+    is counted again, and the `PDI` put for it ends the isolate around.
+    The tests `source-code-nested-ordering` have a comment whose nested
+    text is the letter `a` and U+2066 LEFT-TO-RIGHT ISOLATE, followed
+    by the atoms `x` and `y`, with the atoms from right to left: the
+    library displays `y`, `x` and the comment, from the left; with one
+    more U+2069 after the comment, `x` and `y` are displayed after it,
+    from left to right.
+  - The step for a nested language is inside the loop over the atoms
+    of a line.  It gathers the consecutive atoms in that language, with
+    the line breaks between them, and applies a procedure to their
+    text: as it is written, it does so once for each of those atoms.
+  - Section 4.1.4 goes through the ordering of the regular expression
+    `a[bc]d(e|f[g]h)i|j` in five steps.  The second and the third name
+    the syntactic element `(e|f[g]h)?` and the atom `?`; the regular
+    expression has no `?`.
+  - The note of Section 4.1.4.1 says that the insertion of the
+    characters is not necessary to implement the basic ordering; the
+    section is about the ordering for literal text with interspersed
+    syntax.
+
+  With the reading above, the library displays the examples of
+  Sections 4.1.3 and 4.1.4 in the order in which the HTML of the
+  specification displays them, each element with the attribute `dir`
+  being an isolate (the tests `source-code-nested-ordering`).
+
+- UTS #55, Section 5.2.1 (revision 5), is about the lines that the
+  conversion to plain text of Section 5.2 converts without an error and
+  that are displayed in another order because of a bracket.  It
+  describes them as the lines in which a delimiter has a closing
+  bracket, such as a string delimited by a quotation mark and a
+  parenthesis, and it says that an implementation can find them by
+  checking, after the conversion, that the two brackets of every
+  bracket pair that rule N0 sets to `R` are in the same atom.  Both are
+  too narrow.  Take the call `f("<U+05D0>)<U+05D1>")`, whose argument
+  is a string literal with a closing parenthesis between two Hebrew
+  letters.  No delimiter has a bracket, and the conversion emits no
+  error: it puts U+200E after the string.  As plain text, rule N0 pairs
+  the parenthesis that opens the arguments with the one of the string,
+  and sets the two to `L`, since the letter `f` before them is `L`.
+  The parenthesis of the string is then at an even level between the
+  two letters, which are displayed in the opposite order; in the basic
+  ordering the text of the string is displayed from right to left as a
+  whole.  The pair is not set to `R`, so that the check passes.  Among
+  the 600,625 lines of the third check of
+  `tools/plain-text-conversion-check` (see "A check of the conversion
+  of source code to plain text"), 1,674 are converted without an error
+  and are displayed in another order as plain text: the check of
+  Section 5.2.1 fails for 392 of them and passes the 1,282 others.  A
+  condition that holds of those 1,674 lines and of no other line of
+  that check: a bracket pair to which rule N0 gives a direction, `L` or
+  `R`, has its two brackets in two atoms, and one of the two does not
+  have that direction when its atom is displayed alone.  It is not
+  enough for longer atoms.  Take an opening parenthesis followed by an
+  atom that is an opening square bracket, a closing parenthesis,
+  U+05D0, a closing square bracket and U+05D0.  The two parentheses are
+  a pair, to which rule N0 gives no direction, and that pair keeps the
+  two square brackets from being one: the closing square bracket,
+  which is `L` when its atom is alone, is displayed from right to left
+  between the two letters.  Of 312,400 lines with such atoms, 7,736 are
+  converted without an error and displayed in another order; the check
+  of Section 5.2.1 passes them all, and the condition above holds of
+  7,688 of them.  A check that reports every such line of the two
+  sets, and that needs only the bracket pairs: no bracket of an atom
+  that has a character of the class `R`, `AL`, `AN`, `RLE`, `RLO` or
+  `RLI` is paired with a bracket of another atom
+  (`plain-text-bracket-error-p`, the fourth change of
+  `source-code-plain-text-corrected`).  It also reports lines that are
+  displayed in the basic ordering, 44,218 and 66,432 in the two sets:
+  a call whose string ends with a closing parenthesis after a Hebrew
+  letter is one.  The tests `source-code-plain-text-brackets` have the
+  call above and the example of the section.
+
+- UTS #18 does not say how the matches of a regular expression in a
+  text are listed, one after the other, which is what a replacement of
+  all the matches and a splitting of a text are built on.  It does not
+  say which match an engine finds either (see the item above on UTS
+  #18 and the first match).  A match of the empty stretch needs a
+  rule, and the engines have three.  For `a*` in `baaac`, Perl, PCRE2,
+  Python, Java, Ruby and JavaScript list the empty stretch at 0, the
+  three letters, the empty stretch at 4 and the empty stretch at 5; Go
+  and the Rust crate do not list the one at 4, which is where the
+  match before it ends, so that replacing each match by a hyphen gives
+  `-b--c-` in the first six and `-b-c-` in the two others.  For
+  `|a` in `a`, Perl, PCRE2 and Python list the empty stretch at 0, the
+  letter and the empty stretch at 1; the five others do not list the
+  letter.  For `a*|b` in `aab` there are three lists: the two letters
+  `a`, the empty stretch at 2, the letter `b` and the empty stretch at
+  3 for the first three engines; the same without the letter `b` for
+  Java, Ruby and JavaScript; and the two letters `a` and the empty
+  stretch at 3 for Go and the Rust crate.  So two implementations that
+  conform to UTS #18 can replace all the matches of the same pattern
+  in the same text and give two results.  As for the first match,
+  UTS #18 would be complete on this point if it chose a behavior, or
+  if it named the behaviors that it permits and asked an
+  implementation to say which one it has.  The library has the three,
+  as unspecified behaviors, each with a name
+  (`regular-expression-match-iterations`): `:retrying`, `:advancing`
+  and `:skipping`.  On the 36,744 texts of the comparison whose
+  regular expression has no quantifier on a part that can match the
+  empty stretch, each of the eight engines has the list of one of the
+  three (see "Comparison with independent implementations").
 
 ### In RFC 5893, which UTS #46 applies
 
@@ -8563,8 +9272,9 @@ the Python Language Reference documents the language Python.
   string; its file `UNICODE.md`, which goes through the requirements of
   UTS #18 one by one, has nothing on which match is reported, and could
   say that UTS #18 leaves the match open and point to that rule.  A
-  specification of the crate needs the rule (see
-  `implementations/rust-regex/README.md`).  Two open issues of the
+  specification of the crate needs the rule (see `crates/regex` in the
+  Rust library of the community books, `kestrel/rust`).  Two open
+  issues of the
   crate are related: number 497, of 2018, asks for a document on the
   differences with other engines, and number 1432, of 2026-12-11, is
   about the captures of a nested lazy repetition.
@@ -8858,8 +9568,8 @@ and `grapheme-boundary-rule`, with 14 values and 48 topics each;
 and the ones with fewer values) are under the line and keep the generated
 topics.
 
-With this, the library has about 4,980 topics.  The books of the
-bidirectional algorithm have some 422 of them: their functions, and
+With this, the library has about 5,180 topics.  The books of the
+bidirectional algorithm have some 451 of them: their functions, and
 twenty-seven small types whose generated topics, about fifteen at most for
 one type, are under the line.  The book of the Bidi Rule has 29, the
 books of the display of names 39, the books of the grapheme clusters,
@@ -9043,10 +9753,10 @@ The tables of the later versions that are written as changes (see "The
 data") are computed when their books are included: computing the 135
 constants of 17.0.0 and 18.0.0 that are written that way takes 0.09
 seconds and allocates 61 MB.  Including `top` takes about 10 seconds, of
-which about 4 go to the data books, and the certificates of the 478 books
-of the library, the tests included, take about 79 MB.
+which about 4 go to the data books, and the certificates of the 500 books
+of the library, the tests included, take about 82 MB.
 
-Certifying all the 478 books from scratch, the tests and the generated
+Certifying all the 500 books from scratch, the tests and the generated
 tables included, takes about seventeen minutes with two jobs
 (`cert.pl -j 2`, SBCL).  The slowest books, apart from the tests, take
 about fifteen to thirty seconds each: `nfkc-case-folding` (which checks

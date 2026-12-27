@@ -114,6 +114,17 @@
          :expected ("a repeat whose length is not an integer literal"
                     "an array type whose length is not an integer literal"))
 
+; The placeholder _ is in R0 in the type of a let, and not in a cast.
+
+(test-r0 "fn f() { let a: _ = 1u8; let b: &(_, [(_); 2]) = &(a, [1, 2]); }")
+
+(test-r0 "fn f() { let a: u8 = 1u16 as _; &b as &_; (c, 1) as (_, u8);
+                   [d] as [(_); 1]; 1 as u8; }"
+         :expected ("a cast to a type with the placeholder _"
+                    "a cast to a type with the placeholder _"
+                    "a cast to a type with the placeholder _"
+                    "a cast to a type with the placeholder _"))
+
 (test-r0 "fn f() { b'a'; 1px; 'a'x; }"
          :expected ("a byte literal, or a character literal with a suffix"
                     "an integer literal whose suffix is not an integer type"

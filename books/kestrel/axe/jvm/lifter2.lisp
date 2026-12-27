@@ -25,8 +25,13 @@
 
 ;; TODO: Check vars in user assumptions.
 
-(include-book "lifter")
+(include-book "kestrel/jvm/jvm" :dir :system)
+(include-book "kestrel/jvm/execution-common" :dir :system)
+(include-book "kestrel/jvm/execution" :dir :system)
+(include-book "kestrel/jvm/execution2" :dir :system)
 (include-book "lifter-utilities2")
+(include-book "lifter"); for invariantsp and other stuff ; todo: factor out?
+(include-book "kestrel/utilities/redundancy" :dir :system)
 
 ;TODO: How to remove this skip-proofs?
 ;todo: think about this

@@ -1176,13 +1176,63 @@
       see @(see source-code-ordering)
       and @(see isolate-insertion-theorem).")
     (xdoc::li
+     "The order of display of a line with nested computer languages
+      [UTS #55, Section 4.1.3]
+      and the ordering for literal text with interspersed syntax
+      [UTS #55, Section 4.1.4]:
+      the text of a line as atoms, runs of literal text
+      and syntactic elements, which are given and not computed;
+      the equivalent isolate insertion
+      with its step for an atom in a nested language
+      [UTS #55, Sections 4.1.2.1 and 4.1.4.1];
+      and the order described without isolates
+      where the specification does so.
+      The examples of the two sections are displayed
+      in the order in which the HTML of the specification displays them.
+      Nothing is proved about when the two descriptions give
+      the same order:
+      see @(see source-code-nested-ordering).")
+    (xdoc::li
      "The conversion of source code to plain text
       [UTS #55, Section 5.2]:
       the algorithm, over lines given as atoms,
-      with what depends on the computer language given with the atoms.
-      What the specification says of the algorithm is not proved:
+      with what depends on the computer language given with the atoms,
+      and the diagnostic for the explicit directional formatting characters
+      whose effect goes on after their atom
+      [UTS #55, Section 5.1.6].
+      The algorithm is proved to be idempotent,
+      and to leave no such character in a line
+      that it converts without an error,
+      for the lines whose atoms meet three conditions
+      (see @(see plain-text-conversion-idempotence) and
+      @(see plain-text-conversion-formatting-diagnostic)).
+      What the specification says of the display of the converted text
+      does not hold for four kinds of lines:
       see @(see source-code-plain-text)
-      for what a check on small lines shows."))
+      for what checks on small lines show.")
+    (xdoc::li
+     "A variant of that conversion with four changes,
+      which is this library's own and is not in [UTS #55]:
+      on the lines of the checks,
+      a line that it converts without an error
+      is displayed as plain text in the order of the specification.
+      That is proved for the lines without explicit directional
+      formatting that meet two more conditions:
+      see @(see corrected-plain-text-conversion) and
+      @(see corrected-plain-text-conversion-display).")
+    (xdoc::li
+     "The check of the bracket pairs of a converted line
+      that are in two atoms [UTS #55, Section 5.2.1],
+      with the example of the specification
+      and a line that the check passes
+      and that is displayed in another order as plain text:
+      see @(see plain-text-bracket-check).")
+    (xdoc::li
+     "The check for an entity that is referred to
+      by identifiers of several visual forms
+      [UTS #55, Section 5.1.4],
+      for the references to one entity, which are given:
+      see @(see multiple-visual-forms)."))
    (xdoc::p
     "From [UTS #51], Unicode Emoji:")
    (xdoc::ul
@@ -1605,12 +1655,19 @@
       the three conditions of the theorem are enough,
       and a line that does not meet them
       can be displayed in the basic ordering too;
-      the order of display for nested languages
-      and for literal text with interspersed syntax
+      conditions under which the two descriptions of the display
+      of a line with nested computer languages give the same order
       [UTS #55, Sections 4.1.3 and 4.1.4];
-      proofs of what [UTS #55, Section 5.2] says
-      of its conversion to plain text;
-      the other diagnostics [UTS #55, Sections 5.1.4 and 5.1.6];
+      the cutting of a text into runs of literal text
+      and syntactic elements [UTS #55, Section 4.1.4.1],
+      and the finding of the references to one entity
+      [UTS #55, Section 5.1.4],
+      which depend on the computer language;
+      a proof of what [UTS #55, Section 5.2] says
+      of the display of the text that its conversion gives,
+      for the conversion with the changes of this library,
+      on the lines with explicit directional formatting characters,
+      such as those with a comment written from right to left;
       and the rest of that specification,
       which is guidance for the design of programming languages
       and of the tools that show their source code.")
@@ -1754,6 +1811,36 @@
      (see @(tsee regular-expression-repeated-parts-nonempty-p)),
      and the eight implementations have the first match of that order
      on every such text of the comparison.")
+   (xdoc::p
+    "[UTS #18] does not say either how a matcher goes
+     from a match to the next one when it lists the matches of a text.
+     For this the library has three iterations, each with a name
+     (see @(see regular-expression-match-iterations)),
+     which differ where a match is empty.
+     The lists of the same eight implementations were compared with them,
+     on random regular expressions and texts
+     that the file @('README.md') describes.
+     Where no repetition is on a part that can match the empty stretch,
+     so that the three orders are the same,
+     Perl, PCRE2 through the function @('preg_match_all') of PHP,
+     and the function @('finditer') of Python
+     have the list of the @(':retrying') iteration on every text;
+     the method @('find') of Java, the method @('scan') of Ruby
+     and the method @('matchAll') of JavaScript
+     have that of the @(':advancing') iteration;
+     and the method @('FindAllStringIndex') of Go
+     and the method @('find_iter') of the Rust crate @('regex')
+     have that of the @(':skipping') iteration.
+     For the other regular expressions each has the list
+     of that iteration in the order of its first match,
+     on every text for PCRE2 and for JavaScript
+     and on all but a few for the others.
+     The @(':retrying') iteration uses the order of the matches
+     beyond the first match, which the comparison of the first matches
+     does not see: for a few repetitions with numbers of a part
+     that can match the empty stretch,
+     Perl and Python do not have the second match
+     of the @(':ending') order.")
    (xdoc::p
     "[UTS #18] says nothing about the groups of a regular expression.
      For each of the three orders the library has the stretches
@@ -2429,6 +2516,9 @@
       A model of the crate for those would follow
       the automaton that the crate builds;
       the library does not have one.
+      The method @('find_iter') of the crate lists the matches
+      of a text as the @(':skipping') iteration does
+      (see @(see regular-expression-match-iterations)).
       The repetitions of the crate, greedy and lazy,
       with and without numbers,
       are built as those of @(see regular-expression-repetitions);

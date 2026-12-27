@@ -193,6 +193,7 @@
                    (let ((expr `(id ,(darg2 expr))))
                      (prune-dag-approximately-aux (rest dag) original-dag-len assumption-nodenums dag-array dag-len dag-parent-array context-array print max-conflicts (acons nodenum expr dag-acc) state)))
                   ;; Try to resolve the IF test:
+                  (- (and (print-level-at-least-tp print) (cw "Trying to resolve IF test: ~x0.~%" (darg1 expr))))
                   ((mv erp result state)
                    ;; TODO: What if the test is among the context assumptions?
                    ;; TODO: Should we use any rewriting here?

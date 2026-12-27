@@ -44,12 +44,12 @@
      the names of the crate are not beyond R0
      (see @(tsee crate-names-beyond-r0-p)),
      as @('Some(1)') or @('f64') are;
-     each empty array has an expected array type
-     (see @(tsee expectation-array-p)),
-     as in @('let a: [u8; 0] = [];'), but not in @('[][0]');
-     and the operations of the crate's elaboration are not beyond R0
+     the operations of the crate's elaboration are not beyond R0
      (see @(tsee crate-operations-beyond-r0-p)),
-     as @('&1u8 + 2u8') is.
+     as @('&1u8 + 2u8') is;
+     and the elaboration states the types that the crate needs
+     (see @(tsee crate-elaborates-to-p)),
+     as it cannot do for the elements of @('[]') in @('f([][0])').
      The conditions on names and on operations
      are stated with the judgments of name resolution and of typing:
      what a judgment accepts only with its rules for what is beyond R0
@@ -101,8 +101,13 @@
      (@('T') or @('crate::T')),
      tuples, references without lifetimes,
      arrays with an integer literal as the length,
-     parenthesized types, @('_'),
-     and @('!') as the return type of a function."))
+     parenthesized types,
+     the placeholder @('_') in the type of a @('let'),
+     and @('!') as the return type of a function.
+     A cast to a type with @('_') is outside R0.
+     A parameter, a result, or a field of a type with @('_')
+     is invalid (error E0121 of rustc),
+     which this predicate does not check."))
   :order-subtopics t
   :default-parent t)
 
@@ -834,6 +839,39 @@
     (or (equal suffix "")
         (equal suffix "usize"))))
 
+(defines type-has-placeholder-p
+  :short "Check if a syntactic type of R0 is or has the placeholder @('_')."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "This looks in the elements of tuples and of arrays,
+     in the referents of references, and in parentheses.
+     The other types of R0 have no types in them."))
+  :flag-local nil
+
+  (define type-has-placeholder-p ((type rust$::typep))
+    :returns (yes/no booleanp)
+    :measure (rust$::type-count type)
+    (rust$::type-case
+     type
+     :parenthesized-type (type-has-placeholder-p type.type)
+     :tuple-type (type-list-has-placeholder-p type.elements)
+     :reference-type (type-has-placeholder-p type.type)
+     :array-type (type-has-placeholder-p type.type)
+     :inferred-type t
+     :otherwise nil))
+
+  (define type-list-has-placeholder-p ((types rust$::type-listp))
+    :returns (yes/no booleanp)
+    :measure (rust$::type-list-count types)
+    (and (consp types)
+         (or (type-has-placeholder-p (car types))
+             (type-list-has-placeholder-p (cdr types)))))
+
+  ///
+
+  (fty::deffixequiv-mutual type-has-placeholder-p))
+
 (define conditions-one-p ((conditions rust$::conditionsp))
   :returns (yes/no booleanp)
   :short "Check if the conditions of @('if') or @('while') are one:
@@ -1153,11 +1191,16 @@
    (rust$::expression
     :type-cast-expression
     (b* ((expr rust$::expression)
-         (operand (rust$::type-cast-expression->expression expr)))
+         (operand (rust$::type-cast-expression->expression expr))
+         (type (rust$::type-cast-expression->type expr)))
       (construct-outside-r0-list-append*
+       (outside-r0-if (type-has-placeholder-p type)
+                      (rust$::node-info->span
+                       (rust$::type-cast-expression->info expr))
+                      "a cast to a type with the placeholder _")
        (attribute-list-outside-r0 (rust$::type-cast-expression->attrs expr))
        (expression-outside-r0 operand)
-       (type-outside-r0 (rust$::type-cast-expression->type expr))
+       (type-outside-r0 type)
        (expression-attributes-outside-r0 operand))))
    (rust$::expression
     :grouped-expression

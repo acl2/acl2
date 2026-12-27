@@ -68,10 +68,12 @@
      and @(tsee basic-ordering-order) is the order of its characters.
      The basic ordering is for the computer languages
      that are not markup or patterns,
-     and it takes each atom as plain text:
-     the nested languages [UTS #55, Section 4.1.3]
+     and it takes each atom as plain text.
+     The nested languages [UTS #55, Section 4.1.3]
      and the literal text with interspersed syntax
-     [UTS #55, Section 4.1.4] are not modeled.")
+     [UTS #55, Section 4.1.4] are in the book
+     @('source-code-nested-ordering')
+     (see @(see source-code-nested-ordering)).")
    (xdoc::p
     "[UTS #55, Section 4.1.2.1] gives a second description
      of the basic ordering,
@@ -526,7 +528,8 @@
   (xdoc::topstring
    (xdoc::p
     "This is the procedure of [UTS #55, Section 4.1.2.1] for one line,
-     without its step for the atoms in a nested computer language.
+     without its step for the atoms in a nested computer language
+     (see @(tsee nested-text-with-isolates) for that step).
      Each atom gets an isolate initiator before it
      and the characters that end its isolates after it
      (see @(tsee source-atom-with-isolates)).

@@ -17,7 +17,7 @@
 
 (include-book "../source-code-plain-text")
 
-; For the displays of a line and for a variant of the algorithm.
+; For the displays of a line.
 (include-book "../tools/plain-text-conversion-check")
 
 (program)
@@ -337,19 +337,6 @@
                '((#x61 . nil) (#x5D0 . t) (#x20 . t) (#x3D . t)
                  (#x20 . t) (#x661 . nil) (#x3B . nil))))))
 
-; With the class AN among those of the test of the end of an atom,
-; a mark is put after the identifier too,
-; and the line is displayed in the basic ordering as plain text.
-
-(assert-in-all-versions
- (mv-let (error new needs-mark)
-     (plain-text-conversion-check-variant *digit* #xA nil ver)
-   (declare (ignore needs-mark))
-   (and (not error)
-        (equal (conversion-atom-list-code-points new)
-               '(#x61 #x661 #x200E #x20 #x3D #x20 #x5D0 #x200E #x3B))
-        (equal (plain new ver) (with-isolates new ver)))))
-
 ; U+05D0, then an atom before which no mark can be put
 ; and that starts with U+202E RIGHT-TO-LEFT OVERRIDE:
 ; the override, a and U+202C POP DIRECTIONAL FORMATTING.
@@ -365,11 +352,10 @@
 (assert-in-all-versions
  (and (equal (converted *override* #xA ver) (list nil *override*))
       (equal (with-isolates *override* ver) '((#x5D0 . t) (#x61 . t)))
-      (equal (plain *override* ver) '((#x61 . t) (#x5D0 . t)))
-      (mv-let (error new needs-mark)
-          (plain-text-conversion-check-variant *override* #xA nil ver)
-        (declare (ignore new needs-mark))
-        error)))
+      (equal (plain *override* ver) '((#x61 . t) (#x5D0 . t)))))
+
+; The tests source-code-plain-text-corrected have these two lines
+; with the conversion that has the changes.
 
 ; The example of [UTS #55, Section 5.2.1]:
 ; R"( "U+05D0(U+05D1 )" where the string is delimited by a quotation mark

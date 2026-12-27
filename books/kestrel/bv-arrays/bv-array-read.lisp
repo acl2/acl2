@@ -23,6 +23,7 @@
 (local (include-book "kestrel/lists-light/nth" :dir :system))
 (local (include-book "kestrel/arithmetic-light/integer-length" :dir :system)) ;for UNSIGNED-BYTE-P-INTEGER-LENGTH-ONE-LESS
 (local (include-book "kestrel/lists-light/take" :dir :system))
+(local (include-book "kestrel/lists-light/member-equal" :dir :system))
 (local (include-book "kestrel/arithmetic-light/expt" :dir :system))
 (local (include-book "kestrel/bv-lists/unsigned-byte-listp" :dir :system))
 
@@ -386,4 +387,19 @@
   (implies (bvlt (ceiling-of-lg len) (+ -1 len) index) ; can only happen if len is not a power of 2
            (equal (bv-array-read size len index data)
                   0))
+  :hints (("Goal" :in-theory (enable bv-array-read bvlt))))
+
+;; the bv-array-read can't equal a constant that is not among the values in the array
+(defthm not-equal-of-constant-and-bv-array-read
+  (implies (and (syntaxp (and (quotep k)
+                              (quotep data)))
+                (not (member-equal k data))
+                (unsigned-byte-listp size data)
+                (equal (len data) len)
+                ;; avoid odd case with non-power-of-2 length (an out of bounds
+                ;; read can give 0):
+                (or (not (equal k 0))
+                    (power-of-2p len) ; no out-of-bounds reads possible
+                    (bvlt (ceiling-of-lg len) index len)))
+           (not (equal k (bv-array-read size len index data))))
   :hints (("Goal" :in-theory (enable bv-array-read bvlt))))
