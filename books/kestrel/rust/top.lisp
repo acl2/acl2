@@ -106,5 +106,8 @@
    (xdoc::p
     "Specifications of crates go under the directory @('crates'),
      one subdirectory for each crate.
-     The first is for the crate @('regex') (see @(see regex-crate)),
-     for which nothing is specified yet.")))
+     The first is for the crate @('regex') (see @(see regex-crate)):
+     it has an abstract syntax of the patterns of the crate
+     and their translation, for some of the flags,
+     to regular expressions of the Unicode library,
+     tested against the crate.")))

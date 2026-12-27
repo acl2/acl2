@@ -10,6 +10,11 @@
 
 (in-package "RUST")
 
+(include-book "abstract-syntax")
+(include-book "translation")
+(include-book "translation-theorems")
+(include-book "differential-testing")
+
 (include-book "xdoc/constructors" :dir :system)
 (include-book "xdoc/defxdoc-plus" :dir :system)
 
@@ -31,16 +36,22 @@
 (defxdoc+ regex-crate
   :parents (rust)
   :short "The Rust crate @('regex'):
-          where its specification goes, and what it needs."
+          a specification of it, in progress."
   :long
   (xdoc::topstring
    (xdoc::p
     "The directory @('crates/regex') of this library
      is for a specification of the crate @('regex'),
      against which the crate could be verified.
-     Nothing is specified yet:
-     this topic says why the specification is here,
-     what it can build on, and what it has to add.")
+     It has an abstract syntax of the patterns
+     (see @(see regex-abstract-syntax)),
+     and the translation of a pattern
+     to a regular expression of the Unicode library,
+     for some of the flags (see @(see regex-translation)),
+     which is tested against the crate
+     (see @(see regex-differential-testing)).
+     This topic says why the specification is here,
+     what it builds on, and what it still has to add.")
    (xdoc::h3 "Why here")
    (xdoc::p
     "The crate matches regular expressions in Unicode text.
@@ -116,27 +127,31 @@
      are those of the crate on every text of the comparisons
      when no repetition repeats a part that can match the empty stretch;
      so is the list of the @(':skipping') iteration.")
-   (xdoc::h3 "What a specification of the crate has to add")
+   (xdoc::h3 "What the specification still has to add")
    (xdoc::ol
     (xdoc::li
-     "The patterns.
-      An abstract syntax that follows the syntax
+     "The rest of the patterns.
+      The abstract syntax follows the syntax
       that the documentation of the crate gives,
-      with the flags as they are written.
-      Fixtypes that mirror the trees of the crate's own parser,
+      with the flags as they are written,
+      and the translation says which definition of the Unicode library
+      each form is under the flags that hold where it is:
+      @('m') and @('R') choose the lines,
+      @('s') what the dot matches,
+      and @('U') which repetitions are greedy.
+      Still to translate are the forms where the Unicode mode is off
+      (the flag @('u')), which have the classes
+      and the word boundary of ASCII;
+      the matching without regard to case (the flag @('i'));
+      and the Unicode classes,
+      with the names of properties that the crate accepts.
+      Then fixtypes that mirror the trees of the crate's own parser,
       the types @('Ast') and @('Hir') of @('regex-syntax'),
       for a version of it, with a mapping to them,
       so that our trees can be compared with the trees that the crate makes,
       as is done for the trees of rustc
-      (see @(see rust$::rustc-abstract-syntax-trees)).
-      The translation of a pattern
-      to a regular expression of the Unicode library,
-      in which each flag chooses among definitions of that library:
-      @('m') and @('R') the lines, @('s') what the dot matches,
-      @('u') the classes and the word boundary of Unicode or of ASCII,
-      @('i') the matching without regard to case.
-      The names of properties that a pattern can have.
-      Then the concrete syntax, with a grammar,
+      (see @(see rust$::rustc-abstract-syntax-trees));
+      and the concrete syntax, with a grammar,
       and parsing specified as it is for Rust
       (see @(see rust$::syntax-for-tools)).")
     (xdoc::li
@@ -148,7 +163,10 @@
       and a match does not start or end
       inside the encoding of a scalar value.
       With them, the predicate of the patterns
-      on which the specification is exact.")
+      on which the specification is exact.
+      The methods @('captures_len') and @('capture_names')
+      do not count every capture group of a pattern
+      (see @(see regex-differential-testing)).")
     (xdoc::li
      "The order of the matches of a repetition
       whose repeated part can match the empty stretch.

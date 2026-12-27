@@ -1,0 +1,25 @@
+# Rust Library
+#
+# Copyright (C) 2026 Kestrel Institute (http://www.kestrel.edu)
+#
+# License: A 3-clause BSD license. See the LICENSE file distributed with ACL2.
+#
+# Author: Eric McCarthy (bendyarm on GitHub)
+
+[package]
+name = "regex-driver"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+# The crate that the ACL2 books of kestrel/rust/crates/regex follow.
+# Cargo.lock pins the crates that it uses
+# (regex-syntax, regex-automata, aho-corasick, and memchr).
+[dependencies]
+regex = "=1.13.2"
+
+[profile.release]
+debug-assertions = true
+overflow-checks = true
+
+[workspace]

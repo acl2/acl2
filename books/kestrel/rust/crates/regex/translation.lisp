@@ -1,0 +1,690 @@
+; Rust Library
+;
+; Copyright (C) 2026 Kestrel Institute (http://www.kestrel.edu)
+;
+; License: A 3-clause BSD license. See the LICENSE file distributed with ACL2.
+;
+; Author: Eric McCarthy (bendyarm on GitHub)
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(in-package "RUST")
+
+(include-book "abstract-syntax")
+
+(include-book "kestrel/unicode/regular-expression-line-variants" :dir :system)
+
+(local (include-book "std/lists/top" :dir :system))
+(local (include-book "arithmetic/top" :dir :system))
+
+(acl2::controlled-configuration)
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(defxdoc+ regex-translation
+  :parents (regex-crate)
+  :short "The regular expression that a pattern
+          of the crate @('regex') stands for."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "The Unicode library has an abstract syntax of regular expressions
+     and says which stretches of a text each one matches
+     (see @(see unicode::regular-expressions)).
+     Its regular expressions have no flags:
+     where a specification leaves a choice,
+     or an implementation does not follow one,
+     that library has a definition for each behavior.
+     A pattern of the crate has flags (see @(see regex-abstract-syntax)),
+     and the translation here says which definition
+     each form of a pattern is, under the flags that hold where it is.
+     So the choices of the crate are stated in one place,
+     and the matches of a pattern are those
+     of the regular expression that it translates to.")
+   (xdoc::p
+    "The flags that hold change along a pattern:
+     @('(?flags)') changes them up to the end of the group that it is in,
+     also in the alternatives after it,
+     and @('(?flags:exp)') changes them for @('exp') only.
+     So the translation takes the flags that hold before a pattern
+     and returns the flags that hold after it;
+     a group returns the flags that it was given.")
+   (xdoc::p
+    "This is work in progress.
+     The translation is defined for the flags
+     @('m'), @('s'), @('R'), @('U') and @('x'),
+     with the Unicode mode on and the case of letters regarded:
+     it returns an error for a form that is translated
+     with the flag @('i') on or with the flag @('u') off,
+     and for a Unicode class, whose names it does not check yet.
+     The flag @('x') changes how a pattern is written
+     and not what it stands for.
+     What the translation says of the crate
+     has been compared with the crate itself
+     (see @(see regex-differential-testing))."))
+  :order-subtopics t
+  :default-parent t)
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(fty::defprod regex-flags
+  :short "Fixtype of the flags that hold at a place of a pattern."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "There is a boolean for each flag (see @(tsee regex-flag))."))
+  ((case-insensitive bool)
+   (multi-line bool)
+   (dot-matches-new-line bool)
+   (crlf bool)
+   (swap-greed bool)
+   (unicode bool)
+   (ignore-whitespace bool))
+  :pred regex-flagsp)
+
+;;;;;;;;;;;;;;;;;;;;
+
+(define regex-flags-at-start ()
+  :returns (flags regex-flagsp)
+  :short "The flags that hold where a pattern starts."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "Only the flag @('u') is on.
+     These are the flags of a pattern that @('Regex::new') compiles;
+     a @('RegexBuilder') can start with others."))
+  (make-regex-flags :case-insensitive nil
+                    :multi-line nil
+                    :dot-matches-new-line nil
+                    :crlf nil
+                    :swap-greed nil
+                    :unicode t
+                    :ignore-whitespace nil))
+
+;;;;;;;;;;;;;;;;;;;;
+
+(define regex-flags-with ((flag regex-flagp)
+                          (value booleanp)
+                          (flags regex-flagsp))
+  :returns (new-flags regex-flagsp)
+  :short "The flags with one of them set or cleared."
+  (b* ((value (and value t)))
+    (regex-flag-case
+     flag
+     :case-insensitive (change-regex-flags flags :case-insensitive value)
+     :multi-line (change-regex-flags flags :multi-line value)
+     :dot-matches-new-line (change-regex-flags flags
+                                               :dot-matches-new-line value)
+     :crlf (change-regex-flags flags :crlf value)
+     :swap-greed (change-regex-flags flags :swap-greed value)
+     :unicode (change-regex-flags flags :unicode value)
+     :ignore-whitespace (change-regex-flags flags
+                                            :ignore-whitespace value)))
+  :hooks (:fix))
+
+;;;;;;;;;;;;;;;;;;;;
+
+(define regex-flags-with-list ((list regex-flag-listp)
+                               (value booleanp)
+                               (flags regex-flagsp))
+  :returns (new-flags regex-flagsp)
+  :short "The flags with those of a list set, or cleared."
+  (if (endp list)
+      (regex-flags-fix flags)
+    (regex-flags-with-list (cdr list)
+                           value
+                           (regex-flags-with (car list) value flags)))
+  :hooks (:fix))
+
+;;;;;;;;;;;;;;;;;;;;
+
+(define regex-flags-after-change ((change regex-flag-changep)
+                                  (flags regex-flagsp))
+  :returns (new-flags regex-flagsp)
+  :short "The flags after a change of flags of a pattern."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "The flags of the first list are set
+     and then those of the second list are cleared.
+     A change that has a flag twice is not a change
+     that the crate accepts; that is left to the concrete syntax."))
+  (b* (((regex-flag-change change) change))
+    (regex-flags-with-list change.clear
+                           nil
+                           (regex-flags-with-list change.set t flags)))
+  :hooks (:fix))
+
+;;;;;;;;;;;;;;;;;;;;
+
+(define regex-flags-specified-p ((flags regex-flagsp))
+  :returns (yes/no booleanp)
+  :short "Check that the translation is defined under some flags."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "It is defined when the Unicode mode is on
+     and the case of letters is regarded."))
+  (b* (((regex-flags flags) flags))
+    (and flags.unicode
+         (not flags.case-insensitive)))
+  :hooks (:fix))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(define regex-word-class ()
+  :returns (class unicode::character-class-p)
+  :short "The class of the word characters of the crate,
+          in the Unicode mode."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "This is the compatibility property @('word') of [UTS #18, Annex C]
+     in its Standard variant
+     (see @(see unicode::compatibility-properties)).
+     The class @('\\w') and the word boundaries use it."))
+  (unicode::character-class-compatibility
+   (unicode::compatibility-property-word)
+   (unicode::compatibility-variant-standard)))
+
+;;;;;;;;;;;;;;;;;;;;
+
+(define regex-perl-class-translation ((kind regex-perl-classp)
+                                      (negated booleanp))
+  :returns (class unicode::character-class-p)
+  :short "The class of the Unicode library
+          that a Perl class of a pattern stands for, in the Unicode mode."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "The three are the compatibility properties
+     @('digit'), @('space') and @('word') of [UTS #18, Annex C],
+     in the Standard variant."))
+  (b* ((class (regex-perl-class-case
+               kind
+               :digit (unicode::character-class-compatibility
+                       (unicode::compatibility-property-digit)
+                       (unicode::compatibility-variant-standard))
+               :space (unicode::character-class-compatibility
+                       (unicode::compatibility-property-space)
+                       (unicode::compatibility-variant-standard))
+               :word (regex-word-class))))
+    (if negated
+        (unicode::character-class-complement class)
+      class))
+  :hooks (:fix))
+
+;;;;;;;;;;;;;;;;;;;;
+
+(define regex-ascii-class-ranges ((kind regex-ascii-classp))
+  :returns (ranges unicode::range-listp)
+  :short "The ranges of an ASCII class of a pattern."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "These are the ranges that the documentation of the crate
+     gives for each name."))
+  (regex-ascii-class-case
+   kind
+   :alnum (list (unicode::range #x30 #x39)
+                (unicode::range #x41 #x5A)
+                (unicode::range #x61 #x7A))
+   :alpha (list (unicode::range #x41 #x5A)
+                (unicode::range #x61 #x7A))
+   :ascii (list (unicode::range #x00 #x7F))
+   :blank (list (unicode::range #x09 #x09)
+                (unicode::range #x20 #x20))
+   :cntrl (list (unicode::range #x00 #x1F)
+                (unicode::range #x7F #x7F))
+   :digit (list (unicode::range #x30 #x39))
+   :graph (list (unicode::range #x21 #x7E))
+   :lower (list (unicode::range #x61 #x7A))
+   :print (list (unicode::range #x20 #x7E))
+   :punct (list (unicode::range #x21 #x2F)
+                (unicode::range #x3A #x40)
+                (unicode::range #x5B #x60)
+                (unicode::range #x7B #x7E))
+   :space (list (unicode::range #x09 #x0D)
+                (unicode::range #x20 #x20))
+   :upper (list (unicode::range #x41 #x5A))
+   :word (list (unicode::range #x30 #x39)
+               (unicode::range #x41 #x5A)
+               (unicode::range #x5F #x5F)
+               (unicode::range #x61 #x7A))
+   :xdigit (list (unicode::range #x30 #x39)
+                 (unicode::range #x41 #x46)
+                 (unicode::range #x61 #x66)))
+  :hooks (:fix))
+
+;;;;;;;;;;;;;;;;;;;;
+
+(define regex-empty-class ()
+  :returns (class unicode::character-class-p)
+  :short "The class of the Unicode library that has no code point."
+  (unicode::character-class-range-list nil))
+
+;;;;;;;;;;;;;;;;;;;;
+
+(define regex-class-negation ((negated booleanp)
+                              (class unicode::character-class-p))
+  :returns (new-class unicode::character-class-p)
+  :short "A class of the Unicode library, or its complement
+          if the pattern negates it."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "The complement of the Unicode library is in the set
+     of all the code points, which has the surrogates.
+     A text that the crate searches is a @('&str'),
+     which has none, so they make no difference."))
+  (if negated
+      (unicode::character-class-complement class)
+    (unicode::character-class-fix class))
+  :hooks (:fix))
+
+;;;;;;;;;;;;;;;;;;;;
+
+(defines regex-class-set-translation
+  :short "The class of the Unicode library that a set of characters
+          of a bracketed class stands for, in the Unicode mode
+          and with the case of letters regarded."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "The first result says that there is no translation.
+     That is so when the set has a Unicode class,
+     which is not translated yet,
+     or a range whose first character is after its last one,
+     which the crate rejects.")
+   (xdoc::p
+    "The items written one after the other are a union.
+     With no item it is the class with no character:
+     the crate accepts @('[a&&]'), which matches nothing."))
+
+  (define regex-class-set-translation ((set regex-class-setp))
+    :returns (mv (erp booleanp)
+                 (class unicode::character-class-p))
+    (regex-class-set-case
+     set
+     :literal (mv nil (unicode::character-class-of-code-point set.char))
+     :range (if (<= set.low set.high)
+                (mv nil
+                    (unicode::character-class-range-list
+                     (list (unicode::range set.low set.high))))
+              (mv t (regex-empty-class)))
+     :ascii (mv nil
+                (regex-class-negation
+                 set.negated
+                 (unicode::character-class-range-list
+                  (regex-ascii-class-ranges set.kind))))
+     :perl (mv nil (regex-perl-class-translation set.kind set.negated))
+     :unicode (mv t (regex-empty-class))
+     :bracketed (b* (((mv erp class) (regex-class-set-translation set.set))
+                     ((when erp) (mv t (regex-empty-class))))
+                  (mv nil (regex-class-negation set.negated class)))
+     :union (regex-class-set-list-translation set.items)
+     :intersection
+     (b* (((mv erp left) (regex-class-set-translation set.left))
+          ((when erp) (mv t (regex-empty-class)))
+          ((mv erp right) (regex-class-set-translation set.right))
+          ((when erp) (mv t (regex-empty-class))))
+       (mv nil (unicode::character-class-intersection left right)))
+     :difference
+     (b* (((mv erp left) (regex-class-set-translation set.left))
+          ((when erp) (mv t (regex-empty-class)))
+          ((mv erp right) (regex-class-set-translation set.right))
+          ((when erp) (mv t (regex-empty-class))))
+       (mv nil (unicode::character-class-difference left right)))
+     :symmetric-difference
+     (b* (((mv erp left) (regex-class-set-translation set.left))
+          ((when erp) (mv t (regex-empty-class)))
+          ((mv erp right) (regex-class-set-translation set.right))
+          ((when erp) (mv t (regex-empty-class))))
+       (mv nil
+           (unicode::character-class-symmetric-difference left right))))
+    :measure (regex-class-set-count set))
+
+  (define regex-class-set-list-translation ((sets regex-class-set-listp))
+    :returns (mv (erp booleanp)
+                 (class unicode::character-class-p))
+    :parents (regex-class-set-translation)
+    :short "The class of the Unicode library that the union
+            of a list of sets of characters stands for."
+    (b* (((when (endp sets)) (mv nil (regex-empty-class)))
+         ((mv erp first) (regex-class-set-translation (car sets)))
+         ((when erp) (mv t (regex-empty-class)))
+         ((when (endp (cdr sets))) (mv nil first))
+         ((mv erp rest) (regex-class-set-list-translation (cdr sets)))
+         ((when erp) (mv t (regex-empty-class))))
+      (mv nil (unicode::character-class-union first rest)))
+    :measure (regex-class-set-list-count sets))
+
+  :hints (("Goal" :in-theory (enable o-p o-finp o<)))
+  :verify-guards nil
+  :flag-local nil
+
+  ///
+
+  (verify-guards regex-class-set-translation)
+
+  (fty::deffixequiv-mutual regex-class-set-translation))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(define regex-dot-translation ((flags regex-flagsp))
+  :returns (regex unicode::regular-expression-p)
+  :short "The regular expression of the Unicode library
+          that the dot of a pattern stands for, in the Unicode mode."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "With the flag @('s') it is any character.
+     Without it, it is any character but U+000A,
+     and with the flag @('R') any character but U+000A and U+000D."))
+  (b* (((regex-flags flags) flags)
+       (excluded (cond (flags.dot-matches-new-line nil)
+                       (flags.crlf (list (unicode::range #x0A #x0A)
+                                         (unicode::range #x0D #x0D)))
+                       (t (list (unicode::range #x0A #x0A))))))
+    (unicode::regular-expression-class
+     (unicode::character-class-complement
+      (unicode::character-class-range-list excluded))))
+  :hooks (:fix))
+
+;;;;;;;;;;;;;;;;;;;;
+
+(define regex-assertion-translation ((kind regex-assertionp)
+                                     (flags regex-flagsp))
+  :returns (regex unicode::regular-expression-p)
+  :short "The regular expression of the Unicode library
+          that an assertion of a pattern stands for, in the Unicode mode."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "Without the flag @('m'), @('^') and @('$') are the start
+     and the end of the text, with or without the flag @('R').
+     With the flag @('m') they are the start and the end of a line,
+     where a line ends with U+000A alone;
+     and with the flags @('m') and @('R'), where a line ends
+     with U+000D U+000A, U+000D or U+000A
+     (see @(see unicode::regular-expression-line-variants)).")
+   (xdoc::p
+    "The six word boundaries are those of the class
+     of the word characters (see @(tsee regex-word-class)):
+     see @(see unicode::regular-expression-boundaries)."))
+  (b* (((regex-flags flags) flags))
+    (regex-assertion-case
+     kind
+     :start (cond ((not flags.multi-line)
+                   (unicode::regular-expression-start-of-text))
+                  (flags.crlf
+                   (unicode::regular-expression-start-of-crlf-line))
+                  (t (unicode::regular-expression-start-of-lf-line)))
+     :end (cond ((not flags.multi-line)
+                 (unicode::regular-expression-end-of-text))
+                (flags.crlf
+                 (unicode::regular-expression-end-of-crlf-line))
+                (t (unicode::regular-expression-end-of-lf-line)))
+     :start-of-haystack (unicode::regular-expression-start-of-text)
+     :end-of-haystack (unicode::regular-expression-end-of-text)
+     :word-boundary (unicode::regular-expression-class-boundary
+                     (regex-word-class))
+     :not-word-boundary (unicode::regular-expression-not-class-boundary
+                         (regex-word-class))
+     :word-start (unicode::regular-expression-class-start
+                  (regex-word-class))
+     :word-end (unicode::regular-expression-class-end
+                (regex-word-class))
+     :word-start-half (unicode::regular-expression-not-preceded-by
+                       (regex-word-class))
+     :word-end-half (unicode::regular-expression-not-followed-by
+                     (regex-word-class))))
+  :hooks (:fix))
+
+;;;;;;;;;;;;;;;;;;;;
+
+(define regex-repetition-translation ((sub unicode::regular-expression-p)
+                                      (operator regex-repetition-operatorp)
+                                      (lazy booleanp)
+                                      (flags regex-flagsp))
+  :returns (mv (erp booleanp)
+               (regex unicode::regular-expression-p))
+  :short "The regular expression of the Unicode library
+          that a repetition of a pattern stands for,
+          from that of the pattern that is repeated."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "The repetition is greedy if it is not written as lazy;
+     the flag @('U') swaps the two.
+     The first result says that there is no translation:
+     that is so for @('{n,m}') with @('n') above @('m'),
+     which the crate rejects."))
+  (b* (((regex-flags flags) flags)
+       (greedy (if flags.swap-greed
+                   (and lazy t)
+                 (not lazy))))
+    (regex-repetition-operator-case
+     operator
+     :zero-or-more (mv nil
+                       (if greedy
+                           (unicode::regular-expression-star sub)
+                         (unicode::regular-expression-lazy-star sub)))
+     :one-or-more (mv nil (unicode::regular-expression-plus sub greedy))
+     :zero-or-one (mv nil
+                      (if greedy
+                          (unicode::regular-expression-optional sub)
+                        (unicode::regular-expression-lazy-optional sub)))
+     :exactly (mv nil
+                  (unicode::regular-expression-repeat
+                   sub operator.count operator.count greedy))
+     :at-least (mv nil
+                   (unicode::regular-expression-repeat
+                    sub operator.min nil greedy))
+     :between (if (<= operator.min operator.max)
+                  (mv nil
+                      (unicode::regular-expression-repeat
+                       sub operator.min operator.max greedy))
+                (mv t (unicode::regular-expression-empty)))))
+  :hooks (:fix))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(defines regex-pattern-translation
+  :short "The regular expression of the Unicode library
+          that a pattern stands for, under the flags that hold before it."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "The arguments are the pattern, the flags that hold before it,
+     and the number of the next capture group:
+     the groups are numbered from 1
+     in the order of their opening parentheses.
+     The results are a boolean that says that there is no translation,
+     the regular expression, the flags that hold after the pattern,
+     and the number of the next capture group after it.")
+   (xdoc::p
+    "There is no translation for a literal, a dot, a class
+     or an assertion that is translated with the flag @('i') on
+     or with the flag @('u') off;
+     for a Unicode class;
+     for a range of a bracketed class
+     whose first character is after its last one;
+     and for @('{n,m}') with @('n') above @('m').
+     The crate rejects the last two; the others are not translated yet.")
+   (xdoc::p
+    "A capture group is a group of the Unicode library with its number.
+     A group returns the flags that it was given,
+     and @('(?flags)') stands for the empty regular expression
+     and returns the changed flags.
+     The patterns of a concatenation or of an alternation
+     are translated from left to right,
+     each with the flags that the one before it returns:
+     so a change of flags in an alternative holds
+     in the alternatives after it,
+     as it does in the crate.
+     An alternation with no alternative, which cannot be written,
+     matches nothing."))
+
+  (define regex-pattern-translation ((pattern regex-patternp)
+                                     (flags regex-flagsp)
+                                     (index natp))
+    :returns (mv (erp booleanp)
+                 (regex unicode::regular-expression-p)
+                 (new-flags regex-flagsp)
+                 (new-index natp :rule-classes (:rewrite :type-prescription)))
+    (b* ((flags (regex-flags-fix flags))
+         (index (lnfix index))
+         (specified (regex-flags-specified-p flags))
+         (none (unicode::regular-expression-empty)))
+      (regex-pattern-case
+       pattern
+       :empty (mv nil (unicode::regular-expression-empty) flags index)
+       :literal (if specified
+                    (mv nil
+                        (unicode::regular-expression-class
+                         (unicode::character-class-of-code-point
+                          pattern.char))
+                        flags
+                        index)
+                  (mv t none flags index))
+       :dot (if specified
+                (mv nil (regex-dot-translation flags) flags index)
+              (mv t none flags index))
+       :perl-class (if specified
+                       (mv nil
+                           (unicode::regular-expression-class
+                            (regex-perl-class-translation pattern.kind
+                                                          pattern.negated))
+                           flags
+                           index)
+                     (mv t none flags index))
+       :unicode-class (mv t none flags index)
+       :bracketed-class
+       (b* (((unless specified) (mv t none flags index))
+            ((mv erp class) (regex-class-set-translation pattern.set))
+            ((when erp) (mv t none flags index)))
+         (mv nil
+             (unicode::regular-expression-class
+              (regex-class-negation pattern.negated class))
+             flags
+             index))
+       :assertion (if specified
+                      (mv nil
+                          (regex-assertion-translation pattern.kind flags)
+                          flags
+                          index)
+                    (mv t none flags index))
+       :concatenation
+       (regex-pattern-list-translation pattern.items nil flags index)
+       :alternation
+       (regex-pattern-list-translation pattern.items t flags index)
+       :repetition
+       (b* (((mv erp sub new-flags new-index)
+             (regex-pattern-translation pattern.sub flags index))
+            ((when erp) (mv t none flags index))
+            ((mv erp regex)
+             (regex-repetition-translation sub
+                                           pattern.operator
+                                           pattern.lazy
+                                           flags))
+            ((when erp) (mv t none flags index)))
+         (mv nil regex new-flags new-index))
+       :capture
+       (b* (((mv erp sub & new-index)
+             (regex-pattern-translation pattern.sub flags (+ 1 index)))
+            ((when erp) (mv t none flags index)))
+         (mv nil
+             (unicode::regular-expression-group index sub)
+             flags
+             new-index))
+       :named-capture
+       (b* (((mv erp sub & new-index)
+             (regex-pattern-translation pattern.sub flags (+ 1 index)))
+            ((when erp) (mv t none flags index)))
+         (mv nil
+             (unicode::regular-expression-group index sub)
+             flags
+             new-index))
+       :group
+       (b* (((mv erp sub & new-index)
+             (regex-pattern-translation
+              pattern.sub
+              (regex-flags-after-change pattern.flags flags)
+              index))
+            ((when erp) (mv t none flags index)))
+         (mv nil sub flags new-index))
+       :set-flags (mv nil
+                      (unicode::regular-expression-empty)
+                      (regex-flags-after-change pattern.flags flags)
+                      index)))
+    :measure (regex-pattern-count pattern))
+
+  (define regex-pattern-list-translation ((patterns regex-pattern-listp)
+                                          (alternation booleanp)
+                                          (flags regex-flagsp)
+                                          (index natp))
+    :returns (mv (erp booleanp)
+                 (regex unicode::regular-expression-p)
+                 (new-flags regex-flagsp)
+                 (new-index natp :rule-classes (:rewrite :type-prescription)))
+    :parents (regex-pattern-translation)
+    :short "The regular expression of the Unicode library
+            that a list of patterns stands for,
+            as an alternation or as a concatenation."
+    (b* ((flags (regex-flags-fix flags))
+         (index (lnfix index))
+         (none (unicode::regular-expression-empty))
+         ((when (endp patterns))
+          (mv nil
+              (if alternation
+                  (unicode::regular-expression-class (regex-empty-class))
+                (unicode::regular-expression-empty))
+              flags
+              index))
+         ((mv erp first flags-after-first index-after-first)
+          (regex-pattern-translation (car patterns) flags index))
+         ((when erp) (mv t none flags index))
+         ((when (endp (cdr patterns)))
+          (mv nil first flags-after-first index-after-first))
+         ((mv erp rest new-flags new-index)
+          (regex-pattern-list-translation (cdr patterns)
+                                          alternation
+                                          flags-after-first
+                                          index-after-first))
+         ((when erp) (mv t none flags index)))
+      (mv nil
+          (if alternation
+              (unicode::regular-expression-alt first rest)
+            (unicode::regular-expression-concat first rest))
+          new-flags
+          new-index))
+    :measure (regex-pattern-list-count patterns))
+
+  :hints (("Goal" :in-theory (enable o-p o-finp o<)))
+  :verify-guards nil
+  :flag-local nil
+
+  ///
+
+  (verify-guards regex-pattern-translation)
+
+  (fty::deffixequiv-mutual regex-pattern-translation))
+
+;;;;;;;;;;;;;;;;;;;;
+
+(define regex-pattern-regular-expression ((pattern regex-patternp)
+                                          (flags regex-flagsp))
+  :returns (mv (erp booleanp)
+               (regex unicode::regular-expression-p))
+  :short "The regular expression of the Unicode library
+          that a whole pattern stands for."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "The flags are those that hold where the pattern starts:
+     @(tsee regex-flags-at-start) for @('Regex::new').
+     The first capture group has the number 1."))
+  (b* (((mv erp regex & &) (regex-pattern-translation pattern flags 1)))
+    (mv erp regex))
+  :hooks (:fix))
