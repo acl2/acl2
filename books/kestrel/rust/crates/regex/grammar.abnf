@@ -86,15 +86,20 @@
 ; [SC13] In a class, "[:", a name of the rule ascii-class-name, with
 ;        "^" before it or not, and ":]" are an ASCII class, not a class
 ;        inside the class.
-; [SC14] In a class, an item, a hyphen, and then a character other
-;        than "]" and "-" are the start of a range: the item and the
-;        hyphen are not two items.  Where the flag x is on, the white
-;        space and the comments around the hyphen do not count.  (The
-;        parser of the crate does not follow this when a comment comes
-;        after the hyphen: it then decides by the first character of
-;        the text of the comment that is not white space, and not by
-;        the character after the comment.  See the function peek_space
-;        of the file src/ast/parse.rs.)
+; [SC14] In a class, an item and a hyphen after it are the start of a
+;        range, and not two items, unless the character that comes
+;        next is "]" or "-".  Where the flag x is on, white space and
+;        comments between the item and the hyphen do not count.  After
+;        the hyphen, white space does not count, and neither does the
+;        first "#", which starts a comment: the character that comes
+;        next is the first one that is neither, so that it is a
+;        character of the comment if the comment has one that is not
+;        white space.  This is what the parser of the crate does (the
+;        function peek_space of the file src/ast/parse.rs), and not
+;        what the documentation says of comments.  The end of the
+;        range is the character after the white space and the
+;        comments that follow the hyphen, so that it can be "]" or "-"
+;        where a comment follows the hyphen.
 ; [SC15] The two ends of a range are single characters, not classes,
 ;        and the first one is not above the second.
 ; [SC16] The nesting of a pattern is not above 250, counted as the
@@ -220,11 +225,7 @@ group-name-continue = group-name-start
 
 assertion = "^"
           / "$"
-          / backslash %s"A"
-          / backslash %s"z"
-          / backslash %s"B"
-          / backslash "<"
-          / backslash ">"
+          / backslash ( %s"A" / %s"z" / %s"B" / "<" / ">" )
           / backslash %s"b" "{" ws boundary-name "}"            ; [SC9]
           / backslash %s"b"
 
@@ -271,12 +272,18 @@ property-character = %x0-7C / %x7E-D7FF / %xE000-10FFFF         ; [SC2]
 
 escape = backslash escaped-punctuation
        / backslash ( %s"a" / %s"f" / %s"t" / %s"n" / %s"r" / %s"v" )
-       / backslash %s"x" ws ( hex-digit ws hex-digit / braced-hex )
-       / backslash %s"u" ws ( hex-digit 3( ws hex-digit ) / braced-hex )
-       / backslash %s"U" ws ( hex-digit 7( ws hex-digit ) / braced-hex )
+       / backslash %s"x" ws ( two-hex-digits / braced-hex )
+       / backslash %s"u" ws ( four-hex-digits / braced-hex )
+       / backslash %s"U" ws ( eight-hex-digits / braced-hex )
 
 escaped-punctuation = %x0-2F / %x3A-3B / %x3D / %x3F-40
                     / %x5B-60 / %x7B-7F
+
+two-hex-digits = hex-digit ws hex-digit
+
+four-hex-digits = two-hex-digits ws two-hex-digits              ; [SC10]
+
+eight-hex-digits = four-hex-digits ws four-hex-digits           ; [SC10]
 
 braced-hex = "{" ws 1*( hex-digit ws ) "}"                      ; [SC10]
 
@@ -325,12 +332,13 @@ range-end = class-escape / range-end-literal
 class-escape = perl-class / unicode-class / escape
 
 ; Not in the documentation: in a class every character stands for
-; itself but "[", "\" and "]"; and the end of a range can be "[", but
-; not "-".  [SC2]
+; itself but "[", "\" and "]"; and the end of a range can be any
+; character but "\": it can be "[", and it can be "]" or "-" where
+; a comment follows the hyphen of the range.  [SC2] [SC14]
 
 class-literal = %x0-5A / %x5E-D7FF / %xE000-10FFFF
 
-range-end-literal = %x0-2C / %x2E-5B / %x5E-D7FF / %xE000-10FFFF
+range-end-literal = %x0-5B / %x5D-D7FF / %xE000-10FFFF
 
 ascii-class = "[:" [ "^" ] ascii-class-name ":]"
 

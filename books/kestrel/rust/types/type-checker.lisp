@@ -267,9 +267,15 @@
              (reterr
               (list :invalid
                     span
-                    (if (literal-too-large-p expr.literal)
-                        "an integer literal too large for every integer type"
-                      "an integer literal without the suffix of a type")))))
+                    (cond
+                     ((literal-too-large-p expr.literal)
+                      "an integer literal too large for every integer type")
+                     ((rust$::literal-case
+                       expr.literal
+                       :bool nil
+                       :lit (rust$::lit-case expr.literal.lit :int))
+                      "an integer literal without the suffix of a type")
+                     (t "a literal without a type in R0"))))))
          (retok (make-node-typing :type type?
                                   :diverges nil
                                   :escapes nil
@@ -653,10 +659,17 @@
                  :escapes (node-typing->escapes base)
                  :parts (list base))))
        :continue-expression
-       (retok (make-node-typing :type (type-never)
-                                :diverges t
-                                :escapes nil
-                                :parts nil))
+       (b* (((mv found target)
+             (breakable-list-target (label-name expr.label)
+                                    (typing-env->breakables env)))
+            ((unless found)
+             (reterr (list :invalid span "a continue outside a loop")))
+            ((when (label-kind-case (breakable->kind target) :block))
+             (reterr (list :invalid span "a continue of a block"))))
+         (retok (make-node-typing :type (type-never)
+                                  :diverges t
+                                  :escapes nil
+                                  :parts nil)))
        :break-expression
        (b* ((label (label-name expr.label))
             ((mv found target)
@@ -764,6 +777,8 @@
                  :parts (list condition body))))
        :label-block-expression
        (b* ((label (rust$::lifetime->name expr.label))
+            ((when (equal label ""))
+             (reterr (list :invalid span "a labeled block with no label")))
             (env1 (env-enter-breakable label (label-kind-block) expected env))
             ((erp sub) (check-block-expression expr.block env1 expected label)))
          (retok (make-node-typing

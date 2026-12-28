@@ -113,5 +113,5 @@
      the methods of the crate that search a string,
      fixtypes that mirror the syntax trees
      that the crate makes of patterns,
-     and a grammar of the patterns,
+     and a grammar and a parser of the patterns,
      all tested against the crate.")))

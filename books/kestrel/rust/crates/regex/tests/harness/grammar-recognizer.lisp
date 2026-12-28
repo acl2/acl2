@@ -49,10 +49,9 @@
 ; that are there, and is empty only if no "]" follows [SC11];
 ; and the rule class-unit matches nothing where two characters
 ; are an operator of a class [SC12].
-; In the modes :off and :on, where an item of a class, a hyphen
-; and a character that is neither "]" nor a hyphen follow one another,
-; with the white space and the comments of the mode around the hyphen,
-; the rule class-unit matches only a range [SC14].
+; In the modes :off and :on, where an item of a class and a hyphen
+; are the start of a range by [SC14], the rule class-unit matches
+; only a range, and elsewhere it does not match one.
 ;
 ; The mode of a text is :off if the text does not have the letter x,
 ; without which nothing can set the flag;
@@ -214,6 +213,67 @@
                (list (char-code #\&) (char-code #\-) (char-code #\~)))
        t))
 
+; The character that comes next after the hyphen of a class,
+; for the side condition [SC14]; POS is the place after the hyphen.
+; In the mode :on it is the first character that is not white space,
+; with one "#" passed over before it.  If there is none,
+; it is the character at POS, or nil at the end of the text,
+; as in the function peek_space of the crate.
+
+(defun regex-harness-grammar-in-ranges (nat alternation)
+  (b* (((when (endp alternation)) nil)
+       (element (abnf::repetition->element (car (car alternation))))
+       (num-val (and (eq (abnf::element-kind element) :num-val)
+                     (abnf::element-num-val->get element))))
+    (or (and num-val
+             (abnf::num-val-case
+              num-val
+              :direct (equal num-val.get (list nat))
+              :range (and (<= num-val.min nat)
+                          (<= nat num-val.max))))
+        (regex-harness-grammar-in-ranges nat (cdr alternation)))))
+
+(defun regex-harness-grammar-white-space-p (nat table)
+  (regex-harness-grammar-in-ranges
+   nat (cddr (hons-get "white-space" (cdr table)))))
+
+(defun regex-harness-grammar-after-white-space (pos table)
+  (if (and (consp (cdr pos))
+           (regex-harness-grammar-white-space-p (cadr pos) table))
+      (regex-harness-grammar-after-white-space
+       (regex-harness-grammar-next pos) table)
+    pos))
+
+(defun regex-harness-grammar-after-hyphen (pos mode table)
+  (b* (((unless (eq mode :on))
+        (and (consp (cdr pos)) (cadr pos)))
+       (pos1 (regex-harness-grammar-after-white-space pos table))
+       (pos2 (if (and (consp (cdr pos1))
+                      (equal (cadr pos1) (char-code #\#)))
+                 (regex-harness-grammar-after-white-space
+                  (regex-harness-grammar-next pos1) table)
+               pos1)))
+    (if (consp (cdr pos2))
+        (cadr pos2)
+      (and (consp (cdr pos)) (cadr pos)))))
+
+; The alternatives of an alternation that are not the rule NAME alone.
+
+(defun regex-harness-grammar-without-rule (alternation name)
+  (b* (((when (endp alternation)) nil)
+       (concatenation (car alternation))
+       (element (and (consp concatenation)
+                     (endp (cdr concatenation))
+                     (abnf::repetition->element (car concatenation))))
+       (rest (regex-harness-grammar-without-rule (cdr alternation) name)))
+    (if (and element
+             (eq (abnf::element-kind element) :rulename)
+             (equal (abnf::rulename->get
+                     (abnf::element-rulename->get element))
+                    name))
+        rest
+      (cons concatenation rest))))
+
 ; MEMO is a fast alist from the number of a rule and the index of a place,
 ; as one number, to the set of the places where a tree of the rule
 ; that starts at the place can end.
@@ -249,9 +309,10 @@
                       "white-space" pos mode table memo)))
                  (mv (consp ends) memo)))
            (mv nil memo)))
+        (unit (and (equal name "class-unit")
+                   (not (eq mode :any))))
         ((mv range memo)
-         (if (and (equal name "class-unit")
-                  (not (eq mode :any)))
+         (if unit
              (regex-harness-grammar-range-p pos mode table memo)
            (mv nil memo)))
         ((mv ends memo)
@@ -261,15 +322,20 @@
                 (mv nil memo))
                (range (regex-harness-grammar-rule-ends
                        "class-range" pos mode table memo))
+               (unit (regex-harness-grammar-alternation-ends
+                      (regex-harness-grammar-without-rule
+                       (cdr entry) "class-range")
+                      pos mode table memo))
                (t (regex-harness-grammar-alternation-ends
                    (cdr entry) pos mode table memo))))
         (ends (regex-harness-grammar-start-ends name ends pos)))
      (mv ends (hons-acons key ends memo))))
 
  ; Whether what is at the place POS of a class is the start of a range
- ; by the side condition [SC14]: an item, a hyphen, and a character
- ; that is neither "]" nor a hyphen, with all the white space
- ; and the comments that the mode allows before and after the hyphen.
+ ; by the side condition [SC14]: an item and a hyphen, with all the
+ ; white space and the comments of the mode between them,
+ ; and then a character that is neither "]" nor a hyphen
+ ; (the function regex-harness-grammar-after-hyphen).
 
  (defun regex-harness-grammar-range-p (pos mode table memo)
    (b* (((mv ends memo)
@@ -287,13 +353,9 @@
                       (equal (cadr hyphen) (char-code #\-))))
          (regex-harness-grammar-range-after-p
           (cdr places) mode table memo))
-        ((mv ends memo)
-         (regex-harness-grammar-rule-ends
-          "ws" (regex-harness-grammar-next hyphen) mode table memo))
-        (end (car (last ends)))
-        ((when (and (consp (cdr end))
-                    (not (equal (cadr end) (char-code #\-)))
-                    (not (equal (cadr end) (char-code #\])))))
+        (next (regex-harness-grammar-after-hyphen
+               (regex-harness-grammar-next hyphen) mode table))
+        ((unless (member next (list (char-code #\-) (char-code #\]))))
          (mv t memo)))
      (regex-harness-grammar-range-after-p (cdr places) mode table memo)))
 
@@ -445,26 +507,6 @@
     "RepetitionCountInvalid"
     "SpecialWordBoundaryUnrecognized"))
 
-; Whether a hyphen of the text is followed by a comment,
-; with nothing or only white space between the two.
-; With the flag x on, the parser of the crate then decides
-; whether the hyphen makes a range by the text of the comment
-; (see [SC14] in the grammar), so such a text is not compared
-; in the direction in which that matters.
-
-(defun regex-harness-grammar-hyphen-comment-p (nats after-hyphen)
-  (cond ((endp nats) nil)
-        ((equal (car nats) (char-code #\-))
-         (regex-harness-grammar-hyphen-comment-p (cdr nats) t))
-        ((not after-hyphen)
-         (regex-harness-grammar-hyphen-comment-p (cdr nats) nil))
-        ((equal (car nats) (char-code #\#)) t)
-        (t (regex-harness-grammar-hyphen-comment-p
-            (cdr nats)
-            (regex-harness-grammar-matches
-             "white-space" (list (car nats)) :any
-             *regex-harness-grammar-table*)))))
-
 (defun regex-harness-grammar-count (index counts)
   (update-nth index (+ 1 (nth index counts)) counts))
 
@@ -479,8 +521,7 @@
 ; those that it rejects, that have a tree, and that are decided,
 ; with one of the kinds above, and with another kind,
 ; which are errors of the grammar; and those that it rejects,
-; that have a tree, and that are not decided,
-; because the mode is :any or because a comment follows a hyphen.
+; that have a tree, and that are not decided, because the mode is :any.
 ; KINDS has, for the seventh number, the texts of each kind.
 
 (defun regex-harness-grammar-objects (objects counts kinds)
@@ -518,9 +559,7 @@
          (cdr objects)
          (regex-harness-grammar-count 5 counts)
          kinds))
-       ((when (or (eq mode :any)
-                  (and (eq mode :on)
-                       (regex-harness-grammar-hyphen-comment-p nats nil))))
+       ((when (eq mode :any))
         (regex-harness-grammar-objects
          (cdr objects)
          (regex-harness-grammar-count 8 counts)

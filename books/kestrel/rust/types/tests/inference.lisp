@@ -148,7 +148,7 @@
 ; in the same versions and editions,
 ; and their elaborations, with the same types of the bindings
 ; and of the integer literals,
-; with one exception, noted where it is;
+; with exceptions, noted where they are;
 ; they also accept the crates outside R0 here, and reject the others.
 
 (defconst *versions-and-editions*
@@ -368,6 +368,18 @@
   struct S { a: u8 }
   fn k(s: &crate::S) -> u8 { let &crate::S { ref a }: &crate::S = s; *a }
   fn m(p: &(u8, u8)) -> u8 { if let &(1u8, ref b) = p { *b } else { 0u8 } }
+  fn main() {}")
+
+; One alternative that binds a local by reference, and another by value,
+; with the same type.
+; rustc rejects the elaboration (E0409), but not for its types.
+
+(test-elaborates-to
+ "fn f(t: (&(u8,), &u8)) -> u8 { match t { ((x,), _) | (_, x) => *x } }
+  fn main() {}"
+ "fn f(t: (&(u8,), &u8)) -> u8 {
+    match t { (&(ref x,), _) | (_, x) => *x }
+  }
   fn main() {}")
 
 ; mut under a default binding mode by reference

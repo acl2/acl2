@@ -10,6 +10,7 @@ on patterns and texts from files of tests,
 on the names of Unicode classes,
 and on the Perl classes and the matching without regard to case.
 They also compare the grammar of the patterns (the book `grammar`)
+and the parser of the patterns (the book `parser`)
 with the parser of the crate.
 The xdoc topic `rust::regex-differential-testing` says what is compared
 and what was found; this file says how to run the comparison.
@@ -30,6 +31,9 @@ and what was found; this file says how to run the comparison.
   whether a text has a tree under the grammar of the patterns,
   writes random texts made from the rules of the grammar,
   and compares with what the parser of the crate says.
+- `parser-comparison.lisp`: the ACL2 book that compares
+  the parser of the patterns with the parser of the crate,
+  and with the book before it.
 - `toml-cases.py`: the script that turns files of tests in TOML
   into a file of patterns and texts for the program.
 - `syntax-cases.toml`: tests whose patterns have every form
@@ -42,7 +46,8 @@ and what was found; this file says how to run the comparison.
   `regex-driver/Cargo.toml` asks for the version 1.13.2 of the crate
   and for the version 0.8.12 of `regex-syntax`, on which it is built,
   and `regex-driver/Cargo.lock` pins the other crates that it uses.
-- ACL2, with the books `driver` and `grammar-recognizer`
+- ACL2, with the books `driver`, `grammar-recognizer`
+  and `parser-comparison`
   of `kestrel/rust/crates/regex/tests/harness` certified.
 - For the patterns from files of tests, Python 3.11 or later
   (the script uses the module `tomllib`).
@@ -244,7 +249,7 @@ is that of the code points that the Unicode library has
 as having case variants; the line before it has the classes.
 These two steps take a few seconds.
 
-## The grammar of the patterns
+## The grammar and the parser of the patterns
 
 The book `grammar-recognizer.lisp` says whether a text has a tree
 under the grammar, with the side conditions that the comment
@@ -294,3 +299,19 @@ with an error that is not of a side condition.
 Then it prints how many texts it found of each kind.
 Writing 200,000 texts takes a few seconds,
 and comparing them less than a minute.
+
+The book `parser-comparison.lisp` reads the same files.
+In ACL2, in this directory:
+
+    (include-book "parser-comparison")
+    (in-package "RUST")
+    (regex-harness-parser-compare "/data/regex-texts-seed1.lsp" state)
+
+It prints a line for each text that is an error of the parser:
+one that the parser of the crate accepts and that is not parsed,
+one that is parsed and that the parser of the crate rejects
+with an error that is not of a side condition,
+one whose tree is not a tree of the grammar for the text,
+or one on which the parser and the book `grammar-recognizer.lisp`
+do not agree.  Then it prints the numbers.
+Comparing 200,000 texts takes about a minute.
