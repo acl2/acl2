@@ -125,7 +125,9 @@
 
 (defun matches (pattern text)
   (b* (((mv erp regex)
-        (regex-pattern-regular-expression pattern (regex-flags-at-start)))
+        (regex-pattern-regular-expression pattern
+                                          (regex-flags-at-start)
+                                          (unicode::version-v16.0.0)))
        ((when erp) :none))
     (stretches
      (unicode::regular-expression-all-matches
@@ -150,7 +152,9 @@
 
 (defun captures (pattern text)
   (b* (((mv erp regex)
-        (regex-pattern-regular-expression pattern (regex-flags-at-start)))
+        (regex-pattern-regular-expression pattern
+                                          (regex-flags-at-start)
+                                          (unicode::version-v16.0.0)))
        ((when erp) :none)
        ((mv found & & captures)
         (unicode::regular-expression-ordered-search-captures
@@ -519,8 +523,10 @@
 (assert! (equal (regex-pattern-capture-count *four*) 3))
 
 (assert! (b* (((mv erp regex)
-               (regex-pattern-regular-expression *four*
-                                                 (regex-flags-at-start))))
+               (regex-pattern-regular-expression
+                *four*
+                (regex-flags-at-start)
+                (unicode::version-v16.0.0))))
            (and (not erp)
                 (equal (unicode::regular-expression-group-indices regex)
                        '(1 2 3)))))
@@ -558,6 +564,135 @@
 (assert! (equal (matches (rep (lit #\a)
                               (regex-repetition-operator-between 2 1))
                          "a")
+                :none))
+
+; a{4294967296}, a{4294967296,}, a{0,4294967296}:
+; a number that does not fit in 32 bits.
+(assert! (equal (matches (rep (lit #\a)
+                              (regex-repetition-operator-exactly 4294967296))
+                         "a")
+                :none))
+
+(assert! (equal (matches (rep (lit #\a)
+                              (regex-repetition-operator-at-least 4294967296))
+                         "a")
+                :none))
+
+(assert! (equal (matches (rep (lit #\a)
+                              (regex-repetition-operator-between 0 4294967296))
+                         "a")
+                :none))
+
+; a{4294967295} has a translation.
+; The crate does not accept it: it finds the compiled pattern too big,
+; which the translation does not look at.
+(assert! (b* (((mv erp &)
+               (regex-pattern-regular-expression
+                (rep (lit #\a) (regex-repetition-operator-exactly 4294967295))
+                (regex-flags-at-start)
+                (unicode::version-v16.0.0))))
+           (not erp)))
+
+; a(?i)*: a repetition of an item that changes flags.
+(assert! (equal (matches (cat (lit #\a) (rep (set-flags (*i*)) *star*)) "a")
+                :none))
+
+; a|*: a repetition of nothing.
+(assert! (equal (matches (alt (lit #\a) (rep (regex-pattern-empty) *star*))
+                         "a")
+                :none))
+
+; (?:)* and (?:(?i))* are repetitions of a group.
+(assert! (equal (matches (rep (group () () (regex-pattern-empty)) *star*)
+                         "ab")
+                '((0 0) (1 1) (2 2))))
+
+(assert! (equal (matches (rep (group () () (set-flags (*i*))) *star*) "ab")
+                '((0 0) (1 1) (2 2))))
+
+; (?ii), (?i-i), (?i-i:a): a flag twice in a change of flags.
+(assert! (equal (matches (cat (set-flags (*i* *i*)) (lit #\a)) "a")
+                :none))
+
+(assert! (equal (matches (cat (set-flags (*i*) (*i*)) (lit #\a)) "a")
+                :none))
+
+(assert! (equal (matches (group (*i*) (*i*) (lit #\a)) "a")
+                :none))
+
+; (?)a: an item that changes no flag.
+(assert! (equal (matches (cat (set-flags ()) (lit #\a)) "a")
+                :none))
+
+; (?<n>a)(?<n>b): two capture groups with the same name.
+(assert! (equal (matches (cat (regex-pattern-named-capture "n" (lit #\a))
+                              (regex-pattern-named-capture "n" (lit #\b)))
+                         "ab")
+                :none))
+
+; (?<n>a)(?<N>b): two names.
+(assert! (equal (matches (cat (regex-pattern-named-capture "n" (lit #\a))
+                              (regex-pattern-named-capture "N" (lit #\b)))
+                         "ab")
+                '((0 2))))
+
+; The nesting of a pattern.  Each number is the smallest value
+; of the option nest_limit of RegexBuilder with which the crate
+; accepts the pattern that the comment has.
+
+(defmacro nesting (depth pattern)
+  `(assert! (equal (regex-pattern-nesting ,pattern) ,depth)))
+
+(nesting 0 (lit #\a)) ; a
+(nesting 1 (cat (lit #\a) (lit #\b))) ; ab
+(nesting 1 (alt (lit #\a) (regex-pattern-empty))) ; a|
+(nesting 1 (regex-pattern-capture (lit #\a))) ; (a)
+(nesting 1 (group (*i*) () (lit #\a))) ; (?i:a)
+(nesting 1 (cat (set-flags (*i*)) (lit #\a))) ; (?i)a
+(nesting 1 (rep (lit #\a) *star*)) ; a*
+(nesting 2 (rep (group () () (regex-pattern-empty)) *star*)) ; (?:)*
+(nesting 3 (rep (regex-pattern-capture (cat (lit #\a) (lit #\b)))
+                *star*)) ; (ab)*
+(nesting 3 (cat (regex-pattern-capture (alt (lit #\a) (lit #\b)))
+                (lit #\c))) ; (a|b)c
+(nesting 1 (brackets (set-lit #\a))) ; [a]
+(nesting 1 (brackets (set-range #\a #\b))) ; [a-b]
+(nesting 2 (brackets (set-union (set-lit #\a) (set-lit #\b)))) ; [ab]
+(nesting 2 (brackets (regex-class-set-bracketed nil (set-lit #\a)))) ; [[a]]
+(nesting 2 (brackets (regex-class-set-intersection (set-lit #\a)
+                                                   (set-lit #\b)))) ; [a&&b]
+(nesting 3 (brackets (set-union (set-lit #\a)
+                                (regex-class-set-bracketed
+                                 nil (set-lit #\b))))) ; [a[b]]
+(nesting 3 (brackets (regex-class-set-intersection
+                      (set-union (set-lit #\a) (set-lit #\b))
+                      (regex-class-set-bracketed
+                       nil (set-lit #\b))))) ; [ab&&[b]]
+(nesting 3 (brackets (regex-class-set-difference
+                      (regex-class-set-intersection (set-lit #\a)
+                                                    (set-lit #\b))
+                      (set-lit #\c)))) ; [a&&b--c]
+
+; The crate accepts a inside 250 capture groups, and not inside 251;
+; and ab inside 249 capture groups, and not inside 250.
+
+(defun inside-capture-groups (n pattern)
+  (if (zp n)
+      pattern
+    (inside-capture-groups (- n 1) (regex-pattern-capture pattern))))
+
+(assert! (equal (matches (inside-capture-groups 250 (lit #\a)) "a")
+                '((0 1))))
+
+(assert! (equal (matches (inside-capture-groups 251 (lit #\a)) "a")
+                :none))
+
+(assert! (equal (matches (inside-capture-groups 249 (cat (lit #\a) (lit #\b)))
+                         "ab")
+                '((0 2))))
+
+(assert! (equal (matches (inside-capture-groups 250 (cat (lit #\a) (lit #\b)))
+                         "ab")
                 :none))
 
 ; The flag i, where the Unicode mode is on:
@@ -771,18 +906,221 @@
                          '(#xE9))
                 :none))
 
-; The Unicode classes are not translated yet.
+; The Unicode classes.  The text of most examples is
+; a, U+03B1 GREEK SMALL LETTER ALPHA, A, 1, a space and U+00E9.
 
-; \pL
-(assert! (equal (matches (regex-pattern-unicode-class
-                          (regex-unicode-class-property "L")
-                          nil)
-                         "a")
+(defmacro named (name &key negated)
+  `(regex-pattern-unicode-class (regex-unicode-class-property ,name)
+                                ,negated))
+
+(defmacro valued (name value &key not-equal negated)
+  `(regex-pattern-unicode-class
+    (regex-unicode-class-property-value ,name ,value ,not-equal)
+    ,negated))
+
+(defconst *text* '(#x61 #x3B1 #x41 #x31 #x20 #xE9))
+
+; \p{Greek}+
+(assert! (equal (matches (rep (named "Greek") *plus*) *text*)
+                '((1 2))))
+
+; \p{L}+
+(assert! (equal (matches (rep (named "L") *plus*) *text*)
+                '((0 3) (5 6))))
+
+; \PL+
+(assert! (equal (matches (rep (named "L" :negated t) *plus*) *text*)
+                '((3 5))))
+
+; \p{sc!=Greek}+
+(assert! (equal (matches (rep (valued "sc" "Greek" :not-equal t) *plus*)
+                         *text*)
+                '((0 1) (2 6))))
+
+; \P{sc!=Greek}+
+(assert! (equal (matches (rep (valued "sc" "Greek" :not-equal t :negated t)
+                              *plus*)
+                         *text*)
+                '((1 2))))
+
+; \p{WB=ALetter}+
+(assert! (equal (matches (rep (valued "WB" "ALetter") *plus*) *text*)
+                '((0 3) (5 6))))
+
+; \p{SB=Sp}+
+(assert! (equal (matches (rep (valued "SB" "Sp") *plus*) *text*)
+                '((4 5))))
+
+; \p{alpha}+
+(assert! (equal (matches (rep (named "alpha") *plus*) *text*)
+                '((0 3) (5 6))))
+
+; \p{Bidi_Mirrored}+, a binary property
+; that the file UNICODE.md of the crate does not list
+(assert! (equal (matches (rep (named "Bidi_Mirrored") *plus*) *text*)
+                nil))
+
+; The key of a name.
+
+; \p{g_r-e e k}+
+(assert! (equal (matches (rep (named "g_r-e e k") *plus*) *text*)
+                '((1 2))))
+
+; \p{isGreek}+
+(assert! (equal (matches (rep (named "isGreek") *plus*) *text*)
+                '((1 2))))
+
+; \p{ isGreek}
+(assert! (equal (matches (named " isGreek") *text*)
+                :none))
+
+; \p{isisGreek}
+(assert! (equal (matches (named "isisGreek") *text*)
+                :none))
+
+; \p{isSc=isGreek}+
+(assert! (equal (matches (rep (valued "isSc" "isGreek") *plus*) *text*)
+                '((1 2))))
+
+; \p{Gre ek} with a tab in place of the space
+(assert! (equal (matches (named (coerce (list #\G #\r #\e #\Tab #\e #\k)
+                                        'string))
+                         *text*)
+                :none))
+
+; \p{Gre ek} with U+00E9 in place of the space:
+; the two bytes of its UTF-8 encoding are 195 and 169
+(assert! (equal (matches (rep (named (coerce (list #\G #\r #\e
+                                                   (code-char 195)
+                                                   (code-char 169)
+                                                   #\e #\k)
+                                             'string))
+                              *plus*)
+                         *text*)
+                '((1 2))))
+
+; \p{isc}, \p{is_c} and \p{i sc} are not the group C
+(assert! (equal (matches (named "isc") *text*) :none))
+(assert! (equal (matches (named "is_c") *text*) :none))
+(assert! (equal (matches (named "i sc") *text*) :none))
+
+; \p{C}+ and \p{iscc}+ are accepted, and match nothing in the text
+(assert! (equal (matches (rep (named "C") *plus*) *text*) nil))
+(assert! (equal (matches (rep (named "iscc") *plus*) *text*) nil))
+
+; The three names that are a property and a general category.
+
+; \p{cf}+
+(assert! (equal (matches (rep (named "cf") *plus*) *text*) nil))
+
+; \p{lc}+
+(assert! (equal (matches (rep (named "lc") *plus*) *text*)
+                '((0 3) (5 6))))
+
+; \p{scf}, \p{gc} and \p{L&}
+(assert! (equal (matches (named "scf") *text*) :none))
+(assert! (equal (matches (named "gc") *text*) :none))
+(assert! (equal (matches (named "L&") *text*) :none))
+
+; Any, ASCII and Assigned.
+
+; \p{Any}+
+(assert! (equal (matches (rep (named "Any") *plus*) *text*)
+                '((0 6))))
+
+; \p{ASCII}+
+(assert! (equal (matches (rep (named "ASCII") *plus*) *text*)
+                '((0 1) (2 5))))
+
+; \p{gc=Any}+
+(assert! (equal (matches (rep (valued "gc" "Any") *plus*) *text*)
+                '((0 6))))
+
+; \p{Any=Y} and \p{sc=any}
+(assert! (equal (matches (valued "Any" "Y") *text*) :none))
+(assert! (equal (matches (valued "sc" "any") *text*) :none))
+
+; The age.
+
+; \p{age=3.2}+
+(assert! (equal (matches (rep (valued "age" "3.2") *plus*) *text*)
+                '((0 6))))
+
+; \p{age=v32}+
+(assert! (equal (matches (rep (valued "age" "v32") *plus*) *text*)
+                '((0 6))))
+
+; \p{age=3_2}, \p{age=17.0} and \p{age=NA}
+(assert! (equal (matches (valued "age" "3_2") *text*) :none))
+(assert! (equal (matches (valued "age" "17.0") *text*) :none))
+(assert! (equal (matches (valued "age" "NA") *text*) :none))
+
+; The properties and the values that the crate does not have.
+
+; \p{Alphabetic=Yes}
+(assert! (equal (matches (valued "Alphabetic" "Yes") *text*) :none))
+
+; \p{blk=Greek}
+(assert! (equal (matches (valued "blk" "Greek") *text*) :none))
+
+; \p{Composition_Exclusion}
+(assert! (equal (matches (named "Composition_Exclusion") *text*) :none))
+
+; \p{gc=Cs}, \p{Zzzz}, \p{scx=Hrkt}, \p{GCB=XX} and \p{WB=EB}
+(assert! (equal (matches (valued "gc" "Cs") *text*) :none))
+(assert! (equal (matches (named "Zzzz") *text*) :none))
+(assert! (equal (matches (valued "scx" "Hrkt") *text*) :none))
+(assert! (equal (matches (valued "GCB" "XX") *text*) :none))
+(assert! (equal (matches (valued "WB" "EB") *text*) :none))
+
+; With the flag i, in a bracketed class, and where the Unicode mode is off.
+
+; (?i)\p{Lu}+
+(assert! (equal (matches (cat (set-flags (*i*))
+                              (rep (named "Lu") *plus*))
+                         *text*)
+                '((0 3) (5 6))))
+
+; (?i)\P{Lu}+
+(assert! (equal (matches (cat (set-flags (*i*))
+                              (rep (named "Lu" :negated t) *plus*))
+                         *text*)
+                '((3 5))))
+
+; (?i)\p{gc!=Lu}+
+(assert! (equal (matches (cat (set-flags (*i*))
+                              (rep (valued "gc" "Lu" :not-equal t) *plus*))
+                         "aA1")
+                '((2 3))))
+
+; [\p{L}&&\p{Greek}]+
+(assert! (equal (matches (rep (brackets
+                               (regex-class-set-intersection
+                                (regex-class-set-unicode
+                                 (regex-unicode-class-property "L") nil)
+                                (regex-class-set-unicode
+                                 (regex-unicode-class-property "Greek")
+                                 nil)))
+                              *plus*)
+                         *text*)
+                '((1 2))))
+
+; [^\p{L}]+
+(assert! (equal (matches (rep (brackets
+                               (regex-class-set-unicode
+                                (regex-unicode-class-property "L") nil)
+                               :negated t)
+                              *plus*)
+                         *text*)
+                '((3 5))))
+
+; (?-u)\p{ASCII}
+(assert! (equal (matches (cat (set-flags () (*u*)) (named "ASCII")) *text*)
                 :none))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-; Two facts that the translation relies on,
+; Facts that the translation relies on,
 ; in each supported version of Unicode.
 
 (defmacro assert-in-all-versions (form)
@@ -846,3 +1184,57 @@
       (ascii-closure-agrees-p (regex-ascii-class-ranges
                                (regex-ascii-class-punct))
                               ver)))
+
+; A key is both an alias of a property and an alias of a value
+; of General_Category only if it is cf, lc or sc;
+; no key is both an alias of a property and of a value of Script,
+; or of a value of General_Category and of a value of Script;
+; and the keys of Any, ASCII and Assigned are aliases of none of them.
+
+(defun keys-of-line (line)
+  (if (endp line)
+      nil
+    (cons (unicode::symbolic-value-key (car line))
+          (keys-of-line (cdr line)))))
+
+(defun keys-of-lines (lines)
+  (if (endp lines)
+      nil
+    (append (keys-of-line (car lines))
+            (keys-of-lines (cdr lines)))))
+
+(defun keys-with-is (keys)
+  (cond ((endp keys) nil)
+        ((and (>= (length (car keys)) 2)
+              (equal (subseq (car keys) 0 2) "is"))
+         (cons (car keys) (keys-with-is (cdr keys))))
+        (t (keys-with-is (cdr keys)))))
+
+(local (comp t)) ; GCL needs compiled recursion for the lists of aliases.
+
+(assert-in-all-versions
+ (b* ((properties (keys-of-lines (unicode::property-alias-lines ver)))
+      (categories (keys-of-lines (unicode::property-values "gc" ver)))
+      (scripts (keys-of-lines (unicode::property-values "sc" ver))))
+   (and (equal (intersection-equal properties categories)
+               '("cf" "lc" "sc"))
+        (not (intersection-equal properties scripts))
+        (not (intersection-equal categories scripts))
+        (not (intersection-equal '("any" "ascii" "assigned")
+                                 (append properties categories scripts))))))
+
+; The keys that start with is: of the aliases of the properties,
+; only those of ISO_Comment; of the aliases of the values
+; of the seven properties that the crate has with values, none.
+
+(assert-in-all-versions
+ (and (equal (keys-with-is
+              (keys-of-lines (unicode::property-alias-lines ver)))
+             '("isc" "isocomment"))
+      (not (keys-with-is
+            (append (keys-of-lines (unicode::property-values "gc" ver))
+                    (keys-of-lines (unicode::property-values "sc" ver))
+                    (keys-of-lines (unicode::property-values "age" ver))
+                    (keys-of-lines (unicode::property-values "GCB" ver))
+                    (keys-of-lines (unicode::property-values "WB" ver))
+                    (keys-of-lines (unicode::property-values "SB" ver)))))))

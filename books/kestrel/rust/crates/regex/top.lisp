@@ -11,8 +11,10 @@
 (in-package "RUST")
 
 (include-book "abstract-syntax")
+(include-book "unicode-classes")
 (include-book "translation")
 (include-book "translation-theorems")
+(include-book "methods")
 (include-book "differential-testing")
 
 (include-book "xdoc/constructors" :dir :system)
@@ -45,14 +47,16 @@
      against which the crate could be verified.
      It has an abstract syntax of the patterns
      (see @(see regex-abstract-syntax)),
-     and the translation of a pattern
-     to a regular expression of the Unicode library,
-     for every form but the Unicode classes
+     the translation of a pattern
+     to a regular expression of the Unicode library
      (see @(see regex-translation)),
-     which is tested against the crate
+     and the methods that search a string
+     (see @(see regex-methods)),
+     which are tested against the crate
      (see @(see regex-differential-testing)).
      This topic says why the specification is here,
-     what it builds on, and what it still has to add.")
+     what it builds on, which parts of the crate it follows,
+     and what it still has to add.")
    (xdoc::h3 "Why here")
    (xdoc::p
     "The crate matches regular expressions in Unicode text.
@@ -109,12 +113,18 @@
       after a match, an empty match at the end of that match is not given,
       and the search goes on one scalar value later.")
     (xdoc::li
+     "The offsets of the positions of a text in the bytes of UTF-8,
+      which the methods of the crate return,
+      where the Unicode library counts code points
+      (the book @('code-unit-offsets')).")
+    (xdoc::li
      "From the specifications themselves:
       the code points of each name of a property
       that the crate accepts in a class
       (the book @('property-classes')).
-      The crate accepts fewer names than that book:
-      for example, it does not accept a binary property with a value."))
+      The crate accepts fewer names than that book,
+      and it does not match the names as that book does:
+      see @(see regex-unicode-classes)."))
    (xdoc::p
     "These were compared with the version 1.13.2 of the crate,
      which is built on @('regex-syntax') 0.8.12
@@ -128,10 +138,73 @@
      are those of the crate on every text of the comparisons
      when no repetition repeats a part that can match the empty stretch;
      so is the list of the @(':skipping') iteration.")
+   (xdoc::h3 "The parts of the crate")
+   (xdoc::p
+    "The crate @('regex') is built on two others.
+     The books here are of its version 1.13.2
+     with @('regex-syntax') 0.8.12 and @('regex-automata') 0.4.19,
+     built with the default features, and of @('Regex::new'),
+     which gives every option of @('RegexBuilder') its default value.")
+   (xdoc::ul
+    (xdoc::li
+     "@('regex-syntax') has the parser of patterns
+      (its file @('src/ast/parse.rs')),
+      which makes a syntax tree and rejects some patterns;
+      the translator of that tree to an intermediate form
+      (@('src/hir/translate.rs')), which applies the flags
+      and rejects some more;
+      the lookup of the names of Unicode classes (@('src/unicode.rs'));
+      and the tables of Unicode (@('src/unicode_tables')).
+      The abstract syntax and the translation here follow these:
+      see @(see regex-translation) for the patterns that are rejected,
+      and @(see regex-unicode-classes) for the names.")
+    (xdoc::li
+     "@('regex-automata') builds an automaton
+      from the intermediate form and searches with it.
+      It decides which match is found,
+      and it rejects a pattern whose automaton is too big.
+      How it finds a match is not followed here.
+      The methods here (see @(see regex-methods))
+      agree with three parts of its source:
+      how the matches of a text are listed one after the other
+      (the type @('Searcher') of its file @('src/util/iter.rs'));
+      that an empty match is not reported
+      inside the bytes of a scalar value (@('src/util/empty.rs'));
+      and which capture groups it records
+      (the function @('add_capture_start')
+      of @('src/nfa/thompson/builder.rs')).
+      For the word boundaries of the Unicode mode
+      it uses the table of the word characters of @('regex-syntax'),
+      which is that of the class @('\\w')
+      (its file @('src/util/look.rs'));
+      it has a copy of the table for when it is built
+      without the other, which is the same in the two versions above.")
+    (xdoc::li
+     "@('regex') itself has the options (its file @('src/builders.rs'))
+      and the methods (@('src/regex/string.rs')),
+      each of which is a call of @('regex-automata'):
+      it asks for the leftmost-first match,
+      and for no match that starts or ends
+      inside the encoding of a scalar value."))
+   (xdoc::p
+    "The intermediate form is made with functions
+     that change some expressions
+     (the file @('src/hir/mod.rs') of @('regex-syntax')):
+     a repetition whose two numbers are 0 becomes the empty expression,
+     and one whose two numbers are 1 becomes the repeated part;
+     a repetition of a part that can match only the empty string
+     is repeated at most once;
+     an alternation of single characters or of classes becomes one class;
+     and a common start of the alternatives of an alternation
+     is taken out of it.
+     The first of these is why some capture groups are not counted
+     (see @(see regex-differential-testing)).
+     The translation here makes none of these changes:
+     the regular expression that it gives has every part of the pattern.")
    (xdoc::h3 "What the specification still has to add")
    (xdoc::ol
     (xdoc::li
-     "The rest of the patterns.
+     "The rest of the syntax of patterns.
       The abstract syntax follows the syntax
       that the documentation of the crate gives,
       with the flags as they are written,
@@ -141,10 +214,11 @@
       @('s') what the dot matches,
       @('U') which repetitions are greedy,
       @('u') the classes and the word boundary of Unicode or of ASCII,
-      and @('i') the matching without regard to case.
-      Still to translate are the Unicode classes,
-      with the names of properties that the crate accepts.
-      Then fixtypes that mirror the trees of the crate's own parser,
+      and @('i') the matching without regard to case;
+      and it says which names of properties the crate accepts
+      (see @(see regex-unicode-classes)).
+      Still to add are fixtypes
+      that mirror the trees of the crate's own parser,
       the types @('Ast') and @('Hir') of @('regex-syntax'),
       for a version of it, with a mapping to them,
       so that our trees can be compared with the trees that the crate makes,
@@ -152,20 +226,19 @@
       (see @(see rust$::rustc-abstract-syntax-trees));
       and the concrete syntax, with a grammar,
       and parsing specified as it is for Rust
-      (see @(see rust$::syntax-for-tools)).")
+      (see @(see rust$::syntax-for-tools)).
+      The concrete syntax has what the flag @('x') allows,
+      and the characters that the name of a capture group can have,
+      which follow the version of Unicode
+      of the Rust standard library (see @(see regex-translation)).")
     (xdoc::li
-     "The methods @('is_match'), @('find'), @('find_iter')
-      and @('captures') on a @('&str'):
-      each as a function of the Unicode library, in the order
-      and the iteration of the crate, on the translation of the pattern.
-      The positions are offsets in the bytes of UTF-8,
-      and a match does not start or end
-      inside the encoding of a scalar value.
-      With them, the predicate of the patterns
-      on which the specification is exact.
-      The methods @('captures_len') and @('capture_names')
-      do not count every capture group of a pattern
-      (see @(see regex-differential-testing)).")
+     "The other methods of the type @('Regex').
+      Six are here (see @(see regex-methods)).
+      Still to add are those that start a search at an offset
+      (@('find_at') and the like), @('captures_iter'),
+      @('shortest_match'), @('static_captures_len'),
+      and the replacement of the matches and the splitting of a text
+      at them, which are built on the iteration.")
     (xdoc::li
      "The order of the matches of a repetition
       whose repeated part can match the empty stretch.
@@ -184,9 +257,6 @@
       since issue 779 of the crate counts a difference of this kind
       as a bug.")
     (xdoc::li
-     "The replacement of the matches and the splitting of a text at them,
-      which are built on the iteration.")
-    (xdoc::li
      "The search in bytes that need not be UTF-8 (@('regex::bytes'))."))
    (xdoc::h3 "Rules for the books of this directory")
    (xdoc::ul
@@ -196,7 +266,13 @@
       does not conform, or is not specified there;
       which definition of the Unicode library it builds on;
       and where the evidence is:
-      the documentation of the crate, or a comparison with the crate.")
+      the documentation of the crate, a comparison with the crate,
+      or its source, by the name of the file and the version.")
+    (xdoc::li
+     "A statement about what the crate does
+      is taken from its documentation first and checked by a comparison,
+      and then checked against the source of the crate.
+      A statement that only the source supports says so.")
     (xdoc::li
      "Where a definition agrees with one of the Unicode library,
       a theorem says when.")

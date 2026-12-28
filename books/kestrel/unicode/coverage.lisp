@@ -74,7 +74,11 @@
       with the proof that in a well-formed sequence
       they are the offsets of the bytes
       that are not from @('80') to @('BF'):
-      see @(see utf-8-code-point-boundaries).")
+      see @(see utf-8-code-point-boundaries).
+      The offsets of the positions of a text
+      in the code units of each of the three encoding forms,
+      which in UTF-8 are those boundaries:
+      see @(see code-unit-offsets).")
     (xdoc::li
      "Canonical and compatibility decomposition [Unicode, D65, D68],
       the arithmetic for Hangul syllables [Unicode, Section 3.12],

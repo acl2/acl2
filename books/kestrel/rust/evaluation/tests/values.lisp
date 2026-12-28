@@ -77,6 +77,38 @@
                                                (list *three* *three*)))))
         (equal variant *variant*))))
 
+; A step to some consecutive elements of an array.
+
+(defconst *array*
+  (val-array (list *one* *two* *three*)))
+
+(defun elements-step (start length)
+  (make-pointer-step-elements :start start :length length))
+
+(defun elements-read (start length)
+  (b* (((mv stop? val) (val-step *array* (elements-step start length))))
+    (if stop? (stop-kind stop?) val)))
+
+(defun elements-written (start length vals)
+  (b* (((mv stop? val) (val-step-update *array*
+                                        (elements-step start length)
+                                        (val-array vals))))
+    (if stop? (stop-kind stop?) val)))
+
+(assert! (equal (elements-read 1 2) (val-array (list *two* *three*))))
+(assert! (equal (elements-read 0 3) *array*))
+(assert! (equal (elements-read 1 0) (val-array nil)))
+(assert! (equal (elements-read 3 0) (val-array nil)))
+(assert! (equal (elements-read 2 2) :stuck))
+
+(assert! (equal (elements-written 1 1 (list *one*))
+                (val-array (list *one* *one* *three*))))
+(assert! (equal (elements-written 0 2 (list *three* *one*))
+                (val-array (list *three* *one* *three*))))
+(assert! (equal (elements-written 1 0 nil) *array*))
+(assert! (equal (elements-written 1 2 (list *one*)) :stuck))
+(assert! (equal (elements-written 2 2 (list *one* *one*)) :stuck))
+
 ; Undefined behavior: an allocation that is freed,
 ; and a field of a variant that is not the active one.
 

@@ -58,6 +58,12 @@
      @('\\pL') and @('\\p{L}'); @('(?P<name>exp)') and @('(?<name>exp)');
      @('\\b{start}') and @('\\<').")
    (xdoc::p
+    "The name of a group, of a property or of a value
+     is an ACL2 string, whose characters have codes below 256.
+     A character of a name that is not ASCII
+     is in the string as the characters
+     whose codes are the bytes of its UTF-8 encoding.")
+   (xdoc::p
     "These fixtypes do not mirror the types of the crate's own parser,
      the crate @('regex-syntax'), whose documentation says
      that it is an implementation detail of @('regex').
@@ -69,7 +75,11 @@
      for example, a repetition of a concatenation
      needs a group around the concatenation.
      The predicates that say which values can be written
-     come with the concrete syntax.")
+     come with the concrete syntax.
+     A value that can be written is not always a pattern
+     that the crate accepts:
+     the translation says which ones it rejects
+     (see @(see regex-translation)).")
    (xdoc::h3 "The functions of each fixtype")
    (xdoc::p
     "The types are introduced with @(tsee fty::deftagsum),
@@ -321,7 +331,13 @@
       The boolean says whether the two are joined by @('!='),
       which negates the class."))
    (xdoc::p
-    "The negation by @('\\P') is a boolean where a class is used.")))
+    "The negation by @('\\P') is a boolean where a class is used.
+     A name is as it is written, with its letter cases, its spaces,
+     its underscores and its hyphens,
+     which the crate disregards when it looks for the name
+     (see @(tsee regex-property-key)).
+     It does not have the white space and the comments
+     that the flag @('x') lets a pattern have inside the braces.")))
 
 (defxdoc regex-unicode-classp
   :parents (regex-unicode-class)
@@ -634,3 +650,189 @@
   (verify-guards regex-pattern-capture-count)
 
   (fty::deffixequiv-mutual regex-pattern-capture-count))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(local
+ (defthm string-listp-of-append-when-string-listp
+   (implies (and (string-listp x)
+                 (string-listp y))
+            (string-listp (append x y)))
+   :hints (("Goal"
+            :induct (len x)
+            :in-theory (enable binary-append string-listp len)))))
+
+(defines regex-pattern-capture-names
+  :short "The names of the named capture groups of a pattern,
+          in the order of their opening parentheses."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "The crate rejects a pattern in which two groups have the same name:
+     its parser keeps the names that it has read
+     (the function @('add_capture_name') of the file
+     @('src/ast/parse.rs') of @('regex-syntax') 0.8.12)."))
+
+  (define regex-pattern-capture-names ((pattern regex-patternp))
+    :returns (names string-listp)
+    (regex-pattern-case
+     pattern
+     :concatenation (regex-pattern-list-capture-names pattern.items)
+     :alternation (regex-pattern-list-capture-names pattern.items)
+     :repetition (regex-pattern-capture-names pattern.sub)
+     :capture (regex-pattern-capture-names pattern.sub)
+     :named-capture (cons pattern.name
+                          (regex-pattern-capture-names pattern.sub))
+     :group (regex-pattern-capture-names pattern.sub)
+     :otherwise nil)
+    :measure (regex-pattern-count pattern))
+
+  (define regex-pattern-list-capture-names ((patterns regex-pattern-listp))
+    :returns (names string-listp)
+    :parents (regex-pattern-capture-names)
+    :short "The names of the named capture groups of a list of patterns."
+    (if (endp patterns)
+        nil
+      (append (regex-pattern-capture-names (car patterns))
+              (regex-pattern-list-capture-names (cdr patterns))))
+    :measure (regex-pattern-list-count patterns))
+
+  :hints (("Goal" :in-theory (enable o-p o-finp o<)))
+  :returns-hints (("Goal" :in-theory (enable string-listp)))
+  :verify-guards nil
+  :flag-local nil
+
+  ///
+
+  (verify-guards regex-pattern-capture-names)
+
+  (fty::deffixequiv-mutual regex-pattern-capture-names))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(defines regex-class-set-nesting
+  :short "How deep the parts of a set of a bracketed class are nested,
+          as the parser of the crate counts it."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "See @(tsee regex-pattern-nesting).
+     A bracketed class inside the set counts for one,
+     and so do a set operation
+     and a union of two or more items.
+     A union of one item is that item for the parser,
+     and a union of no item is nothing."))
+
+  (define regex-class-set-nesting ((set regex-class-setp))
+    :returns (depth natp :rule-classes (:rewrite :type-prescription))
+    (regex-class-set-case
+     set
+     :bracketed (+ 1 (regex-class-set-nesting set.set))
+     :union (b* ((depth (regex-class-set-list-nesting set.items)))
+              (if (and (consp set.items)
+                       (consp (cdr set.items)))
+                  (+ 1 depth)
+                depth))
+     :intersection (+ 1 (max (regex-class-set-nesting set.left)
+                             (regex-class-set-nesting set.right)))
+     :difference (+ 1 (max (regex-class-set-nesting set.left)
+                           (regex-class-set-nesting set.right)))
+     :symmetric-difference (+ 1 (max (regex-class-set-nesting set.left)
+                                     (regex-class-set-nesting set.right)))
+     :otherwise 0)
+    :measure (regex-class-set-count set))
+
+  (define regex-class-set-list-nesting ((sets regex-class-set-listp))
+    :returns (depth natp :rule-classes (:rewrite :type-prescription))
+    :parents (regex-class-set-nesting)
+    :short "The largest nesting of the sets of a list."
+    (if (endp sets)
+        0
+      (max (regex-class-set-nesting (car sets))
+           (regex-class-set-list-nesting (cdr sets))))
+    :measure (regex-class-set-list-count sets))
+
+  :hints (("Goal" :in-theory (enable o-p o-finp o<)))
+  :verify-guards nil
+  :flag-local nil
+
+  ///
+
+  (verify-guards regex-class-set-nesting)
+
+  (fty::deffixequiv-mutual regex-class-set-nesting))
+
+;;;;;;;;;;;;;;;;;;;;
+
+(defines regex-pattern-nesting
+  :short "How deep the parts of a pattern are nested,
+          as the parser of the crate counts it."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "The crate rejects a pattern that is nested deeper than a limit,
+     which is an option of @('RegexBuilder') (@('nest_limit'))
+     and is 250 for @('Regex::new').
+     Its documentation says that the limit is on the syntax tree
+     of the parser and that @('a') has the depth 0 and @('ab') the depth 1.
+     The count here is that of the parser
+     (the type @('NestLimiter') of the file @('src/ast/parse.rs')
+     of @('regex-syntax') 0.8.12):")
+   (xdoc::ul
+    (xdoc::li
+     "A group of any kind, a repetition and a bracketed class
+      count for one each, around what is inside them.")
+    (xdoc::li
+     "A concatenation or an alternation of two or more patterns
+      counts for one.
+      One of fewer patterns does not count:
+      the parser makes no concatenation of one pattern.")
+    (xdoc::li
+     "Inside a bracketed class the count goes on
+      (see @(tsee regex-class-set-nesting))."))
+   (xdoc::p
+    "So the depth is that of the pattern as it is written:
+     a concatenation directly inside a concatenation,
+     which cannot be written, would count for two here."))
+
+  (define regex-pattern-nesting ((pattern regex-patternp))
+    :returns (depth natp :rule-classes (:rewrite :type-prescription))
+    (regex-pattern-case
+     pattern
+     :bracketed-class (+ 1 (regex-class-set-nesting pattern.set))
+     :concatenation (b* ((depth (regex-pattern-list-nesting pattern.items)))
+                      (if (and (consp pattern.items)
+                               (consp (cdr pattern.items)))
+                          (+ 1 depth)
+                        depth))
+     :alternation (b* ((depth (regex-pattern-list-nesting pattern.items)))
+                    (if (and (consp pattern.items)
+                             (consp (cdr pattern.items)))
+                        (+ 1 depth)
+                      depth))
+     :repetition (+ 1 (regex-pattern-nesting pattern.sub))
+     :capture (+ 1 (regex-pattern-nesting pattern.sub))
+     :named-capture (+ 1 (regex-pattern-nesting pattern.sub))
+     :group (+ 1 (regex-pattern-nesting pattern.sub))
+     :otherwise 0)
+    :measure (regex-pattern-count pattern))
+
+  (define regex-pattern-list-nesting ((patterns regex-pattern-listp))
+    :returns (depth natp :rule-classes (:rewrite :type-prescription))
+    :parents (regex-pattern-nesting)
+    :short "The largest nesting of the patterns of a list."
+    (if (endp patterns)
+        0
+      (max (regex-pattern-nesting (car patterns))
+           (regex-pattern-list-nesting (cdr patterns))))
+    :measure (regex-pattern-list-count patterns))
+
+  :hints (("Goal" :in-theory (enable o-p o-finp o<)))
+  :verify-guards nil
+  :flag-local nil
+
+  ///
+
+  (verify-guards regex-pattern-nesting)
+
+  (fty::deffixequiv-mutual regex-pattern-nesting))

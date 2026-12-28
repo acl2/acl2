@@ -12,11 +12,13 @@ version = "0.1.0"
 edition = "2021"
 publish = false
 
-# The crate that the ACL2 books of kestrel/rust/crates/regex follow.
-# Cargo.lock pins the crates that it uses
-# (regex-syntax, regex-automata, aho-corasick, and memchr).
+# The crate that the ACL2 books of kestrel/rust/crates/regex follow,
+# and the crate with its parser and its tables, of which the program
+# uses the simple case folding.  Cargo.lock pins the other crates
+# that the first one uses (regex-automata, aho-corasick, and memchr).
 [dependencies]
 regex = "=1.13.2"
+regex-syntax = "=0.8.12"
 
 [profile.release]
 debug-assertions = true
