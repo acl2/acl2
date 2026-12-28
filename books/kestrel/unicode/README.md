@@ -531,7 +531,8 @@ this library only.
 | `decompositions` | `Decomposition_Mapping`, and the full canonical and compatibility decompositions. |
 | `decomposition-type` | `Decomposition_Type` (`code-point-decomposition-type`), from `extracted/DerivedDecompositionType.txt`, with the proofs that the type is `None` exactly when the code point has no decomposition mapping and `Canonical` exactly when the mapping is canonical, and that the type and the mapping of an assigned code point are the same in every later version. |
 | `decomposition-constraints` | The proofs of four rows of the table of Property Value Stability: the decomposition mappings and the full decompositions are in canonical order; a canonical mapping has one or two code points; the second of two has no canonical mapping; the first of two is a starter, but for U+0344, U+0F73, U+0F75 and U+0F81; and a code point whose combining class is not 0 has the `General_Category` `Mn` or `Mc`. |
-| `expansion-factors` | The number of code units of a code point and of a list in UTF-8 and in UTF-16 (`utf-8-length`, `utf-8-list-length`, `utf-16-length`, `utf-16-list-length`), proved to be the lengths of what the encoders give.  The proof that case folding makes no list more than three times as long, in code points, in UTF-8 and in UTF-16.  The proof, for each code point alone, of how much longer each normalization form can make it: 3 times for NFC in the three encoding forms; for NFD, 4 code points, 3 times in UTF-8 and 4 times in UTF-16; for NFKC and NFKD, 18 code points, 11 times in UTF-8 and 18 times in UTF-16; with a code point that reaches each factor. |
+| `code-unit-offsets` | The number of code units of a code point and of a list in UTF-8 and in UTF-16 (`utf-8-length`, `utf-8-list-length`, `utf-16-length`, `utf-16-list-length`), proved to be the lengths of what the encoders give, and the same for an encoding form that is an argument (`code-unit-length`, `code-unit-count`, with the type `encoding-form`).  The offset, in code units, of a position of a text, which counts code points (`code-unit-offset`), and the position of an offset, if it is that of a position and not inside the code units of a code point (`code-unit-offset-position`), with the proofs that the offsets grow with the positions and that the two functions are inverses of each other.  The proof that, in the UTF-8 encoding of a list of scalar values, the code point boundaries of `utf-8-substitution`, which are defined on the bytes, are the offsets of the positions of the list (`utf-8-code-point-boundary-p-is-code-unit-offset-position`). |
+| `expansion-factors` | The proof that case folding makes no list more than three times as long, in code points, in UTF-8 and in UTF-16.  The proof, for each code point alone, of how much longer each normalization form can make it: 3 times for NFC in the three encoding forms; for NFD, 4 code points, 3 times in UTF-8 and 4 times in UTF-16; for NFKC and NFKD, 18 code points, 11 times in UTF-8 and 18 times in UTF-16; with a code point that reaches each factor. |
 | `nfc-text-expansion` | The proof that NFC makes no list more than three times as long, in code points, in UTF-8 and in UTF-16 (`len-of-nfc-upper-bound`, `utf-8-list-length-of-nfc-upper-bound`, `utf-16-list-length-of-nfc-upper-bound`): composition never makes two code points longer, the canonical decomposition of a code point is at most three times as long except for 36 Greek code points, and for those NFC always composes the vowel of the decomposition with the first mark. |
 | `compositions` | `Full_Composition_Exclusion`, and the pairs that compose. |
 | `composition-exclusions` | `Composition_Exclusion` (`composition-exclusion-p`), from `CompositionExclusions.txt`, and the proof that `Full_Composition_Exclusion` is what UAX #44, Section 5.1, derives it from: the code points of `Composition_Exclusion`, the singleton decompositions (`singleton-decomposition-p`) and the non-starter decompositions (`non-starter-decomposition-p`) (`full-composition-exclusion-p-in-terms-of-composition-exclusion-p`).  The non-starter decompositions are those of U+0344, U+0F73, U+0F75 and U+0F81, and a code point of `Composition_Exclusion` is a starter whose canonical decomposition mapping has two code points, the first of which is a starter.  Checked on every code point, for each version. |
@@ -3002,7 +3003,8 @@ supported version, and nothing else of this library.
 | `code-point-decomposition-type`, `decomposition-type-ranges`, `decomposition-type-tag`; the type `decomposition-type` | `decomposition-type` | `decomposition-type-tables`, `decompositions`, `general-category`, and the books that those load | `decomposition-type`, `unicode-data`, `derived-general-category` |
 | `named-sequence-code-points`, `loose-named-sequence-code-points`, `named-sequence-name`, `named-sequence-table`; the type `named-sequence` | `named-sequences` | `name-aliases`, and the books that it loads | `named-sequences`, and the tables of `name-aliases` |
 | `case-pair-p` | `case-pairs` | `case-mappings`, `general-category`, and the books that those load | the tables of those books |
-| `utf-8-length`, `utf-8-list-length`, `utf-16-length`, `utf-16-list-length`, and the theorems about how much longer case folding and normalization make a text | `expansion-factors` | `normalization`, `case-folding`, `utf-8`, `utf-16`, and the books that those load | the tables of those books |
+| `utf-8-length`, `utf-8-list-length`, `utf-16-length`, `utf-16-list-length`, `code-unit-length`, `code-unit-count`, `code-unit-offset`, `code-unit-offset-position`; the type `encoding-form` | `code-unit-offsets` | `utf-8-substitution`, `utf-16`, and the books that those load | none |
+| The theorems about how much longer case folding and normalization make a text | `expansion-factors` | `normalization`, `case-folding`, `code-unit-offsets`, and the books that those load | the tables of those books |
 | The theorems that NFC makes no text more than three times as long | `nfc-text-expansion` | `expansion-factors`, `normalization-inert`, and the books that those load | the tables of those books |
 | The theorems about the form of the decomposition mappings and about the combining classes of marks | `decomposition-constraints` | `normalization`, `general-category`, and the books that those load | the tables of those books |
 | `identifier-allowed-p`, `code-point-identifier-types`, `identifier-type-ranges`; the type `identifier-type` | `identifier-status` | `code-points`, `versions`, `ranges`, `range-trees`, `runs`, `identifier-type-tables` | `identifier-status`, `identifier-type` |
@@ -9303,8 +9305,10 @@ the Python Language Reference documents the language Python.
   `\p{g-r-e-e-k}`, `\p{IsGreek}` and `\p{isAlphabetic}`.  In two
   things it does not do what the file says, nor what the rule says.  Of
   the white space it disregards the space only: it rejects a name with
-  a tab.  And it disregards every character that is not ASCII: it
-  accepts `\p{Gre` followed by U+00E9 and `ek}` as `\p{Greek}`.  It
+  a tab, unless the flag `x` is set, with which its parser takes all
+  white space out of a name first.  And it disregards every character
+  that is not ASCII: it accepts `\p{Gre` followed by U+00E9 and `ek}`
+  as `\p{Greek}`.  It
   disregards an `is` only if the name starts with it as it is written:
   it rejects `\p{ isGreek}`, where a space comes first, which this
   library reads as `\p{Greek}`, since it drops the white space before it
@@ -9600,7 +9604,7 @@ and `grapheme-boundary-rule`, with 14 values and 48 topics each;
 and the ones with fewer values) are under the line and keep the generated
 topics.
 
-With this, the library has about 5,180 topics.  The books of the
+With this, the library has about 5,200 topics.  The books of the
 bidirectional algorithm have some 451 of them: their functions, and
 twenty-seven small types whose generated topics, about fifteen at most for
 one type, are under the line.  The book of the Bidi Rule has 29, the
@@ -9785,10 +9789,10 @@ The tables of the later versions that are written as changes (see "The
 data") are computed when their books are included: computing the 135
 constants of 17.0.0 and 18.0.0 that are written that way takes 0.09
 seconds and allocates 61 MB.  Including `top` takes about 10 seconds, of
-which about 4 go to the data books, and the certificates of the 500 books
+which about 4 go to the data books, and the certificates of the 501 books
 of the library, the tests included, take about 82 MB.
 
-Certifying all the 500 books from scratch, the tests and the generated
+Certifying all the 501 books from scratch, the tests and the generated
 tables included, takes about seventeen minutes with two jobs
 (`cert.pl -j 2`, SBCL).  The slowest books, apart from the tests, take
 about fifteen to thirty seconds each: `nfkc-case-folding` (which checks

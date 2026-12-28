@@ -2439,6 +2439,52 @@
 (test (equal (len (acl2::ustring=>utf8 '(#x41 #xE9 #x20AC #x1F600))) 10))
 (test (equal (len (utf-16-encode '(#x41 #xE9 #x20AC #x1F600))) 5))
 
+; The offsets of the positions of that text in each encoding form,
+; the number of its code units, and the positions of some offsets:
+; an offset inside the code units of a code point is that of no position.
+
+(defconst *four-lengths* '(#x41 #xE9 #x20AC #x1F600))
+
+(defun offsets-up-to (form position cps)
+  (declare (xargs :measure (nfix position)))
+  (if (zp position)
+      (list (code-unit-offset form 0 cps))
+    (append (offsets-up-to form (- position 1) cps)
+            (list (code-unit-offset form position cps)))))
+
+(test (equal (offsets-up-to (encoding-form-utf-8) 5 *four-lengths*)
+             '(0 1 3 6 10 10)))
+(test (equal (offsets-up-to (encoding-form-utf-16) 5 *four-lengths*)
+             '(0 1 2 3 5 5)))
+(test (equal (offsets-up-to (encoding-form-utf-32) 5 *four-lengths*)
+             '(0 1 2 3 4 4)))
+(test (equal (code-unit-count (encoding-form-utf-8) *four-lengths*) 10))
+(test (equal (code-unit-count (encoding-form-utf-16) *four-lengths*) 5))
+(test (equal (code-unit-count (encoding-form-utf-32) *four-lengths*) 4))
+(test (equal (code-unit-length (encoding-form-utf-8) #x20AC) 3))
+(test (equal (code-unit-length (encoding-form-utf-16) #x1F600) 2))
+(test (equal (code-unit-length (encoding-form-utf-32) #x1F600) 1))
+
+(defun position-of-offset (form offset cps)
+  (mv-let (found position)
+      (code-unit-offset-position form offset cps)
+    (if found position :none)))
+
+(test (equal (position-of-offset (encoding-form-utf-8) 0 *four-lengths*) 0))
+(test (equal (position-of-offset (encoding-form-utf-8) 3 *four-lengths*) 2))
+(test (equal (position-of-offset (encoding-form-utf-8) 2 *four-lengths*)
+             :none))
+(test (equal (position-of-offset (encoding-form-utf-8) 8 *four-lengths*)
+             :none))
+(test (equal (position-of-offset (encoding-form-utf-8) 10 *four-lengths*) 4))
+(test (equal (position-of-offset (encoding-form-utf-8) 11 *four-lengths*)
+             :none))
+(test (equal (position-of-offset (encoding-form-utf-16) 3 *four-lengths*) 3))
+(test (equal (position-of-offset (encoding-form-utf-16) 4 *four-lengths*)
+             :none))
+(test (equal (position-of-offset (encoding-form-utf-16) 5 *four-lengths*) 4))
+(test (equal (position-of-offset (encoding-form-utf-32) 4 *four-lengths*) 4))
+
 ; The German sharp s folds to two letters, and the ligature ffi to three.
 
 (test (equal (to-casefold '(#xDF #xFB03) *v17*)

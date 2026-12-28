@@ -14,6 +14,7 @@
 (include-book "unicode-classes")
 (include-book "translation")
 (include-book "translation-theorems")
+(include-book "methods")
 (include-book "differential-testing")
 
 (include-book "xdoc/constructors" :dir :system)
@@ -46,10 +47,12 @@
      against which the crate could be verified.
      It has an abstract syntax of the patterns
      (see @(see regex-abstract-syntax)),
-     and the translation of a pattern
+     the translation of a pattern
      to a regular expression of the Unicode library
      (see @(see regex-translation)),
-     which is tested against the crate
+     and the methods that search a string
+     (see @(see regex-methods)),
+     which are tested against the crate
      (see @(see regex-differential-testing)).
      This topic says why the specification is here,
      what it builds on, which parts of the crate it follows,
@@ -110,6 +113,11 @@
       after a match, an empty match at the end of that match is not given,
       and the search goes on one scalar value later.")
     (xdoc::li
+     "The offsets of the positions of a text in the bytes of UTF-8,
+      which the methods of the crate return,
+      where the Unicode library counts code points
+      (the book @('code-unit-offsets')).")
+    (xdoc::li
      "From the specifications themselves:
       the code points of each name of a property
       that the crate accepts in a class
@@ -153,9 +161,18 @@
     (xdoc::li
      "@('regex-automata') builds an automaton
       from the intermediate form and searches with it.
-      Nothing here follows its source.
       It decides which match is found,
       and it rejects a pattern whose automaton is too big.
+      How it finds a match is not followed here.
+      The methods here (see @(see regex-methods))
+      agree with three parts of its source:
+      how the matches of a text are listed one after the other
+      (the type @('Searcher') of its file @('src/util/iter.rs'));
+      that an empty match is not reported
+      inside the bytes of a scalar value (@('src/util/empty.rs'));
+      and which capture groups it records
+      (the function @('add_capture_start')
+      of @('src/nfa/thompson/builder.rs')).
       For the word boundaries of the Unicode mode
       it uses the table of the word characters of @('regex-syntax'),
       which is that of the class @('\\w')
@@ -215,18 +232,13 @@
       which follow the version of Unicode
       of the Rust standard library (see @(see regex-translation)).")
     (xdoc::li
-     "The methods @('is_match'), @('find'), @('find_iter')
-      and @('captures') on a @('&str'):
-      each as a function of the Unicode library, in the order
-      and the iteration of the crate, on the translation of the pattern.
-      The positions are offsets in the bytes of UTF-8,
-      and a match does not start or end
-      inside the encoding of a scalar value.
-      With them, the predicate of the patterns
-      on which the specification is exact.
-      The methods @('captures_len') and @('capture_names')
-      do not count every capture group of a pattern
-      (see @(see regex-differential-testing)).")
+     "The other methods of the type @('Regex').
+      Six are here (see @(see regex-methods)).
+      Still to add are those that start a search at an offset
+      (@('find_at') and the like), @('captures_iter'),
+      @('shortest_match'), @('static_captures_len'),
+      and the replacement of the matches and the splitting of a text
+      at them, which are built on the iteration.")
     (xdoc::li
      "The order of the matches of a repetition
       whose repeated part can match the empty stretch.
@@ -244,9 +256,6 @@
       and it has to say which version of the crate it is of,
       since issue 779 of the crate counts a difference of this kind
       as a bug.")
-    (xdoc::li
-     "The replacement of the matches and the splitting of a text at them,
-      which are built on the iteration.")
     (xdoc::li
      "The search in bytes that need not be UTF-8 (@('regex::bytes'))."))
    (xdoc::h3 "Rules for the books of this directory")
