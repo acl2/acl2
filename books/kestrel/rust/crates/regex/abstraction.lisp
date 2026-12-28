@@ -225,9 +225,8 @@
      or that a tree of the grammar has a pattern
      or one of the ten keywords;
      the comparison with the crate checks both for the texts that it has.
-     The predicates on trees for the side conditions
-     that the parser applies are still to add
-     (see @(see regex-crate))."))
+     The side conditions that the parser applies
+     are predicates on trees (see @(see regex-side-conditions))."))
   :order-subtopics t
   :default-parent t)
 

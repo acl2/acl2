@@ -15,6 +15,9 @@ and the pattern of each text (the book `abstraction`)
 with the parser of the crate,
 and the function for `Regex::new` (the book `construction`)
 with `Regex::new`.
+One book does not run the crate: it compares the parser of the patterns
+with the side conditions of the grammar that say how a text is read
+(the book `side-conditions`).
 The xdoc topic `rust::regex-differential-testing` says what is compared
 and what was found; this file says how to run the comparison.
 
@@ -45,6 +48,10 @@ and what was found; this file says how to run the comparison.
 - `construction-comparison.lisp`: the ACL2 book that compares
   the function for `Regex::new` with `Regex::new`,
   on which texts it accepts.
+- `side-conditions-comparison.lisp`: the ACL2 book that makes
+  all the trees of a short text under the grammar of the patterns,
+  and checks that the tree that the parser of the patterns returns
+  is the only one of them that meets the side conditions.
 - `toml-cases.py`: the script that turns files of tests in TOML
   into a file of patterns and texts for the program.
 - `syntax-cases.toml`: tests whose patterns have every form
@@ -58,8 +65,8 @@ and what was found; this file says how to run the comparison.
   and for the version 0.8.12 of `regex-syntax`, on which it is built,
   and `regex-driver/Cargo.lock` pins the other crates that it uses.
 - ACL2, with the books `driver`, `grammar-recognizer`,
-  `parser-comparison`, `abstraction-comparison`
-  and `construction-comparison`
+  `parser-comparison`, `abstraction-comparison`,
+  `construction-comparison` and `side-conditions-comparison`
   of `kestrel/rust/crates/regex/tests/harness` certified.
 - For the patterns from files of tests, Python 3.11 or later
   (the script uses the module `tomllib`).
@@ -383,3 +390,48 @@ or one that the parser of the crate rejects
 and for which the function returns a pattern or that error.
 Then it prints the numbers.
 Comparing 200,000 texts takes up to three minutes.
+
+## The side conditions and the parser
+
+The book `side-conditions-comparison.lisp` does not need the program
+or a file for its first two checks: it makes its own short texts.
+In ACL2, in this directory:
+
+    (include-book "side-conditions-comparison")
+    (in-package "RUST")
+    (regex-harness-side-conditions-compare 1 200000 6)
+
+The arguments are a seed, the number of texts,
+and the largest number of parts of a text;
+every other text starts with `(?x)`.
+For each text the function makes all its trees under the grammar,
+and checks that the tree that the parser returns
+is the only one that meets the side conditions,
+or that none does if the parser returns no tree.
+It prints a line for each text that is an error, and the numbers.
+The number of the trees of a text grows fast with its parts:
+with at most 10 parts a text can have thousands.
+200,000 texts of at most 6 parts take two minutes,
+and 100,000 of at most 10 parts a little over three.
+
+    (regex-harness-side-conditions-needed 2 100000 8)
+
+With the same three arguments, this prints for each condition
+the number of the texts with a tree that breaks that condition
+and no other one: without the condition,
+the text would have that tree too.
+It also counts the trees for which it and the function
+`regex-pattern-tree-p` do not agree, which are errors.
+100,000 texts of at most 8 parts take a minute and a half.
+
+The third check reads a file that the program wrote,
+one of those with the trees of the crate or one without them:
+
+    (regex-harness-side-conditions-file "/data/regex-trees-seed1.lsp" state)
+
+For each text of the file for which the parser returns a tree,
+it checks that the tree meets the side conditions;
+the other trees of these longer texts are not made.
+It prints a line for each tree that does not, and the two numbers.
+A file of 200,000 random texts of the program takes up to ten minutes,
+and one of 200,000 texts from the rules of the grammar ten seconds.
