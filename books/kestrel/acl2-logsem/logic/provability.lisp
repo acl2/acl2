@@ -777,9 +777,12 @@
      the first formula is a theorem,
      and @('theoremsp') holds for the rest of the list.
      The latter also holds for the empty list,
-     whose rest is the empty list.")
+     whose rest is the empty list.
+     The proof is by case analysis on the proof tree.")
    (xdoc::p
-    "The proof is by case analysis on the proof tree."))
+    "It follows, by induction on the list,
+     that if @('theoremsp') holds for a list of formulas,
+     every formula in the list is a theorem."))
 
   (defruledl cons-inversion-when-theoremsp-proof-validp
     (implies (and (theoremsp-proof-validp proof axioms theorems)
@@ -811,7 +814,16 @@
                      (proof (theoremsp-proof axioms forms))
                      (theorems forms))
           form-setp-and-form-listp-when-theoremsp
-          theoremsp-nil)))
+          theoremsp-nil))
+
+  (defruled theoremp-when-theoremsp-and-member-equal
+    (implies (and (theoremsp axioms forms)
+                  (member-equal form forms))
+             (theoremp axioms form))
+    :induct t
+    :enable (member-equal
+             theoremp-of-car-when-theoremsp
+             theoremsp-of-cdr-when-theoremsp)))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
