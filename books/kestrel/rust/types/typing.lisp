@@ -3167,11 +3167,10 @@
        (name (str::str-fix (car names)))
        (structs (signatures->structs sigs))
        (enums (signatures->enums sigs)))
-    (and (cond ((omap::assoc name structs)
-                (fields-valid-p (omap::lookup name structs)))
-               ((omap::assoc name enums)
-                (enum-variant-list-valid-p (omap::lookup name enums)))
-               (t t))
+    (and (or (not (omap::assoc name structs))
+             (fields-valid-p (omap::lookup name structs)))
+         (or (not (omap::assoc name enums))
+             (enum-variant-list-valid-p (omap::lookup name enums)))
          (adts-valid-p (cdr names) sigs))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
