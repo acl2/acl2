@@ -130,9 +130,10 @@
      (see @(tsee regex-rule-conditions-p)).")
    (xdoc::h3 "What is not proved")
    (xdoc::p
-    "No theorem says that the tree that the parser returns for a text
-     (see @(see regex-parser)) is a tree of the text
-     of which @(tsee regex-pattern-tree-p) is true,
+    "The tree that the parser returns for a text
+     (see @(see regex-parser)) has the characters of the text
+     (see @(see regex-parser-input-decomposition)).
+     No theorem says that @(tsee regex-pattern-tree-p) is true of it,
      that the parser returns a tree for every text that has one,
      or that a text has at most one.
      The three are tested (see @(see regex-differential-testing)):
@@ -174,7 +175,23 @@
     (if (natp symbol)
         (cons symbol codes)
       codes))
-  :hooks (:fix))
+  :hooks (:fix)
+
+  ///
+
+  (defruled regex-string-codes-when-nat-listp
+    (implies (nat-listp string)
+             (equal (regex-string-codes string)
+                    string))
+    :induct t
+    :enable abnf::symbolp)
+
+  (defruled regex-string-codes-of-append
+    (equal (regex-string-codes (append string1 string2))
+           (append (regex-string-codes string1)
+                   (regex-string-codes string2)))
+    :induct t
+    :enable append))
 
 ;;;;;;;;;;;;;;;;;;;;
 
@@ -187,7 +204,15 @@
     "All the characters are there, in the order of the text,
      also those of the white space and of the comments."))
   (regex-string-codes (abnf::tree->string tree))
-  :hooks (:fix))
+  :hooks (:fix)
+
+  ///
+
+  (defruled regex-tree-codes-of-tree-leafterm
+    (equal (regex-tree-codes (abnf::tree-leafterm nats))
+           (nat-list-fix nats))
+    :enable regex-string-codes-when-nat-listp
+    :expand (abnf::tree->string (abnf::tree-leafterm nats))))
 
 ;;;;;;;;;;;;;;;;;;;;
 
@@ -195,7 +220,17 @@
   :returns (codes nat-listp)
   :short "The characters of the trees of a list, one after the other."
   (regex-string-codes (abnf::tree-list->string trees))
-  :hooks (:fix))
+  :hooks (:fix)
+
+  ///
+
+  (defruled regex-tree-list-codes-of-cons
+    (equal (regex-tree-list-codes (cons tree trees))
+           (append (regex-tree-codes tree)
+                   (regex-tree-list-codes trees)))
+    :enable (regex-tree-codes
+             regex-string-codes-of-append)
+    :expand (abnf::tree-list->string (cons tree trees))))
 
 ;;;;;;;;;;;;;;;;;;;;
 
@@ -204,7 +239,23 @@
   :short "The characters of the trees of the lists of a list,
           one after the other."
   (regex-string-codes (abnf::tree-list-list->string treess))
-  :hooks (:fix))
+  :hooks (:fix)
+
+  ///
+
+  (defruled regex-tree-list-list-codes-of-cons
+    (equal (regex-tree-list-list-codes (cons trees treess))
+           (append (regex-tree-list-codes trees)
+                   (regex-tree-list-list-codes treess)))
+    :enable (regex-tree-list-codes
+             regex-string-codes-of-append)
+    :expand (abnf::tree-list-list->string (cons trees treess)))
+
+  (defruled regex-tree-codes-of-tree-nonleaf
+    (equal (regex-tree-codes (abnf::tree-nonleaf rulename? branches))
+           (regex-tree-list-list-codes branches))
+    :enable regex-tree-codes
+    :expand (abnf::tree->string (abnf::tree-nonleaf rulename? branches))))
 
 ;;;;;;;;;;;;;;;;;;;;
 
