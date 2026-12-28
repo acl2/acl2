@@ -132,8 +132,11 @@
    (xdoc::p
     "The tree that the parser returns for a text
      (see @(see regex-parser)) has the characters of the text
-     (see @(see regex-parser-input-decomposition)).
-     No theorem says that @(tsee regex-pattern-tree-p) is true of it,
+     (see @(see regex-parser-input-decomposition)),
+     and it is a tree of the rule @('pattern') of the grammar
+     (see @(see regex-parser-grammar-soundness)).
+     No theorem says that it meets the side conditions,
+     so that @(tsee regex-pattern-tree-p) is true of it,
      that the parser returns a tree for every text that has one,
      or that a text has at most one.
      The three are tested (see @(see regex-differential-testing)):

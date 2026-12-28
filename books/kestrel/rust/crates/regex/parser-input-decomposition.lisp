@@ -41,8 +41,10 @@
      of which @(tsee regex-pattern-tree-p) is true
      (see @(see regex-side-conditions)).
      The theorem here is the first part of it.
-     That the predicate is true of the tree that the parser returns,
-     and of no other tree of the text, is not proved here.")
+     That the tree is a tree of the grammar is another book
+     (see @(see regex-parser-grammar-soundness)).
+     That it meets the side conditions,
+     and that no other tree of the text does, is not proved.")
    (xdoc::h3 "The lemmas of the functions")
    (xdoc::p
     "The lemma of a function @('f') is @('input-decomposition-of-f').

@@ -117,10 +117,10 @@
      and to leave no more input than they are given.
      The tree that @(tsee regex-parse) returns for a text
      is proved to have the characters of the text
-     (see @(see regex-parser-input-decomposition)).
-     That it is a tree of the grammar is not proved;
-     it is checked on each tree
-     of the comparison with the crate, which also checks
+     (see @(see regex-parser-input-decomposition))
+     and to be a tree of the grammar
+     (see @(see regex-parser-grammar-soundness)).
+     The comparison with the crate checks
      that the function returns a tree for each text
      that the parser of the crate accepts, and for no other text
      but those that break one of the eight side conditions
