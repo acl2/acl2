@@ -588,23 +588,22 @@
 ; A value of a type at a place known to be valid
 ; is also one at another place.
 
-(local
- (defthm-value-of-type-flag
-   (defthm value-of-type-p-at-other-place
-     (implies (value-of-type-p v type valid sigs)
-              (value-of-type-p v type nil sigs))
-     :flag value-of-type-p)
-   (defthm value-list-of-types-p-at-other-place
-     (implies (value-list-of-types-p vs types valid sigs)
-              (value-list-of-types-p vs types nil sigs))
-     :flag value-list-of-types-p)
-   (defthm value-list-of-type-p-at-other-place
-     (implies (value-list-of-type-p vs type valid sigs)
-              (value-list-of-type-p vs type nil sigs))
-     :flag value-list-of-type-p)
-   :hints (("Goal" :in-theory (enable value-of-type-p
-                                      value-list-of-types-p
-                                      value-list-of-type-p)))))
+(defthm-value-of-type-flag
+  (defthm value-of-type-p-at-other-place
+    (implies (value-of-type-p v type valid sigs)
+             (value-of-type-p v type nil sigs))
+    :flag value-of-type-p)
+  (defthm value-list-of-types-p-at-other-place
+    (implies (value-list-of-types-p vs types valid sigs)
+             (value-list-of-types-p vs types nil sigs))
+    :flag value-list-of-types-p)
+  (defthm value-list-of-type-p-at-other-place
+    (implies (value-list-of-type-p vs type valid sigs)
+             (value-list-of-type-p vs type nil sigs))
+    :flag value-list-of-type-p)
+  :hints (("Goal" :in-theory (enable value-of-type-p
+                                     value-list-of-types-p
+                                     value-list-of-type-p))))
 
 ; A match value of the type of a value,
 ; with some value of the type that a pointer in it points to.
@@ -663,7 +662,7 @@
              (val-list-match-values-of-type (cdr vals) type sigs))))
    :verify-guards nil))
 
-(defrulel integer-type-value-p-when-integer-in-range-p
+(defrule integer-type-value-p-when-integer-in-range-p
   (implies (integer-in-range-p n type)
            (integer-type-value-p n type))
   :enable (integer-in-range-p
@@ -862,7 +861,7 @@
   :induct (pairlis$ vals types)
   :enable (val-list-of-types-p pairlis$))
 
-(defrulel val-list-nth-under-iff
+(defrule val-list-nth-under-iff
   (iff (val-list-nth index vals)
        (< (nfix index) (len vals)))
   :induct (val-list-nth index vals)

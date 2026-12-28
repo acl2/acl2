@@ -111,6 +111,18 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
+(std::deflist prop-form-list-falsep (x interp)
+  :guard (and (form-listp x) (prop-interpp interp))
+  :short "Check if all the formulas in a list are false
+          under a propositional interpretation."
+  (prop-form-truth x interp)
+  :negatedp t
+  ///
+  (fty::deffixequiv prop-form-list-falsep
+    :args ((x form-listp) (interp prop-interpp))))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
 (define prop-form-modelp ((model prop-interpp) (form formp))
   :returns (yes/no booleanp)
   :short "Check if a propositional interpretation is a model of a formula."
@@ -350,6 +362,15 @@
              theoremp-proof-propp-of-theoremp-proof-cut
              theoremp-proof-propp-of-theoremp-proof-contraction))
 
+  (defruled theoremp-proof-propp-of-theoremp-proof-detach-axioms
+    (implies (theoremp-proof-propp proof)
+             (theoremp-proof-propp
+              (theoremp-proof-detach-axioms axioms forms form proof)))
+    :induct t
+    :enable (theoremp-proof-detach-axioms
+             theoremp-proof-propp-of-theoremp-proof-from-axiom
+             theoremp-proof-propp-of-theoremp-proof-modus-ponens))
+
   (defruled theoremp-proof-propp-of-theoremp-proof-imp-refl
     (theoremp-proof-propp (theoremp-proof-imp-refl axioms form))
     :enable (theoremp-proof-imp-refl
@@ -414,6 +435,24 @@
              theoremp-proof-propp-of-theoremp-proof-cut
              theoremp-proof-propp-of-theoremp-proof-contraction))
 
+  (defruled theoremp-proof-propp-of-theoremp-proof-or-list-from-member-as-thm
+    (theoremp-proof-propp
+     (theoremp-proof-or-list-from-member-as-thm axioms form forms))
+    :induct t
+    :enable (theoremp-proof-or-list-from-member-as-thm
+             theoremp-proof-propp-of-theoremp-proof-imp-refl
+             theoremp-proof-propp-of-theoremp-proof-expansion-right-as-thm
+             theoremp-proof-propp-of-theoremp-proof-expansion-as-thm
+             theoremp-proof-propp-of-theoremp-proof-imp-trans))
+
+  (defruled theoremp-proof-propp-of-theoremp-proof-or-list-from-subset-as-thm
+    (theoremp-proof-propp
+     (theoremp-proof-or-list-from-subset-as-thm axioms forms1 forms2))
+    :induct t
+    :enable (theoremp-proof-or-list-from-subset-as-thm
+             theoremp-proof-propp-of-theoremp-proof-or-list-from-member-as-thm
+             theoremp-proof-propp-of-theoremp-proof-or-imp-intro))
+
   (acl2::def-ruleset propositional-proof-propp-ruleset
     '(theoremp-proof-propp-of-theoremp-proof-from-axiom
       theoremp-proof-propp-of-theoremp-proof-propositional
@@ -430,13 +469,16 @@
       theoremp-proof-propp-of-theoremp-proof-or-elim
       theoremp-proof-propp-of-theoremp-proof-or-mono
       theoremp-proof-propp-of-theoremp-proof-modus-ponens
+      theoremp-proof-propp-of-theoremp-proof-detach-axioms
       theoremp-proof-propp-of-theoremp-proof-imp-refl
       theoremp-proof-propp-of-theoremp-proof-imp-trans
       theoremp-proof-propp-of-theoremp-proof-not-not-intro
       theoremp-proof-propp-of-theoremp-proof-not-not-intro-as-thm
       theoremp-proof-propp-of-theoremp-proof-not-or-intro
       theoremp-proof-propp-of-theoremp-proof-or-imp-intro
-      theoremp-proof-propp-of-theoremp-proof-cases)))
+      theoremp-proof-propp-of-theoremp-proof-cases
+      theoremp-proof-propp-of-theoremp-proof-or-list-from-member-as-thm
+      theoremp-proof-propp-of-theoremp-proof-or-list-from-subset-as-thm)))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -513,249 +555,76 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(define theoremp-proof-expansion-list-as-thm ((axioms form-setp)
-                                              (form formp)
-                                              (forms form-listp))
-  :guard (member-equal form forms)
-  :returns (proof theoremp-proofp)
-  :short "Proof tree for the implication from a formula
-          to a disjunction of formulas that include it."
-  :long
-  (xdoc::topstring
-   (xdoc::p
-    "The disjunction is @(tsee form-or-list) of a list of formulas.")
-   (xdoc::p
-    "If the list consists of just the formula,
-     @(tsee theoremp-imp-refl) applies.
-     If the formula is the first one of a longer list,
-     @(tsee theoremp-expansion-right-as-thm) applies.
-     Otherwise, the implication from the formula
-     to the disjunction of the rest of the list,
-     obtained recursively,
-     is extended to the first formula of the list
-     via @(tsee theoremp-expansion-as-thm)
-     and @(tsee theoremp-imp-trans)."))
-  (b* (((when (or (not (mbt (consp forms))) (endp (cdr forms))))
-        ;; form ==> form, by reflexivity of implication:
-        (theoremp-proof-imp-refl axioms form))
-       (form1 (car forms))
-       (disj (form-or-list (cdr forms)))
-       ((when (equal (form-fix form) (form-fix form1)))
-        ;; form ==> (form \/ disj), by expansion on the right as an implication:
-        (theoremp-proof-expansion-right-as-thm axioms form disj))
-       ;; form ==> disj, by recursion:
-       (proof1 (theoremp-proof-expansion-list-as-thm axioms form (cdr forms)))
-       ;; disj ==> (form1 \/ disj), by expansion as an implication:
-       (proof2 (theoremp-proof-expansion-as-thm axioms form1 disj)))
-    ;; form ==> (form1 \/ disj), by transitivity of implication:
-    (theoremp-proof-imp-trans
-     axioms form disj (form-or form1 disj) proof1 proof2))
-  :verify-guards :after-returns
-
-  ///
-
-  (defruledl theoremp-proof-validp-of-theoremp-proof-expansion-list-as-thm-lemma
-    (implies (and (form-setp axioms)
-                  (formp form)
-                  (form-listp forms)
-                  (member-equal form forms))
-             (theoremp-proof-validp
-              (theoremp-proof-expansion-list-as-thm axioms form forms)
-              axioms
-              (form-imp form (form-or-list forms))))
-    :induct t
-    :enable form-or-list)
-
-  (defret theoremp-proof-validp-of-theoremp-proof-expansion-list-as-thm
-    (implies (and (form-setp axioms)
-                  (formp form)
-                  (form-listp forms)
-                  (member-equal form forms))
-             (equal (theoremp-proof-validp proof axioms theorem)
-                    (equal theorem
-                           (form-imp form (form-or-list forms)))))
-    :hints
-    (("Goal"
-      :expand (form-or-list forms)
-      :in-theory
-      (enable
-       theoremp-proof-validp-of-theoremp-proof-expansion-list-as-thm-lemma))))
-
-  (defret theoremp-proof-propp-of-theoremp-proof-expansion-list-as-thm
-    (theoremp-proof-propp proof)
-    :hints
-    (("Goal"
-      :induct t
-      :in-theory (enable* propositional-proof-propp-ruleset)))))
-
-;;;;;;;;;;;;;;;;;;;;
-
-(define theoremp-proof-or-list-subset-as-thm ((axioms form-setp)
-                                              (forms1 form-listp)
-                                              (forms2 form-listp))
-  :guard (and (consp forms1) (subsetp-equal forms1 forms2))
-  :returns (proof theoremp-proofp)
-  :short "Proof tree for the implication from a disjunction of formulas
-          to a disjunction of formulas that include all of them."
-  :long
-  (xdoc::topstring
-   (xdoc::p
-    "The two disjunctions are @(tsee form-or-list) of two lists of formulas.")
-   (xdoc::p
-    "The first formula of the first list implies the second disjunction,
-     via @(tsee theoremp-proof-expansion-list-as-thm).
-     If the first list consists of just that formula, that is the result.
-     Otherwise, the disjunction of the rest of the first list
-     implies the second disjunction,
-     via a proof tree obtained recursively,
-     and @(tsee theoremp-or-imp-intro) applies."))
-  (b* ((form (car forms1))
-       (disj2 (form-or-list forms2))
-       ;; form ==> disj2, by expansion to a list as an implication:
-       (proof1 (theoremp-proof-expansion-list-as-thm axioms form forms2))
-       ((when (or (not (mbt (consp forms1))) (endp (cdr forms1)))) proof1)
-       (disj1 (form-or-list (cdr forms1)))
-       ;; disj1 ==> disj2, by recursion:
-       (proof2 (theoremp-proof-or-list-subset-as-thm
-                axioms (cdr forms1) forms2)))
-    ;; (form \/ disj1) ==> disj2,
-    ;; by introduction of implication from a disjunction:
-    (theoremp-proof-or-imp-intro axioms form disj1 disj2 proof1 proof2))
-  :verify-guards :after-returns
-
-  ///
-
-  (defruledl theoremp-proof-validp-of-theoremp-proof-or-list-subset-as-thm-lemma
-    (implies (and (form-setp axioms)
-                  (form-listp forms1)
-                  (form-listp forms2)
-                  (consp forms1)
-                  (subsetp-equal forms1 forms2))
-             (theoremp-proof-validp
-              (theoremp-proof-or-list-subset-as-thm axioms forms1 forms2)
-              axioms
-              (form-imp (form-or-list forms1) (form-or-list forms2))))
-    :induct t
-    :enable form-or-list)
-
-  (defret theoremp-proof-validp-of-theoremp-proof-or-list-subset-as-thm
-    (implies (and (form-setp axioms)
-                  (form-listp forms1)
-                  (form-listp forms2)
-                  (consp forms1)
-                  (subsetp-equal forms1 forms2))
-             (equal (theoremp-proof-validp proof axioms theorem)
-                    (equal theorem
-                           (form-imp (form-or-list forms1)
-                                     (form-or-list forms2)))))
-    :hints
-    (("Goal"
-      :expand (form-or-list forms1)
-      :in-theory
-      (enable
-       theoremp-proof-validp-of-theoremp-proof-or-list-subset-as-thm-lemma))))
-
-  (defret theoremp-proof-propp-of-theoremp-proof-or-list-subset-as-thm
-    (theoremp-proof-propp proof)
-    :hints
-    (("Goal"
-      :induct t
-      :in-theory (enable* propositional-proof-propp-ruleset)))))
-
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-
-(std::deflist prop-form-list-falsep (x interp)
-  :guard (and (form-listp x) (prop-interpp interp))
-  :short "Check if all the formulas in a list are false
-          under a propositional interpretation."
-  (prop-form-truth x interp)
-  :negatedp t
-  ///
-  (fty::deffixequiv prop-form-list-falsep
-    :args ((x form-listp) (interp prop-interpp))))
-
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-
-(define form-literalp ((form formp))
-  :returns (yes/no booleanp)
-  :short "Check if a formula is a literal,
-          i.e. an atomic formula or the negation of an atomic formula."
-  (form-case form
-             :eq t
-             :not (form-case form.arg :eq)
-             :or nil))
-
-;;;;;;;;;;;;;;;;;;;;
-
-(std::deflist form-literal-listp (x)
-  :guard (form-listp x)
-  :short "Check if all the formulas in a list are literals."
-  (form-literalp x))
-
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-
-(define form-list-clashes ((forms1 form-listp) (forms2 form-listp))
+(define prop-literal-clashes ((lits1 form-listp) (lits2 form-listp))
+  :guard (and (form-list-literalp lits1)
+              (form-list-literalp lits2))
   :returns (clashes form-listp)
-  :short "Atomic formulas in a list whose negations are in another list."
-  (b* (((when (endp forms1)) nil)
-       (form (form-fix (car forms1)))
-       (clashes (form-list-clashes (cdr forms1) forms2)))
-    (if (and (form-case form :eq)
-             (member-equal (form-not form) (form-list-fix forms2)))
-        (cons form clashes)
+  :short "Atomic formulas in a list of literals
+          whose negations are in another list of literals."
+  (b* (((when (endp lits1)) nil)
+       (lit (form-fix (car lits1)))
+       (clashes (prop-literal-clashes (cdr lits1) lits2)))
+    (if (and (form-case lit :eq)
+             (member-equal (form-not lit) (form-list-fix lits2)))
+        (cons lit clashes)
       clashes))
 
   ///
 
-  (defruled member-equal-of-form-list-clashes
-    (implies (and (form-listp forms1)
-                  (form-listp forms2))
-             (iff (member-equal form (form-list-clashes forms1 forms2))
-                  (and (member-equal form forms1)
+  (defruled member-equal-of-prop-literal-clashes
+    (implies (and (form-listp lits1)
+                  (form-listp lits2))
+             (iff (member-equal form (prop-literal-clashes lits1 lits2))
+                  (and (member-equal form lits1)
                        (form-case form :eq)
-                       (member-equal (form-not form) forms2))))
+                       (member-equal (form-not form) lits2))))
     :induct t)
 
-  (defruled member-equal-of-car-of-form-list-clashes
-    (implies (and (form-listp forms)
-                  (consp (form-list-clashes forms forms)))
-             (and (member-equal (car (form-list-clashes forms forms))
-                                forms)
+  (defruled member-equal-of-car-of-prop-literal-clashes
+    (implies (and (form-listp lits)
+                  (consp (prop-literal-clashes lits lits)))
+             (and (member-equal (car (prop-literal-clashes lits lits))
+                                lits)
                   (member-equal (form-not
-                                 (car (form-list-clashes forms forms)))
-                                forms)))
-    :use (:instance member-equal-of-form-list-clashes
-                    (form (car (form-list-clashes forms forms)))
-                    (forms1 forms)
-                    (forms2 forms))))
+                                 (car (prop-literal-clashes lits lits)))
+                                lits)))
+    :use (:instance member-equal-of-prop-literal-clashes
+                    (form (car (prop-literal-clashes lits lits)))
+                    (lits1 lits)
+                    (lits2 lits))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(define form-list-negated-atoms ((forms form-listp))
+(define formatoms-negated-in-literals ((lits form-listp))
+  :guard (form-list-literalp lits)
   :returns (atoms formatom-setp)
   :short "Set of the atomic formulas
-          whose negations are in a list of formulas."
-  (b* (((when (endp forms)) nil)
-       (form (form-fix (car forms)))
-       (atoms (form-list-negated-atoms (cdr forms))))
+          whose negations are in a list of literals."
+  (b* (((when (endp lits)) nil)
+       (form (form-fix (car lits)))
+       (atoms (formatoms-negated-in-literals (cdr lits))))
     (form-case form
                :eq atoms
                :not (form-case form.arg
                                :eq (set::insert (formatom form.arg.lhs
                                                           form.arg.rhs)
                                                 atoms)
-                               :not atoms
-                               :or atoms)
-               :or atoms))
+                               :not (impossible)
+                               :or (impossible))
+               :or (impossible)))
   :verify-guards :after-returns
+  :guard-hints (("Goal" :in-theory (enable form-literalp)))
 
   ///
 
-  (defruled in-of-form-list-negated-atoms
-    (implies (form-listp forms)
-             (iff (set::in (formatom lhs rhs) (form-list-negated-atoms forms))
-                  (member-equal (form-not (form-eq lhs rhs)) forms)))
-    :induct t))
+  (defruled in-of-formatoms-negated-in-literals
+    (implies (and (form-listp lits)
+                  (form-list-literalp lits))
+             (iff (set::in (formatom lhs rhs)
+                           (formatoms-negated-in-literals lits))
+                  (member-equal (form-not (form-eq lhs rhs)) lits)))
+    :induct t
+    :enable form-literalp))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -774,42 +643,40 @@
 
   (defruledl not-prop-form-truth-when-member-equal-of-literals
     (implies (and (form-listp lits)
-                  (form-literal-listp lits)
-                  (not (consp (form-list-clashes lits lits)))
-                  (formp lit)
+                  (form-list-literalp lits)
+                  (not (consp (prop-literal-clashes lits lits)))
                   (member-equal lit lits))
              (not (prop-form-truth
-                   lit (prop-interp (form-list-negated-atoms lits)))))
+                   lit (prop-interp (formatoms-negated-in-literals lits)))))
     :enable (prop-form-truth
              form-literalp
-             in-of-form-list-negated-atoms)
-    :disable form-literalp-when-member-equal-of-form-literal-listp
-    :use ((:instance member-equal-of-form-list-clashes
+             in-of-formatoms-negated-in-literals)
+    :disable form-literalp-when-member-equal-of-form-list-literalp
+    :use ((:instance member-equal-of-prop-literal-clashes
                      (form lit)
-                     (forms1 lits)
-                     (forms2 lits))
-          (:instance form-literalp-when-member-equal-of-form-literal-listp
+                     (lits1 lits)
+                     (lits2 lits))
+          (:instance form-literalp-when-member-equal-of-form-list-literalp
                      (a lit)
                      (x lits))))
 
   (defruledl prop-form-list-falsep-when-subsetp-equal-of-literals
     (implies (and (form-listp lits)
-                  (form-literal-listp lits)
-                  (not (consp (form-list-clashes lits lits)))
-                  (form-listp forms)
-                  (subsetp-equal forms lits))
+                  (form-list-literalp lits)
+                  (not (consp (prop-literal-clashes lits lits)))
+                  (subsetp-equal lits0 lits))
              (prop-form-list-falsep
-              forms (prop-interp (form-list-negated-atoms lits))))
+              lits0 (prop-interp (formatoms-negated-in-literals lits))))
     :induct t
     :enable (prop-form-list-falsep
              not-prop-form-truth-when-member-equal-of-literals))
 
   (defruled prop-form-list-falsep-of-literals
     (implies (and (form-listp lits)
-                  (form-literal-listp lits)
-                  (not (consp (form-list-clashes lits lits))))
+                  (form-list-literalp lits)
+                  (not (consp (prop-literal-clashes lits lits))))
              (prop-form-list-falsep
-              lits (prop-interp (form-list-negated-atoms lits))))
+              lits (prop-interp (formatoms-negated-in-literals lits))))
     :enable prop-form-list-falsep-when-subsetp-equal-of-literals))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -818,7 +685,7 @@
                     (forms form-listp)
                     (lits form-listp))
   :guard (and (or (consp forms) (consp lits))
-              (form-literal-listp lits))
+              (form-list-literalp lits))
   :returns (mv (yes/no booleanp)
                (proof theoremp-proofp)
                (interp prop-interpp))
@@ -844,7 +711,7 @@
      A literal is moved to @('lits'),
      and the proof tree for the resulting disjunction
      is turned into one for the initial disjunction
-     via @(tsee theoremp-proof-or-list-subset-as-thm)
+     via @(tsee theoremp-or-list-from-subset-as-thm)
      and @(tsee theoremp-modus-ponens).
      A disjunction is replaced with its two disjuncts,
      and the proof tree for the resulting disjunction
@@ -876,7 +743,7 @@
     "When no formulas are left in @('forms'),
      if @('lits') contains an atomic formula and its negation,
      each of the two implies the disjunction,
-     via @(tsee theoremp-proof-expansion-list-as-thm),
+     via @(tsee theoremp-or-list-from-member-as-thm),
      and the disjunction follows via @(tsee theoremp-cases).
      Otherwise, the interpretation that makes true exactly
      the atomic formulas whose negations are in @('lits')
@@ -887,17 +754,18 @@
        (lits (form-list-fix lits))
        (irr-interp (prop-interp nil))
        ((when (endp forms))
-        (b* ((clashes (form-list-clashes lits lits))
+        (b* ((clashes (prop-literal-clashes lits lits))
              ((unless (consp clashes))
               (mv nil
                   (theoremp-proof-imp-refl axioms (car lits))
-                  (prop-interp (form-list-negated-atoms lits))))
+                  (prop-interp (formatoms-negated-in-literals lits))))
              (form (car clashes))
              (disj (form-or-list lits))
-             ;; form ==> disj, by expansion to a list as an implication:
-             (proof1 (theoremp-proof-expansion-list-as-thm axioms form lits))
-             ;; ~form ==> disj, by expansion to a list as an implication:
-             (proof2 (theoremp-proof-expansion-list-as-thm
+             ;; form ==> disj, by disjunction from a member as an implication:
+             (proof1 (theoremp-proof-or-list-from-member-as-thm
+                      axioms form lits))
+             ;; ~form ==> disj, by disjunction from a member as an implication:
+             (proof2 (theoremp-proof-or-list-from-member-as-thm
                       axioms (form-not form) lits)))
           ;; disj, by cases:
           (mv t
@@ -915,8 +783,8 @@
              (disj1 (form-or-list forms1))
              (forms2 (cons form others))
              (disj2 (form-or-list forms2))
-             ;; disj1 ==> disj2, by inclusion of disjuncts as an implication:
-             (proof1 (theoremp-proof-or-list-subset-as-thm
+             ;; disj1 ==> disj2, by disjunction from a subset as an implication:
+             (proof1 (theoremp-proof-or-list-from-subset-as-thm
                       axioms forms1 forms2)))
           ;; disj2, by modus ponens:
           (mv t
@@ -999,7 +867,7 @@
   :verify-guards :after-returns
   :guard-hints
   (("Goal" :in-theory (enable form-literalp
-                              member-equal-of-car-of-form-list-clashes)))
+                              member-equal-of-car-of-prop-literal-clashes)))
 
   ///
 
@@ -1018,11 +886,11 @@
                           prop-theoremp-proof-validp
                           form-or-list
                           form-literalp
-                          member-equal-of-car-of-form-list-clashes))))
+                          member-equal-of-car-of-prop-literal-clashes))))
 
   (defret prop-form-list-falsep-of-prop-prove
     (implies (and (form-listp lits)
-                  (form-literal-listp lits)
+                  (form-list-literalp lits)
                   (not yes/no))
              (prop-form-list-falsep (append forms lits) interp))
     :hints
@@ -1035,68 +903,6 @@
                          prop-form-list-falsep-of-literals
                          form-literalp
                          prop-form-truth-of-form-not)))))
-
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-
-(define theoremp-proof-detach-axioms ((axioms form-setp)
-                                      (forms form-setp)
-                                      (form formp)
-                                      (proof theoremp-proofp))
-  :returns (new-proof theoremp-proofp)
-  :short "Proof tree for the consequent of
-          an implication whose antecedents are axioms."
-  :long
-  (xdoc::topstring
-   (xdoc::p
-    "The implication is @(tsee form-imp-set)
-     of a subset of the axioms and of the consequent.
-     The antecedents are detached one at a time
-     from the proof tree for the implication,
-     via @(tsee theoremp-modus-ponens)
-     and the defining rule @('from-axiom')."))
-  (b* ((axioms (form-set-fix axioms))
-       ((when (set::emptyp (form-set-fix forms))) (theoremp-proof-fix proof))
-       (form1 (set::head forms))
-       (forms1 (set::tail forms))
-       ;; form1, by the fact that it is an axiom:
-       (proof1 (theoremp-proof-from-axiom axioms form1))
-       ;; (form-imp-set forms1 form), by modus ponens:
-       (proof (theoremp-proof-modus-ponens
-               axioms form1 (form-imp-set forms1 form) proof1 proof)))
-    (theoremp-proof-detach-axioms axioms forms1 form proof))
-  :prepwork ((local (in-theory (enable emptyp-of-form-set-fix))))
-
-  ///
-
-  (defruledl subset-of-tail-when-subset
-    (implies (set::subset forms1 forms2)
-             (set::subset (set::tail forms1) forms2))
-    :use (:instance set::subset-transitive
-                    (x (set::tail forms1))
-                    (y forms1)
-                    (z forms2)))
-
-  (defret theoremp-proof-validp-of-theoremp-proof-detach-axioms
-    (implies (and (form-setp axioms)
-                  (set::subset forms axioms)
-                  (theoremp-proof-validp
-                   proof axioms (form-imp-set forms form)))
-             (theoremp-proof-validp new-proof axioms (form-fix form)))
-    :hints
-    (("Goal"
-      :induct t
-      :in-theory (enable* propositional-proof-validp-ruleset
-                          form-imp-set
-                          set::subset-in
-                          subset-of-tail-when-subset))))
-
-  (defret theoremp-proof-propp-of-theoremp-proof-detach-axioms
-    (implies (theoremp-proof-propp proof)
-             (theoremp-proof-propp new-proof))
-    :hints
-    (("Goal"
-      :induct t
-      :in-theory (enable* propositional-proof-propp-ruleset)))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -1122,7 +928,7 @@
      is true under every interpretation,
      and is therefore a propositional theorem of the axioms;
      the axioms are detached from its proof tree
-     via @(tsee theoremp-proof-detach-axioms)."))
+     via @(tsee theoremp-detach-axioms)."))
 
   (defruledl prop-theoremp-when-prop-conseqp-of-nil
     (implies (and (form-setp axioms)
@@ -1167,7 +973,8 @@
              prop-theoremp
              prop-theoremp-proof-validp
              prop-form-modelp
-             prop-form-truth-of-form-imp-set))
+             prop-form-truth-of-form-imp-set
+             theoremp-proof-propp-of-theoremp-proof-detach-axioms))
 
   (defruled prop-theoremp-when-prop-conseqp
     (implies (prop-conseqp axioms form)

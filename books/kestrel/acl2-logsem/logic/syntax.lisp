@@ -13,6 +13,8 @@
 (include-book "centaur/fty/top" :dir :system)
 (include-book "std/util/defprojection" :dir :system)
 
+(local (include-book "std/lists/top" :dir :system)) ; for more std::deflist thms
+
 (include-book "std/basic/controlled-configuration" :dir :system)
 (acl2::controlled-configuration)
 
@@ -183,3 +185,21 @@
   :short "Fixtype of sets of formulas."
   :elt-type form
   :pred form-setp)
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(define form-literalp ((form formp))
+  :returns (yes/no booleanp)
+  :short "Check if a formula is a literal,
+          i.e. an atomic formula or the negation of an atomic formula."
+  (form-case form
+             :eq t
+             :not (form-case form.arg :eq)
+             :or nil))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(std::deflist form-list-literalp (x)
+  :guard (form-listp x)
+  :short "Check if all the formulas in a list are literals."
+  (form-literalp x))

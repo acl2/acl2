@@ -653,6 +653,13 @@
  (:invalid "a parameter of another type")
  "b")
 
+; The fields of an enumeration are checked
+; also if a struct has the same name (E0428).
+
+(test-unresolved-typing-error
+ "struct E; enum E { A(&u8) } fn main() {}"
+ (:invalid "fields with one name, or with references"))
+
 ; The text of a character literal is that of a character.
 
 (test-unresolved-typing-error

@@ -18,6 +18,7 @@
 (include-book "interpreter")
 (include-book "interpreter-correctness")
 (include-book "value-typing")
+(include-book "matching-soundness")
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -52,7 +53,11 @@
      (see @(see interpreter-correctness)).
      That a crate that is well typed does not get stuck
      is still to be proved.
-     The first part of this is proved:
+     Two parts of this are proved:
      the operations on values and on memory
      are not stuck on operands of the right types,
-     and give values of the right types (see @(see value-typing)).")))
+     and give values of the right types (see @(see value-typing));
+     and matching a pattern against a place of its type is not stuck,
+     gives locals of the right types,
+     and finds a way if the patterns are exhaustive
+     (see @(see matching-soundness)).")))
