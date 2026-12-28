@@ -585,14 +585,14 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(define form-list-negated-atoms ((forms form-listp))
-  :guard (form-list-literalp forms)
+(define form-list-negated-atoms ((lits form-listp))
+  :guard (form-list-literalp lits)
   :returns (atoms formatom-setp)
   :short "Set of the atomic formulas
           whose negations are in a list of literals."
-  (b* (((when (endp forms)) nil)
-       (form (form-fix (car forms)))
-       (atoms (form-list-negated-atoms (cdr forms))))
+  (b* (((when (endp lits)) nil)
+       (form (form-fix (car lits)))
+       (atoms (form-list-negated-atoms (cdr lits))))
     (form-case form
                :eq atoms
                :not (form-case form.arg
@@ -608,10 +608,10 @@
   ///
 
   (defruled in-of-form-list-negated-atoms
-    (implies (and (form-listp forms)
-                  (form-list-literalp forms))
-             (iff (set::in (formatom lhs rhs) (form-list-negated-atoms forms))
-                  (member-equal (form-not (form-eq lhs rhs)) forms)))
+    (implies (and (form-listp lits)
+                  (form-list-literalp lits))
+             (iff (set::in (formatom lhs rhs) (form-list-negated-atoms lits))
+                  (member-equal (form-not (form-eq lhs rhs)) lits)))
     :induct t
     :enable form-literalp))
 
