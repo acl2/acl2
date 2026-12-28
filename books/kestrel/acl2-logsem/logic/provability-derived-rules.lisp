@@ -54,6 +54,7 @@
      The validity theorems of the rules with a @(tsee theoremsp) premise,
      namely @(tsee theoremp-modus-ponens-list)
      and @(tsee theoremp-eq-cong-call),
+     and the one of @(tsee theoremp-detach-axioms),
      are implications instead.
      Each category of rules has a rule set
      for proving its validity theorems.

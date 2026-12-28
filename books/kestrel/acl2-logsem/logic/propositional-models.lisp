@@ -362,6 +362,15 @@
              theoremp-proof-propp-of-theoremp-proof-cut
              theoremp-proof-propp-of-theoremp-proof-contraction))
 
+  (defruled theoremp-proof-propp-of-theoremp-proof-detach-axioms
+    (implies (theoremp-proof-propp proof)
+             (theoremp-proof-propp
+              (theoremp-proof-detach-axioms axioms forms form proof)))
+    :induct t
+    :enable (theoremp-proof-detach-axioms
+             theoremp-proof-propp-of-theoremp-proof-from-axiom
+             theoremp-proof-propp-of-theoremp-proof-modus-ponens))
+
   (defruled theoremp-proof-propp-of-theoremp-proof-imp-refl
     (theoremp-proof-propp (theoremp-proof-imp-refl axioms form))
     :enable (theoremp-proof-imp-refl
@@ -460,6 +469,7 @@
       theoremp-proof-propp-of-theoremp-proof-or-elim
       theoremp-proof-propp-of-theoremp-proof-or-mono
       theoremp-proof-propp-of-theoremp-proof-modus-ponens
+      theoremp-proof-propp-of-theoremp-proof-detach-axioms
       theoremp-proof-propp-of-theoremp-proof-imp-refl
       theoremp-proof-propp-of-theoremp-proof-imp-trans
       theoremp-proof-propp-of-theoremp-proof-not-not-intro
@@ -896,66 +906,6 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(define theoremp-proof-detach-axioms ((axioms form-setp)
-                                      (forms form-setp)
-                                      (form formp)
-                                      (proof theoremp-proofp))
-  :guard (set::subset forms axioms)
-  :returns (new-proof theoremp-proofp)
-  :short "Proof tree for the consequent of
-          an implication whose antecedents are axioms."
-  :long
-  (xdoc::topstring
-   (xdoc::p
-    "The implication is @(tsee form-imp-set)
-     of a subset of the axioms and of the consequent.
-     The antecedents are detached one at a time
-     from the proof tree for the implication,
-     via @(tsee theoremp-modus-ponens)
-     and the defining rule @('from-axiom')."))
-  (b* ((axioms (form-set-fix axioms))
-       ((when (set::emptyp (form-set-fix forms))) (theoremp-proof-fix proof))
-       (form1 (set::head forms))
-       (forms1 (set::tail forms))
-       ;; form1, by the fact that it is an axiom:
-       (proof1 (theoremp-proof-from-axiom axioms form1))
-       ;; (form-imp-set forms1 form), by modus ponens:
-       (proof (theoremp-proof-modus-ponens
-               axioms form1 (form-imp-set forms1 form) proof1 proof)))
-    (theoremp-proof-detach-axioms axioms forms1 form proof))
-  :prepwork ((local (in-theory (enable emptyp-of-form-set-fix))))
-  :guard-hints
-  (("Goal" :use (:instance set::subset-transitive
-                           (x (set::tail forms))
-                           (y forms)
-                           (z axioms))))
-
-  ///
-
-  (defret theoremp-proof-validp-of-theoremp-proof-detach-axioms
-    (implies (and (form-setp axioms)
-                  (set::subset forms axioms)
-                  (theoremp-proof-validp
-                   proof axioms (form-imp-set forms form)))
-             (theoremp-proof-validp new-proof axioms (form-fix form)))
-    :hints
-    (("Goal"
-      :induct t
-      :in-theory (enable* propositional-proof-validp-ruleset
-                          form-imp-set
-                          set::subset-in
-                          set::subset-transitive))))
-
-  (defret theoremp-proof-propp-of-theoremp-proof-detach-axioms
-    (implies (theoremp-proof-propp proof)
-             (theoremp-proof-propp new-proof))
-    :hints
-    (("Goal"
-      :induct t
-      :in-theory (enable* propositional-proof-propp-ruleset)))))
-
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-
 (defsection propositional-completeness
   :short "Completeness of propositional reasoning
           with respect to propositional models."
@@ -978,7 +928,7 @@
      is true under every interpretation,
      and is therefore a propositional theorem of the axioms;
      the axioms are detached from its proof tree
-     via @(tsee theoremp-proof-detach-axioms)."))
+     via @(tsee theoremp-detach-axioms)."))
 
   (defruledl prop-theoremp-when-prop-conseqp-of-nil
     (implies (and (form-setp axioms)
@@ -1023,7 +973,8 @@
              prop-theoremp
              prop-theoremp-proof-validp
              prop-form-modelp
-             prop-form-truth-of-form-imp-set))
+             prop-form-truth-of-form-imp-set
+             theoremp-proof-propp-of-theoremp-proof-detach-axioms))
 
   (defruled prop-theoremp-when-prop-conseqp
     (implies (prop-conseqp axioms form)

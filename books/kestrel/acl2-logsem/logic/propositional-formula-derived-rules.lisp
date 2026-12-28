@@ -55,6 +55,7 @@
      @(see propositional-proof-validp-ruleset).
      The only exceptions are
      @(tsee theoremp-modus-ponens-list),
+     @(tsee theoremp-detach-axioms),
      @(tsee theoremp-or-list-from-member-as-thm), and
      @(tsee theoremp-or-list-from-subset-as-thm),
      whose validity theorems are proved by induction.")
@@ -98,6 +99,7 @@
      is proved via this rule set,
      except the ones of
      @(tsee theoremp-modus-ponens-list),
+     @(tsee theoremp-detach-axioms),
      @(tsee theoremp-or-list-from-member-as-thm), and
      @(tsee theoremp-or-list-from-subset-as-thm).
      The validity theorems are enabled by default:
@@ -654,8 +656,7 @@
      yields the implication from the other antecedents to the consequent,
      to which the recursion applies.")
    (xdoc::p
-    "Unlike the validity theorems of
-     the derived rules without a @(tsee theoremsp) premise,
+    "Unlike the validity theorems of most derived rules,
      the one of this rule is an implication:
      if the proof trees of the premises are valid for the premises,
      the constructed proof tree is valid for the conclusion of the rule.
@@ -724,6 +725,83 @@
                                              (form-imp-list forms form))))
                      (_axioms axioms)
                      (_theorem form)))))
+
+;;;;;;;;;;;;;;;;;;;;
+
+(defsection theoremp-detach-axioms
+  :short "Detachment of antecedents that are axioms."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "The implication is @(tsee form-imp-set)
+     of a subset of the axioms and of the consequent.
+     The antecedents are detached one at a time,
+     via @(tsee theoremp-modus-ponens)
+     and the defining rule @('from-axiom').")
+   (xdoc::p
+    "The validity theorem of this rule is an implication,
+     because the constructed proof tree
+     may be valid for a formula other than the consequent:
+     if there are no antecedents,
+     it is the proof tree of the premise."))
+
+  (define theoremp-proof-detach-axioms ((axioms form-setp)
+                                        (forms form-setp)
+                                        (form formp)
+                                        (proof theoremp-proofp))
+    :guard (set::subset forms axioms)
+    :returns (new-proof theoremp-proofp)
+    (b* ((axioms (form-set-fix axioms))
+         ((when (set::emptyp (form-set-fix forms))) (theoremp-proof-fix proof))
+         (form1 (set::head forms))
+         (forms1 (set::tail forms))
+         ;; form1, by the fact that it is an axiom:
+         (proof1 (theoremp-proof-from-axiom axioms form1))
+         ;; (form-imp-set forms1 form), by modus ponens:
+         (proof (theoremp-proof-modus-ponens
+                 axioms form1 (form-imp-set forms1 form) proof1 proof)))
+      (theoremp-proof-detach-axioms axioms forms1 form proof))
+    :prepwork ((local (in-theory (enable emptyp-of-form-set-fix))))
+    :guard-hints
+    (("Goal" :use (:instance set::subset-transitive
+                             (x (set::tail forms))
+                             (y forms)
+                             (z axioms))))
+    ///
+    (defret theoremp-proof-validp-of-theoremp-proof-detach-axioms
+      (implies (and (form-setp axioms)
+                    (set::subset forms axioms)
+                    (theoremp-proof-validp
+                     proof axioms (form-imp-set forms form)))
+               (theoremp-proof-validp new-proof axioms (form-fix form)))
+      :hints
+      (("Goal"
+        :induct t
+        :in-theory (enable* propositional-proof-validp-ruleset
+                            form-imp-set
+                            set::subset-in
+                            set::subset-transitive)))))
+
+  (defruled theoremp-detach-axioms
+    (implies (and (formp form)
+                  (set::subset forms axioms)
+                  (theoremp axioms (form-imp-set forms form)))
+             (theoremp axioms form))
+    :use ((:instance theoremp-proof-validp-when-theoremp
+                     (theorem (form-imp-set forms form)))
+          (:instance theoremp-proof-validp-of-theoremp-proof-detach-axioms
+                     (proof (theoremp-proof axioms
+                                            (form-imp-set forms form))))
+          (:instance theoremp-when-proof-validp
+                     (proof (theoremp-proof-detach-axioms
+                             axioms
+                             forms
+                             form
+                             (theoremp-proof axioms
+                                             (form-imp-set forms form))))
+                     (_axioms axioms)
+                     (_theorem form)))
+    :enable form-setp-and-formp-when-theoremp))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
