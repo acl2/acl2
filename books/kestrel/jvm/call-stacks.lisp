@@ -43,10 +43,9 @@
   (declare (xargs :guard (call-stackp stack) :guard-hints (("Goal" :in-theory (enable call-stackp)))))
   (equal 0 (call-stack-size stack)))
 
-;fixme should be types for the different uses (e.g., for the call stack, obj must be a framep)
-(defund push-frame (obj stack)
- (declare (xargs :guard (and (framep obj) (call-stackp stack))))
- (cons obj stack))
+(defund push-frame (frame stack)
+  (declare (xargs :guard (and (framep frame) (call-stackp stack))))
+  (cons frame stack))
 
 ;guard to require a non-empty-stack?
 (defund top-frame (stack) ;fixme guard should require non-empty
@@ -119,16 +118,11 @@
   :hints (("Goal" :in-theory (enable call-stackp pop-frame))))
 
 (defthm x-equals-push-frame-pop-frame-x-rewrite
-  (equal (equal x (push-frame obj (pop-frame x)))
+  (equal (equal x (push-frame frame (pop-frame x)))
          (and (consp x)
-              (equal obj (top-frame x))))
+              (equal frame (top-frame x))))
   :hints (("Goal" :in-theory (enable push-frame pop-frame top-frame))))
 
-(defthm x-equals-push-operand-pop-operand-x-rewrite
-  (equal (equal x (push-operand obj (pop-operand x)))
-         (and (consp x)
-              (equal obj (top-frame x))))
-  :hints (("Goal" :in-theory (enable push-operand pop-operand top-frame))))
 
 ;;; todo: clean these up:
 
@@ -192,16 +186,16 @@
 
 ;needed?
 (defthm equal-of-push-frame-and-push-frame
-  (equal (equal (push-frame val1 stack1)
-                (push-frame val2 stack2))
-         (and (equal val1 val2)
+  (equal (equal (push-frame frame1 stack1)
+                (push-frame frame2 stack2))
+         (and (equal frame1 frame2)
               (equal stack1 stack2)))
   :hints (("Goal" :in-theory (enable push-frame))))
 
 (defthm myif-of-push-frame-and-push-frame
-  (equal (myif test (push-frame x1 y1) (push-frame x2 y2))
-         (push-frame (myif test x1 x2)
-                     (myif test y1 y2)))
+  (equal (myif test (push-frame frame1 stack1) (push-frame frame2 stack2))
+         (push-frame (myif test frame1 frame2)
+                     (myif test stack1 stack2)))
   :hints (("Goal" :in-theory (enable myif))))
 
 ;move

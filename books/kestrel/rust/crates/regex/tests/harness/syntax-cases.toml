@@ -1,0 +1,987 @@
+# Rust Library
+#
+# Copyright (C) 2026 Kestrel Institute (http://www.kestrel.edu)
+#
+# License: A 3-clause BSD license. See the LICENSE file distributed with ACL2.
+#
+# Author: Eric McCarthy (bendyarm on GitHub)
+
+# Patterns that are given to the crate regex as texts, with texts to
+# search: see README.md.  The form is that of the tests of the crate,
+# so that toml-cases.py reads these and those: each test has a pattern
+# (regex) and a text (haystack), and a pattern can be in several tests.
+# There is nothing here about what the result should be: the program
+# regex-driver asks the crate.
+#
+# Together the patterns have every form of the syntax that the parser of
+# the crate reads with the options of Regex::new, so that every variant
+# of its syntax trees that the parser makes with those options is in a
+# tree.  The last ones are patterns that the crate rejects.
+
+# The ways of writing a character.
+
+[[test]]
+name = "verbatim"
+regex = 'ab1_ '
+haystack = "ab1_ "
+
+[[test]]
+name = "meta"
+regex = '\\\.\+\*\?\(\)\|\[\]\{\}\^\$\#\&\-\~'
+haystack = '\.+*?()|[]{}^$#&-~'
+
+[[test]]
+name = "superfluous"
+regex = '\%\@\!\,\/\:\;\=\"\_\ \`'
+haystack = '%@!,/:;="_ `'
+
+[[test]]
+name = "hexadecimal"
+regex = '\x61\u0062\U00000063\x{64}\u{65}\U{66}\x{1F600}\u{E9}'
+haystack = "abcdef\U0001F600\u00E9"
+
+[[test]]
+name = "special"
+regex = '\a\f\t\n\r\v'
+haystack = "\u0007\f\t\n\r\u000B"
+
+[[test]]
+name = "not-ascii"
+regex = "\u00E9\u03B4\u2603\U0001F600"
+haystack = "x\u00E9\u03B4\u2603\U0001F600x"
+
+[[test]]
+name = "not-ascii-caseless"
+regex = "(?i)\u017F\u212A\u00C9"
+haystack = "SK\u00E9 sk\u00C9 \u017F\u212A\u00E9"
+
+# The dot, the assertions and the Perl classes.
+
+[[test]]
+name = "dot"
+regex = 'a.c'
+haystack = "abc a\nc a\u00E9c"
+
+[[test]]
+name = "dot-s"
+regex = '(?s)a.c'
+haystack = "abc a\nc a\u00E9c"
+
+[[test]]
+name = "assertions-start"
+regex = '\A^\b\b{start}\<\b{start-half}a'
+haystack = "ab"
+
+[[test]]
+name = "assertions-end"
+regex = 'a\b{end-half}\>\b{end}\b$\z'
+haystack = "ba"
+
+[[test]]
+name = "not-word-boundary"
+regex = 'a\Bb'
+haystack = "ab a b"
+
+[[test]]
+name = "lines"
+regex = '(?m)^a$'
+haystack = "a\nb\na\r\na"
+
+[[test]]
+name = "lines-crlf"
+regex = '(?mR)^a$'
+haystack = "a\nb\na\r\na\ra"
+
+[[test]]
+name = "perl"
+regex = '\d\D\s\S\w\W'
+haystack = "1a b_, \u0663\u00E9\u2028\u2603\u03B4\u2014"
+
+[[test]]
+name = "perl-ascii"
+regex = '(?-u:\d\s\w)'
+haystack = "1 a \u0663 \u03B4 2\tb"
+
+# The Unicode classes.
+
+[[test]]
+name = "unicode-classes"
+regex = '\pL\PL\p{Greek}\P{Greek}\p{sc=Greek}\p{gc:Lu}\p{scx!=Latin}'
+haystack = "a1\u03B4b\u03B4A\u03B4 \u00E9-\u03B1x\u03B2\u0391\u03B3"
+
+[[test]]
+name = "unicode-class-names"
+regex = '\p{ gr-eek_ }\p{General_Category = Decimal_Number}\p{age=3.2}'
+haystack = "\u03B45\u0220 a1a"
+
+# The bracketed classes.
+
+[[test]]
+name = "class"
+regex = '[a][^a][a-c0-9][x[^y]][]a][^]a][a\]][a-][-a]'
+haystack = "abb7zx]bx]-- a]c0qza]-a"
+
+[[test]]
+name = "class-operations"
+regex = '[a-z&&[^aeiou]][a-f--c-d][a-c~~b-d][&&a]?[a&&][\w&&\d--5~~a]'
+haystack = "bad9 xea7 zbd5 kfaa"
+
+[[test]]
+name = "class-items"
+regex = '[\d\pL[:alpha:]\x41-\x{5A}\n\.][\P{Greek}\S\W][\p{sc=Greek}!]+'
+haystack = "aB\u03B4! .x\u03B1\u03B2 \n\u00E9!!"
+
+[[test]]
+name = "class-ascii"
+regex = '[[:alnum:]][[:alpha:]][[:ascii:]][[:blank:]][[:cntrl:]][[:digit:]]'
+haystack = "1a~\t\u00011 \u0663\u00E9a 1"
+
+[[test]]
+name = "class-ascii-more"
+regex = '[[:graph:]][[:lower:]][[:print:]][[:punct:]][[:space:]][[:upper:]]'
+haystack = "!a !\nA Xy ,\tZ \u00E9\u00E9 . B"
+
+[[test]]
+name = "class-ascii-negated"
+regex = '[[:word:]][[:xdigit:]][[:^digit:]][^[:^lower:][:space:]]'
+haystack = "_fxa 9Fab \u00E9a1c"
+
+# The repetitions.
+
+[[test]]
+name = "repetitions"
+regex = 'a?b*c+d{2}e{2,}f{2,3}'
+haystack = "abbccddeeeffff cddeeff acdeeff"
+
+[[test]]
+name = "repetitions-lazy"
+regex = 'a??b*?c+?d{2}?e{2,}?f{2,3}?'
+haystack = "abbccddeeeffff cddeeff acdeeff"
+
+[[test]]
+name = "repetitions-swapped"
+regex = '(?U)a+b+?(?-U:a+b+?)'
+haystack = "aabbaabb"
+
+[[test]]
+name = "repetitions-of-repetitions"
+regex = '(?:a{2}){2}b*+c+*(?:d?){3}'
+haystack = "aaaabbccdd aaaac"
+
+# The groups and the flags.
+
+[[test]]
+name = "groups"
+regex = '(a)(?P<n>b)(?<m>c)(?:d)(?i:e)(?i-s:f.)(?-s:g.)'
+haystack = "abcdEFxgy abcdefxg\n"
+
+[[test]]
+name = "group-names"
+regex = "(?P<n_1.x[0]>a)(?<_>b)(?<\u03C0>c)(?P<\u00E9t\u00E91>d)"
+haystack = "abcd"
+
+[[test]]
+name = "groups-nested"
+regex = '((a)(b))|(c(d)?)'
+haystack = "ab cd c"
+
+[[test]]
+name = "groups-repeated-zero-times"
+regex = '(a){0}b(c){0,0}(d)'
+haystack = "bd abcd"
+
+[[test]]
+name = "groups-not-counted"
+regex = '(a)(b){0}(?P<n>c){0,0}'
+haystack = "abc"
+
+[[test]]
+name = "all-flags"
+regex = '(?imsRUux: a . $ + )(?i-msRUu:b)(?-x:c)'
+haystack = "A\nB\nc"
+
+[[test]]
+name = "flags-set"
+regex = 'a(?i)b(?s-i).c(?m)$'
+haystack = "aB\nc\naBxC"
+
+[[test]]
+name = "flags-in-alternation"
+regex = 'a(?i)b|c'
+haystack = "aB C ab AB"
+
+[[test]]
+name = "flags-in-group"
+regex = '(a(?i)b)c'
+haystack = "aBc aBC abc"
+
+# Alternations, concatenations and what is empty.
+
+[[test]]
+name = "alternation"
+regex = 'a|b|cd'
+haystack = "xcdba"
+
+[[test]]
+name = "alternation-empty"
+regex = 'a||b'
+haystack = "ab"
+
+[[test]]
+name = "alternation-empty-first"
+regex = '|a'
+haystack = "aa"
+
+[[test]]
+name = "alternation-empty-last"
+regex = 'a|'
+haystack = "a\u00E9a"
+
+[[test]]
+name = "empty"
+regex = ''
+haystack = "a\u00E9\U0001F600"
+
+[[test]]
+name = "empty-groups"
+regex = '()(|)(?:)'
+haystack = "ab"
+
+[[test]]
+name = "star"
+regex = 'a*'
+haystack = "baaac"
+
+[[test]]
+name = "star"
+regex = 'a*'
+haystack = ""
+
+# Where the flag x is on: white space and comments.
+
+[[test]]
+name = "x"
+regex = '''
+(?x)
+a  # the first
+b+ # the second, repeated
+[ c d \  ]   # a class with a space
+\  \#        # a space and a number sign
+\p{ Greek }  # a name with spaces
+e{ 2 , 3 }   # numbers with spaces
+(?P<n> f )   # a group
+'''
+haystack = "abbc #\u03B4eeef abbd  #\u03B1eef ab #\u03B1eeeef"
+
+[[test]]
+name = "x-in-group"
+regex = '''(?x: a b # c
+ )d e# f'''
+haystack = "abd e# f"
+
+[[test]]
+name = "x-off-again"
+regex = '(?x) a (?-x) b # c'
+haystack = "a b # c"
+
+[[test]]
+name = "x-comment-to-the-end"
+regex = '(?x)a#b'
+haystack = "ab a#b"
+
+# Texts with what the iteration over the matches depends on.
+
+[[test]]
+name = "iteration"
+regex = '\b'
+haystack = "ab cd"
+
+[[test]]
+name = "iteration-empty-and-not"
+regex = 'a|(?:)'
+haystack = "baab"
+
+[[test]]
+name = "captures"
+regex = '(?P<y>\d{4})-(?P<m>\d{2})-(?P<d>\d{2})'
+haystack = "On 2026-12-27 and 2027-01-02."
+
+[[test]]
+name = "captures-optional"
+regex = '(a)|(b)(c)?'
+haystack = "bc a b"
+
+# What the documentation of the crate does not say, and the grammar of
+# the patterns has (see the xdoc topic regex-grammar): texts at the edges
+# of its rules that the crate accepts.
+
+[[test]]
+name = "closing-bracket-and-brace"
+regex = ']}'
+haystack = "]}"
+
+[[test]]
+name = "operator-after-operator"
+regex = 'a{2}{3}'
+haystack = "aaaaaa"
+
+[[test]]
+name = "assertion-repeated"
+regex = '^*a'
+haystack = "a"
+
+[[test]]
+name = "boundary-repeated"
+regex = '\b{2}a'
+haystack = "a"
+
+[[test]]
+name = "spaces-in-braces"
+regex = 'a{ 2 , 3 }'
+haystack = "aaa"
+
+[[test]]
+name = "space-before-comma"
+regex = 'a{2 ,}'
+haystack = "aaa"
+
+[[test]]
+name = "x-digits-apart"
+regex = '(?x)a{1 2}'
+haystack = "aaaaaaaaaaaa"
+
+[[test]]
+name = "x-space-after-comma"
+regex = '(?x)a{2, }'
+haystack = "aaa"
+
+[[test]]
+name = "x-space-before-question-mark"
+regex = '(?x)a* ?'
+haystack = "aa"
+
+[[test]]
+name = "x-space-before-lazy"
+regex = '(?x)a{1,2} ?'
+haystack = "aa"
+
+[[test]]
+name = "x-space-in-group-opening"
+regex = '(?x)( ?:a)'
+haystack = "a"
+
+[[test]]
+name = "x-escaped-space"
+regex = '(?x)\ a'
+haystack = " a"
+
+[[test]]
+name = "x-spaced-hexadecimal"
+regex = '(?x)\u 0 0 4 1\U{ 4 2 }'
+haystack = "AB"
+
+[[test]]
+name = "x-spaced-unicode-class"
+regex = '(?x)\p { L }'
+haystack = "a"
+
+[[test]]
+name = "x-spaced-boundary"
+regex = '(?x)\b{ st art }a'
+haystack = "a"
+
+[[test]]
+name = "bracket-first"
+regex = '[]-a]+'
+haystack = "]-a"
+
+[[test]]
+name = "hyphen-first"
+regex = '[-]]'
+haystack = "-]"
+
+[[test]]
+name = "range-to-bracket"
+regex = '[!-[]+'
+haystack = "!A["
+
+[[test]]
+name = "empty-sides"
+regex = '[&&]|[a&&]|b'
+haystack = "ab"
+
+[[test]]
+name = "hyphens"
+regex = '[a-b-c]+[a---]'
+haystack = "a-ca"
+
+[[test]]
+name = "not-an-ascii-class"
+regex = '[[:foo:]]+'
+haystack = "of:"
+
+[[test]]
+name = "ascii-class-and-hyphen"
+regex = '[[:alpha:]-z]+'
+haystack = "a-z"
+
+[[test]]
+name = "x-spaced-class"
+regex = '(?x)[ ^ ] a - c ]'
+haystack = "d"
+
+[[test]]
+name = "x-spaced-operator"
+regex = '(?x)[a& &b]+'
+haystack = "a&b"
+
+[[test]]
+name = "x-spaced-ascii-class"
+regex = '(?x)[[ :alpha:]]+'
+haystack = "alph:"
+
+[[test]]
+name = "x-spaced-hyphens"
+regex = '(?x)[a - - b]+'
+haystack = "a-b"
+
+[[test]]
+name = "x-comment-before-hyphen"
+regex = '''(?x)[a #c
+ - z]+'''
+haystack = "m"
+
+# Where the flag x is on: the operator {1 2} is one only where the
+# space between its digits is passed over.
+
+[[test]]
+name = "x-with-other-flags"
+regex = '(?x-i)a{1 2}'
+haystack = "aaaaaaaaaaaa"
+
+[[test]]
+name = "x-set-before-alternative"
+regex = 'b(?x)c|a{1 2}'
+haystack = "aaaaaaaaaaaa"
+
+[[test]]
+name = "x-set-in-alternative-of-group"
+regex = '((?x)b|a{1 2})'
+haystack = "aaaaaaaaaaaa"
+
+[[test]]
+name = "x-set-before-groups"
+regex = '(?x)(b(a{1 2}))'
+haystack = "baaaaaaaaaaaa"
+
+[[test]]
+name = "x-cleared-and-set"
+regex = '(?-x)(?x)a{1 2}'
+haystack = "aaaaaaaaaaaa"
+
+[[test]]
+name = "x-cleared-in-closed-group"
+regex = '(?x)((?-x)b)a{1 2}'
+haystack = "baaaaaaaaaaaa"
+
+[[test]]
+name = "x-set-by-group"
+regex = '(?x:a{1 2})'
+haystack = "aaaaaaaaaaaa"
+
+[[test]]
+name = "x-cleared-by-closed-group"
+regex = '(?x)(?-x:b)a{1 2}'
+haystack = "baaaaaaaaaaaa"
+
+[[test]]
+name = "x-kept-by-group"
+regex = '(?x)(?i:a{1 2})'
+haystack = "AAAAAAAAAAAA"
+
+[[test]]
+name = "space-in-group"
+regex = '( ?x)a'
+haystack = "xa"
+
+# A comment after the hyphen of a range: the crate decides by the text of
+# the comment whether there is a range (see the xdoc topic regex-grammar).
+
+[[test]]
+name = "x-comment-after-hyphen-letter"
+regex = '''(?x)[a-#c
+z]+'''
+haystack = "m"
+
+[[test]]
+name = "x-comment-after-hyphen-bracket"
+regex = '''(?x)[a-#]
+z]+'''
+haystack = "a-zm"
+
+[[test]]
+name = "x-comment-after-hyphen-nothing"
+regex = '''(?x)[a-#
+]+'''
+haystack = "a-"
+
+[[test]]
+name = "x-comment-after-hyphen-range-to-bracket"
+regex = '''(?x)[!-#c
+]]+'''
+haystack = "!A]"
+
+# The side conditions that say which trees of the grammar have no pattern
+# (see the xdoc topic regex-abstraction): texts at their edges that the
+# parser of the crate accepts.  The largest count is too big to compile.
+# The classes of the test nesting-at-the-limit are nested 250 deep.  The
+# name of the group of the test after it is a letter that Unicode has from
+# its version 17.0.0: the parser accepts it if the Rust standard library
+# that the crate is built with has that version of Unicode or a later one.
+# The last test has that letter in a text: a class of the crate has it
+# only if the tables of the crate are of that version or a later one.
+
+[[test]]
+name = "count-largest"
+regex = 'a{4294967295}'
+haystack = "a"
+
+[[test]]
+name = "count-with-zeros"
+regex = 'a{00000000000000000002}'
+haystack = "aaa"
+
+[[test]]
+name = "counts-equal"
+regex = 'a{2,2}'
+haystack = "aaa"
+
+[[test]]
+name = "hexadecimal-edges"
+regex = '\x{D7FF}\x{E000}\U0010FFFF\x{0000000000000041}'
+haystack = "\uD7FF\uE000\U0010FFFFA"
+
+[[test]]
+name = "range-of-one"
+regex = '[a-a\x62-\u{62}]+'
+haystack = "abc"
+
+[[test]]
+name = "group-name-categories"
+regex = "(?<\u2160>a)(?<\u0345>b)(?<_\u00B2\u0661\u2160\u0345>c)"
+haystack = "abc"
+
+[[test]]
+name = "nesting-at-the-limit"
+regex = """\
+[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[\
+[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[\
+[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[\
+[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[\
+[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[\
+a\
+]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]\
+]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]\
+]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]\
+]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]\
+]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]\
+"""
+haystack = "a"
+
+[[test]]
+name = "group-name-newer-letter"
+regex = "(?<\U00010940>a)"
+haystack = "a"
+
+[[test]]
+name = "newer-letter-in-class"
+regex = '\p{Alphabetic}+'
+haystack = "\U00010940a"
+
+# Patterns that the translator of the crate rejects.
+
+[[test]]
+name = "no-property"
+regex = '\p{Foo}'
+haystack = "a"
+
+[[test]]
+name = "no-value"
+regex = '\p{gc=Foo}'
+haystack = "a"
+
+[[test]]
+name = "is-after-a-space"
+regex = '\p{ is_greek }'
+haystack = "a"
+
+[[test]]
+name = "unicode-class-without-u"
+regex = '(?-u)\pL'
+haystack = "a"
+
+[[test]]
+name = "not-utf-8"
+regex = '(?-u:\xFF)'
+haystack = "a"
+
+[[test]]
+name = "not-utf-8-class"
+regex = '(?-u:[^a])'
+haystack = "a"
+
+[[test]]
+name = "caseless-without-u"
+regex = "(?i-u:\u00E9)"
+haystack = "\u00E9"
+
+[[test]]
+name = "without-u"
+regex = "(?-u:\u00E9)"
+haystack = "\u00E9 \u00C9"
+
+# Patterns that the parser of the crate rejects.
+
+[[test]]
+name = "group-unclosed"
+regex = '(a'
+haystack = "a"
+
+[[test]]
+name = "group-unopened"
+regex = 'a)'
+haystack = "a"
+
+[[test]]
+name = "class-unclosed"
+regex = '[a'
+haystack = "a"
+
+[[test]]
+name = "repetition-of-nothing"
+regex = '*a'
+haystack = "a"
+
+[[test]]
+name = "escape"
+regex = '\q'
+haystack = "q"
+
+[[test]]
+name = "backreference"
+regex = '(a)\1'
+haystack = "aa"
+
+[[test]]
+name = "look-around"
+regex = '(?=a)'
+haystack = "a"
+
+[[test]]
+name = "flag"
+regex = '(?z)a'
+haystack = "a"
+
+[[test]]
+name = "hyphen-without-flag"
+regex = '(?i-)a'
+haystack = "a"
+
+[[test]]
+name = "two-hyphens"
+regex = '(?i--s)a'
+haystack = "a"
+
+[[test]]
+name = "range"
+regex = '[z-a]'
+haystack = "a"
+
+[[test]]
+name = "numbers"
+regex = 'a{3,2}'
+haystack = "aaa"
+
+[[test]]
+name = "group-name"
+regex = '(?P<1a>b)'
+haystack = "b"
+
+[[test]]
+name = "octal"
+regex = '\141'
+haystack = "a"
+
+[[test]]
+name = "brace-unclosed"
+regex = 'a{'
+haystack = "a"
+
+[[test]]
+name = "brace-alone"
+regex = 'a|{'
+haystack = "a"
+
+[[test]]
+name = "digits-apart"
+regex = 'a{1 2}'
+haystack = "a"
+
+[[test]]
+name = "space-after-comma"
+regex = 'a{2, }'
+haystack = "a"
+
+[[test]]
+name = "x-space-in-flags"
+regex = '(?x)(? :a)'
+haystack = "a"
+
+[[test]]
+name = "spaced-hexadecimal"
+regex = '\u{ 4 1 }'
+haystack = "a"
+
+[[test]]
+name = "x-space-before-boundary-name"
+regex = '(?x)\b {start}a'
+haystack = "a"
+
+[[test]]
+name = "boundary-name"
+regex = '\b{foo}'
+haystack = "a"
+
+[[test]]
+name = "unicode-class-backslash"
+regex = '\p\'
+haystack = "a"
+
+[[test]]
+name = "class-of-nothing"
+regex = '[^]'
+haystack = "a"
+
+[[test]]
+name = "hyphens-then-bracket"
+regex = '[--[]'
+haystack = "a"
+
+[[test]]
+name = "operator-not-range"
+regex = '[^-[]--[]]--]*'
+haystack = "a"
+
+[[test]]
+name = "range-to-bracket-out-of-order"
+regex = '[a-[b]]'
+haystack = "a"
+
+[[test]]
+name = "range-from-class"
+regex = '[\d-z]'
+haystack = "a"
+
+[[test]]
+name = "x-comment-after-hyphen-range"
+regex = '''(?x)[a-#c
+]'''
+haystack = "a"
+
+[[test]]
+name = "x-comment-after-hyphen-unclosed"
+regex = '''(?x)[!-#c
+]'''
+haystack = "a"
+
+[[test]]
+name = "flags-of-nothing"
+regex = '(?)'
+haystack = "a"
+
+[[test]]
+name = "flag-twice"
+regex = '(?ii)a'
+haystack = "a"
+
+[[test]]
+name = "name-twice"
+regex = '(?P<n>a)(?<n>b)'
+haystack = "a"
+
+[[test]]
+name = "surrogate"
+regex = '\u{D800}'
+haystack = "a"
+
+[[test]]
+name = "number-too-big"
+regex = 'a{4294967296}'
+haystack = "a"
+
+[[test]]
+name = "name-with-mark"
+regex = "(?<a\u0300>b)"
+haystack = "a"
+
+[[test]]
+name = "above-the-scalar-values"
+regex = '\U00110000'
+haystack = "a"
+
+[[test]]
+name = "range-to-class"
+regex = '[a-\d]'
+haystack = "a"
+
+[[test]]
+name = "x-set-too-late"
+regex = 'a{1 2}(?x)'
+haystack = "a"
+
+[[test]]
+name = "x-set-in-closed-group"
+regex = '((?x)b)a{1 2}'
+haystack = "a"
+
+[[test]]
+name = "x-cleared"
+regex = '(?x)(?-x)a{1 2}'
+haystack = "a"
+
+[[test]]
+name = "x-cleared-in-alternative-of-group"
+regex = '(?x)((?-x)b|a{1 2})'
+haystack = "a"
+
+[[test]]
+name = "x-set-by-closed-group"
+regex = '(?x:b)a{1 2}'
+haystack = "a"
+
+[[test]]
+name = "x-cleared-by-group"
+regex = '(?x)(?-x:a{1 2})'
+haystack = "a"
+
+[[test]]
+name = "x-after-hyphen"
+regex = '(?i-x)a{1 2}'
+haystack = "a"
+
+# The side conditions that say which trees of the grammar have no pattern:
+# texts that break one of them, and at the end one that breaks two.
+
+[[test]]
+name = "second-count-too-large"
+regex = 'a{0,4294967296}'
+haystack = "a"
+
+[[test]]
+name = "count-of-twenty-digits"
+regex = 'a{99999999999999999999}'
+haystack = "a"
+
+[[test]]
+name = "flag-set-and-cleared"
+regex = '(?im-i)a'
+haystack = "a"
+
+[[test]]
+name = "flag-cleared-twice-in-group"
+regex = '(?i-ss:a)'
+haystack = "a"
+
+[[test]]
+name = "group-name-starts-with-other-number"
+regex = "(?<\u00B2>a)"
+haystack = "a"
+
+[[test]]
+name = "group-name-starts-with-decimal-number"
+regex = "(?<\u0661>a)"
+haystack = "a"
+
+[[test]]
+name = "group-name-with-symbol"
+regex = "(?<a\U0001F600>b)"
+haystack = "b"
+
+[[test]]
+name = "group-name-with-unassigned"
+regex = "(?<a\u0378>b)"
+haystack = "b"
+
+[[test]]
+name = "group-name-with-space"
+regex = "(?<a\u2003>b)"
+haystack = "b"
+
+[[test]]
+name = "group-name-in-its-group"
+regex = '(?<n>(?<n>a))'
+haystack = "a"
+
+[[test]]
+name = "group-name-in-two-alternatives"
+regex = '(?P<n>a)|(?<n>b)'
+haystack = "a"
+
+[[test]]
+name = "boundary-name-with-capital"
+regex = '\b{Start}'
+haystack = "a"
+
+[[test]]
+name = "boundary-name-unfinished"
+regex = '\b{start-}'
+haystack = "a"
+
+[[test]]
+name = "hexadecimal-first-surrogate"
+regex = '\x{D800}'
+haystack = "a"
+
+[[test]]
+name = "hexadecimal-last-surrogate"
+regex = '\uDFFF'
+haystack = "a"
+
+[[test]]
+name = "hexadecimal-after-the-last-scalar-value"
+regex = '\x{110000}'
+haystack = "a"
+
+[[test]]
+name = "hexadecimal-of-nine-digits"
+regex = '\x{100000000}'
+haystack = "a"
+
+[[test]]
+name = "range-to-unicode-class"
+regex = '[a-\pL]'
+haystack = "a"
+
+[[test]]
+name = "nesting-over-the-limit"
+regex = """\
+[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[\
+[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[\
+[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[\
+[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[\
+[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[\
+[\
+a\
+]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]\
+]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]\
+]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]\
+]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]\
+]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]\
+]\
+"""
+haystack = "a"
+
+[[test]]
+name = "group-name-twice-then-surrogate"
+regex = '(?<n>a)(?<n>\x{D800})'
+haystack = "a"

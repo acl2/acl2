@@ -1,0 +1,395 @@
+;===============================================================================
+; ABNF Grammar of the Patterns of the Crate regex
+;
+; Copyright (C) 2026 Kestrel Institute (http://www.kestrel.edu)
+;
+; License: A 3-clause BSD license. See the LICENSE file distributed with ACL2.
+;
+; Author: Eric McCarthy (bendyarm on GitHub)
+;===============================================================================
+
+; This grammar is of the texts that the crate regex, version 1.13.2,
+; reads as patterns with Regex::new.  It is written from the section
+; "Syntax" of the documentation of the crate, whose tables list the
+; forms of a pattern.  The documentation is not a grammar: it does not
+; say, for instance, which characters stand for themselves, what a
+; bracket or a hyphen is at the start of a class, or where white space
+; can be when the flag x is on.  Where it is silent, the rules follow
+; the parser of the crate (the crate regex-syntax, version 0.8.12, file
+; src/ast/parse.rs), as a comparison with it shows it (see the xdoc
+; topic regex-differential-testing) and as its source has it; a comment
+; marks those rules with "Not in the documentation".
+
+; The crate has no tokens: its parser reads a pattern one character at
+; a time.  So there is one grammar, and its input is the sequence of
+; the Unicode scalar values of the pattern, that is, code points other
+; than the surrogates %xD800-DFFF.  The pattern is a Rust string, so
+; decoding is outside the grammar.
+
+; Literal strings with letters are in the case-sensitive form %s"..."
+; of RFC 7405: the syntax of patterns is case-sensitive.
+
+; The grammar allows more than the crate accepts, and some texts have
+; more than one tree.  The side conditions say which trees are the
+; patterns.  They are labeled [SCn] where they apply, and listed here.
+; The first three are about the flag x.  Of the others, [SC4] and
+; [SC11] to [SC14] say which of the trees of a text is the one of the
+; pattern: they are choices that the parser of the crate makes as it
+; reads.  The rest say which texts are not patterns though they have
+; a tree.
+;
+; [SC1]  White space only with the flag x: every ws is empty where the
+;        flag x is off.  The flag is off at the start of a pattern.  An
+;        item that sets it or clears it changes it up to the end of the
+;        innermost group around the item, or of the pattern, also in
+;        the alternatives that follow; a group with flags changes it
+;        inside the group.  (The white space of the rule sp can be there
+;        with the flag on or off.)  Where the flag x is on, a ws takes
+;        all the white space and all the comments that are there: what
+;        follows it does not start with white space or with "#".  A sp
+;        takes all the white space that is there, with the flag on or
+;        off.  This says which of the two rules has the white space
+;        where either could, as between the braces of a counted
+;        operator.
+; [SC2]  No bare white space with the flag x: where the flag x is on, a
+;        character of the rule white-space and the character "#" are
+;        read only by the rule ws, not by the rules literal,
+;        class-literal, range-end-literal, one-letter-name and
+;        property-character.  To be read by one of those rules they
+;        need a backslash before them or a hexadecimal escape.
+; [SC3]  A comment takes its line: it ends at the first line feed after
+;        its "#", or at the end of the pattern if there is none.
+; [SC4]  A question mark makes lazy: a "?" right after "?", "*" or "+",
+;        or after a counted operator (after white space too, where the
+;        flag x is on), is the "?" of that operator and not another
+;        operator.
+; [SC5]  A number is below 2^32, and in an operator with two numbers
+;        the first one is not above the second.
+; [SC6]  A list of flags has no flag twice.
+; [SC7]  The characters of the name of a group: its first character is
+;        "_" or has the Unicode property Alphabetic, and each of the
+;        others is "_", ".", "[", "]", has the property Alphabetic, or
+;        has the general category Nd, Nl or No.  The rule non-ascii
+;        allows every character that is not ASCII.  The version of
+;        Unicode is that of the standard library that the crate is
+;        built with, not that of the tables of the crate.
+; [SC8]  No two groups of a pattern have the same name.
+; [SC9]  The letters and hyphens of a boundary-name, without the white
+;        space between them, are "start", "end", "start-half" or
+;        "end-half".
+; [SC10] The digits of a hexadecimal escape are the number of a Unicode
+;        scalar value.
+; [SC11] The start of a class: a "^" right after the opening bracket
+;        negates the class, and is not a character of it; the hyphens
+;        that come next are characters of the class, all of them; and
+;        so is a "]" there if no hyphen is.  So class-negation is empty
+;        only before another character than "^"; class-start takes all
+;        the hyphens, and is empty only before another character than
+;        "]".
+; [SC12] In a class, "&&", "--" and "~~" where a class-unit could start
+;        are operators, not two characters of the class: no class-unit
+;        starts with one of the three.
+; [SC13] In a class, "[:", a name of the rule ascii-class-name, with
+;        "^" before it or not, and ":]" are an ASCII class, not a class
+;        inside the class.
+; [SC14] In a class, an item and a hyphen after it are the start of a
+;        range, and not two items, unless the character that comes
+;        next is "]" or "-".  Where the flag x is on, white space and
+;        comments between the item and the hyphen do not count.  After
+;        the hyphen, white space does not count, and neither does the
+;        first "#", which starts a comment: the character that comes
+;        next is the first one that is neither, so that it is a
+;        character of the comment if the comment has one that is not
+;        white space.  This is what the parser of the crate does (the
+;        function peek_space of the file src/ast/parse.rs), and not
+;        what the documentation says of comments.  The end of the
+;        range is the character after the white space and the
+;        comments that follow the hyphen, so that it can be "]" or "-"
+;        where a comment follows the hyphen.
+; [SC15] The two ends of a range are single characters, not classes,
+;        and the first one is not above the second.
+; [SC16] The nesting of a pattern is not above 250, counted as the
+;        option nest_limit of the crate counts it.
+;
+; The crate rejects more patterns than these conditions do: those whose
+; Unicode classes it does not have, and those that could match what is
+; not UTF-8.  Those rejections are not of the syntax; they are in the
+; translation of the patterns (the book translation).
+
+; ----------------------------------------------------------------------------
+; Patterns, alternations and concatenations
+; ----------------------------------------------------------------------------
+
+; The documentation: "xy" and "x|y", and the empty pattern is valid.
+; A concatenation can have no item, in a pattern, in a group and on
+; either side of a bar.  The white space before an item and after the
+; last one is where the flag x is on.  [SC1]
+
+pattern = alternation
+
+alternation = concatenation *( "|" concatenation )
+
+concatenation = *( ws item ) ws
+
+; An item that sets flags cannot be repeated, so it is not an atom.
+
+item = set-flags / repetition
+
+; ----------------------------------------------------------------------------
+; Repetitions
+; ----------------------------------------------------------------------------
+
+; The documentation lists the twelve operators.
+; Not in the documentation: an operator can follow another one, as in
+; "a{2}*"; any atom can be repeated, an assertion too.
+
+repetition = atom *( ws repetition-operator )
+
+repetition-operator = "?" [ "?" ]                               ; [SC4]
+                    / "*" [ "?" ]                               ; [SC4]
+                    / "+" [ "?" ]                               ; [SC4]
+                    / counted-operator [ ws "?" ]               ; [SC4]
+
+; Not in the documentation: white space around each number is ignored
+; with the flag x on or off (the rule sp), but not between the comma
+; and the closing brace; with the flag x on, white space and comments
+; can also be between the digits of a number.  [SC1]
+; An operator with no number before the comma is read only with an
+; option that Regex::new does not set.
+
+counted-operator = "{" ws count ws [ "," ws [ count ws ] ] "}"  ; [SC5]
+
+count = sp number sp
+
+number = digit *( ws digit )                                    ; [SC5]
+
+; ----------------------------------------------------------------------------
+; Atoms
+; ----------------------------------------------------------------------------
+
+atom = group
+     / class
+     / dot
+     / assertion
+     / perl-class
+     / unicode-class
+     / escape
+     / literal
+
+dot = "."
+
+; Not in the documentation: the characters that stand for themselves
+; are all but twelve, which are "$", "(", ")", "*", "+", ".", "?", "[",
+; "\", "^", "{" and "|".  The characters "]" and "}" stand for
+; themselves.  [SC2]
+
+literal = %x0-23 / %x25-27 / %x2C-2D / %x2F-3E / %x40-5A / %x5D
+        / %x5F-7A / %x7D-D7FF / %xE000-10FFFF
+
+; ----------------------------------------------------------------------------
+; Groups and flags
+; ----------------------------------------------------------------------------
+
+; The documentation: "(exp)", "(?P<name>exp)", "(?<name>exp)",
+; "(?:exp)", "(?flags)" and "(?flags:exp)".
+; Not in the documentation: where the flag x is on, white space can be
+; between the opening parenthesis and the question mark, and nowhere
+; else before the colon or the name.  [SC1]
+
+group = "(" alternation ")"
+      / "(" ws "?" [ %s"P" ] "<" group-name ">" alternation ")" ; [SC8]
+      / "(" ws "?" flags ":" alternation ")"
+
+set-flags = "(" ws "?" 1*flag [ "-" 1*flag ] ")"                ; [SC6]
+          / "(" ws "?" "-" 1*flag ")"
+
+; The documentation: "(?x-y)" sets x and clears y.
+; Not in the documentation: at most one hyphen, with a flag after it.
+
+flags = *flag [ "-" 1*flag ]                                    ; [SC6]
+
+flag = %s"i" / %s"m" / %s"s" / %s"R" / %s"U" / %s"u" / %s"x"
+
+; The documentation gives the characters of a name.  [SC7]
+
+group-name = group-name-start *group-name-continue
+
+group-name-start = "_" / letter / non-ascii                     ; [SC7]
+
+group-name-continue = group-name-start
+                    / digit / "." / "[" / "]"                   ; [SC7]
+
+; ----------------------------------------------------------------------------
+; Assertions
+; ----------------------------------------------------------------------------
+
+; The documentation lists them.
+; Not in the documentation: "\b{" before a letter or a hyphen starts
+; one of the four assertions with a name; before something else, the
+; brace starts an operator that repeats "\b".  Where the flag x is on,
+; white space can be between the braces, also inside the name.  [SC1]
+
+assertion = "^"
+          / "$"
+          / backslash ( %s"A" / %s"z" / %s"B" / "<" / ">" )
+          / backslash %s"b" "{" ws boundary-name "}"            ; [SC9]
+          / backslash %s"b"
+
+boundary-name = 1*( boundary-letter ws )                        ; [SC9]
+
+boundary-letter = letter / "-"
+
+; ----------------------------------------------------------------------------
+; Perl classes and Unicode classes
+; ----------------------------------------------------------------------------
+
+perl-class = backslash
+             ( %s"d" / %s"D" / %s"s" / %s"S" / %s"w" / %s"W" )
+
+; The documentation: "\pX", "\p{Greek}" and the two with a capital P.
+; Not in the documentation: the name of one letter can be any character
+; but "\" and "{"; the text between the braces can be any characters
+; but "}", and can be empty.  Where the flag x is on, white space can
+; be after the letter p and between the braces.  [SC1] [SC2]
+; The grammar does not divide the text between the braces into a name,
+; an operator and a value; and it does not say which texts are names
+; of classes that the crate has.
+
+unicode-class = backslash ( %s"p" / %s"P" ) ws
+                ( one-letter-name / "{" property-text "}" )
+
+one-letter-name = %x0-5B / %x5D-7A / %x7C-D7FF / %xE000-10FFFF  ; [SC2]
+
+property-text = *( ws property-character ) ws
+
+property-character = %x0-7C / %x7E-D7FF / %xE000-10FFFF         ; [SC2]
+
+; ----------------------------------------------------------------------------
+; Escapes of single characters
+; ----------------------------------------------------------------------------
+
+; The documentation: a backslash before any ASCII character that is not
+; a letter, a digit, "<" or ">"; six letters; and the hexadecimal
+; escapes, with a fixed number of digits or with braces.  The octal
+; escapes are read only with an option that Regex::new does not set.
+; Not in the documentation: where the flag x is on, white space can be
+; after the letter x, u or U, between the digits, and between the
+; braces.  [SC1]
+
+escape = backslash escaped-punctuation
+       / backslash ( %s"a" / %s"f" / %s"t" / %s"n" / %s"r" / %s"v" )
+       / backslash %s"x" ws ( two-hex-digits / braced-hex )
+       / backslash %s"u" ws ( four-hex-digits / braced-hex )
+       / backslash %s"U" ws ( eight-hex-digits / braced-hex )
+
+escaped-punctuation = %x0-2F / %x3A-3B / %x3D / %x3F-40
+                    / %x5B-60 / %x7B-7F
+
+two-hex-digits = hex-digit ws hex-digit
+
+four-hex-digits = two-hex-digits ws two-hex-digits              ; [SC10]
+
+eight-hex-digits = four-hex-digits ws four-hex-digits           ; [SC10]
+
+braced-hex = "{" ws 1*( hex-digit ws ) "}"                      ; [SC10]
+
+; ----------------------------------------------------------------------------
+; Bracketed classes
+; ----------------------------------------------------------------------------
+
+; The documentation: the items of a class, the negation, the ranges,
+; the ASCII classes, the classes inside a class, and the three
+; operators, with their precedence: a range binds more than items one
+; after the other, those more than the operators, which are read from
+; the left, and those more than the negation.
+; Not in the documentation: a "]" right after the opening, and hyphens
+; there, are characters of the class; the side of an operator can be
+; empty; where the flag x is on, white space can be before and after
+; each item and each hyphen of a range, but not inside an operator or
+; an ASCII class.  [SC1]
+
+class = "[" ws class-negation class-start class-set "]"
+
+class-negation = [ "^" ws ]                                     ; [SC11]
+
+class-start = *( "-" ws )                                       ; [SC11]
+            / "]" ws
+
+class-set = class-union *( class-operator ws class-union )
+
+class-operator = "&&" / "--" / "~~"                             ; [SC12]
+
+class-union = *( class-unit ws )
+
+class-unit = ascii-class                                        ; [SC13]
+           / class
+           / class-range                                        ; [SC14]
+           / class-item
+
+class-range = class-item ws "-" ws range-end                    ; [SC15]
+
+class-item = class-escape / class-literal
+
+range-end = class-escape / range-end-literal
+
+; Not in the documentation: an assertion cannot be in a class, and the
+; other escapes can.
+
+class-escape = perl-class / unicode-class / escape
+
+; Not in the documentation: in a class every character stands for
+; itself but "[", "\" and "]"; and the end of a range can be any
+; character but "\": it can be "[", and it can be "]" or "-" where
+; a comment follows the hyphen of the range.  [SC2] [SC14]
+
+class-literal = %x0-5A / %x5E-D7FF / %xE000-10FFFF
+
+range-end-literal = %x0-5B / %x5D-D7FF / %xE000-10FFFF
+
+ascii-class = "[:" [ "^" ] ascii-class-name ":]"
+
+ascii-class-name = %s"alnum" / %s"alpha" / %s"ascii" / %s"blank"
+                 / %s"cntrl" / %s"digit" / %s"graph" / %s"lower"
+                 / %s"print" / %s"punct" / %s"space" / %s"upper"
+                 / %s"word" / %s"xdigit"
+
+; ----------------------------------------------------------------------------
+; White space and comments
+; ----------------------------------------------------------------------------
+
+; The documentation: with the flag x, white space is ignored
+; everywhere, also in classes, and "#" starts a line comment.
+; Not in the documentation: white space and comments are ignored only
+; where the rules above have ws, which is not everywhere: not, for
+; instance, right after a backslash, or inside one of the operators
+; of a class.  The characters that are white space are those with the
+; Unicode property White_Space, in the version of Unicode of the Rust
+; standard library; they are the same in the versions 16.0.0, 17.0.0
+; and 18.0.0 of Unicode.
+
+ws = *( white-space / comment )                                 ; [SC1]
+
+sp = *white-space
+
+white-space = %x9-D / %x20 / %x85 / %xA0 / %x1680 / %x2000-200A
+            / %x2028-2029 / %x202F / %x205F / %x3000
+
+comment = "#" *not-line-feed [ line-feed ]                      ; [SC3]
+
+line-feed = %xA
+
+not-line-feed = %x0-9 / %xB-D7FF / %xE000-10FFFF
+
+; ----------------------------------------------------------------------------
+; Characters
+; ----------------------------------------------------------------------------
+
+backslash = "\"
+
+digit = %x30-39
+
+hex-digit = digit / %x41-46 / %x61-66
+
+letter = %x41-5A / %x61-7A
+
+non-ascii = %x80-D7FF / %xE000-10FFFF

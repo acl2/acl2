@@ -19,17 +19,29 @@
 ; successful results match the grammar and cover the input,
 ; so the counts (together with the failure tests)
 ; are a good behavioral fingerprint.
+; Each test is made in the versions of Unicode
+; of the two supported versions of Rust, 16.0.0 and 17.0.0,
+; in which the inputs lex alike,
+; except in the tests that name a version.
 
-(defmacro test-lex (string n)
+(defmacro test-lex-in (ver string n)
   `(assert-event
-    (b* ((trees (lexemize-rust-from-string ,string)))
+    (b* ((trees (lexemize-rust-from-string ,ver ,string)))
       (and (not (reserrp trees))
            (equal (len trees) ,n)))))
 
-(defmacro test-lex-fail (string)
+(defmacro test-lex (string n)
+  `(progn (test-lex-in (unicode::version-v16.0.0) ,string ,n)
+          (test-lex-in (unicode::version-v17.0.0) ,string ,n)))
+
+(defmacro test-lex-fail-in (ver string)
   `(assert-event
-    (b* ((trees (lexemize-rust-from-string ,string)))
+    (b* ((trees (lexemize-rust-from-string ,ver ,string)))
       (reserrp trees))))
+
+(defmacro test-lex-fail (string)
+  `(progn (test-lex-fail-in (unicode::version-v16.0.0) ,string)
+          (test-lex-fail-in (unicode::version-v17.0.0) ,string)))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -43,7 +55,7 @@
 (test-lex "
   " 1) ; spaces and line feed are one whitespace lexeme
 (assert-event ; non-ASCII whitespace: LEFT-TO-RIGHT MARK, LINE SEPARATOR
- (b* ((trees (lexemize-rust (list #x200e #x2028))))
+ (b* ((trees (lexemize-rust (unicode::version-v16.0.0) (list #x200e #x2028))))
    (and (not (reserrp trees))
         (equal (len trees) 1))))
 
@@ -127,14 +139,22 @@ x" 3) ; comment, whitespace (line feed), identifier
 ; a plain comment may.  (A carriage return before a line feed
 ; does not reach the lexer.)
 
-(defmacro test-lex-nats (nats n)
+(defmacro test-lex-nats-in (ver nats n)
   `(assert-event
-    (b* ((trees (lexemize-rust ,nats)))
+    (b* ((trees (lexemize-rust ,ver ,nats)))
       (and (not (reserrp trees))
            (equal (len trees) ,n)))))
 
+(defmacro test-lex-nats (nats n)
+  `(progn (test-lex-nats-in (unicode::version-v16.0.0) ,nats ,n)
+          (test-lex-nats-in (unicode::version-v17.0.0) ,nats ,n)))
+
+(defmacro test-lex-nats-fail-in (ver nats)
+  `(assert-event (reserrp (lexemize-rust ,ver ,nats))))
+
 (defmacro test-lex-nats-fail (nats)
-  `(assert-event (reserrp (lexemize-rust ,nats))))
+  `(progn (test-lex-nats-fail-in (unicode::version-v16.0.0) ,nats)
+          (test-lex-nats-fail-in (unicode::version-v17.0.0) ,nats)))
 
 (test-lex-nats-fail (list #x2f #x2f #x2f #x61 #xd #x62)) ; ///a CR b
 (test-lex-nats-fail (list #x2f #x2f #x21 #x61 #xd #x62)) ; //!a CR b
@@ -174,7 +194,16 @@ x" 3) ; comment, whitespace (line feed), identifier
 (test-lex-nats-fail (list #x1f600)) ; a character that no token has
 (test-lex-nats-fail (list #x61 #x1f600)) ; also after an identifier
 (test-lex-nats-fail (list #xe9 #x23)) ; a reserved prefix [SC8]
-(test-lex-nats-fail (list #x88f)) ; a letter that Unicode 17.0.0 added
+; U+088F, a letter that Unicode 17.0.0 added,
+; is not a character of identifiers in Unicode 16.0.0 (rustc 1.87.0),
+; and is one in Unicode 17.0.0 (rustc 1.100.0).
+
+(test-lex-nats-fail-in (unicode::version-v16.0.0) (list #x88f))
+(test-lex-nats-in (unicode::version-v17.0.0) (list #x88f) 1)
+(test-lex-nats-fail-in (unicode::version-v16.0.0) (list #x61 #x88f))
+(test-lex-nats-in (unicode::version-v17.0.0) (list #x61 #x88f) 1)
+(test-lex-nats-fail-in (unicode::version-v16.0.0) (list #x27 #x88f))
+(test-lex-nats-in (unicode::version-v17.0.0) (list #x27 #x88f) 1)
 
 ; A number literal with a radix prefix, followed by a character
 ; that can continue an identifier and cannot start a suffix,
@@ -182,17 +211,17 @@ x" 3) ; comment, whitespace (line feed), identifier
 ; the longest lexeme there is the decimal literal 0 with a suffix.
 
 (assert-event ; 0x1 and a combining mark: the function for the literal fails
- (b* (((mv tree &) (lex-integer-literal (list #x30 #x78 #x31 #x301))))
+ (b* (((mv tree &) (lex-integer-literal (unicode::version-v16.0.0) (list #x30 #x78 #x31 #x301))))
    (reserrp tree)))
 (assert-event ; so does 0b1 and a combining mark
- (b* (((mv tree &) (lex-integer-literal (list #x30 #x62 #x31 #x301))))
+ (b* (((mv tree &) (lex-integer-literal (unicode::version-v16.0.0) (list #x30 #x62 #x31 #x301))))
    (reserrp tree)))
 (test-lex-nats-fail (list #x30 #x78 #x31 #x301))
 (test-lex-nats (list #x30 #x78 #x31 #x67 #x301) 1) ; 0x1g and the mark
 (test-lex-nats (list #x31 #x67 #x301) 1) ; 1g and the mark
 (test-lex-nats-fail (list #x31 #x301)) ; 1, then the mark starts no token
 (assert-event ; but the function for the literal lexes the 1
- (b* (((mv tree rest) (lex-integer-literal (list #x31 #x301))))
+ (b* (((mv tree rest) (lex-integer-literal (unicode::version-v16.0.0) (list #x31 #x301))))
    (and (not (reserrp tree))
         (equal rest (list #x301)))))
 

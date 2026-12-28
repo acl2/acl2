@@ -116,26 +116,13 @@
   (and (is-array-typep type)
        (not (is-array-typep (farg1 type)))))
 
-(defund type-slot-count (type)
-  (declare (xargs :guard (typep type)
-                  :guard-hints (("Goal" :in-theory (enable typep
-                                                           is-array-typep)))))
-  (if (member-eq type *one-slot-types*)
-      1
-    (if (member-eq type *two-slot-types*)
-        2
-      (if (stringp type)
-          1 ;it's a reference
-        (if (is-array-typep type)
-            1
-          (prog2$ (er hard 'type-slot-count "Unrecognized type: ~x0." type)
-                  1))))))
+(defthm is-one-dim-array-typep-forward-to-is-array-typep
+  (implies (jvm::is-one-dim-array-typep type)
+           (jvm::is-array-typep type))
+  :rule-classes :forward-chaining
+  :hints (("Goal" :in-theory (enable jvm::is-one-dim-array-typep))))
 
-(defthm natp-of-type-slot-count
-  (natp (type-slot-count param))
-  :rule-classes :type-prescription
-  :hints (("Goal" :in-theory (enable type-slot-count typep))))
-
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 (defun get-array-component-type (array-type)
   (declare (xargs :guard (and (typep array-type)
@@ -217,7 +204,7 @@
 
 
 ;; I am trying the following approach: is-array-typep is just for execution and
-;; should be rewrittten away to array-typep when typep (note that
+;; should be rewritten away to array-typep when typep (note that
 ;; is-array-typep has a guard of typep)..
 (defthm is-array-typep-rewrite
   (implies (typep x)
@@ -238,8 +225,8 @@
 (defthm typep-of-get-array-component-type
   (implies (array-typep type)
            (typep (get-array-component-type type)))
-  :hints (("Goal" :expand ((TYPEP TYPE)
-                           (REFERENCE-TYPEP TYPE))
+  :hints (("Goal" :expand ((typep type)
+                           (reference-typep type))
            :in-theory (enable array-typep reference-typep
                               typep
                               get-array-component-type))))
@@ -291,6 +278,26 @@
   :hints (("Goal" :in-theory (disable typep))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(defund type-slot-count (type)
+  (declare (xargs :guard (typep type)
+                  :guard-hints (("Goal" :in-theory (enable typep
+                                                           is-array-typep)))))
+  (if (member-eq type *one-slot-types*)
+      1
+    (if (member-eq type *two-slot-types*)
+        2
+      (if (stringp type)
+          1 ;it's a reference
+        (if (is-array-typep type)
+            1
+          (prog2$ (er hard 'type-slot-count "Unrecognized type: ~x0." type)
+                  1))))))
+
+(defthm natp-of-type-slot-count-type
+  (natp (type-slot-count param))
+  :rule-classes :type-prescription
+  :hints (("Goal" :in-theory (enable type-slot-count typep))))
 
 (defund count-slots-in-types (types)
   (declare (xargs :guard (and (true-listp types)

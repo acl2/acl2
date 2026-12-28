@@ -22,13 +22,13 @@
 ;; information and others not have it?).
 
 (include-book "unroller-common")
+(include-book "std/system/fresh-namep" :dir :system) ; todo
 (include-book "nice-output-indicators")
 (include-book "kestrel/utilities/redundancy" :dir :system)
 (include-book "kestrel/utilities/defmacrodoc" :dir :system)
 (include-book "kestrel/utilities/check-boolean" :dir :system)
 (include-book "kestrel/utilities/rational-printing" :dir :system)
 (include-book "kestrel/lists-light/contains-anyp-eq" :dir :system)
-(include-book "std/system/untranslate-dollar" :dir :system)
 (include-book "../make-term-into-dag-basic")
 (include-book "rewriter")
 (include-book "../make-evaluator") ; for make-acons-nest, todo
@@ -39,7 +39,7 @@
 (include-book "../prune-dag-precisely") ;brings in rewriter-basic
 (include-book "../dag-info")
 (include-book "kestrel/strings-light/strings-starting-with" :dir :system)
-(include-book "kestrel/terms-light/termp-simple" :dir :system)
+(include-book "kestrel/terms-light/termp-simple" :dir :system) ; for term-listp-simple
 (local (include-book "kestrel/utilities/acl2-count" :dir :system))
 (local (include-book "kestrel/typed-lists-light/pseudo-term-listp" :dir :system))
 (local (include-book "kestrel/typed-lists-light/string-listp" :dir :system))
@@ -55,98 +55,7 @@
 (defttag invariant-risk)
 (set-register-invariant-risk nil) ;potentially dangerous but needed for execution speed
 
-(defconst *incomplete-run-fns*
-  '(run-until-return-from-stack-height
-    jvm::run-n-steps
-    jvm::do-inst))
 
-;; Returns a boolean
-(defund dag-ok-after-symbolic-executionp (dag assumptions error-on-incomplete-runsp state)
-  (declare (xargs :guard (and (pseudo-dagp dag)
-                              (true-listp assumptions)
-                              (booleanp error-on-incomplete-runsp))
-                  :stobjs state))
-  (let ((dag-fns (dag-fns dag)))
-    (if (or (acl2::contains-anyp-eq *incomplete-run-fns* dag-fns) ;todo: pass in a set of functions to look for?
-            (member-eq 'jvm::error-state dag-fns))
-        (progn$ (if (dag-or-quotep-size-less-thanp! dag 10000)
-                    (progn$ (cw "(Result Term:~%")
-                            (cw "~X01" (untranslate$ (dag2term dag) nil state) nil)
-                            (cw ")~%"))
-                  (cw "(Result DAG: ~x0)~%" dag))
-                (cw "(Assumptions were: ~x0)~%" assumptions)
-                (and error-on-incomplete-runsp
-                     ;; todo: pass in ctx:
-                     (er hard? 'unroll-java-code-fn "ERROR: Symbolic simulation did not seem to finish (see DAG and assumptions above).")))
-      t)))
-
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-
-;; Works for terms or dag-exprs
-(defund maybe-elide-make-frame-args (fn args)
-  (declare (xargs :guard (true-listp args)))
-  (if (and (eq fn 'jvm::make-frame)
-           (= 6 (len args))
-           ;; for termination:
-           (myquotep (fifth args))
-           (consp (unquote (fifth args)))
-           )
-      (elide-make-frame-args args)
-    args))
-
-(local
-  (defthm pseudo-term-listp-of-maybe-elide-make-frame-args
-    (implies (pseudo-term-listp args)
-             (pseudo-term-listp (maybe-elide-make-frame-args fn args)))
-    :hints (("Goal" :in-theory (enable maybe-elide-make-frame-args)))))
-
-(local
-  (defthm len-of-maybe-elide-make-frame-args
-    (equal (len (maybe-elide-make-frame-args fn args))
-           (len args))
-    :hints (("Goal" :in-theory (enable maybe-elide-make-frame-args)))))
-
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-
-(mutual-recursion
- (defund elide-method-info-in-term (term)
-   (declare (xargs :guard (pseudo-termp term)
-                   :hints (("Goal" :in-theory (enable maybe-elide-make-frame-args)))))
-   (if (or (not (consp term)) ; var
-           (eq 'quote (ffn-symb term)))
-       term
-     (let* ((fn (ffn-symb term))
-            (args (maybe-elide-make-frame-args fn (fargs term)))
-            (new-args (elide-method-info-in-terms args)))
-       (cons fn new-args))))
- (defund elide-method-info-in-terms (terms)
-   (declare (xargs :guard (pseudo-term-listp terms)))
-   (if (not (consp terms))
-       nil
-     (cons (elide-method-info-in-term (first terms))
-           (elide-method-info-in-terms (rest terms))))))
-
-(local (make-flag elide-method-info-in-term :hints (("Goal" :in-theory (enable maybe-elide-make-frame-args)))))
-
-(local (defthm-flag-elide-method-info-in-term))
-
-(local
-  (defthm len-of-elide-method-info-in-terms
-    (equal (len (elide-method-info-in-terms terms))
-           (len terms))
-    :hints (("Goal" :in-theory (enable (:i len) elide-method-info-in-terms)))))
-
-(local
-  (defthm-flag-elide-method-info-in-term
-    (defthm pseudo-termp-of-elide-method-info-in-term
-      (implies (pseudo-termp term)
-               (pseudo-termp (elide-method-info-in-term term)))
-      :flag elide-method-info-in-term)
-    (defthm pseudo-term-listp-of-elide-method-info-in-terms
-      (implies (pseudo-term-listp terms)
-               (pseudo-term-listp (elide-method-info-in-terms terms)))
-      :flag elide-method-info-in-terms)
-    :hints (("Goal" :in-theory (enable elide-method-info-in-term elide-method-info-in-terms)))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -367,8 +276,9 @@
                ((when equivalentp)
                 (cw "Note: Stopping the run because nothing changed.~%")
                 (and print
-                     (prog2$ (cw "(DAG:~%")
-                             (cw "~X01)" dag nil)))
+                     (progn$ (cw "(Final DAG:~%")
+                             (print-dag-with-elided-method-info dag "") ; todo: use the indent?
+                             (cw ")")))
                 (mv (erp-nil) dag hits state))
                (total-steps (+ steps-for-this-iteration total-steps))
                (- (and print
@@ -377,7 +287,7 @@
                          ;; Print as a term unless it would be huge:
                          (if (dag-or-quotep-size-less-thanp! dag 1000)
                              (progn$ (cw "(Term after ~x0 steps:~%" total-steps)
-                                     (cw "~X01" (untranslate$ (elide-method-info-in-term (dag2term dag)) nil state) nil)
+                                     (cw "~X01" (untranslate$ (elide-in-jvm-term (dag2term dag)) nil state) nil)
                                      (cw ")~%"))
                            (progn$ (cw "(DAG after ~x0 steps:~%" total-steps)
                                    (print-dag-with-elided-method-info dag "") ; todo: use the indent?
@@ -610,6 +520,7 @@
                                 chunkedp ;whether to divide the execution into chunks of steps (can help use early tests as assumptions when lifting later code?)
                                 error-on-incomplete-runsp ;whether to throw a hard error (may be nil if further pruning can be done in the caller)
                                 assume-object-params-non-null
+                                assume-java-type-ranges
                                 class-alist
                                 state)
   (declare (xargs :guard (and (method-designator-stringp method-designator-string)
@@ -640,9 +551,9 @@
                               (booleanp chunkedp)
                               (booleanp error-on-incomplete-runsp)
                               (booleanp assume-object-params-non-null)
+                              (booleanp assume-java-type-ranges)
                               (class-alistp class-alist)
-                              (plist-worldp-with-formals (w state))
-                              )
+                              (plist-worldp-with-formals (w state)))
                   :stobjs state
                   :guard-hints (("Goal" :in-theory (e/d (symbol-listp-of-unroll-java-code-rules
                                                          steps-optionp ; todo
@@ -698,7 +609,7 @@
                                                      vars-for-array-elements
                                                      param-slot-to-name-alist
                                                      method-designator-string
-                                                     assume-object-params-non-null))
+                                                     assume-object-params-non-null assume-java-type-ranges))
        (all-assumptions (append `((jvm::heapp ,initial-heap-term) ;assume the heap is well-formed
                                   (jvm::intern-tablep ,initial-intern-table-term) ;assume the intern-table is well-formed
                                   )
@@ -902,6 +813,7 @@
                              produce-function
                              chunkedp ;whether to divide the execution into chunks of steps (can help use early tests as assumptions when lifting later code?)
                              assume-object-params-non-null
+                             assume-java-type-ranges
                              whole-form
                              state)
   (declare (xargs :guard (and (nice-output-indicatorp nice-output-indicator)
@@ -927,6 +839,7 @@
                                   (symbol-listp param-names)) ;todo: check for dups and keywords and case clashes
                               (booleanp chunkedp)
                               (booleanp assume-object-params-non-null)
+                              (booleanp assume-java-type-ranges)
                               (booleanp normalize-xors))
                   :stobjs state
                   :mode :program ; todo: because of chk-fresh-namep and fresh-namep-msg
@@ -980,6 +893,7 @@
                                chunkedp ;whether to divide the execution into chunks of steps (can help use early tests as assumptions when lifting later code?)
                                t ;error on incomplete runs
                                assume-object-params-non-null
+                               assume-java-type-ranges
                                class-alist
                                state))
        ((when erp) (mv erp nil state))
@@ -1104,7 +1018,9 @@
                                       (produce-theorem 'nil)
                                       (produce-function 'nil)
                                       (local 't)
-                                      (assume-object-params-non-null 't))
+                                      (assume-object-params-non-null 't)
+                                      (assume-java-type-ranges 'nil) ; todo: consider t
+                                      )
   (let* ((form `(unroll-java-code-fn ',defconst-name
                                      ',method-indicator
                                      ',output
@@ -1134,6 +1050,7 @@
                                      ',produce-function
                                      ',chunkedp
                                      ',assume-object-params-non-null
+                                     ',assume-java-type-ranges
                                      ;; end of normal args
                                      ',whole-form
                                      state))
@@ -1182,6 +1099,7 @@
          (produce-function "Whether to produce a defun in addition to a DAG, a boolean.")
          (local "Whether to make the result of @('unroll-java-code') local to the enclosing book (or @('encapsulate')).  This prevents a large DAG from being stored in the @(tsee certificate) of the book, but it means that the result of @('unroll-java-code') is not accessible from other books.  Usually, the default value of @('t') is appropriate, because the book that calls @('unroll-java-code') is not included by other books.")
          (assume-object-params-non-null "Whether to assume that object parameters of the method being lifted are non-null.")
+         (assume-java-type-ranges "Whether to constrain primitive parameters to the ranges of their declared Java types. These assumptions hold for ordinary Java callers but need not hold for arbitrary verified JVM bytecode.")
          )
   :description ("Given a Java method, extract an equivalent term in DAG form, by symbolic execution including inlining all functions and unrolling all loops."
                 "This event creates a @(tsee defconst) whose name is given by the @('defconst-name') argument."

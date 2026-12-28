@@ -127,7 +127,11 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-; From here to the last theorem, the events are local.
+; From here to the last theorem, the events are local,
+; but for the functions FLAT-LCHARS and NAT-RANGE and some rules about them.
+; Those say what rules X1 to X10 do to a plain paragraph,
+; and the book bidi-plain-bracket-pairs.lisp uses them.
+; They are disabled at the end of this book.
 
 (local
  (define list-induction (x)
@@ -188,31 +192,30 @@
 ; every level is the paragraph embedding level
 ; and the class is the one that the character has.
 
-(local
- (define flat-lchars ((chars bidi-char-listp) (level natp))
-   :returns (lchars bidi-leveled-char-listp)
-   (b* (((when (endp chars)) nil)
-        ((bidi-char char) (car chars)))
-     (cons (make-bidi-leveled-char :original char.class
-                                   :class char.class
-                                   :bracket char.bracket
-                                   :level level)
-           (flat-lchars (cdr chars) level)))
-   :hooks nil
-   ///
-   (defret len-of-flat-lchars
-     (equal (len lchars)
-            (len chars))
-     :hints (("Goal" :induct t :in-theory (enable len))))))
+(define flat-lchars ((chars bidi-char-listp) (level natp))
+  :returns (lchars bidi-leveled-char-listp)
+  (b* (((when (endp chars)) nil)
+       ((bidi-char char) (car chars)))
+    (cons (make-bidi-leveled-char :original char.class
+                                  :class char.class
+                                  :bracket char.bracket
+                                  :level level)
+          (flat-lchars (cdr chars) level)))
+  :hooks nil
+  ///
+  (defret len-of-flat-lchars
+    (equal (len lchars)
+           (len chars))
+    :hints (("Goal" :induct t :in-theory (enable len)))))
 
-(defrulel flat-lchars-of-nfix
+(defrule flat-lchars-of-nfix
   (equal (flat-lchars chars (nfix level))
          (flat-lchars chars level))
   :induct (list-induction chars)
   :enable (list-induction
            flat-lchars))
 
-(defrulel bidi-leveled-char-list-classes-of-flat-lchars
+(defrule bidi-leveled-char-list-classes-of-flat-lchars
   (equal (bidi-leveled-char-list-classes (flat-lchars chars level))
          (bidi-char-list-classes chars))
   :induct (list-induction chars)
@@ -221,7 +224,7 @@
            bidi-char-list-classes
            bidi-leveled-char-list-classes))
 
-(defrulel bidi-leveled-char-list-brackets-of-flat-lchars
+(defrule bidi-leveled-char-list-brackets-of-flat-lchars
   (equal (bidi-leveled-char-list-brackets (flat-lchars chars level))
          (bidi-char-list-brackets chars))
   :induct (list-induction chars)
@@ -251,7 +254,7 @@
            bidi-class-isolate-initiator-p
            apply-directional-override))
 
-(defrulel bidi-leveled-chars-of-bidi-explicit-levels-from-when-plain
+(defrule bidi-leveled-chars-of-bidi-explicit-levels-from-when-plain
   (implies (and (bidi-plain-class-listp (bidi-char-list-classes chars))
                 (equal (directional-override-kind
                         (directional-status->override
@@ -274,7 +277,7 @@
 
 ; Rule X9.
 
-(defrulel bidi-remove-by-x9-of-flat-lchars
+(defrule bidi-remove-by-x9-of-flat-lchars
   (implies (bidi-plain-class-listp (bidi-char-list-classes chars))
            (equal (bidi-remove-by-x9 (flat-lchars chars level))
                   (flat-lchars chars level)))
@@ -289,18 +292,17 @@
 
 ; The isolating run sequences: there is one, and it has every position.
 
-(local
- (define nat-range ((start natp) (end natp))
-   :returns (positions nat-listp)
-   (b* ((start (lnfix start))
-        (end (lnfix end)))
-     (if (>= start end)
-         nil
-       (cons start
-             (nat-range (+ 1 start) end))))
-   :measure (nfix (- (nfix end) (nfix start)))
-   :hints (("Goal" :in-theory (enable nfix fix natp o-p o-finp o<)))
-   :hooks nil))
+(define nat-range ((start natp) (end natp))
+  :returns (positions nat-listp)
+  (b* ((start (lnfix start))
+       (end (lnfix end)))
+    (if (>= start end)
+        nil
+      (cons start
+            (nat-range (+ 1 start) end))))
+  :measure (nfix (- (nfix end) (nfix start)))
+  :hints (("Goal" :in-theory (enable nfix fix natp o-p o-finp o<)))
+  :hooks nil)
 
 (local
  (define char-at-induction (position chars)
@@ -321,7 +323,7 @@
    :verify-guards nil
    :hooks nil))
 
-(defrulel bidi-leveled-char->level-of-bidi-leveled-char-at-of-flat-lchars
+(defrule bidi-leveled-char->level-of-bidi-leveled-char-at-of-flat-lchars
   (implies (< (nfix position) (len chars))
            (equal (bidi-leveled-char->level
                    (bidi-leveled-char-at position (flat-lchars chars level)))
@@ -363,14 +365,14 @@
            nfix
            natp))
 
-(defrulel nat-range-when-not-below
+(defrule nat-range-when-not-below
   (implies (<= (nfix end) (nfix start))
            (equal (nat-range start end)
                   nil))
   :expand (nat-range start end)
   :enable nfix)
 
-(defrulel bidi-sequence-from-of-flat-lchars
+(defrule bidi-sequence-from-of-flat-lchars
   (implies (and (bidi-plain-class-listp (bidi-char-list-classes chars))
                 (equal n (len chars)))
            (equal (bidi-sequence-from position (flat-lchars chars level))
@@ -382,7 +384,7 @@
   :expand ((bidi-sequence-from position (flat-lchars chars level))
            (:free (m) (nat-range position m))))
 
-(defrulel bidi-sequence-start-p-of-flat-lchars
+(defrule bidi-sequence-start-p-of-flat-lchars
   (implies (bidi-plain-class-listp (bidi-char-list-classes chars))
            (equal (bidi-sequence-start-p position (flat-lchars chars level))
                   (and (< (nfix position) (len chars))
@@ -391,7 +393,7 @@
            nfix
            natp))
 
-(defrulel bidi-level-at-of-flat-lchars
+(defrule bidi-level-at-of-flat-lchars
   (equal (bidi-level-at position (flat-lchars chars level) level)
          (nfix level))
   :enable bidi-level-at)
@@ -556,13 +558,13 @@
                                         level
                                         levels)))
 
-(defrulel consp-of-nat-range-of-0
+(defrule consp-of-nat-range-of-0
   (implies (consp x)
            (consp (nat-range 0 (len x))))
   :expand ((len x)
            (nat-range 0 (+ 1 (len (cdr x))))))
 
-(defrulel car-of-nat-range-of-0
+(defrule car-of-nat-range-of-0
   (implies (consp x)
            (equal (car (nat-range 0 (len x)))
                   0))
@@ -585,7 +587,7 @@
            (< (nat-list-last (nat-range 0 (len x))) (len x)))
   :enable len)
 
-(defrulel bidi-leveled-chars-at-of-nat-range-of-all-of-flat-lchars
+(defrule bidi-leveled-chars-at-of-nat-range-of-all-of-flat-lchars
   (equal (bidi-leveled-chars-at (nat-range 0 (len chars))
                                 (flat-lchars chars level))
          (flat-lchars chars level))
@@ -864,7 +866,7 @@
          nil)
   :expand (bidi-reset-all-levels nil levels level))
 
-(defrulel flat-lchars-under-iff
+(defrule flat-lchars-under-iff
   (iff (flat-lchars chars level)
        (consp chars))
   :expand (flat-lchars chars level))
@@ -944,3 +946,26 @@
            (:free (a b c) (bidi-trailing-zero-p (cons a b) c))
            (:free (a b) (bidi-all-white-p (cons a b))))
   :enable (nthcdr-two-induction take len nfix))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+; The rules about FLAT-LCHARS and NAT-RANGE that are not local
+; are for the book bidi-plain-bracket-pairs.lisp, which enables them.
+
+(in-theory
+ (disable
+  len-of-flat-lchars
+  flat-lchars-of-nfix
+  bidi-leveled-char-list-classes-of-flat-lchars
+  bidi-leveled-char-list-brackets-of-flat-lchars
+  bidi-leveled-chars-of-bidi-explicit-levels-from-when-plain
+  bidi-remove-by-x9-of-flat-lchars
+  bidi-leveled-char->level-of-bidi-leveled-char-at-of-flat-lchars
+  nat-range-when-not-below
+  bidi-sequence-from-of-flat-lchars
+  bidi-sequence-start-p-of-flat-lchars
+  bidi-level-at-of-flat-lchars
+  consp-of-nat-range-of-0
+  car-of-nat-range-of-0
+  bidi-leveled-chars-at-of-nat-range-of-all-of-flat-lchars
+  flat-lchars-under-iff))

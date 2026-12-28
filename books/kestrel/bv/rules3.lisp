@@ -1749,16 +1749,6 @@
                         (equal (fix c1) c2))
                     nil))))
 
-;move?
-(defthm logext-of-bvsx
-  (implies (and (<= n m)
-                (posp n)
-                (natp m))
-           (equal (logext m (bvsx m n x))
-                  (logext n x)))
-  :hints (("Goal" :in-theory (e/d (bvsx-rewrite)
-                                  (bvchop-of-logext-becomes-bvsx)))))
-
 (defthm bvcat-equal-expt-2-rewrite
   (implies (natp n)
            (equal (EQUAL (BVCAT 1 1 n X) (EXPT 2 n))

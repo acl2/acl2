@@ -65,7 +65,7 @@
 (defirrelevant irr-lifetime
   :short "A lifetime witness."
   :type lifetimep
-  :body (make-lifetime :info (irr-node-info) :name "" :raw nil))
+  :body (make-lifetime :info (irr-node-info) :name "" :raw nil :spelling ""))
 
 (defirrelevant irr-tuple-index
   :short "A tuple-index witness."

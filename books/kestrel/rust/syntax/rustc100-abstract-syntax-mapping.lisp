@@ -219,7 +219,10 @@
    (xdoc::p
     "The name of rustc's identifier starts with the quote,
      as rustc's lexer makes it, also for a raw lifetime,
-     whose @('r#') it does not keep."))
+     whose @('r#') it does not keep.
+     It is the name of the lifetime,
+     which the tokenizer normalizes under rustc 1.100.0, as rustc does
+     (see @(tsee lifetime-names-normalized-p))."))
   (b* (((reterr) (irr-rustc100-lifetime))
        ((lifetime x) x)
        ((erp name) (string-to-rustc-symbol x.name)))
@@ -838,7 +841,9 @@
     "Identifiers and keywords are identifiers of rustc,
      which say whether they are raw;
      in a token stream, @('true') and @('false') are identifiers too.
-     The name of a lifetime has its quote, also when it is raw.
+     The name of a lifetime has its quote, also when it is raw;
+     it is the normalized name, as for a lifetime in the syntax tree
+     (see @(tsee lifetime-to-rustc100)).
      A literal is rustc's literal, as in an expression.
      A doc comment has the kind of comment, its style, and its content.
      A delimiter is not a token of a token tree:

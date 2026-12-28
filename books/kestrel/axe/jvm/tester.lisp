@@ -11,7 +11,7 @@
 
 (in-package "ACL2")
 
-(include-book "kestrel/jvm/read-class-from-hierarchy" :dir :system)
+(include-book "kestrel/jvm/find-class-in-classpath" :dir :system)
 (include-book "kestrel/jvm/mentioned-classes" :dir :system)
 (include-book "kestrel/utilities/unify" :dir :system)
 (include-book "unroller")
@@ -91,9 +91,26 @@
 ;;           :in-theory (e/d (bvsx) (BVCAT-EQUAL-REWRITE-ALT BVCAT-EQUAL-REWRITE
 ;;                                   )))))
 
-;;;
-;;;
-;;;
+;; Adds info for each of the CLASS-NAMES to CLASS-ALIST.
+;; Returns (mv erp class-alist state).
+(defund extend-class-alist-using-classpath (class-names classpath class-alist state)
+  (declare (xargs :guard (and (jvm::class-name-listp class-names) ; do better?  fully qualified
+                              (stringp classpath)
+                              (class-alistp class-alist))
+                  :stobjs state))
+  (if (endp class-names)
+      (mv (erp-nil) class-alist state)
+    (b* ((class-name (first class-names))
+         ((mv erp foundp class-info state)
+          (find-class-in-classpath class-name classpath state))
+         ((when erp) (mv erp nil state))
+         ((when (not foundp))
+          (er hard? 'extend-class-alist-using-classpath "Failed to find class ~s0 in classpath ~s1." class-name classpath)
+          (mv :failed-to-find-class nil state))
+         (class-alist (acons class-name class-info class-alist)))
+      (extend-class-alist-using-classpath (rest class-names) classpath class-alist state))))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 (defund method-id-to-string (method-id)
   (declare (xargs :guard (jvm::method-idp method-id)))
@@ -127,17 +144,18 @@
       (prog2$ (cw "~s0" str)
               (cw "~_0" (- field-width str-length))))))
 
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
 ;; TODO: Add more cases?
-;; TODO: Can this blow-up?
+;; TODO: Can this blow-up, due to dag-to-term-aux?
 ;; This could be more generally useful, especially when trying to get STP to
 ;; prove a claim of the form (equal (get-field ..) ..).
-(defun type-assumptions-for-get-field-nodes (dag current-nodenum acc)
+(defund type-assumptions-for-get-field-nodes (dag current-nodenum acc)
   (declare (xargs :guard (and (integerp current-nodenum)
-                              (<= -1 CURRENT-NODENUM)
+                              (<= -1 current-nodenum)
                               (pseudo-dagp-aux dag current-nodenum))
                   :measure (len dag)
-                  :guard-hints (("Goal" :in-theory (enable PSEUDO-DAGP-AUX)))
-                  ))
+                  :guard-hints (("Goal" :in-theory (enable pseudo-dagp-aux)))))
   (if (endp dag)
       acc
     (let* ((entry (first dag))
@@ -155,68 +173,70 @@
                                                 (cons `(unsigned-byte-p '32 ,(dag-to-term-aux current-nodenum dag))
                                                       acc)
                                               acc)))))
-;; ;move
-;; (defund defconst-value (name wrld)
-;;   (declare (xargs :guard (and (symbolp name)
-;;                               (plist-worldp wrld))))
-;;   (let ((quoted-value (getprop name 'const nil 'current-acl2-world wrld)))
-;;     (if (not quoted-value)
-;;         (er hard? 'defconst-value "No value found for constant ~x0 !" name)
-;;       (if (not (myquotep quoted-value))
-;;           (er hard? 'defconst-value "Value found for constant ~x0 is not quoted !" name)
-;;         (unquote quoted-value)))))
 
-(defun param-var-assumptions-aux (slot parameter-types param-slot-to-name-alist
-                                       ;; array-length-alist ;the array lengths may be assumed by tests in the code, so we may not have this
-                                       )
+(local
+ (defthm pseudo-termp-when-symbolp
+   (implies (symbolp x)
+            (pseudo-termp x))))
+
+(defund param-var-assumptions-aux (slot parameter-types param-slot-to-name-alist
+                                        ;; array-length-alist ;the array lengths may be assumed by tests in the code, so we may not have this
+                                        assume-java-type-ranges)
   (declare (xargs :guard (and (natp slot)
                               (true-listp parameter-types)
                               (jvm::all-typep parameter-types)
-                              (param-slot-to-name-alistp param-slot-to-name-alist))
-                  :verify-guards nil ;todo
-                  ))
+                              (param-slot-to-name-alistp param-slot-to-name-alist)
+                              (booleanp assume-java-type-ranges))))
   (if (endp parameter-types)
       nil
     (let* ((type (first parameter-types))
            (parameter-name (lookup slot param-slot-to-name-alist))
            (assumptions (if (jvm::primitive-typep type)
-                            (type-assumptions-for-param type parameter-name)
-                          (if (jvm::is-one-dim-array-typep type)
-                              (let ((component-type (jvm::get-array-component-type type)))
-                                (if (and (jvm::bit-vector-typep component-type)
-                                         (not (eq type :boolean)) ; exclude for now, since we need to think about packed booleans (see baload)
-                                         )
-                                    ;; array of BVS:
-                                    (list `(true-listp ,parameter-name)
-                                          `(all-unsigned-byte-p ',(jvm::size-of-array-element component-type) ,parameter-name)
-                                          ;; can't put in anything about the length, since we don't know it
-                                          )
-                                  nil ; array of some other type (todo: can we do anything here?)
-                                  ))
-                            ;; something else (todo: can we do anything here?)
-                            nil)))
+                            (type-assumptions-for-param type parameter-name assume-java-type-ranges)
+                          (if (jvm::class-or-interface-namep type)
+                              nil ; todo: anything to do here?
+                            ;; Must be an array-type:
+                            (if (jvm::is-one-dim-array-typep type)
+                                (let ((component-type (jvm::get-array-component-type type)))
+                                  (if (and (jvm::bit-vector-typep component-type)
+                                           (not (eq type :boolean)) ; exclude for now, since we need to think about packed booleans (see baload)
+                                           )
+                                      ;; array of BVs:
+                                      ;; even though the tester calls the unroller with :vars-for-array-elements t, that is ignored because the array length is not known:
+                                      (list `(true-listp ,parameter-name)
+                                            `(all-unsigned-byte-p ',(jvm::size-of-array-element component-type) ,parameter-name)
+                                            ;; can't put in anything about the length, since we don't know it
+                                            )
+                                    nil ; array of some other type (todo: can we do anything here?)
+                                    ))
+                              ;; Multi-dimensional array ; TODO: anything to do here?
+                              nil))))
            (slot-count (jvm::type-slot-count type)))
       (append assumptions
               (param-var-assumptions-aux (+ slot slot-count)
                                          (rest parameter-types)
-                                         param-slot-to-name-alist)))))
+                                         param-slot-to-name-alist
+                                         assume-java-type-ranges)))))
 
 ;; todo: compare to parameter-assumptions-aux
-(defun parameter-var-assumptions (method-info ; array-length-alist
-                                  param-slot-to-name-alist)
+;; Returns a list of terms.
+;; Only used when calling the tactic-prover, not for lifting, so this only
+;; generates type-like information about the vars that parameter-assumptions puts in
+;; for the parameters.
+(defund param-var-assumptions (method-info ; array-length-alist
+                               param-slot-to-name-alist
+                               assume-java-type-ranges)
   (declare (xargs :guard (and (jvm::method-infop method-info)
                               ;;(array-length-alistp array-length-alist)
                               (param-slot-to-name-alistp param-slot-to-name-alist)
                               ;;(member-eq vars-for-array-elements '(t nil :bits))
-                              )
-                  :verify-guards nil ;todo
-                  ))
+                              (booleanp assume-java-type-ranges))))
   (let* ((parameter-types (lookup-eq :parameter-types method-info)) ;does not include "this"
          (staticp (jvm::method-staticp method-info))
          (first-param-slot (if staticp 0 1)) ;skip a slot for "this" if it's an instance method
          )
     (param-var-assumptions-aux first-param-slot parameter-types param-slot-to-name-alist ; array-length-alist
-                               )))
+                               assume-java-type-ranges)))
 
 ;;;
 ;;; Testing a given method (to be called from the ACL2 REPL)
@@ -233,7 +253,7 @@
 ;;        (method-info (lookup-equal method-id method-info-alist))
 ;;        (param-slot-to-name-alist (make-param-slot-to-name-alist method-info nil ;param-names
 ;;                                                                 ))
-;;        (param-var-assumptions (parameter-var-assumptions method-info param-slot-to-name-alist))
+;;        (param-var-assumptions (param-var-assumptions method-info param-slot-to-name-alist))
 ;;        (defconst-name (pack$ '*lifted-program- method-name '-*))
 ;;        )
 ;;     `(progn
@@ -278,38 +298,10 @@
 ;;                                                (assumptions 'nil))
 ;;   `(make-event (prove-test-fn ,method-designator-string ',assumptions ,root-of-class-hierarchy state)))
 
-;;;
-;;; Testing an entire file
-;;;
-
-;; Decides which methods to test (default: all whose names start with "test" or "fail_test").
-;; TODO: Check that every method to test returns a boolean.
-(defun select-method-ids-to-test (method-info-alist
-                                  methods-to-test ; either :auto, or a list of names (need to be elaborated to method-ids)
-                                  )
-  (declare (xargs :guard (and (jvm::method-info-alistp method-info-alist)
-                              (or (eq :auto methods-to-test)
-                                  (string-listp methods-to-test)))
-                  :guard-hints (("Goal" :in-theory (enable jvm::method-info-alistp
-                                                           jvm::all-keys-bound-to-method-infosp)))))
-  (if (endp method-info-alist)
-      nil
-    (let* ((entry (first method-info-alist))
-           (method-id (first entry))
-           (name (jvm::method-id-name method-id))
-           ;;(signature (cdr method-id))
-           (testp (if (eq :auto methods-to-test)
-                      ;; todo: abstract this pattern as string-starts-with:
-                      (or (prefixp (explode-atom "test" 10)
-                                   (explode-atom name 10))
-                          (prefixp (explode-atom "fail_test" 10)
-                                   (explode-atom name 10)))
-                    (member-equal name methods-to-test))))
-      (if testp
-          (cons method-id (select-method-ids-to-test (rest method-info-alist) methods-to-test))
-        (select-method-ids-to-test (rest method-info-alist) methods-to-test)))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+;; Support for the assert variant
 
 (defun strip-steps-from-term (expr)
   (declare (xargs :guard (pseudo-termp expr)))
@@ -416,6 +408,37 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
+;;;
+;;; Testing an entire file
+;;;
+
+;; Decides which methods to test (default: all whose names start with "test" or "fail_test").
+;; TODO: Check that every method to test returns a boolean.
+(defun select-method-ids-to-test (method-info-alist
+                                  methods-to-test ; either :auto, or a list of names (need to be elaborated to method-ids)
+                                  )
+  (declare (xargs :guard (and (jvm::method-info-alistp method-info-alist)
+                              (or (eq :auto methods-to-test)
+                                  (string-listp methods-to-test)))
+                  :guard-hints (("Goal" :in-theory (enable jvm::method-info-alistp
+                                                           jvm::all-keys-bound-to-method-infosp)))))
+  (if (endp method-info-alist)
+      nil
+    (let* ((entry (first method-info-alist))
+           (method-id (first entry))
+           (name (jvm::method-id-name method-id))
+           ;;(signature (cdr method-id))
+           (testp (if (eq :auto methods-to-test)
+                      ;; todo: abstract this pattern as string-starts-with:
+                      (or (prefixp (explode-atom "test" 10)
+                                   (explode-atom name 10))
+                          (prefixp (explode-atom "fail_test" 10)
+                                   (explode-atom name 10)))
+                    (member-equal name methods-to-test))))
+      (if testp
+          (cons method-id (select-method-ids-to-test (rest method-info-alist) methods-to-test))
+        (select-method-ids-to-test (rest method-info-alist) methods-to-test)))))
+
 (defun method-should-failp (method-name methods-expected-to-fail)
   (declare (xargs :guard (and (stringp method-name)
                               (or (eq :auto methods-expected-to-fail)
@@ -426,6 +449,8 @@
                (explode-atom method-name 10))
     ;; We have an explicit list of the names of methds that should fail:
     (member-equal method-name methods-expected-to-fail)))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 ;; The result of a FUT call
 (defun fut-resultp (res)
@@ -481,7 +506,7 @@
     ))
 
 ;; Returns (mv erp failedp state)
-(defun run-formal-test-on-method (method-id class-name methods-expected-to-fail error-on-unexpectedp method-info-alist assumptions classes-to-assume-initialized class-alist count-hits print extra-rules remove-rules prune-precise prune-approx monitor assume-object-params-non-null state)
+(defun run-formal-test-on-method (method-id class-name methods-expected-to-fail error-on-unexpectedp method-info-alist assumptions classes-to-assume-initialized class-alist count-hits print extra-rules remove-rules prune-precise prune-approx monitor assume-object-params-non-null assume-java-type-ranges state)
   (declare (xargs :guard (and (jvm::method-idp method-id)
                               (jvm::class-namep class-name)
                               (or (eq :any methods-expected-to-fail)
@@ -500,7 +525,8 @@
                               (prune-precise-optionp prune-precise)
                               (prune-approx-optionp prune-approx)
                               (symbol-listp monitor)
-                              (booleanp assume-object-params-non-null))
+                              (booleanp assume-object-params-non-null)
+                              (booleanp assume-java-type-ranges))
                   :stobjs state
                   :mode :program ;; for simp-dag-fn, and apply-tactic-prover
                   ))
@@ -525,7 +551,7 @@
               (cw "(Will try to show that no asserts are triggered.)~%")
             (cw "(Will try to show that it returns true.)~%")))
        (param-slot-to-name-alist (make-param-slot-to-name-alist method-info :auto))
-       (param-var-assumptions (parameter-var-assumptions method-info param-slot-to-name-alist))
+       (param-var-assumptions (param-var-assumptions method-info param-slot-to-name-alist assume-java-type-ranges)) ; only used for the tactic prover ; todo: compare to the function parameter-assumptions
        (output-indicator (if (eq variant :assert)
                              :all
                            :return-value))
@@ -578,6 +604,7 @@
                                t ; chunkedp
                                error-on-incomplete-runsp
                                assume-object-params-non-null
+                               assume-java-type-ranges
                                class-alist
                                state))
        ((when erp) (mv erp t state))
@@ -642,6 +669,7 @@
                        (cw "~X01" (dag2term-unguarded dag) nil)
                        (cw ")~%"))))
        (- (cw "~%~%(Now applying tactic prover:~%"))
+       ;; todo: we might want this info when lifting too:
        (type-assumptions-for-fields (type-assumptions-for-get-field-nodes dag (top-nodenum dag) nil))
        ;; Make the rule-alist:
        (rules (append extra-rules
@@ -658,18 +686,18 @@
                              (append param-var-assumptions
                                      type-assumptions-for-fields
                                      assumptions)
-                             nil ;interpreted-fns
-                             :bit ;type
+                             nil ; interpreted-fns
+                             :bit ; type
                              '(:rewrite :stp) ;todo: maybe prune? ;; tactics
                              rule-alist
-                             nil ;simplify-assumptions
+                             nil ; simplify-assumptions
                              print
-                             nil ;*default-stp-max-conflicts* ;max-conflicts ;a number of conflicts, or nil for no max
-                             t   ;call-stp-when-pruning
+                             nil ; *default-stp-max-conflicts* ;max-conflicts ;a number of conflicts, or nil for no max
+                             t  ; call-stp-when-pruning
                              t ; counterexamplep
                              t ; print counterexamples as signed
-                             nil  ;monitor
-                             t ;normalize-xors (todo: try nil? or make an option?)
+                             nil ; monitor
+                             t ; normalize-xors (todo: try nil? or make an option?)
                              state))
        (- (cw ")~%"))
        ((when (eq *error* result)) (prog2$ (cw "An error occurred when testing method ~x0.)~%" method-designator-string)
@@ -695,7 +723,7 @@
                   state)))))
 
 ;; Returns (mv erp results state).
-(defun run-formal-tests-on-methods (method-ids class-name methods-expected-to-fail error-on-unexpectedp method-info-alist classes-to-assume-initialized class-alist count-hits print extra-rules remove-rules prune-precise prune-approx monitor assume-object-params-non-null results-acc state)
+(defun run-formal-tests-on-methods (method-ids class-name methods-expected-to-fail error-on-unexpectedp method-info-alist classes-to-assume-initialized class-alist count-hits print extra-rules remove-rules prune-precise prune-approx monitor assume-object-params-non-null assume-java-type-ranges results-acc state)
   (declare (xargs :guard (and (jvm::method-id-listp method-ids)
                               (jvm::class-namep class-name)
                               (or (eq :any methods-expected-to-fail)
@@ -711,7 +739,8 @@
                               (symbol-listp remove-rules)
                               (prune-precise-optionp prune-precise)
                               (prune-approx-optionp prune-approx)
-                              (booleanp assume-object-params-non-null))
+                              (booleanp assume-object-params-non-null)
+                              (booleanp assume-java-type-ranges))
                            :stobjs state
                            :mode :program ; because of run-formal-test-on-method
                            ))
@@ -719,33 +748,15 @@
       (mv (erp-nil) (reverse results-acc) state)
     (let ((method-id (first method-ids)))
       (mv-let (erp failedp state)
-        (run-formal-test-on-method method-id class-name methods-expected-to-fail error-on-unexpectedp method-info-alist nil classes-to-assume-initialized class-alist count-hits print extra-rules remove-rules prune-precise prune-approx monitor assume-object-params-non-null state)
+        (run-formal-test-on-method method-id class-name methods-expected-to-fail error-on-unexpectedp method-info-alist nil classes-to-assume-initialized class-alist count-hits print extra-rules remove-rules prune-precise prune-approx monitor assume-object-params-non-null assume-java-type-ranges state)
         (if erp
             (mv erp nil state)
           (run-formal-tests-on-methods (rest method-ids)
                                        class-name
-                                       methods-expected-to-fail error-on-unexpectedp method-info-alist classes-to-assume-initialized class-alist count-hits print extra-rules remove-rules prune-precise prune-approx monitor assume-object-params-non-null
+                                       methods-expected-to-fail error-on-unexpectedp method-info-alist classes-to-assume-initialized class-alist count-hits print extra-rules remove-rules prune-precise prune-approx monitor assume-object-params-non-null assume-java-type-ranges
                                        (cons (cons method-id (if failedp "FAILED" "PASSED")) results-acc)
                                        state))))))
 
-;; Adds info for each of the CLASS-NAMES to CLASS-ALIST.
-;; Returns (mv erp class-alist state).
-(defund extend-class-alist (class-names classpath class-alist state)
-  (declare (xargs :guard (and (jvm::class-name-listp class-names) ; do better?  fully qualified
-                              (stringp classpath)
-                              (class-alistp class-alist))
-                  :stobjs state))
-  (if (endp class-names)
-      (mv (erp-nil) class-alist state)
-    (b* ((class-name (first class-names))
-         ((mv erp foundp class-info state)
-          (find-class-in-classpath class-name classpath state))
-         ((when erp) (mv erp nil state))
-         ((when (not foundp))
-          (er hard? 'extend-class-alist "Failed to find class ~s0 in classpath ~s1." class-name classpath)
-          (mv :failed-to-find-class nil state))
-         (class-alist (acons class-name class-info class-alist)))
-      (extend-class-alist (rest class-names) classpath class-alist state))))
 
 ;; Returns (mv erp event state), but the event is always an
 ;; empty progn.  This may need to be called inside a make-event.
@@ -764,6 +775,7 @@
                      prune-approx
                      monitor
                      assume-object-params-non-null
+                     assume-java-type-ranges
                      extra-classes
                      state)
   (declare (xargs :guard (and (jvm::class-namep class-name)
@@ -780,6 +792,7 @@
                               (prune-precise-optionp prune-precise)
                               (prune-approx-optionp prune-approx)
                               (booleanp assume-object-params-non-null)
+                              (booleanp assume-java-type-ranges)
                               (jvm::class-name-listp extra-classes))
                   :mode :program ; because of run-formal-tests-on-methods
                   :stobjs state))
@@ -803,7 +816,7 @@
        ;; We look up the main class first, then later we look up the classes it mentions:
        (class-alist nil) ; better name than nil?
        ((mv erp class-alist state)
-        (extend-class-alist (list class-name) classpath class-alist state))
+        (extend-class-alist-using-classpath (list class-name) classpath class-alist state))
        ((when erp) (mv erp nil state))
        (class-info (lookup-equal class-name class-alist))
 
@@ -819,9 +832,9 @@
        ;; TODO: Should we save these when we build the FUT executable?
        ;; TODO: Any way to track these dependencies?
        ((mv erp class-alist state)
-        (extend-class-alist mentioned-classes ;'("java.lang.Object" "java.lang.Class" "java.lang.Math")
-                            classpath
-                            class-alist state))
+        (extend-class-alist-using-classpath mentioned-classes ;'("java.lang.Object" "java.lang.Class" "java.lang.Math")
+                                            classpath
+                                            class-alist state))
        ((when erp) (mv erp nil state))
 
        ;; ;; (- (cw "Class name: ~s0~%" class-name))
@@ -860,7 +873,7 @@
        ;; (- (cw ")~%"))
        ;; Run the tests:
        ((mv erp results state)
-        (run-formal-tests-on-methods test-method-ids class-name methods-expected-to-fail error-on-unexpectedp method-info-alist classes-to-assume-initialized class-alist count-hits print extra-rules remove-rules prune-precise prune-approx monitor assume-object-params-non-null
+        (run-formal-tests-on-methods test-method-ids class-name methods-expected-to-fail error-on-unexpectedp method-info-alist classes-to-assume-initialized class-alist count-hits print extra-rules remove-rules prune-precise prune-approx monitor assume-object-params-non-null assume-java-type-ranges
                       nil ;empty accumulator
                       state))
        ((when erp) (mv erp nil state))
@@ -891,6 +904,7 @@
                                 (monitor 'nil)
                                 (print 'nil)
                                 (assume-object-params-non-null 't)
+                                (assume-java-type-ranges 't)
                                 (extra-classes 'nil))
   `(make-event-quiet (test-class-fn ,class-name
                                    ;;',assumptions
@@ -906,6 +920,7 @@
                                    ,prune-approx
                                    ,monitor
                                    ,assume-object-params-non-null
+                                   ,assume-java-type-ranges
                                    ,extra-classes
                                    state)))
 
@@ -928,6 +943,7 @@
                                          (monitor 'nil)
                                          (print ':brief) ;(print 'nil)
                                          (assume-object-params-non-null 't)
+                                         (assume-java-type-ranges 't)
                                          (extra-classes 'nil))
   `(mv-let (erp event state)
      (test-class-fn ,class-name
@@ -944,6 +960,7 @@
                    ,prune-approx
                    ,monitor
                    ,assume-object-params-non-null
+                   ,assume-java-type-ranges
                    ,extra-classes
                    state)
      (declare (ignore erp event))

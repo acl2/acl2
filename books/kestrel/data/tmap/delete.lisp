@@ -35,6 +35,7 @@
 (local (include-book "std/omaps/update" :dir :system))
 
 (local (include-book "kestrel/alists-light/assoc-equal" :dir :system))
+(local (include-book "kestrel/alists-light/remove-assoc-equal" :dir :system))
 (local (include-book "kestrel/alists-light/symbol-alistp" :dir :system))
 
 (local (include-book "kestrel/data/tset/set" :dir :system))
@@ -357,6 +358,14 @@
          (to-omap (delete key (from-omap omap)))))
 
 (add-to-ruleset from-omap-theory '(omap-delete-becomes-delete))
+
+;;;;;;;;;;;;;;;;;;;;
+
+(defrule from-alist-of-remove-assoc-equal
+  (implies (alistp alist)
+           (equal (from-alist (remove-assoc-equal key alist))
+                  (delete key (from-alist alist))))
+  :enable extensionality)
 
 ;;;;;;;;;;;;;;;;;;;;
 

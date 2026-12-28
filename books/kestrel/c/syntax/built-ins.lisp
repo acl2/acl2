@@ -30,6 +30,8 @@
 
 (acl2::controlled-configuration)
 
+(set-compile-fns t) ; avoid stack overflow in GCL
+
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 (defxdoc+ built-ins

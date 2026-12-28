@@ -4553,7 +4553,8 @@
                   (input-indicatorp source)))
            (input-source-alistp (rest alist))))))
 
-;; TODO; Compare to parameter-assumptions-aux.  only used in lift-java-code-segment-fn?
+;; TODO: Deprecate.  Only used in lift-java-code-segment-fn.
+;; TODO; Compare to parameter-assumptions-aux.
 (defun make-input-assumptions (input-source-alist state-term)
   (declare (xargs :guard (input-source-alistp input-source-alist)))
   (if (endp input-source-alist)
@@ -4646,7 +4647,9 @@
                  ;; corresponding variable, and a type
                  ;; hypothesis about that variable.
                  (mv `((equal ,local-term ,parameter-name)
-                       ,@(type-assumptions-for-param type parameter-name)) ;todo: may want to expand things like java-shortp TODO: things shorter than ints should just assume usb32 since there's no guarantee they don't use the high bits
+                       ,@(type-assumptions-for-param type parameter-name
+                                                     nil ; assume-java-type-ranges ; todo: consider t or threading through an option
+                                                     )) ;todo: may want to expand things like java-shortp TODO: things shorter than ints should just assume usb32 since there's no guarantee they don't use the high bits
                      (list parameter-name)))
                 ((and (jvm::is-one-dim-array-typep type)
                       (member-eq (farg1 type) jvm::*bv-types*))

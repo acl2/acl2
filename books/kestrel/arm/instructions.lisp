@@ -4720,7 +4720,8 @@
                 arm))
          (arm (advance-pc arm)))
       arm)
-  :guard-hints (("Goal" :in-theory (enable uint acl2::unsigned-byte-p-of-+-of-constant-strong))))
+  :guard-hints (("Goal" :in-theory (e/d (uint acl2::unsigned-byte-p-of-+-of-constant-strong)
+                                        (acl2::unsigned-byte-p-of-+-of-1-safe)))))
 
 (def-inst :strd-register
     (b* (;; EncodingSpecificOperations:
@@ -4769,7 +4770,8 @@
                 arm))
          (arm (advance-pc arm)))
       arm)
-  :guard-hints (("Goal" :in-theory (enable uint acl2::unsigned-byte-p-of-+-of-constant-strong))))
+  :guard-hints (("Goal" :in-theory (e/d (uint acl2::unsigned-byte-p-of-+-of-constant-strong)
+                                        (acl2::unsigned-byte-p-of-+-of-1-safe)))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 

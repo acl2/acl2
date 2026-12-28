@@ -90,7 +90,9 @@
       the Unicode properties @('XID_Start') and @('XID_Continue'),
       whose tables are in the Unicode library
       (see @(see unicode::xid)),
-      for the version of Unicode given by @(tsee unicode-version).
+      in a version of Unicode that the predicates take as a parameter,
+      which depends on the version of Rust
+      (see @(tsee identifier-unicode-version)).
       The normalization of the names of identifiers
       is not part of lexing: the tokenizer does it
       (see @(tsee identifier-name)).")
@@ -212,6 +214,8 @@
      The first, @(tsee lexing-okp), does not take the edition:
      lexing does not depend on it,
      and this predicate is the specification of the lexer.
+     Like the lexer, it takes a version of Unicode,
+     which says which characters an identifier may have [SC4].
      It leaves out two of the conditions that reject an input,
      which the tokenizer checks instead:
      [SC5], in both supported editions, 2021 and 2024,
@@ -220,9 +224,11 @@
      which tokenization then rejects,
      the first in both editions and the second in edition 2024.
      The second predicate, @(tsee lexing-in-edition-okp),
-     adds those two conditions:
+     adds those two conditions,
+     and takes the version of Unicode from a version of Rust:
      it is the specification of
-     the inputs that are lexically valid in an edition.")
+     the inputs that are lexically valid
+     in an edition and a version of Rust.")
    (xdoc::p
     "Maximal munch is our reading of how the rules combine:
      the Reference at version 1.87.0 does not state it,
@@ -636,20 +642,23 @@ multi-line\"#")))
 
 ; [SC4] Identifier characters.
 
-(define identifier-start-code-p ((code natp))
+(define identifier-start-code-p ((ver unicode::versionp) (code natp))
   :returns (yes/no booleanp)
-  :short "Check if a character is one that can start an identifier."
+  :short "Check if a character is one that can start an identifier,
+          in a version of Unicode."
   :long
   (xdoc::topstring
    (xdoc::p
     "These are the characters with the Unicode property @('XID_Start'),
-     in the version of Unicode given by @(tsee unicode-version).
-     Among the ASCII characters, they are the letters.
+     in the given version of Unicode
+     (see @(tsee identifier-unicode-version)).
+     Among the ASCII characters, they are the letters,
+     in every version.
      An identifier can also start with an underscore,
      which is not one of these characters."))
   (b* ((code (nfix code)))
     (and (<= code #x10ffff)
-         (unicode::xid-start-p code (unicode-version))))
+         (unicode::xid-start-p code ver)))
   :guard-hints (("Goal" :in-theory (enable unicode::code-point-p)))
 
   ///
@@ -657,7 +666,7 @@ multi-line\"#")))
   (defruled identifier-start-code-p-when-ascii
     (implies (and (natp code)
                   (< code #x80))
-             (equal (identifier-start-code-p code)
+             (equal (identifier-start-code-p ver code)
                     (or (and (<= #x41 code) (<= code #x5a)) ; A-Z
                         (and (<= #x61 code) (<= code #x7a))))) ; a-z
     :enable (unicode::xid-start-p-when-ascii
@@ -666,20 +675,23 @@ multi-line\"#")))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(define identifier-continue-code-p ((code natp))
+(define identifier-continue-code-p ((ver unicode::versionp) (code natp))
   :returns (yes/no booleanp)
-  :short "Check if a character is one that can continue an identifier."
+  :short "Check if a character is one that can continue an identifier,
+          in a version of Unicode."
   :long
   (xdoc::topstring
    (xdoc::p
     "These are the characters with the Unicode property @('XID_Continue'),
-     in the version of Unicode given by @(tsee unicode-version).
+     in the given version of Unicode
+     (see @(tsee identifier-unicode-version)).
      Among the ASCII characters, they are
-     the letters, the digits, and the underscore.
+     the letters, the digits, and the underscore,
+     in every version.
      Every character that can start an identifier can continue one."))
   (b* ((code (nfix code)))
     (and (<= code #x10ffff)
-         (unicode::xid-continue-p code (unicode-version))))
+         (unicode::xid-continue-p code ver)))
   :guard-hints (("Goal" :in-theory (enable unicode::code-point-p)))
 
   ///
@@ -687,7 +699,7 @@ multi-line\"#")))
   (defruled identifier-continue-code-p-when-ascii
     (implies (and (natp code)
                   (< code #x80))
-             (equal (identifier-continue-code-p code)
+             (equal (identifier-continue-code-p ver code)
                     (or (and (<= #x30 code) (<= code #x39)) ; 0-9
                         (and (<= #x41 code) (<= code #x5a)) ; A-Z
                         (equal code #x5f) ; _
@@ -697,13 +709,13 @@ multi-line\"#")))
              nfix))
 
   (defrule identifier-continue-code-p-when-identifier-start-code-p
-    (implies (identifier-start-code-p code)
-             (identifier-continue-code-p code))
+    (implies (identifier-start-code-p ver code)
+             (identifier-continue-code-p ver code))
     :enable identifier-start-code-p))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(define identifier-char-cst-okp ((tree abnf::treep))
+(define identifier-char-cst-okp ((ver unicode::versionp) (tree abnf::treep))
   :returns (yes/no booleanp)
   :short "Check that a CST,
           if it is for a non-ASCII character of an identifier,
@@ -738,8 +750,8 @@ multi-line\"#")))
                       (natp (car string))))
          nil)) ; never, for a terminated tree that matches its rule
      (if startp
-         (identifier-start-code-p (car string))
-       (identifier-continue-code-p (car string))))))
+         (identifier-start-code-p ver (car string))
+       (identifier-continue-code-p ver (car string))))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -748,7 +760,7 @@ multi-line\"#")))
           in trees, lists of trees, and lists of lists of trees
           are characters that identifiers can have [SC4]."
 
-  (define cst-identifier-chars-okp ((tree abnf::treep))
+  (define cst-identifier-chars-okp ((ver unicode::versionp) (tree abnf::treep))
     :returns (yes/no booleanp)
     :parents (extra-grammatical-restrictions cst-identifier-chars-okp-fns)
     :short "Check that the non-ASCII characters of the identifiers in a CST
@@ -781,32 +793,34 @@ multi-line\"#")))
        (see the theorems about ASCII
        in @(tsee identifier-start-code-p)
        and @(tsee identifier-continue-code-p))."))
-    (and (identifier-char-cst-okp tree)
+    (and (identifier-char-cst-okp ver tree)
          (abnf::tree-case
           tree
           :leafterm t
           :leafrule t
-          :nonleaf (cst-list-list-identifier-chars-okp tree.branches)))
+          :nonleaf (cst-list-list-identifier-chars-okp ver tree.branches)))
     :measure (abnf::tree-count tree))
 
-  (define cst-list-identifier-chars-okp ((trees abnf::tree-listp))
+  (define cst-list-identifier-chars-okp ((ver unicode::versionp)
+                                         (trees abnf::tree-listp))
     :returns (yes/no booleanp)
     :parents (extra-grammatical-restrictions cst-identifier-chars-okp-fns)
     :short "Check that every CST in a list satisfies
             @(tsee cst-identifier-chars-okp)."
     (or (endp trees)
-        (and (cst-identifier-chars-okp (car trees))
-             (cst-list-identifier-chars-okp (cdr trees))))
+        (and (cst-identifier-chars-okp ver (car trees))
+             (cst-list-identifier-chars-okp ver (cdr trees))))
     :measure (abnf::tree-list-count trees))
 
-  (define cst-list-list-identifier-chars-okp ((treess abnf::tree-list-listp))
+  (define cst-list-list-identifier-chars-okp ((ver unicode::versionp)
+                                              (treess abnf::tree-list-listp))
     :returns (yes/no booleanp)
     :parents (extra-grammatical-restrictions cst-identifier-chars-okp-fns)
     :short "Check that every CST in a list of lists satisfies
             @(tsee cst-identifier-chars-okp)."
     (or (endp treess)
-        (and (cst-list-identifier-chars-okp (car treess))
-             (cst-list-list-identifier-chars-okp (cdr treess))))
+        (and (cst-list-identifier-chars-okp ver (car treess))
+             (cst-list-list-identifier-chars-okp ver (cdr treess))))
     :measure (abnf::tree-list-list-count treess))
 
   ///
@@ -814,78 +828,78 @@ multi-line\"#")))
   (fty::deffixequiv-mutual cst-identifier-chars-okp-fns)
 
   (defrule cst-identifier-chars-okp-of-tree-leafterm
-    (cst-identifier-chars-okp (abnf::tree-leafterm get))
+    (cst-identifier-chars-okp ver (abnf::tree-leafterm get))
     :enable (cst-identifier-chars-okp identifier-char-cst-okp))
 
   (defrule cst-identifier-chars-okp-of-tree-nonleaf
     (equal (cst-identifier-chars-okp
-            (abnf::tree-nonleaf rulename? branches))
+            ver (abnf::tree-nonleaf rulename? branches))
            (and (identifier-char-cst-okp
-                 (abnf::tree-nonleaf rulename? branches))
-                (cst-list-list-identifier-chars-okp branches)))
+                 ver (abnf::tree-nonleaf rulename? branches))
+                (cst-list-list-identifier-chars-okp ver branches)))
     :expand (cst-identifier-chars-okp
-             (abnf::tree-nonleaf rulename? branches)))
+             ver (abnf::tree-nonleaf rulename? branches)))
 
   (defrule cst-list-identifier-chars-okp-of-nil
-    (cst-list-identifier-chars-okp nil)
+    (cst-list-identifier-chars-okp ver nil)
     :enable cst-list-identifier-chars-okp)
 
   (defrule cst-list-identifier-chars-okp-of-cons
-    (equal (cst-list-identifier-chars-okp (cons tree trees))
-           (and (cst-identifier-chars-okp tree)
-                (cst-list-identifier-chars-okp trees)))
-    :expand (cst-list-identifier-chars-okp (cons tree trees)))
+    (equal (cst-list-identifier-chars-okp ver (cons tree trees))
+           (and (cst-identifier-chars-okp ver tree)
+                (cst-list-identifier-chars-okp ver trees)))
+    :expand (cst-list-identifier-chars-okp ver (cons tree trees)))
 
   (defrule cst-list-list-identifier-chars-okp-of-nil
-    (cst-list-list-identifier-chars-okp nil)
+    (cst-list-list-identifier-chars-okp ver nil)
     :enable cst-list-list-identifier-chars-okp)
 
   (defrule cst-list-list-identifier-chars-okp-of-cons
-    (equal (cst-list-list-identifier-chars-okp (cons trees treess))
-           (and (cst-list-identifier-chars-okp trees)
-                (cst-list-list-identifier-chars-okp treess)))
-    :expand (cst-list-list-identifier-chars-okp (cons trees treess)))
+    (equal (cst-list-list-identifier-chars-okp ver (cons trees treess))
+           (and (cst-list-identifier-chars-okp ver trees)
+                (cst-list-list-identifier-chars-okp ver treess)))
+    :expand (cst-list-list-identifier-chars-okp ver (cons trees treess)))
 
   (defruled cst-list-list-identifier-chars-okp-of-branches
-    (implies (and (cst-identifier-chars-okp tree)
+    (implies (and (cst-identifier-chars-okp ver tree)
                   (equal (abnf::tree-kind tree) :nonleaf))
              (cst-list-list-identifier-chars-okp
-              (abnf::tree-nonleaf->branches tree)))
-    :expand (cst-identifier-chars-okp tree))
+              ver (abnf::tree-nonleaf->branches tree)))
+    :expand (cst-identifier-chars-okp ver tree))
 
   (defruled identifier-char-cst-okp-when-cst-identifier-chars-okp
-    (implies (cst-identifier-chars-okp tree)
-             (identifier-char-cst-okp tree))
-    :expand (cst-identifier-chars-okp tree))
+    (implies (cst-identifier-chars-okp ver tree)
+             (identifier-char-cst-okp ver tree))
+    :expand (cst-identifier-chars-okp ver tree))
 
   (defruled cst-identifier-chars-okp-of-car
-    (implies (cst-list-identifier-chars-okp trees)
-             (cst-identifier-chars-okp (car trees)))
-    :expand ((cst-list-identifier-chars-okp trees)
-             (cst-identifier-chars-okp nil))
+    (implies (cst-list-identifier-chars-okp ver trees)
+             (cst-identifier-chars-okp ver (car trees)))
+    :expand ((cst-list-identifier-chars-okp ver trees)
+             (cst-identifier-chars-okp ver nil))
     :enable (identifier-char-cst-okp acl2::default-car))
 
   (defruled cst-list-identifier-chars-okp-of-cdr
-    (implies (cst-list-identifier-chars-okp trees)
-             (cst-list-identifier-chars-okp (cdr trees)))
-    :expand (cst-list-identifier-chars-okp trees)
+    (implies (cst-list-identifier-chars-okp ver trees)
+             (cst-list-identifier-chars-okp ver (cdr trees)))
+    :expand (cst-list-identifier-chars-okp ver trees)
     :enable acl2::default-cdr)
 
   (defruled cst-list-identifier-chars-okp-of-car
-    (implies (cst-list-list-identifier-chars-okp treess)
-             (cst-list-identifier-chars-okp (car treess)))
-    :expand (cst-list-list-identifier-chars-okp treess)
+    (implies (cst-list-list-identifier-chars-okp ver treess)
+             (cst-list-identifier-chars-okp ver (car treess)))
+    :expand (cst-list-list-identifier-chars-okp ver treess)
     :enable acl2::default-car)
 
   (defruled cst-list-list-identifier-chars-okp-of-cdr
-    (implies (cst-list-list-identifier-chars-okp treess)
-             (cst-list-list-identifier-chars-okp (cdr treess)))
-    :expand (cst-list-list-identifier-chars-okp treess)
+    (implies (cst-list-list-identifier-chars-okp ver treess)
+             (cst-list-list-identifier-chars-okp ver (cdr treess)))
+    :expand (cst-list-list-identifier-chars-okp ver treess)
     :enable acl2::default-cdr))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(define lexeme-cst-okp ((tree abnf::treep))
+(define lexeme-cst-okp ((ver unicode::versionp) (tree abnf::treep))
   :returns (yes/no booleanp)
   :short "Check if a tree is a valid lexeme CST:
           a lexeme CST satisfying the side conditions."
@@ -926,7 +940,7 @@ multi-line\"#")))
        (b* ((string (abnf::tree->string tree)))
          (implies (prefixp (list #x2F #x2A) string) ; starts with /*
                   (block-comment-string-p string)))
-       (cst-identifier-chars-okp tree)
+       (cst-identifier-chars-okp ver tree)
        (lexeme-cst-raw-termination-okp tree)
        (lexeme-cst-string-continues-okp tree)))
 
@@ -1462,7 +1476,7 @@ multi-line\"#")))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(define number-period-follower-okp ((nats nat-listp))
+(define number-period-follower-okp ((ver unicode::versionp) (nats nat-listp))
   :returns (yes/no booleanp)
   :short "Check that a character sequence may follow
           the period of a number literal."
@@ -1484,11 +1498,12 @@ multi-line\"#")))
        (code (car nats)))
     (not (or (eql code #x2e) ; .
              (eql code #x5f) ; _
-             (identifier-start-code-p code)))))
+             (identifier-start-code-p ver code)))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(define lexeme-cst-float-period-okp ((tree abnf::treep)
+(define lexeme-cst-float-period-okp ((ver unicode::versionp)
+                                     (tree abnf::treep)
                                      (rest-input nat-listp))
   :returns (yes/no booleanp)
   :short "Check that a lexeme CST holding
@@ -1514,7 +1529,7 @@ multi-line\"#")))
      Instead, @(tsee lexeme-cst-maximal-p) requires it of the candidates,
      and @(tsee lexing-okp) of the chosen lexemes."))
   (implies (float-period-lexeme-cst-p tree)
-           (number-period-follower-okp rest-input)))
+           (number-period-follower-okp ver rest-input)))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -1603,7 +1618,8 @@ multi-line\"#")))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(define lexeme-cst-reserved-number-okp ((tree abnf::treep)
+(define lexeme-cst-reserved-number-okp ((ver unicode::versionp)
+                                        (tree abnf::treep)
                                         (rest-input nat-listp))
   :returns (yes/no booleanp)
   :short "Check that a lexeme CST holding a number literal
@@ -1678,7 +1694,7 @@ multi-line\"#")))
                    (dec-integer-literal-lexeme-cst-p tree)))
          (not (and (radix-literal-string-p string)
                    (prefixp (list #x2e) rest-input) ; .
-                   (number-period-follower-okp (cdr rest-input))))
+                   (number-period-follower-okp ver (cdr rest-input))))
          (not (prefixp (list #x65) rest-input)) ; e
          (not (prefixp (list #x45) rest-input))))) ; E
 
@@ -1831,7 +1847,9 @@ multi-line\"#")))
 
 ; [SC1] Maximal munch.
 
-(define-sk lexeme-cst-maximal-p ((tree abnf::treep) (rest-input nat-listp))
+(define-sk lexeme-cst-maximal-p ((ver unicode::versionp)
+                                 (tree abnf::treep)
+                                 (rest-input nat-listp))
   :returns (yes/no booleanp)
   :short "Check if a valid lexeme CST cannot be extended:
           no valid lexeme CST covers its string
@@ -1854,8 +1872,8 @@ multi-line\"#")))
   (forall (tree2 rest-input2)
           (implies (and (abnf::treep tree2)
                         (nat-listp rest-input2)
-                        (lexeme-cst-okp tree2)
-                        (lexeme-cst-float-period-okp tree2 rest-input2)
+                        (lexeme-cst-okp ver tree2)
+                        (lexeme-cst-float-period-okp ver tree2 rest-input2)
                         (prefixp (abnf::tree->string tree)
                                  (abnf::tree->string tree2))
                         (equal (append (abnf::tree->string tree2)
@@ -1865,9 +1883,34 @@ multi-line\"#")))
                    (equal (abnf::tree->string tree2)
                           (abnf::tree->string tree)))))
 
+; The function is not defined by define, so it has no fixing hooks;
+; lexing-okp, whose fixing hook needs this congruence, does not fix ver.
+
+(fty::deffixequiv lexeme-cst-maximal-p
+  :args ((ver unicode::versionp))
+  :hints (("Goal"
+           :in-theory (enable lexeme-cst-maximal-p)
+           :use ((:instance lexeme-cst-maximal-p-necc
+                            (tree2 (mv-nth 0 (lexeme-cst-maximal-p-witness
+                                              (unicode::version-fix ver)
+                                              tree
+                                              rest-input)))
+                            (rest-input2 (mv-nth 1 (lexeme-cst-maximal-p-witness
+                                                    (unicode::version-fix ver)
+                                                    tree
+                                                    rest-input))))
+                 (:instance lexeme-cst-maximal-p-necc
+                            (ver (unicode::version-fix ver))
+                            (tree2 (mv-nth 0 (lexeme-cst-maximal-p-witness
+                                              ver tree rest-input)))
+                            (rest-input2 (mv-nth 1 (lexeme-cst-maximal-p-witness
+                                                    ver tree rest-input))))))))
+
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(define lexing-okp ((trees abnf::tree-listp) (input nat-listp))
+(define lexing-okp ((ver unicode::versionp)
+                    (trees abnf::tree-listp)
+                    (input nat-listp))
   :returns (yes/no booleanp)
   :short "Declarative specification of correct lexing [SC1]."
   :long
@@ -1900,6 +1943,9 @@ multi-line\"#")))
    (xdoc::p
     "This predicate does not take the edition,
      since lexing does not depend on it.
+     It takes the version of Unicode
+     whose tables say which characters an identifier may have [SC4],
+     as the lexer does.
      It is the specification of the lexer.
      It is not, by itself, the specification of
      the inputs that are lexically valid:
@@ -1939,24 +1985,25 @@ multi-line\"#")))
        ((when (endp trees)) (endp input))
        (tree (car trees))
        (string (abnf::tree->string tree)))
-    (and (lexeme-cst-okp tree)
+    (and (lexeme-cst-okp ver tree)
          (consp string)
          (prefixp string input)
-         (lexeme-cst-maximal-p tree (nthcdr (len string) input))
+         (lexeme-cst-maximal-p ver tree (nthcdr (len string) input))
          (lexeme-cst-doc-comment-cr-okp tree)
          (lexeme-cst-unicode-escapes-okp tree)
-         (lexeme-cst-float-period-okp tree (nthcdr (len string) input))
-         (lexeme-cst-reserved-number-okp tree (nthcdr (len string) input))
+         (lexeme-cst-float-period-okp ver tree (nthcdr (len string) input))
+         (lexeme-cst-reserved-number-okp ver tree (nthcdr (len string) input))
          (lexeme-cst-reserved-prefix-okp tree (nthcdr (len string) input))
          (lexeme-cst-literal-underscore-okp tree
                                             (nthcdr (len string) input))
          (lexeme-cst-lifetime-quote-okp tree (nthcdr (len string) input))
          (lexeme-cst-unclosed-comment-okp tree (nthcdr (len string) input))
-         (lexing-okp (cdr trees) (nthcdr (len string) input))))
+         (lexing-okp ver (cdr trees) (nthcdr (len string) input))))
 
   ///
 
-  (assert-event (lexing-okp nil nil)))
+  (assert-event (lexing-okp (unicode::version-v16.0.0) nil nil))
+  (assert-event (lexing-okp (unicode::version-v17.0.0) nil nil)))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -2042,18 +2089,25 @@ multi-line\"#")))
 
 (define lexing-in-edition-okp ((trees abnf::tree-listp)
                                (input nat-listp)
-                               (edition rust::editionp))
+                               (edition rust::editionp)
+                               (version rust::versionp))
   :returns (yes/no booleanp)
-  :short "Declarative specification of correct lexing in a given edition."
+  :short "Declarative specification of correct lexing
+          in a given edition and version of Rust."
   :long
   (xdoc::topstring
    (xdoc::p
-    "The trees are a correct lexing of the input in the edition
+    "The trees are a correct lexing of the input
+     in the edition and the version
      if they are a correct lexing of it
-     (see @(tsee lexing-okp)), which does not depend on the edition,
+     (see @(tsee lexing-okp)),
+     in the version of Unicode of the version of Rust
+     (see @(tsee identifier-unicode-version)),
+     which does not depend on the edition,
      and they satisfy the conditions that tokenization checks
-     (see @(tsee tokenization-conditions-okp)).
-     An input is lexically valid in an edition
+     (see @(tsee tokenization-conditions-okp)),
+     which do not depend on the version.
+     An input is lexically valid in an edition and a version
      when it has such a lexing.")
    (xdoc::p
     "So the lexings that @(tsee lexing-okp) accepts
@@ -2070,10 +2124,14 @@ multi-line\"#")))
      which rejects nothing:
      it decides which identifier-or-keyword lexemes are keywords [SC6]
      (see @(tsee keyword-lexeme-cst-p))."))
-  (and (lexing-okp trees input)
+  (and (lexing-okp (identifier-unicode-version version) trees input)
        (tokenization-conditions-okp trees input edition))
 
   ///
 
-  (assert-event (lexing-in-edition-okp nil nil (rust::edition-2021)))
-  (assert-event (lexing-in-edition-okp nil nil (rust::edition-2024))))
+  (assert-event (lexing-in-edition-okp nil nil
+                                       (rust::edition-2021)
+                                       (rust::version-1.87.0)))
+  (assert-event (lexing-in-edition-okp nil nil
+                                       (rust::edition-2024)
+                                       (rust::version-1.100.0))))

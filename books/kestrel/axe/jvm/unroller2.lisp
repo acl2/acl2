@@ -35,13 +35,15 @@
 
 ;; TODO: Add support for chunked execution, like unroll-java-code has.
 
-
 (include-book "lifter-utilities2")
 (include-book "kestrel/typed-lists-light/map-strip-cars" :dir :system)
 (include-book "kestrel/utilities/defmacrodoc" :dir :system)
 (include-book "kestrel/utilities/unify" :dir :system)
 (include-book "kestrel/utilities/submit-events" :dir :system)
-(include-book "unroller") ;for unroll-java-code-rules
+(include-book "kestrel/jvm/execution-common" :dir :system)
+(include-book "kestrel/jvm/execution" :dir :system)
+(include-book "rule-lists-jvm")
+(include-book "unroller-common") ;for unroll-java-code-rules
 (include-book "../dag-to-term-with-lets")
 (include-book "../prune-dag-precisely")
 (include-book "../rewriter")

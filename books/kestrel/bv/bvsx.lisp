@@ -214,7 +214,7 @@
                               (quotep new-size)
                               (quotep old-size)))
                 (<= old-size new-size)
-                (natp new-size)
+                (integerp new-size)
                 (posp old-size))
            (equal (equal k (bvsx new-size old-size x))
                   (and (unsigned-byte-p new-size k)
@@ -345,3 +345,12 @@
                       (bvsx (+ 1 high (- low))
                             1
                             (getbit (+ -1 n) x)))))))
+
+(defthm logext-of-bvsx
+  (implies (and (<= n m)
+                (posp n)
+                (natp m))
+           (equal (logext m (bvsx m n x))
+                  (logext n x)))
+  :hints (("Goal" :in-theory (e/d (bvsx-rewrite)
+                                  (bvchop-of-logext-becomes-bvsx)))))

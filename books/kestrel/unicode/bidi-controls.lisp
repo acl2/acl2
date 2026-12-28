@@ -66,7 +66,8 @@
       are the three implicit directional marks
       of [UAX #9, Section 2.6]."))
    (xdoc::p
-    "The Bidirectional Algorithm itself is not in this library.")
+    "The Unicode Bidirectional Algorithm, which these characters control,
+     is in @(see bidirectional-algorithm).")
    (xdoc::p
     "Both sets are the same in all the supported versions:
      see the theorems with names ending in @('alt-def').

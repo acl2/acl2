@@ -17,6 +17,12 @@
 ; specifications, applied to CSTs produced by the (certified) lexer.
 ; The non-executable part (maximal munch, a define-sk)
 ; is proved of the lexer in the book lexer-maximal-munch.
+; The tests are made in the version of Unicode of rustc 1.87.0;
+; the tests of [SC4] also use that of rustc 1.100.0.
+
+(defconst *unicode-16* (unicode::version-v16.0.0))
+
+(defconst *unicode-17* (unicode::version-v17.0.0))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -25,7 +31,7 @@
 (defmacro test-ident-lexeme (string yes/no)
   `(assert-event
     (equal (identifier-or-keyword-lexeme-cst-p
-            (car (lexemize-rust-from-string ,string)))
+            (car (lexemize-rust-from-string *unicode-16* ,string)))
            ,yes/no)))
 
 (test-ident-lexeme "foo" t)
@@ -46,7 +52,7 @@
 (defmacro test-reserved-prefix (string rest-nats yes/no)
   `(assert-event
     (equal (lexeme-cst-reserved-prefix-okp
-            (car (lexemize-rust-from-string ,string))
+            (car (lexemize-rust-from-string *unicode-16* ,string))
             ,rest-nats)
            ,yes/no)))
 
@@ -70,7 +76,7 @@
 (defmacro test-non-raw-lifetime-lexeme (string yes/no)
   `(assert-event
     (equal (non-raw-lifetime-lexeme-cst-p
-            (car (lexemize-rust-from-string ,string)))
+            (car (lexemize-rust-from-string *unicode-16* ,string)))
            ,yes/no)))
 
 (test-non-raw-lifetime-lexeme "'a" t)
@@ -94,7 +100,7 @@
 (defmacro test-literal-lexeme (string yes/no)
   `(assert-event
     (equal (char-or-string-literal-lexeme-cst-p
-            (car (lexemize-rust-from-string ,string)))
+            (car (lexemize-rust-from-string *unicode-16* ,string)))
            ,yes/no)))
 
 (test-literal-lexeme "'a'" t)
@@ -115,7 +121,7 @@
 (defmacro test-literal-underscore (string rest-nats yes/no)
   `(assert-event
     (equal (lexeme-cst-literal-underscore-okp
-            (car (lexemize-rust-from-string ,string))
+            (car (lexemize-rust-from-string *unicode-16* ,string))
             ,rest-nats)
            ,yes/no)))
 
@@ -133,7 +139,7 @@
 (defmacro test-lifetime-lexeme (string yes/no)
   `(assert-event
     (equal (lifetime-lexeme-cst-p
-            (car (lexemize-rust-from-string ,string)))
+            (car (lexemize-rust-from-string *unicode-16* ,string)))
            ,yes/no)))
 
 (test-lifetime-lexeme "'a" t)
@@ -147,7 +153,7 @@
 (defmacro test-lifetime-quote (string rest-nats yes/no)
   `(assert-event
     (equal (lexeme-cst-lifetime-quote-okp
-            (car (lexemize-rust-from-string ,string))
+            (car (lexemize-rust-from-string *unicode-16* ,string))
             ,rest-nats)
            ,yes/no)))
 
@@ -163,7 +169,7 @@
 
 (defmacro test-lexeme-okp (string)
   `(assert-event
-    (lexeme-cst-okp (car (lexemize-rust-from-string ,string)))))
+    (lexeme-cst-okp *unicode-16* (car (lexemize-rust-from-string *unicode-16* ,string)))))
 
 (test-lexeme-okp "/**/")
 (test-lexeme-okp "/* a /* nested */ b */")
@@ -177,7 +183,7 @@
 (defmacro test-not-block-comment (string)
   `(assert-event
     (and (not (block-comment-string-p (string=>nats ,string)))
-         (reserrp (lexemize-rust-from-string ,string)))))
+         (reserrp (lexemize-rust-from-string *unicode-16* ,string)))))
 
 (test-not-block-comment "/*/")
 (test-not-block-comment "/*/*/")
@@ -251,11 +257,11 @@ b\"")
                      (list #x22 #x5c #xa #x20 #x78 #x22)))
 (assert-event (lexeme-cst-p *short-continue-cst*))
 (assert-event (not (lexeme-cst-string-continues-okp *short-continue-cst*)))
-(assert-event (not (lexeme-cst-okp *short-continue-cst*)))
+(assert-event (not (lexeme-cst-okp *unicode-16* *short-continue-cst*)))
 (assert-event
- (b* ((trees (lexemize-rust (list #x22 #x5c #xa #x20 #x78 #x22))))
+ (b* ((trees (lexemize-rust *unicode-16* (list #x22 #x5c #xa #x20 #x78 #x22))))
    (and (equal (len trees) 1)
-        (lexeme-cst-okp (car trees))
+        (lexeme-cst-okp *unicode-16* (car trees))
         (not (equal (car trees) *short-continue-cst*)))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -265,7 +271,7 @@ b\"")
 (defmacro test-float-period-lexeme (string yes/no)
   `(assert-event
     (equal (float-period-lexeme-cst-p
-            (car (lexemize-rust-from-string ,string)))
+            (car (lexemize-rust-from-string *unicode-16* ,string)))
            ,yes/no)))
 
 (test-float-period-lexeme "1." t)
@@ -281,7 +287,8 @@ b\"")
 (defmacro test-float-period (string rest-nats yes/no)
   `(assert-event
     (equal (lexeme-cst-float-period-okp
-            (car (lexemize-rust-from-string ,string))
+            *unicode-16*
+            (car (lexemize-rust-from-string *unicode-16* ,string))
             ,rest-nats)
            ,yes/no)))
 
@@ -302,8 +309,8 @@ b\"")
   (if (zp n)
       t
     (b* ((code (1- n))
-         ((mv tree &) (lex-identifier-start (list code))))
-      (and (equal (identifier-start-code-p code)
+         ((mv tree &) (lex-identifier-start *unicode-16* (list code))))
+      (and (equal (identifier-start-code-p *unicode-16* code)
                   (not (reserrp tree)))
            (identifier-start-codes-agree (1- n))))))
 
@@ -318,7 +325,7 @@ b\"")
 (defmacro test-number-literal-lexeme (string yes/no)
   `(assert-event
     (equal (number-literal-lexeme-cst-p
-            (car (lexemize-rust-from-string ,string)))
+            (car (lexemize-rust-from-string *unicode-16* ,string)))
            ,yes/no)))
 
 (test-number-literal-lexeme "1" t)
@@ -335,7 +342,8 @@ b\"")
 (defmacro test-reserved-number (string rest-nats yes/no)
   `(assert-event
     (equal (lexeme-cst-reserved-number-okp
-            (car (lexemize-rust-from-string ,string))
+            *unicode-16*
+            (car (lexemize-rust-from-string *unicode-16* ,string))
             ,rest-nats)
            ,yes/no)))
 
@@ -374,7 +382,7 @@ b\"")
 
 (defun zero-with-suffix-cst (suffix-nats)
   (b* (((mv zero &) (lex-dec-literal (list #x30)))
-       ((mv suffix &) (lex-suffix-no-e suffix-nats))
+       ((mv suffix &) (lex-suffix-no-e *unicode-16* suffix-nats))
        (literal (abnf::make-tree-nonleaf
                  :rulename? (abnf::rulename "integer-literal")
                  :branches (list (list (body-item zero))
@@ -390,23 +398,23 @@ b\"")
 
 (assert-event (equal (abnf::tree->string *0b1-as-decimal-cst*)
                      (list #x30 #x62 #x31)))
-(assert-event (lexeme-cst-okp *0b1-as-decimal-cst*))
+(assert-event (lexeme-cst-okp *unicode-16* *0b1-as-decimal-cst*))
 (assert-event (dec-integer-literal-lexeme-cst-p *0b1-as-decimal-cst*))
-(assert-event (not (lexeme-cst-reserved-number-okp *0b1-as-decimal-cst* nil)))
+(assert-event (not (lexeme-cst-reserved-number-okp *unicode-16* *0b1-as-decimal-cst* nil)))
 (assert-event
- (b* ((trees (lexemize-rust-from-string "0b1")))
+ (b* ((trees (lexemize-rust-from-string *unicode-16* "0b1")))
    (and (equal (len trees) 1)
-        (lexeme-cst-okp (car trees))
+        (lexeme-cst-okp *unicode-16* (car trees))
         (not (dec-integer-literal-lexeme-cst-p (car trees)))
-        (lexeme-cst-reserved-number-okp (car trees) nil))))
+        (lexeme-cst-reserved-number-okp *unicode-16* (car trees) nil))))
 
 (defconst *0b12-as-decimal-cst* (zero-with-suffix-cst (list #x62 #x31 #x32)))
 
 (assert-event (equal (abnf::tree->string *0b12-as-decimal-cst*)
                      (list #x30 #x62 #x31 #x32)))
-(assert-event (lexeme-cst-okp *0b12-as-decimal-cst*))
-(assert-event (not (lexeme-cst-reserved-number-okp *0b12-as-decimal-cst* nil)))
-(assert-event (reserrp (lexemize-rust-from-string "0b12")))
+(assert-event (lexeme-cst-okp *unicode-16* *0b12-as-decimal-cst*))
+(assert-event (not (lexeme-cst-reserved-number-okp *unicode-16* *0b12-as-decimal-cst* nil)))
+(assert-event (reserrp (lexemize-rust-from-string *unicode-16* "0b12")))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -417,7 +425,7 @@ b\"")
 
 (defmacro test-pound-lexeme (string yes/no)
   `(assert-event
-    (equal (pound-lexeme-cst-p (car (lexemize-rust-from-string ,string)))
+    (equal (pound-lexeme-cst-p (car (lexemize-rust-from-string *unicode-16* ,string)))
            ,yes/no)))
 
 (test-pound-lexeme "#" t)
@@ -428,7 +436,7 @@ b\"")
 (defmacro test-reserved-guard (string rest-nats yes/no)
   `(assert-event
     (equal (lexeme-cst-reserved-guard-okp
-            (car (lexemize-rust-from-string ,string))
+            (car (lexemize-rust-from-string *unicode-16* ,string))
             ,rest-nats)
            ,yes/no)))
 
@@ -449,7 +457,7 @@ b\"")
 
 (defmacro test-slash-lexeme (string yes/no)
   `(assert-event
-    (equal (slash-lexeme-cst-p (car (lexemize-rust-from-string ,string)))
+    (equal (slash-lexeme-cst-p (car (lexemize-rust-from-string *unicode-16* ,string)))
            ,yes/no)))
 
 (test-slash-lexeme "/" t)
@@ -461,7 +469,7 @@ b\"")
 (defmacro test-unclosed-comment (string rest-nats yes/no)
   `(assert-event
     (equal (lexeme-cst-unclosed-comment-okp
-            (car (lexemize-rust-from-string ,string))
+            (car (lexemize-rust-from-string *unicode-16* ,string))
             ,rest-nats)
            ,yes/no)))
 
@@ -475,12 +483,12 @@ b\"")
 ; The lexer rejects an unclosed block comment, doc comment or not;
 ; a closed one is one lexeme.
 
-(assert-event (reserrp (lexemize-rust-from-string "/*")))
-(assert-event (reserrp (lexemize-rust-from-string "/* a")))
-(assert-event (reserrp (lexemize-rust-from-string "/** a")))
-(assert-event (reserrp (lexemize-rust-from-string "/*! a")))
-(assert-event (reserrp (lexemize-rust-from-string "/* /* a */")))
-(assert-event (equal (len (lexemize-rust-from-string "/* a */")) 1))
+(assert-event (reserrp (lexemize-rust-from-string *unicode-16* "/*")))
+(assert-event (reserrp (lexemize-rust-from-string *unicode-16* "/* a")))
+(assert-event (reserrp (lexemize-rust-from-string *unicode-16* "/** a")))
+(assert-event (reserrp (lexemize-rust-from-string *unicode-16* "/*! a")))
+(assert-event (reserrp (lexemize-rust-from-string *unicode-16* "/* /* a */")))
+(assert-event (equal (len (lexemize-rust-from-string *unicode-16* "/* a */")) 1))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -489,7 +497,7 @@ b\"")
 (defmacro test-doc-comment-lexeme (string yes/no)
   `(assert-event
     (equal (doc-comment-lexeme-cst-p
-            (car (lexemize-rust-from-string ,string)))
+            (car (lexemize-rust-from-string *unicode-16* ,string)))
            ,yes/no)))
 
 (test-doc-comment-lexeme "///a" t)
@@ -506,7 +514,7 @@ b\"")
 ; A plain comment with a carriage return satisfies the condition.
 
 (assert-event
- (b* ((trees (lexemize-rust (list #x2f #x2f #x61 #xd #x62)))) ; //a CR b
+ (b* ((trees (lexemize-rust *unicode-16* (list #x2f #x2f #x61 #xd #x62)))) ; //a CR b
    (and (equal (len trees) 1)
         (lexeme-cst-doc-comment-cr-okp (car trees)))))
 
@@ -532,10 +540,10 @@ b\"")
 
 (assert-event (equal (abnf::tree->string *line-doc-with-cr-cst*)
                      *line-doc-with-cr*))
-(assert-event (lexeme-cst-okp *line-doc-with-cr-cst*))
+(assert-event (lexeme-cst-okp *unicode-16* *line-doc-with-cr-cst*))
 (assert-event (doc-comment-lexeme-cst-p *line-doc-with-cr-cst*))
 (assert-event (not (lexeme-cst-doc-comment-cr-okp *line-doc-with-cr-cst*)))
-(assert-event (reserrp (lexemize-rust *line-doc-with-cr*)))
+(assert-event (reserrp (lexemize-rust *unicode-16* *line-doc-with-cr*)))
 
 (defconst *block-doc-with-cr* ; /*! CR */
   (list #x2f #x2a #x21 #x20 #xd #x20 #x2a #x2f))
@@ -546,10 +554,10 @@ b\"")
 
 (assert-event (equal (abnf::tree->string *block-doc-with-cr-cst*)
                      *block-doc-with-cr*))
-(assert-event (lexeme-cst-okp *block-doc-with-cr-cst*))
+(assert-event (lexeme-cst-okp *unicode-16* *block-doc-with-cr-cst*))
 (assert-event (doc-comment-lexeme-cst-p *block-doc-with-cr-cst*))
 (assert-event (not (lexeme-cst-doc-comment-cr-okp *block-doc-with-cr-cst*)))
-(assert-event (reserrp (lexemize-rust *block-doc-with-cr*)))
+(assert-event (reserrp (lexemize-rust *unicode-16* *block-doc-with-cr*)))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -562,7 +570,7 @@ b\"")
 (defmacro test-raw-termination (string yes/no)
   `(assert-event
     (equal (lexeme-cst-raw-termination-okp
-            (car (lexemize-rust-from-string ,string)))
+            (car (lexemize-rust-from-string *unicode-16* ,string)))
            ,yes/no)))
 
 (test-raw-termination "r\"a\"" t)
@@ -587,13 +595,13 @@ b\"")
 ; and the rest of the input is other lexemes.
 
 (assert-event
- (b* ((trees (lexemize-rust-from-string "r\"a\" \"b\"")))
+ (b* ((trees (lexemize-rust-from-string *unicode-16* "r\"a\" \"b\"")))
    (and (equal (len trees) 3)
         (equal (abnf::tree->string (car trees))
                (string=>nats "r\"a\"")))))
 
 (assert-event
- (b* ((trees (lexemize-rust-from-string "r#\"a\"##")))
+ (b* ((trees (lexemize-rust-from-string *unicode-16* "r#\"a\"##")))
    (and (equal (len trees) 2)
         (equal (abnf::tree->string (car trees))
                (string=>nats "r#\"a\"#")))))
@@ -617,7 +625,7 @@ b\"")
   (b* (((mv prefix &) (abnf::parse-schars "r" (string=>nats "r")))
        ((mv content &)
         (lex-raw-string-content 0 1 (string=>nats "\"a\" \"b\"#")))
-       ((mv no-suffix &) (lex-option-suffix nil)))
+       ((mv no-suffix &) (lex-option-suffix *unicode-16* nil)))
     (token-lexeme-cst
      (abnf::make-tree-nonleaf
       :rulename? (abnf::rulename "raw-string-literal")
@@ -627,7 +635,7 @@ b\"")
                      (string=>nats "r\"a\" \"b\"")))
 (assert-event (lexeme-cst-p *long-raw-string-cst*))
 (assert-event (not (lexeme-cst-raw-termination-okp *long-raw-string-cst*)))
-(assert-event (not (lexeme-cst-okp *long-raw-string-cst*)))
+(assert-event (not (lexeme-cst-okp *unicode-16* *long-raw-string-cst*)))
 
 ; At most 255 "#" before the opening double quote.
 
@@ -641,11 +649,11 @@ b\"")
  (not (raw-content-string-p (cdr (raw-string-with-pounds 256)))))
 
 (assert-event
- (b* ((trees (lexemize-rust (raw-string-with-pounds 255))))
+ (b* ((trees (lexemize-rust *unicode-16* (raw-string-with-pounds 255))))
    (and (equal (len trees) 1)
-        (lexeme-cst-okp (car trees)))))
+        (lexeme-cst-okp *unicode-16* (car trees)))))
 (assert-event
- (reserrp (lexemize-rust (raw-string-with-pounds 256))))
+ (reserrp (lexemize-rust *unicode-16* (raw-string-with-pounds 256))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -657,7 +665,7 @@ b\"")
 (defmacro test-unicode-escapes (string yes/no)
   `(assert-event
     (equal (lexeme-cst-unicode-escapes-okp
-            (car (lexemize-rust-from-string ,string)))
+            (car (lexemize-rust-from-string *unicode-16* ,string)))
            ,yes/no)))
 
 (test-unicode-escapes "'\\u{0}'" t)
@@ -674,7 +682,7 @@ b\"")
 ; The lexer rejects the inputs with other values.
 
 (defmacro test-unicode-escape-rejected (string)
-  `(assert-event (reserrp (lexemize-rust-from-string ,string))))
+  `(assert-event (reserrp (lexemize-rust-from-string *unicode-16* ,string))))
 
 (test-unicode-escape-rejected "'\\u{110000}'")
 (test-unicode-escape-rejected "'\\u{D800}'")
@@ -704,7 +712,7 @@ b\"")
 
 (defconst *char-with-large-escape-cst* ; '\u{110000}'
   (b* (((mv quote &) (abnf::parse-ichars "'" (string=>nats "'")))
-       ((mv no-suffix &) (lex-option-suffix nil)))
+       ((mv no-suffix &) (lex-option-suffix *unicode-16* nil)))
     (token-lexeme-cst
      (abnf::make-tree-nonleaf
       :rulename? (abnf::rulename "char-literal")
@@ -715,14 +723,14 @@ b\"")
 
 (assert-event (equal (abnf::tree->string *char-with-large-escape-cst*)
                      (string=>nats "'\\u{110000}'")))
-(assert-event (lexeme-cst-okp *char-with-large-escape-cst*))
+(assert-event (lexeme-cst-okp *unicode-16* *char-with-large-escape-cst*))
 (assert-event
  (not (lexeme-cst-unicode-escapes-okp *char-with-large-escape-cst*)))
 
 (defconst *string-with-surrogate-escape-cst* ; "a\u{D800}"
   (b* (((mv dquote &) (lex-dquote (list #x22)))
        ((mv a &) (lex-string-literal-char (list #x61)))
-       ((mv no-suffix &) (lex-option-suffix nil)))
+       ((mv no-suffix &) (lex-option-suffix *unicode-16* nil)))
     (token-lexeme-cst
      (abnf::make-tree-nonleaf
       :rulename? (abnf::rulename "string-literal")
@@ -734,7 +742,7 @@ b\"")
 
 (assert-event (equal (abnf::tree->string *string-with-surrogate-escape-cst*)
                      (string=>nats "\"a\\u{D800}\"")))
-(assert-event (lexeme-cst-okp *string-with-surrogate-escape-cst*))
+(assert-event (lexeme-cst-okp *unicode-16* *string-with-surrogate-escape-cst*))
 (assert-event
  (not (lexeme-cst-unicode-escapes-okp *string-with-surrogate-escape-cst*)))
 
@@ -744,7 +752,7 @@ b\"")
 (defconst *c-string-with-zero-escape-cst* ; c"\u{0}"
   (b* (((mv prefix &) (abnf::parse-schars "c" (string=>nats "c")))
        ((mv dquote &) (lex-dquote (list #x22)))
-       ((mv no-suffix &) (lex-option-suffix nil)))
+       ((mv no-suffix &) (lex-option-suffix *unicode-16* nil)))
     (token-lexeme-cst
      (abnf::make-tree-nonleaf
       :rulename? (abnf::rulename "c-string-literal")
@@ -756,7 +764,7 @@ b\"")
 
 (assert-event (equal (abnf::tree->string *c-string-with-zero-escape-cst*)
                      (string=>nats "c\"\\u{0}\"")))
-(assert-event (lexeme-cst-okp *c-string-with-zero-escape-cst*))
+(assert-event (lexeme-cst-okp *unicode-16* *c-string-with-zero-escape-cst*))
 (assert-event
  (not (lexeme-cst-unicode-escapes-okp *c-string-with-zero-escape-cst*)))
 (test-unicode-escapes "\"\\u{0}\"" t)
@@ -768,7 +776,7 @@ b\"")
 (defmacro test-keyword-lexeme (string edition yes/no)
   `(assert-event
     (equal (keyword-lexeme-cst-p
-            (car (lexemize-rust-from-string ,string))
+            (car (lexemize-rust-from-string *unicode-16* ,string))
             ,edition)
            ,yes/no)))
 
@@ -800,9 +808,9 @@ b\"")
 
 (defmacro test-raw-name (string yes/no)
   `(assert-event
-    (b* ((trees (lexemize-rust-from-string ,string)))
+    (b* ((trees (lexemize-rust-from-string *unicode-16* ,string)))
       (and (equal (len trees) 1)
-           (lexeme-cst-okp (car trees))
+           (lexeme-cst-okp *unicode-16* (car trees))
            (equal (lexeme-cst-raw-name-okp (car trees))
                   ,yes/no)))))
 
@@ -835,7 +843,7 @@ b\"")
 (defmacro test-tokenization-conditions (string edition yes/no)
   `(assert-event
     (b* ((input (string=>nats ,string))
-         (trees (lexemize-rust input)))
+         (trees (lexemize-rust *unicode-16* input)))
       (and (not (reserrp trees))
            (equal (tokenization-conditions-okp trees input ,edition)
                   ,yes/no)))))
@@ -875,7 +883,7 @@ b\"")
 
 (defun hex-1-with-suffix-f-cst (groupp)
   (b* (((mv hex &) (lex-hex-literal (string=>nats "0x1")))
-       ((mv suffix &) (lex-suffix-no-e (string=>nats "f"))))
+       ((mv suffix &) (lex-suffix-no-e *unicode-16* (string=>nats "f"))))
     (token-lexeme-cst
      (abnf::make-tree-nonleaf
       :rulename? (abnf::rulename "integer-literal")
@@ -890,19 +898,19 @@ b\"")
 (assert-event (not (lexeme-cst-p (hex-1-with-suffix-f-cst t))))
 
 (assert-event
- (b* ((trees (lexemize-rust-from-string "0x1f")))
+ (b* ((trees (lexemize-rust-from-string *unicode-16* "0x1f")))
    (and (equal (len trees) 1)
-        (lexeme-cst-okp (car trees)))))
+        (lexeme-cst-okp *unicode-16* (car trees)))))
 
 ; With a suffix that starts with another letter,
 ; the tree for the second alternative is the lexer's.
 
 (assert-event
  (b* (((mv hex &) (lex-hex-literal (string=>nats "0x1")))
-      ((mv suffix &) (lex-suffix-no-hex-digit (string=>nats "g")))
-      (trees (lexemize-rust-from-string "0x1g")))
+      ((mv suffix &) (lex-suffix-no-hex-digit *unicode-16* (string=>nats "g")))
+      (trees (lexemize-rust-from-string *unicode-16* "0x1g")))
    (and (equal (len trees) 1)
-        (lexeme-cst-okp (car trees))
+        (lexeme-cst-okp *unicode-16* (car trees))
         (equal (car trees)
                (token-lexeme-cst
                 (abnf::make-tree-nonleaf
@@ -923,33 +931,34 @@ b\"")
 
 ; The characters that can start and continue an identifier.
 
-(assert-event (identifier-start-code-p #x61)) ; a
-(assert-event (not (identifier-start-code-p #x5f))) ; _
-(assert-event (not (identifier-start-code-p #x31))) ; 1
-(assert-event (identifier-start-code-p #xe9)) ; e with acute accent
-(assert-event (identifier-start-code-p #x4e2d)) ; a Chinese character
-(assert-event (not (identifier-start-code-p #x301))) ; combining acute accent
-(assert-event (not (identifier-start-code-p #x2028))) ; line separator
-(assert-event (not (identifier-start-code-p #x1f600))) ; an emoji
-(assert-event (not (identifier-start-code-p #xd800))) ; a surrogate
-(assert-event (not (identifier-start-code-p #x110000))) ; not a code point
-(assert-event (not (identifier-start-code-p #x88f))) ; added by Unicode 17.0.0
-(assert-event (identifier-continue-code-p #x61)) ; a
-(assert-event (identifier-continue-code-p #x5f)) ; _
-(assert-event (identifier-continue-code-p #x31)) ; 1
-(assert-event (identifier-continue-code-p #xe9)) ; e with acute accent
-(assert-event (identifier-continue-code-p #x301)) ; combining acute accent
-(assert-event (identifier-continue-code-p #x200d)) ; zero width joiner
-(assert-event (not (identifier-continue-code-p #x2028))) ; line separator
-(assert-event (not (identifier-continue-code-p #x1f600))) ; an emoji
+(assert-event (identifier-start-code-p *unicode-16* #x61)) ; a
+(assert-event (not (identifier-start-code-p *unicode-16* #x5f))) ; _
+(assert-event (not (identifier-start-code-p *unicode-16* #x31))) ; 1
+(assert-event (identifier-start-code-p *unicode-16* #xe9)) ; e with acute accent
+(assert-event (identifier-start-code-p *unicode-16* #x4e2d)) ; a Chinese character
+(assert-event (not (identifier-start-code-p *unicode-16* #x301))) ; combining acute accent
+(assert-event (not (identifier-start-code-p *unicode-16* #x2028))) ; line separator
+(assert-event (not (identifier-start-code-p *unicode-16* #x1f600))) ; an emoji
+(assert-event (not (identifier-start-code-p *unicode-16* #xd800))) ; a surrogate
+(assert-event (not (identifier-start-code-p *unicode-16* #x110000))) ; not a code point
+(assert-event (not (identifier-start-code-p *unicode-16* #x88f))) ; added by
+(assert-event (identifier-start-code-p *unicode-17* #x88f)) ; Unicode 17.0.0
+(assert-event (identifier-continue-code-p *unicode-16* #x61)) ; a
+(assert-event (identifier-continue-code-p *unicode-16* #x5f)) ; _
+(assert-event (identifier-continue-code-p *unicode-16* #x31)) ; 1
+(assert-event (identifier-continue-code-p *unicode-16* #xe9)) ; e with acute accent
+(assert-event (identifier-continue-code-p *unicode-16* #x301)) ; combining acute accent
+(assert-event (identifier-continue-code-p *unicode-16* #x200d)) ; zero width joiner
+(assert-event (not (identifier-continue-code-p *unicode-16* #x2028))) ; line separator
+(assert-event (not (identifier-continue-code-p *unicode-16* #x1f600))) ; an emoji
 
 ; The lexemes that the lexer makes of identifiers satisfy the condition.
 
 (defmacro test-lexeme-nats-okp (nats)
   `(assert-event
-    (b* ((trees (lexemize-rust ,nats)))
+    (b* ((trees (lexemize-rust *unicode-16* ,nats)))
       (and (equal (len trees) 1)
-           (lexeme-cst-okp (car trees))))))
+           (lexeme-cst-okp *unicode-16* (car trees))))))
 
 (test-lexeme-nats-okp (list #xe9)) ; e with acute accent
 (test-lexeme-nats-okp (list #x61 #x301)) ; a and the combining acute accent
@@ -965,7 +974,7 @@ b\"")
 ; and not one identifier, which would be longer than the first of the three.
 
 (defun identifier-with-continue-cst (code)
-  (b* (((mv start &) (lex-identifier-start (list #x61)))
+  (b* (((mv start &) (lex-identifier-start *unicode-16* (list #x61)))
        (continue (abnf::make-tree-nonleaf
                   :rulename? (abnf::rulename "identifier-continue")
                   :branches
@@ -983,17 +992,17 @@ b\"")
 
 (assert-event (lexeme-cst-p (identifier-with-continue-cst #x2028)))
 (assert-event
- (not (cst-identifier-chars-okp (identifier-with-continue-cst #x2028))))
-(assert-event (not (lexeme-cst-okp (identifier-with-continue-cst #x2028))))
+ (not (cst-identifier-chars-okp *unicode-16* (identifier-with-continue-cst #x2028))))
+(assert-event (not (lexeme-cst-okp *unicode-16* (identifier-with-continue-cst #x2028))))
 (assert-event
- (b* ((trees (lexemize-rust (list #x61 #x2028 #x62))))
+ (b* ((trees (lexemize-rust *unicode-16* (list #x61 #x2028 #x62))))
    (and (equal (len trees) 3)
-        (lexeme-cst-okp (car trees)))))
+        (lexeme-cst-okp *unicode-16* (car trees)))))
 
 ; With a character that can continue an identifier,
 ; the same tree is a valid lexeme CST, and it is the lexer's.
 
-(assert-event (lexeme-cst-okp (identifier-with-continue-cst #xe9)))
+(assert-event (lexeme-cst-okp *unicode-16* (identifier-with-continue-cst #xe9)))
 (assert-event
- (equal (lexemize-rust (list #x61 #xe9))
+ (equal (lexemize-rust *unicode-16* (list #x61 #xe9))
         (list (identifier-with-continue-cst #xe9))))

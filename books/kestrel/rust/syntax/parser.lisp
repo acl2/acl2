@@ -973,7 +973,8 @@
        (token (next-token trees)))
     (mv (make-lifetime :info (make-node-info :span span)
                        :name (token-lifetime->name token)
-                       :raw (token-lifetime->raw token))
+                       :raw (token-lifetime->raw token)
+                       :spelling (token-lifetime->spelling token))
         (cdr trees)))
   ///
   (defret parser-size-of-parse-lifetime-uncond

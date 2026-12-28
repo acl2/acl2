@@ -72,6 +72,10 @@
      "L2, which reverses stretches of text according to the levels:
       see @(see bidi-reordering).")
     (xdoc::li
+     "L1 and L2 on each line of a paragraph
+      that is displayed on several lines:
+      see @(see bidi-lines).")
+    (xdoc::li
      "L3, which puts combining marks after their base characters,
       and L4, which draws some characters as their mirror image:
       see @(see bidi-displayed-text)."))
@@ -140,6 +144,19 @@
       has the code points of the text as stored, in another order,
       so it has the same length
       (see @(see bidi-display-theorems)).")
+    (xdoc::li
+     "Rule L2, which reverses runs of characters level by level,
+      can be stated for two characters at a time:
+      of two characters that have a level,
+      the first one in the text is displayed before the other one
+      exactly when the lowest level from the one to the other is even
+      (see @(see bidi-reordering-pairs)).")
+    (xdoc::li
+     "The characters of the bidirectional class @('BN') (Boundary Neutral),
+      which rule X9 removes, do not change
+      the paragraph embedding level, the levels of the other characters
+      or their order of display
+      (see @(see bidi-boundary-neutrals)).")
     (xdoc::li
      "Text with no character
       that can make text be displayed from right to left,
@@ -233,8 +250,12 @@
                     bidi-neutral-types
                     bidi-resolved-levels
                     bidi-reordering
+                    bidi-lines
                     bidi-displayed-text
+                    bidi-bracket-pair-directions
                     bidi-rearrangement
+                    bidi-reordering-pairs
+                    bidi-boundary-neutrals
                     right-to-left-free
                     bidi-left-to-right
                     bidi-confinement

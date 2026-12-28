@@ -24,9 +24,12 @@
 //! encoding of a scalar value, whole or without its last bytes.  The last
 //! two elements are what std::str::from_utf8 says of the first error:
 //! valid_up_to and error_len, with NIL for None; if there is no error, they
-//! are the length of the bytes and 0.  The program also says, on the
-//! standard error, how many of the byte sequences are ill-formed
-//! (std::str::from_utf8 fails on them).
+//! are the length of the bytes and 0.  After the case of a well-formed
+//! byte sequence there is a second case, of the form
+//! (UTF-8-BOUNDARIES bytes offsets), with the offsets, from 0 to one more
+//! than the length of the bytes, for which str::is_char_boundary is true.
+//! The program also says, on the standard error, how many of the byte
+//! sequences are ill-formed (std::str::from_utf8 fails on them).
 
 use std::env;
 use std::io::{self, Write};
@@ -117,8 +120,18 @@ fn main() {
         for _ in 0..1 + rng.below(8) {
             piece(&mut rng, &mut bytes);
         }
+        let mut boundaries = None;
         let (offset, length) = match std::str::from_utf8(&bytes) {
-            Ok(_) => (bytes.len(), "0".to_string()),
+            Ok(text) => {
+                boundaries = Some(
+                    (0..=bytes.len() + 1)
+                        .filter(|&i| text.is_char_boundary(i))
+                        .map(|i| i.to_string())
+                        .collect::<Vec<_>>()
+                        .join(" "),
+                );
+                (bytes.len(), "0".to_string())
+            }
             Err(error) => {
                 ill_formed += 1;
                 let length = match error.error_len() {
@@ -140,6 +153,9 @@ fn main() {
             .join(" ");
         writeln!(out, "(UTF-8 ({input}) ({output}) {offset} {length})")
             .unwrap();
+        if let Some(offsets) = boundaries {
+            writeln!(out, "(UTF-8-BOUNDARIES ({input}) ({offsets}))").unwrap();
+        }
     }
     writeln!(out, ")").unwrap();
     eprintln!("utf8: {count} cases, {ill_formed} ill-formed");

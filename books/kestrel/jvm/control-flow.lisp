@@ -91,10 +91,16 @@
     :hints (("Goal" :in-theory (enable jvm::lookupswitch-pairsp)))))
 
 (local
-  (defthm alistp-of-strip-cdrs-when-lookupswitch-pairsp
+  (defthm alistp-when-lookupswitch-pairsp
     (implies (jvm::lookupswitch-pairsp pairs)
              (alistp pairs))
     :hints (("Goal" :in-theory (enable jvm::lookupswitch-pairsp)))))
+
+(local
+  (defthm rational-listp-when-tableswitch-offsetsp
+    (implies (jvm::tableswitch-offsetsp offsets)
+             (rational-listp offsets))
+    :hints (("Goal" :in-theory (enable jvm::tableswitch-offsetsp)))))
 
 ;; The leaders are the targets of branches/jumps and the instructions after the branches/jumps (even for unconditional branches/jumps).
 ;; Returns a list of PCs, possibly nil (if the inst is not a branch/jump).

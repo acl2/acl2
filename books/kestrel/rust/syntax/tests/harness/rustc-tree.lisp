@@ -801,11 +801,47 @@
      :hooks nil))
   :hooks nil)
 
+; The code points at the start of a text,
+; as many as have a UTF-8 encoding of at most the given length in bytes.
+
+(define rv-take-bytes ((codes nat-listp) (length natp))
+  :returns (prefix nat-listp :hyp (nat-listp codes))
+  :parents nil
+  (b* (((when (endp codes)) nil)
+       (n (rv-utf-8-length (car codes)))
+       ((when (< length n)) nil))
+    (cons (car codes) (rv-take-bytes (cdr codes) (nfix (- length n)))))
+  :measure (len codes)
+  :hooks nil)
+
+; Both versions of rustc normalize the name of an identifier to NFC,
+; and rustc 1.100.0 the name of a lifetime or a label:
+; the name is then the NFC form of the text at its span,
+; perhaps after r# or 'r#, which need not be the text.
+; By the stability of normalization, the NFC form of a text
+; whose characters Unicode 16.0.0 has is the same in Unicode 17.0.0,
+; so the latest version is used (see unicode-version).
+
+(define rv-nfc-in-source ((name nat-listp) (raw nat-listp) rest length)
+  :returns (yes/no booleanp)
+  :parents nil
+  (b* (((unless (nat-listp rest)) nil)
+       (text (rv-take-bytes rest (nfix length)))
+       ((unless (and (eql (rv-utf-8-list-length text) (nfix length))
+                     (unicode::code-point-listp text)))
+        nil)
+       (nfc (unicode::nfc text (unicode-version))))
+    (or (equal nfc (nat-list-fix name))
+        (equal nfc (nat-list-fix raw))))
+  :hooks nil)
+
 ; The debug output does not have the span of an identifier.
 ; It is checked against the source text, which has the name there,
 ; perhaps written raw (r#name, or 'r#name for a lifetime),
 ; or, for the name of a field that is a tuple index,
-; with a suffix (see rv-suffixed-index-in-source).
+; with a suffix (see rv-suffixed-index-in-source),
+; or written in another form whose NFC form is the name
+; (see rv-nfc-in-source).
 ; The parser makes three kinds of identifiers that are not in the text:
 ; the empty name without a span, for an item without a name;
 ; the empty name with the span of the type,
@@ -842,6 +878,7 @@
                    (eql length (rv-utf-8-list-length raw)))
               nil)
              ((rv-suffixed-index-in-source name rest length) nil)
+             ((rv-nfc-in-source name raw rest length) nil)
              (t :ident-source)))))
   :hooks nil)
 
@@ -2144,6 +2181,36 @@
  (not (rv-test-agree '(:a "label('r#fn#0)")
                      '(:s "Label" ("ident" (:ident "'fn" (:span 0 5))))
                      "'r#fn: loop {}")))
+
+; A lifetime written e and U+0301 (combining acute accent),
+; in three bytes after the quote:
+; rustc 1.87.0 keeps its name as written,
+; and rustc 1.100.0 gives it the NFC form, with U+00E9 (e with acute),
+; and both are found in the source text.
+; So are a raw lifetime and an identifier written that way,
+; but not another name.
+(assert-event
+ (not (rv-test-agree '(:a (:chars 39 101 769 35 48))
+                     '(:ident (:chars 39 101 769) (:span 0 4))
+                     '(39 101 769))))
+(assert-event
+ (not (rv-test-agree '(:a (:chars 39 233 35 48))
+                     '(:ident (:chars 39 233) (:span 0 4))
+                     '(39 101 769))))
+(assert-event
+ (not (rv-test-agree '(:a (:chars 39 233 35 48))
+                     '(:ident (:chars 39 233) (:span 0 6))
+                     '(39 114 35 101 769))))
+(assert-event
+ (not (rv-test-agree '(:a (:chars 233 35 48))
+                     '(:ident (:chars 233) (:span 0 3))
+                     '(101 769))))
+(assert-event
+ (equal (rv-test-agree '(:a (:chars 39 101 35 48))
+                       '(:ident (:chars 39 101) (:span 0 4))
+                       '(39 101 769))
+        '(:ident-source)))
+
 (assert-event
  (not (rv-test-agree '(:a "{{root}}#0")
                      '(:ident "{{root}}" (:span 0 0))

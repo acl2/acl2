@@ -221,6 +221,15 @@
                 (member-equal x (remove-equal val k))))
   :hints (("Goal" :in-theory (enable member-equal))))
 
+(defthm member-equal-of-constant-when-not-member-of-constant-iff
+  (implies (and (syntaxp (quotep k1))
+                (not (member-equal a k2))
+                (syntaxp (quotep k2))
+                (intersection-equal k1 k2))
+           (iff (member-equal a k1)
+                ;; the set-difference-equal gets evaluated:
+                (member-equal a (set-difference-equal k1 k2)))))
+
 (defthm member-equal-of-nth-same
   (implies (< (nfix n) (len x))
            (member-equal (nth n x) x)))

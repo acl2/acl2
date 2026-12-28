@@ -14,14 +14,20 @@
 
 ; Tests of the tokenizer.
 ; We check the resulting tokens (and some spans),
-; in both editions where the difference matters [SC6] [SC15].
+; in both editions where the difference matters [SC6] [SC15],
+; and in both versions of Rust where the difference matters:
+; the characters of identifiers, and the names of lifetimes.
+; The other tests are made in rustc 1.87.0.
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 ; Abbreviations for the tests.
 
-(defmacro toks (string &optional (edition '(rust::edition-2024)))
-  `(tokenize-rust-from-string ,string ,edition))
+(defmacro toks (string
+                &optional
+                (edition '(rust::edition-2024))
+                (version '(rust::version-1.87.0)))
+  `(tokenize-rust-from-string ,string ,edition ,version))
 
 ; The list of bare tokens (spans stripped), or :error.
 
@@ -40,6 +46,11 @@
 
 (defmacro ident (name raw)
   `(token-ident ,name ,raw ,name))
+
+; A lifetime token whose name is its spelling.
+
+(defmacro lifetime-tok (name raw)
+  `(token-lifetime ,name ,raw ,name))
 
 (defmacro test-tokens (string expected)
   `(assert-event (equal (toks-only (toks ,string)) ,expected)))
@@ -90,16 +101,16 @@
 
 ; Lifetimes: the name without the quote, and without r# if raw.
 
-(test-tokens "'a" (list (token-lifetime "a" nil)))
-(test-tokens "'_" (list (token-lifetime "_" nil)))
-(test-tokens "'static" (list (token-lifetime "static" nil)))
-(test-tokens "'r" (list (token-lifetime "r" nil)))
-(test-tokens "'r#fn" (list (token-lifetime "fn" t)))
-(test-tokens "'r#_a" (list (token-lifetime "_a" t)))
-(test-tokens-2021 "'r#gen" (list (token-lifetime "gen" t)))
+(test-tokens "'a" (list (lifetime-tok "a" nil)))
+(test-tokens "'_" (list (lifetime-tok "_" nil)))
+(test-tokens "'static" (list (lifetime-tok "static" nil)))
+(test-tokens "'r" (list (lifetime-tok "r" nil)))
+(test-tokens "'r#fn" (list (lifetime-tok "fn" t)))
+(test-tokens "'r#_a" (list (lifetime-tok "_a" t)))
+(test-tokens-2021 "'r#gen" (list (lifetime-tok "gen" t)))
 (test-tokens "&'a str"
              (list (token-punct "&")
-                   (token-lifetime "a" nil)
+                   (lifetime-tok "a" nil)
                    (ident "str" nil)))
 
 ; Raw lifetimes with the [SC5] exclusions, as in rustc's
@@ -307,7 +318,8 @@
 
 (assert-event
  (equal (toks-only (tokenize-rust (list #x22 #xe9 #x22) ; e with acute accent
-                                  (rust::edition-2024)))
+                                  (rust::edition-2024)
+                                  (rust::version-1.87.0)))
         (list (str-tok (str-kind-plain)
                        nil
                        (acl2::implode (list (code-char #xc3) (code-char #xa9)))
@@ -318,7 +330,8 @@
 
 (assert-event
  (equal (toks-only (tokenize-rust (list #x61 #xe9) ; a, e with acute accent
-                                  (rust::edition-2024)))
+                                  (rust::edition-2024)
+                                  (rust::version-1.87.0)))
         (list (ident
                (acl2::implode
                 (list #\a (code-char #xc3) (code-char #xa9)))
@@ -326,16 +339,17 @@
 
 (assert-event
  (equal (toks-only (tokenize-rust (list #x72 #x23 #x3b1) ; r#, alpha
-                                  (rust::edition-2024)))
+                                  (rust::edition-2024)
+                                  (rust::version-1.87.0)))
         (list (ident
                (acl2::implode (list (code-char #xce) (code-char #xb1)))
                t))))
 
 ; The name of an identifier is its spelling in Normalization Form C,
 ; and the token keeps the spelling.
-; In rustc 1.87.0, a variable declared with one of these spellings
+; A variable declared with one of these spellings
 ; can be used with the other, raw or not;
-; a lifetime or a label cannot.
+; a lifetime or a label can in rustc 1.100.0, and not in rustc 1.87.0.
 
 (defconst *e-acute* ; U+00E9, in UTF-8
   (acl2::implode (list (code-char #xc3) (code-char #xa9))))
@@ -344,39 +358,107 @@
   (acl2::implode (list #\e (code-char #xcc) (code-char #x81))))
 
 (assert-event
- (equal (toks-only (tokenize-rust (list #x65 #x301) (rust::edition-2024)))
+ (equal (toks-only (tokenize-rust (list #x65 #x301)
+                                  (rust::edition-2024)
+                                  (rust::version-1.87.0)))
         (list (token-ident *e-acute* nil *e-and-acute*))))
 
 (assert-event
  (equal (toks-only (tokenize-rust (list #x72 #x23 #x65 #x301)
-                                  (rust::edition-2024)))
+                                  (rust::edition-2024)
+                                  (rust::version-1.87.0)))
         (list (token-ident *e-acute* t *e-and-acute*))))
 
 (assert-event
- (equal (toks-only (tokenize-rust (list #xe9) (rust::edition-2021)))
+ (equal (toks-only (tokenize-rust (list #xe9)
+                                  (rust::edition-2021)
+                                  (rust::version-1.87.0)))
         (list (token-ident *e-acute* nil *e-acute*))))
+
+(assert-event
+ (equal (toks-only (tokenize-rust (list #x65 #x301)
+                                  (rust::edition-2024)
+                                  (rust::version-1.100.0)))
+        (list (token-ident *e-acute* nil *e-and-acute*))))
 
 ; U+212A (Kelvin sign) is the one character of identifiers
 ; whose NFC form is in ASCII: the identifier is K.
 
 (assert-event
- (equal (toks-only (tokenize-rust (list #x212a) (rust::edition-2024)))
+ (equal (toks-only (tokenize-rust (list #x212a)
+                                  (rust::edition-2024)
+                                  (rust::version-1.87.0)))
         (list (token-ident "K"
                            nil
                            (acl2::implode (list (code-char #xe2)
                                                 (code-char #x84)
                                                 (code-char #xaa)))))))
 
-; The names of lifetimes are not normalized.
+; The names of lifetimes are normalized in rustc 1.100.0,
+; and not in rustc 1.87.0; the token keeps the spelling.
 
 (assert-event
- (equal (toks-only (tokenize-rust (list #x27 #x65 #x301) (rust::edition-2024)))
-        (list (token-lifetime *e-and-acute* nil))))
+ (equal (toks-only (tokenize-rust (list #x27 #x65 #x301)
+                                  (rust::edition-2024)
+                                  (rust::version-1.87.0)))
+        (list (token-lifetime *e-and-acute* nil *e-and-acute*))))
 
 (assert-event
  (equal (toks-only (tokenize-rust (list #x27 #x72 #x23 #x65 #x301)
-                                  (rust::edition-2024)))
-        (list (token-lifetime *e-and-acute* t))))
+                                  (rust::edition-2024)
+                                  (rust::version-1.87.0)))
+        (list (token-lifetime *e-and-acute* t *e-and-acute*))))
+
+(assert-event
+ (equal (toks-only (tokenize-rust (list #x27 #x65 #x301)
+                                  (rust::edition-2024)
+                                  (rust::version-1.100.0)))
+        (list (token-lifetime *e-acute* nil *e-and-acute*))))
+
+(assert-event
+ (equal (toks-only (tokenize-rust (list #x27 #x72 #x23 #x65 #x301)
+                                  (rust::edition-2024)
+                                  (rust::version-1.100.0)))
+        (list (token-lifetime *e-acute* t *e-and-acute*))))
+
+(assert-event
+ (equal (toks-only (tokenize-rust (list #x27 #x212a)
+                                  (rust::edition-2024)
+                                  (rust::version-1.100.0)))
+        (list (token-lifetime "K"
+                              nil
+                              (acl2::implode (list (code-char #xe2)
+                                                   (code-char #x84)
+                                                   (code-char #xaa)))))))
+
+; U+088F, a letter that Unicode 17.0.0 added,
+; makes an identifier and a lifetime in rustc 1.100.0,
+; and no token in rustc 1.87.0.
+
+(defconst *u+088f* ; U+088F, in UTF-8
+  (acl2::implode (list (code-char #xe0) (code-char #xa2) (code-char #x8f))))
+
+(assert-event
+ (reserrp (tokenize-rust (list #x88f)
+                         (rust::edition-2024)
+                         (rust::version-1.87.0))))
+
+(assert-event
+ (equal (toks-only (tokenize-rust (list #x88f)
+                                  (rust::edition-2024)
+                                  (rust::version-1.100.0)))
+        (list (ident *u+088f* nil))))
+
+(assert-event
+ (reserrp (tokenize-rust (list #x27 #x88f)
+                         (rust::edition-2024)
+                         (rust::version-1.87.0))))
+
+(assert-event
+ (equal (toks-only (tokenize-rust (list #x27 #x88f)
+                                  (rust::edition-2024)
+                                  (rust::version-1.100.0)))
+        (list (lifetime-tok *u+088f* nil))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -492,7 +574,9 @@ bc")))
 
 (assert-event
  (b* ((nats (list #x61 #x2028 #x62))
-      (tokens+spans (tokenize-rust nats (rust::edition-2024)))
+      (tokens+spans (tokenize-rust nats
+                                   (rust::edition-2024)
+                                   (rust::version-1.87.0)))
       ((when (reserrp tokens+spans)) nil)
       ((list ts1 ts2) tokens+spans))
    (and (equal (token+span->token ts1) (ident "a" nil))
@@ -564,8 +648,10 @@ b\" c")
 ; The lexeme-level abstraction keeps trivia, for exact reprinting.
 
 (assert-event
- (equal (abs-lexeme-list (lexemize-rust-from-string "x // c")
-                         (rust::edition-2024))
+ (equal (abs-lexeme-list (lexemize-rust-from-string (unicode::version-v16.0.0)
+                                                    "x // c")
+                         (rust::edition-2024)
+                         (rust::version-1.87.0))
         (list (lexeme-token (ident "x" nil))
               (lexeme-whitespace " ")
               (lexeme-comment nil " c"))))

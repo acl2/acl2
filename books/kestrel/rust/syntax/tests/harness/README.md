@@ -43,6 +43,9 @@ and the ACL2 side also checks the parser against its specification.
   and the libraries of their compilers
   (`rustup component add rustc-dev --toolchain 1.87.0`,
   and the same with 1.100.0).
+- For lexeywan, a clone of it (`https://github.com/mattheww/lexeywan`),
+  cargo with the toolchain 1.100.0 and the libraries of its compiler,
+  and access to crates.io when building.
 
 ## The data directory
 
@@ -62,7 +65,17 @@ Run the shell commands from this directory.
 
 1. Generate the inputs (only after adding a category to `gen_tests.py`):
 
-       python3 gen_tests.py $DATA/tests
+       python3 gen_tests.py $DATA/tests /path/to/lexeywan
+
+   The second argument is a clone of lexeywan
+   (`https://github.com/mattheww/lexeywan`, at the commit `f118ae1`),
+   a description of rustc's lexer with an implementation of it.
+   The category `lexeywan` is the inputs on which
+   lexeywan compares its implementation with rustc
+   (1,479 strings, written by hand,
+   from its file `src/framework/testcases.rs`).
+   They are read from the clone, not copied into this repository.
+   Without the argument there is no such category.
 
 2. Run them through rustc.
    Categories that already have a result file are skipped,
@@ -72,21 +85,31 @@ Run the shell commands from this directory.
        python3 run_rustc.py $DATA/tests $DATA/rustc-1.87.0-2021 --edition 2021
        python3 run_rustc.py $DATA/tests $DATA/rustc-1.87.0-2024 --edition 2024
 
+   And for rustc 1.100.0:
+
+       RUSTC=$(rustup which --toolchain 1.100.0 rustc) python3 run_rustc.py $DATA/tests $DATA/rustc-1.100.0-2021 --edition 2021
+       RUSTC=$(rustup which --toolchain 1.100.0 rustc) python3 run_rustc.py $DATA/tests $DATA/rustc-1.100.0-2024 --edition 2024
+
 3. Convert the inputs for ACL2:
 
        python3 to_acl2.py $DATA/tests.lsp $DATA/tests
 
-4. Run them through the ACL2 lexer, tokenizer, and token-tree builder
+4. Run them through the ACL2 lexer, tokenizer, and token-tree builder,
+   in each edition and each version of Rust
    (a few seconds each):
 
        (include-book "kestrel/rust/syntax/tests/harness/driver" :dir :system)
-       (rust$::rv-go "/data/tests.lsp" "/data/acl2-2021.lsp" (rust::edition-2021) state)
-       (rust$::rv-go "/data/tests.lsp" "/data/acl2-2024.lsp" (rust::edition-2024) state)
+       (rust$::rv-go "/data/tests.lsp" "/data/acl2-1.87.0-2021.lsp" (rust::edition-2021) (rust::version-1.87.0) state)
+       (rust$::rv-go "/data/tests.lsp" "/data/acl2-1.87.0-2024.lsp" (rust::edition-2024) (rust::version-1.87.0) state)
+       (rust$::rv-go "/data/tests.lsp" "/data/acl2-1.100.0-2021.lsp" (rust::edition-2021) (rust::version-1.100.0) state)
+       (rust$::rv-go "/data/tests.lsp" "/data/acl2-1.100.0-2024.lsp" (rust::edition-2024) (rust::version-1.100.0) state)
 
 5. Compare:
 
-       python3 compare.py $DATA/tests $DATA/rustc-1.87.0-2021 $DATA/acl2-2021.lsp
-       python3 compare.py $DATA/tests $DATA/rustc-1.87.0-2024 $DATA/acl2-2024.lsp
+       python3 compare.py $DATA/tests $DATA/rustc-1.87.0-2021 $DATA/acl2-1.87.0-2021.lsp
+       python3 compare.py $DATA/tests $DATA/rustc-1.87.0-2024 $DATA/acl2-1.87.0-2024.lsp
+       python3 compare.py $DATA/tests $DATA/rustc-1.100.0-2021 $DATA/acl2-1.100.0-2021.lsp
+       python3 compare.py $DATA/tests $DATA/rustc-1.100.0-2024 $DATA/acl2-1.100.0-2024.lsp
 
    The output gives the totals, then the disagreements in groups,
    with a few examples each.
@@ -168,7 +191,7 @@ After a change to the parser, recertify and repeat steps 4 and 5.
     python3 run_rustc.py $DATA/files.json $DATA/files-rustc.json --deep
     python3 to_acl2.py $DATA/files.lsp $DATA/files.json
 
-    (rust$::rv-go-files "/data/files.lsp" "/data/files-acl2.lsp" state)
+    (rust$::rv-go-files "/data/files.lsp" "/data/files-acl2.lsp" (rust::version-1.87.0) state)
 
     python3 compare_files.py $DATA/files.json $DATA/files-rustc.json $DATA/files-acl2.lsp
 
@@ -287,7 +310,10 @@ and run with the `rustc` of the same toolchain.
      and lines and columns in the debug output,
      which are computed from the offsets and the source text.
      The span of an identifier, which the debug output does not have,
-     is checked against the source text, which has the name there.
+     is checked against the source text, which has the name there,
+     or a text whose NFC form is the name
+     (rustc normalizes the names of identifiers,
+     and rustc 1.100.0 those of lifetimes and labels).
 
    What remains trusted is that rustc's debug code and the driver
    do not misreport the tree in the same way,
@@ -427,19 +453,19 @@ the two trees are the same:
 
 | Place | 1.87.0, 2021 | 1.87.0, 2024 | 1.100.0, 2021 | 1.100.0, 2024 |
 |---|---|---|---|---|
-| `type` | 8,788 | 8,738 | 8,786 | 8,736 |
-| `type-no-bounds` | 6,715 | 6,671 | 6,714 | 6,670 |
-| `generic-params` | 1,340 | 1,287 | 1,340 | 1,287 |
-| `where-clause` | 2,045 | 2,008 | 1,739 | 1,702 |
-| `pattern` | 1,716 | 1,711 | 1,527 | 1,522 |
-| `pattern-no-top-alt` | 1,565 | 1,560 | 1,376 | 1,371 |
-| `expression` | 10,169 | 10,124 | 10,268 | 10,240 |
-| `statements` | 11,265 | 11,247 | 11,266 | 11,248 |
-| `items` | 2,496 | 2,428 | 2,408 | 2,340 |
-| `trait-items` | 192 | 184 | 192 | 184 |
-| `impl-items` | 192 | 184 | 192 | 184 |
+| `type` | 8,965 | 8,915 | 8,963 | 8,913 |
+| `type-no-bounds` | 6,803 | 6,759 | 6,802 | 6,758 |
+| `generic-params` | 1,402 | 1,349 | 1,402 | 1,349 |
+| `where-clause` | 2,082 | 2,045 | 1,776 | 1,739 |
+| `pattern` | 1,792 | 1,787 | 1,603 | 1,598 |
+| `pattern-no-top-alt` | 1,641 | 1,636 | 1,452 | 1,447 |
+| `expression` | 10,382 | 10,337 | 10,481 | 10,453 |
+| `statements` | 11,315 | 11,297 | 11,316 | 11,298 |
+| `items` | 2,723 | 2,655 | 2,635 | 2,567 |
+| `trait-items` | 216 | 208 | 216 | 208 |
+| `impl-items` | 216 | 208 | 216 | 208 |
 | `extern-items` | 113 | 110 | 113 | 110 |
-| all | 46,596 | 46,252 | 45,921 | 45,594 |
+| all | 47,650 | 47,306 | 46,975 | 46,648 |
 
 These are all the inputs that both parsers accept.
 
@@ -517,9 +543,13 @@ What comes before lexing
 applies to a file as a whole,
 so these tests are whole files, given as bytes.
 `input_format.py` generates them (31,120 files),
-runs them through rustc (about 2 minutes), and compares:
+and also makes a file of each input of the files of short inputs
+that come after the directory:
+the category `lexeywan` (see "Short inputs") gives 1,479 files,
+some of which start with a byte order mark, a shebang, or a frontmatter.
+It runs them through rustc (about 2 minutes), and compares:
 
-    python3 input_format.py gen $DATA/input-format
+    python3 input_format.py gen $DATA/input-format $DATA/tests/lexeywan.json
     python3 input_format.py rustc $DATA/input-format --toolchain 1.87.0 --edition 2021
 
     (rust$::rv-go-input "/data/input-format/cases.lsp" "/data/input-format/acl2-2021.lsp" (rust::edition-2021) (rust::version-1.87.0) state)
@@ -530,7 +560,18 @@ The output gives the totals, then the disagreements.
 It also lists rustc's first error for each file
 in which rustc found no error of its lexer:
 check that none of these messages is one of the lexer's
-(the script tells them by how they begin: see `LEX` in it).
+(the script tells them by how they begin or end:
+see `LEX` in it, taken from the sources of rustc's lexer).
+Two kinds of files are counted apart from the disagreements.
+rustc reports an identifier with an emoji only once the file is parsed,
+so on a file that does not parse, it does not tell.
+And rustc 1.100.0 reads a frontmatter at the start of a file,
+where the input layer, as rustc 1.87.0, takes the dashes as tokens
+(see the xdoc topic `rust$::input-format`):
+both versions reject such a file, but at different stages,
+so with rustc 1.100.0 its class can differ
+(the script tells the version by the name of the file of results).
+There should be no disagreement.
 
 The script also has hand-written cases,
 each with the result expected of rustc:
@@ -558,8 +599,8 @@ Build it with its output outside the books, and run it in each edition:
     $DATA/rustc-lexer-driver-target/release/rustc-lexer-driver $DATA/tests $DATA/rustc-lexer-2021 --edition 2021
     $DATA/rustc-lexer-driver-target/release/rustc-lexer-driver $DATA/tests $DATA/rustc-lexer-2024 --edition 2024
 
-    (rust$::rv-go-kinds "/data/tests.lsp" "/data/acl2-kinds-2021.lsp" (rust::edition-2021) state)
-    (rust$::rv-go-kinds "/data/tests.lsp" "/data/acl2-kinds-2024.lsp" (rust::edition-2024) state)
+    (rust$::rv-go-kinds "/data/tests.lsp" "/data/acl2-kinds-2021.lsp" (rust::edition-2021) (rust::version-1.87.0) state)
+    (rust$::rv-go-kinds "/data/tests.lsp" "/data/acl2-kinds-2024.lsp" (rust::edition-2024) (rust::version-1.87.0) state)
 
     python3 compare_kinds.py $DATA/tests $DATA/rustc-1.87.0-2021 $DATA/rustc-lexer-2021 $DATA/acl2-kinds-2021.lsp
     python3 compare_kinds.py $DATA/tests $DATA/rustc-1.87.0-2024 $DATA/rustc-lexer-2024 $DATA/acl2-kinds-2024.lsp
@@ -579,7 +620,7 @@ There should be no disagreement.
 For the whole files (`--deep` because their results from rustc are):
 
     $DATA/rustc-lexer-driver-target/release/rustc-lexer-driver $DATA/files.json $DATA/files-rustc-lexer.json --edition 2021
-    (rust$::rv-go-kinds "/data/files.lsp" "/data/files-acl2-kinds.lsp" (rust::edition-2021) state)
+    (rust$::rv-go-kinds "/data/files.lsp" "/data/files-acl2-kinds.lsp" (rust::edition-2021) (rust::version-1.87.0) state)
     python3 compare_kinds.py $DATA/files.json $DATA/files-rustc.json $DATA/files-rustc-lexer.json $DATA/files-acl2-kinds.lsp --deep
 
 ## Keywords
@@ -596,7 +637,7 @@ after checking that the predicates are those of 1.87.0:
     python3 keywords.py words $DATA/symbol-1.87.0.rs $DATA/keyword-words.lsp
     python3 keywords.py rustc $DATA/symbol-1.87.0.rs $DATA/keywords-rustc-1.87.0.json
 
-    (rust$::rv-go-keywords "/data/keyword-words.lsp" "/data/keywords-acl2.lsp" state)
+    (rust$::rv-go-keywords "/data/keyword-words.lsp" "/data/keywords-acl2.lsp" (rust::version-1.87.0) state)
 
     python3 keywords.py compare $DATA/symbol-1.87.0.rs $DATA/keywords-acl2.lsp $DATA/keywords-rustc-1.87.0.json
 
@@ -623,17 +664,22 @@ and the lexer takes them as identifiers.
 
 ## The lexer against its specification
 
-    (rust$::rv-go-spec "/data/tests.lsp" state)
+    (rust$::rv-go-spec "/data/tests.lsp" (rust::version-1.87.0) state)
+    (rust$::rv-go-spec "/data/tests.lsp" (rust::version-1.100.0) state)
 
 This returns the number of inputs that lex, and the ids of those whose
 lexeme CSTs violate an executable conjunct of `rust$::lexing-okp`
 (every conjunct except maximal munch); there should be none.
+The lexer and its specification use the version of Unicode
+of the version of Rust (`rust$::identifier-unicode-version`).
 It also takes the converted whole files.
 
 ## The tokenizer against its specification
 
-    (rust$::rv-go-tokenization "/data/tests.lsp" (rust::edition-2021) state)
-    (rust$::rv-go-tokenization "/data/tests.lsp" (rust::edition-2024) state)
+    (rust$::rv-go-tokenization "/data/tests.lsp" (rust::edition-2021) (rust::version-1.87.0) state)
+    (rust$::rv-go-tokenization "/data/tests.lsp" (rust::edition-2024) (rust::version-1.87.0) state)
+    (rust$::rv-go-tokenization "/data/tests.lsp" (rust::edition-2021) (rust::version-1.100.0) state)
+    (rust$::rv-go-tokenization "/data/tests.lsp" (rust::edition-2024) (rust::version-1.100.0) state)
 
 This returns the number of inputs that lex, the number of those that
 also tokenize, and the ids of the inputs that lex on which the tokenizer
@@ -648,8 +694,10 @@ exactly when `rust$::keyword-lexeme-cst-p` holds of the lexeme.
 
 ## The lexemes against the text
 
-    (rust$::rv-go-reprint "/data/tests.lsp" (rust::edition-2021) state)
-    (rust$::rv-go-reprint "/data/tests.lsp" (rust::edition-2024) state)
+    (rust$::rv-go-reprint "/data/tests.lsp" (rust::edition-2021) (rust::version-1.87.0) state)
+    (rust$::rv-go-reprint "/data/tests.lsp" (rust::edition-2024) (rust::version-1.87.0) state)
+    (rust$::rv-go-reprint "/data/tests.lsp" (rust::edition-2021) (rust::version-1.100.0) state)
+    (rust$::rv-go-reprint "/data/tests.lsp" (rust::edition-2024) (rust::version-1.100.0) state)
 
 This returns the number of inputs that lex and tokenize,
 and the ids of those whose lexemes, with their spans,
@@ -666,12 +714,10 @@ It also takes the converted whole files.
 ## Another version of rustc
 
 `run_rustc.py` takes the compiler from the environment variable `RUSTC`,
-so the same inputs run through any installed toolchain.
-The results of each version go in directories named after it:
-
-    export RUSTC=$(rustup which --toolchain 1.100.0 rustc)
-    python3 run_rustc.py $DATA/tests $DATA/rustc-1.100.0-2021 --edition 2021
-    python3 run_rustc.py $DATA/tests $DATA/rustc-1.100.0-2024 --edition 2024
+so the same inputs run through any installed toolchain
+(see step 2 of the short inputs, for rustc 1.100.0).
+The results of each version go in directories named after it,
+and compare with each other:
 
     python3 compare_results.py $DATA/tests $DATA/rustc-1.87.0-2021 $DATA/rustc-1.100.0-2021
 
@@ -705,15 +751,121 @@ Build it with its output outside the books, and run it:
 The Reference's rules have no editions and always apply the reserved
 guards, so its results correspond to edition 2024.
 Its results also hold where each token starts and ends.
-To compare those with the spans of the ACL2 tokens:
+To compare those with the spans of the ACL2 tokens, in Rust 1.100.0:
 
-    (rust$::rv-go-bounds "/data/tests.lsp" "/data/acl2-bounds.lsp" state)
+    (rust$::rv-go-bounds "/data/tests.lsp" "/data/acl2-bounds.lsp" (rust::version-1.100.0) state)
 
     python3 compare_bounds.py $DATA/tests $DATA/reference-1.100.0 $DATA/acl2-bounds.lsp
 
 One disagreement outside the known gaps is expected there: `/*!/*/`,
 which the Reference's rules accept, and which rustc and the ACL2 lexer
 reject as an unterminated block comment.
+
+## lexeywan
+
+lexeywan (`mattheww/lexeywan`) describes rustc's lexer as a parsing
+expression grammar, and its program compares an implementation of that
+description with rustc's lexer, which it calls in the same process.
+`lexeywan.patch` adds to the program, at lexeywan's commit `f118ae1`,
+a command `dump`, which writes the results of the implementation on our
+inputs in the format of `reference-driver`, token boundaries included,
+and an option `--inputs-json`, which gives our inputs to its comparison
+with rustc; the head of the patch lists all its changes.
+Clone lexeywan outside the books, apply the patch,
+and build the program with rustc 1.100.0
+(lexeywan itself targets a nightly compiler of August 2026):
+
+    git clone https://github.com/mattheww/lexeywan /path/to/lexeywan
+    git -C /path/to/lexeywan checkout f118ae1
+    git -C /path/to/lexeywan apply $PWD/lexeywan.patch
+    SR=$(rustc +1.100.0 --print sysroot)
+    RUSTC_BOOTSTRAP=1 RUSTFLAGS="-L native=$SR/lib -C link-args=-Wl,-rpath,$SR/lib" cargo +1.100.0 build --release --manifest-path /path/to/lexeywan/Cargo.toml --target-dir $DATA/lexeywan-target
+    L=$DATA/lexeywan-target/release/lexeywan
+
+The program links the libraries of the compiler:
+`RUSTC_BOOTSTRAP=1` lets the stable compiler build it,
+and `RUSTFLAGS` tells the linker, and the program when it runs,
+where those libraries are.
+
+lexeywan's own checks against rustc 1.100.0,
+on its inputs and on every code point alone and after a letter:
+
+    $L test
+    $L identcheck
+
+Its implementation on our short inputs, in each edition:
+
+    for e in 2021 2024; do $L dump $DATA/tests $DATA/lexeywan-$e --edition=$e; done
+    python3 compare_results.py $DATA/tests $DATA/lexeywan-2024 $DATA/rustc-1.100.0-2024
+    python3 compare_bounds.py --fine $DATA/tests $DATA/lexeywan-2024 $DATA/acl2-bounds.lsp
+
+`dump` also counts the model errors of lexeywan,
+inputs on which its description gives no result; there should be none.
+`compare_results.py` compares the acceptance and the counts
+with those of rustc 1.100.0,
+and `compare_bounds.py --fine` the boundaries of the tokens
+with those of the ACL2 lexer in Rust 1.100.0
+(`acl2-bounds.lsp`, as in the section above).
+lexeywan's tokens are finer than ours:
+each punctuation token is one character,
+and keywords and `_` are identifiers.
+So `--fine` splits each ACL2 token made only of punctuation characters
+into its characters before comparing.
+
+The whole files, the same way, from a directory that holds only `files.json`:
+
+    mkdir -p $DATA/lexeywan-files-in && ln -sf ../files.json $DATA/lexeywan-files-in/files.json
+    $L dump $DATA/lexeywan-files-in $DATA/lexeywan-files-2024 --edition=2024
+
+    (rust$::rv-go-bounds "/data/files.lsp" "/data/files-acl2-bounds.lsp" (rust::version-1.100.0) state)
+
+    python3 compare_bounds.py --fine $DATA/lexeywan-files-in $DATA/lexeywan-files-2024 $DATA/files-acl2-bounds.lsp
+
+lexeywan's comparison with rustc in the same process,
+on each file of our short inputs in each edition,
+and on the whole files, from which it removes a shebang as rustc does;
+each prints how many inputs passed and failed, and none should fail:
+
+    for e in 2021 2024; do for f in $DATA/tests/*.json; do $L compare --inputs-json=$f --failures-only --details=never --edition=$e --cleaning=none | tail -1; done; done
+    $L compare --inputs-json=$DATA/files.json --failures-only --details=never --edition=2024 --cleaning=shebang | tail -1
+
+Every code point, alone and after the letter `a` (2,224,128 inputs),
+in a directory of its own:
+
+    python3 gen_tests.py --identcheck $DATA/identcheck/tests
+    python3 to_acl2.py $DATA/identcheck/tests.lsp $DATA/identcheck/tests
+    $L dump $DATA/identcheck/tests $DATA/identcheck/lexeywan-2024 --edition=2024
+
+    (rust$::rv-go-bounds "/data/identcheck/tests.lsp" "/data/identcheck/acl2-bounds-1.100.0.lsp" (rust::version-1.100.0) state)
+
+    python3 compare_bounds.py --fine $DATA/identcheck/tests $DATA/identcheck/lexeywan-2024 $DATA/identcheck/acl2-bounds-1.100.0.lsp
+
+lexeywan's comparison with rustc takes each input as a whole file,
+so for it each input starts with a semicolon and a line feed,
+which keep the input from the start of the file, as in our probe of rustc:
+
+    python3 gen_tests.py --identcheck $DATA/identcheck-prefixed $';\n'
+    $L compare --inputs-json=$DATA/identcheck-prefixed/identcheck.json --failures-only --details=never --edition=2024 --cleaning=none | tail -1
+
+For Rust 1.87.0, the same inputs go through rustc's lexer
+(see the section on the kinds of tokens):
+
+    $DATA/rustc-lexer-driver-target/release/rustc-lexer-driver $DATA/identcheck/tests $DATA/identcheck/rustc-lexer-2021 --edition 2021
+
+    (rust$::rv-go-kinds "/data/identcheck/tests.lsp" "/data/identcheck/acl2-kinds-1.87.0-2021.lsp" (rust::edition-2021) (rust::version-1.87.0) state)
+
+    python3 compare_kinds.py --lexer-verdicts $DATA/identcheck/tests $DATA/identcheck/rustc-lexer-2021 $DATA/identcheck/rustc-lexer-2021 $DATA/identcheck/acl2-kinds-1.87.0-2021.lsp
+
+With `--lexer-verdicts`, `compare_kinds.py` takes the verdicts of rustc
+from the results of `rustc-lexer-driver`:
+an input is accepted when the driver finds no error in it.
+Running rustc itself on these inputs, with `run_rustc.py` as for the
+short inputs, takes about five hours per version and edition
+with `--jobs 4`; `compare.py` and `compare_kinds.py` take its results
+without the option.
+On these inputs the ACL2 lexer in Rust 1.87.0 and in Rust 1.100.0
+differ exactly on the characters that have the property `XID_Continue`
+in Unicode 17.0.0 and not in Unicode 16.0.0.
 
 ## How the comparison works
 
@@ -765,10 +917,14 @@ because the probe puts one after the input.
 The driver then replaces each CR LF pair with LF,
 with the function of the input layer (`rust$::normalize-crlf`),
 because rustc does that when it reads a file.
-`reference-driver` appends the line feed and replaces the pairs itself,
+`reference-driver` appends the line feed,
 and puts each input after a `;` and a line feed,
 because the interpreter treats the start of its input
 as the start of a file.
+The interpreter replaces the pairs itself, once, as rustc does,
+and gives the ranges of the tokens in its input as it was before;
+the driver gives the offsets in the input after the replacement,
+as the ACL2 driver does.
 
 **rustc's lexer.**
 `rustc_lexer` is the first layer of rustc's lexer:
@@ -910,18 +1066,30 @@ also in an item that `#[cfg(any())]` removes;
 the categories `lt-*` have them in each place of a lifetime or a label,
 and in the token trees of macro invocations and attributes,
 where they are not reported.
+The categories `lt-nfc-*` have lifetimes and labels
+whose spellings are not in Unicode Normalization Form C,
+and two spellings of the same name in one input,
+whose names rustc 1.100.0 normalizes and rustc 1.87.0 does not;
+the categories `id-nfc-*` have identifiers written the same ways,
+whose names both versions normalize.
+Whether they are accepted does not show the names:
+rustc's syntax trees do (see "rustc's syntax tree" above).
 
 **Known gaps.**
 `compare.py` and `compare_bounds.py` tag a disagreement as a known gap
 when the input contains something on which the two sides are known
 to differ.
-The only tag is `unicode-version`: the input has a non-ASCII character.
 The characters allowed in identifiers depend on the version of Unicode,
-and the ACL2 lexer uses the one of rustc 1.87.0, which is 16.0.0.
-So there should be no such disagreement with rustc 1.87.0;
-a later rustc, and the Reference's interpreter,
-accept the characters that later versions of Unicode added
-(the categories `unicode17` and `xid-sample` have some).
+and the ACL2 lexer uses that of the version of Rust that it is given:
+16.0.0 for rustc 1.87.0, and 17.0.0 for rustc 1.100.0
+(the categories `unicode17` and `xid-sample` have characters
+that Unicode 17.0.0 added).
+So `compare.py` has no tag:
+there should be no disagreement with rustc of the same version.
+`compare_bounds.py` has one, `unicode-version`,
+for an input with a non-ASCII character:
+the Reference's interpreter takes the characters of identifiers
+from a version of Unicode after 17.0.0.
 The tags are heuristics on the input text, in `known_gaps`,
 so read the examples of a tagged group before trusting it.
 `compare_parse.py` has one tag,
@@ -938,7 +1106,7 @@ and, in an extern block, a type.
 
 | File | Purpose |
 |---|---|
-| `gen_tests.py` | Generates the short inputs, by category |
+| `gen_tests.py` | Generates the short inputs, by category; with `--identcheck`, every code point alone and after a letter |
 | `gen_files.py` | Selects real source files |
 | `run_rustc.py` | Runs inputs through rustc |
 | `to_acl2.py` | Converts inputs to code-point lists for ACL2 |
@@ -950,8 +1118,9 @@ and, in an extern block, a type.
 | `compare_parse.py` | Compares the results of the parser |
 | `compare_files.py` | Compares the results on whole files |
 | `compare_results.py` | Compares two directories of results (two versions of rustc, or the Reference's interpreter and rustc) |
-| `compare_bounds.py` | Compares the token boundaries of the ACL2 lexer with those of the Reference's interpreter |
+| `compare_bounds.py` | Compares the token boundaries of the ACL2 lexer with those of the Reference's interpreter, or of lexeywan (`--fine`) |
 | `reference-driver/` | Runs the short inputs through the Reference's interpreter |
+| `lexeywan.patch` | Adds to lexeywan (`mattheww/lexeywan`, at `f118ae1`) a command `dump`, which runs our inputs through its implementation, and an option `--inputs-json`, which gives them to its comparison with rustc |
 | `rustc-lexer-driver/` | Runs the short inputs and the whole files through rustc's lexer, giving the kind and the boundaries of each token |
 | `compare_kinds.py` | Compares the kinds and the boundaries of the ACL2 lexemes with those of the tokens of rustc's lexer |
 | `rustc-ast-driver/` | Writes the syntax tree of rustc's parser as an S-expression, without rustc's debug code; built with rustc 1.87.0 or 1.100.0, whose declarations of the types of the tree it picks |

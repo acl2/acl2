@@ -85,7 +85,6 @@
   (define theoremp-proof-eq-refl ((axioms form-setp)
                                   (term ltermp))
     :returns (proof theoremp-proofp)
-    :parents nil
     (b* ((axioms (form-set-fix axioms))
          (term (lterm-fix term))
          ;; X = X, by the reflexivity axiom:
@@ -133,7 +132,6 @@
                                   (term2 ltermp)
                                   (proof theoremp-proofp))
     :returns (new-proof theoremp-proofp)
-    :parents nil
     (b* ((axioms (form-set-fix axioms))
          (term1 (lterm-fix term1))
          (term2 (lterm-fix term2))
@@ -215,7 +213,6 @@
                                          (term1 ltermp)
                                          (term2 ltermp))
     :returns (proof theoremp-proofp)
-    :parents nil
     (b* ((axioms (form-set-fix axioms))
          (term1 (lterm-fix term1))
          (term2 (lterm-fix term2))
@@ -302,7 +299,6 @@
                                    (proof1 theoremp-proofp)
                                    (proof2 theoremp-proofp))
     :returns (new-proof theoremp-proofp)
-    :parents nil
     (b* ((axioms (form-set-fix axioms))
          (term1 (lterm-fix term1))
          (term2 (lterm-fix term2))
@@ -394,7 +390,6 @@
                                           (term2 ltermp)
                                           (term3 ltermp))
     :returns (proof theoremp-proofp)
-    :parents nil
     (b* ((axioms (form-set-fix axioms))
          (term1 (lterm-fix term1))
          (term2 (lterm-fix term2))
@@ -474,7 +469,6 @@
                                            (proof1 theoremp-proofp)
                                            (proof2 theoremp-proofp))
     :returns (new-proof theoremp-proofp)
-    :parents nil
     (b* ((axioms (form-set-fix axioms))
          (term1 (lterm-fix term1))
          (term2 (lterm-fix term2))
@@ -534,7 +528,6 @@
                                                   (term2 ltermp)
                                                   (term3 ltermp))
     :returns (proof theoremp-proofp)
-    :parents nil
     (b* ((axioms (form-set-fix axioms))
          (term1 (lterm-fix term1))
          (term2 (lterm-fix term2))
@@ -605,7 +598,6 @@
                                    (term2 ltermp)
                                    (proof theoremp-proofp))
     :returns (new-proof theoremp-proofp)
-    :parents nil
     (b* ((axioms (form-set-fix axioms))
          (term1 (lterm-fix term1))
          (term2 (lterm-fix term2))
@@ -663,7 +655,6 @@
                                        (proof1 theoremp-proofp)
                                        (proof2 theoremp-proofp))
     :returns (new-proof theoremp-proofp)
-    :parents nil
     (b* ((axioms (form-set-fix axioms))
          (term1 (lterm-fix term1))
          (term2 (lterm-fix term2))
@@ -741,7 +732,6 @@
                                               (term3 ltermp)
                                               (proof theoremp-proofp))
     :returns (new-proof theoremp-proofp)
-    :parents nil
     (b* ((axioms (form-set-fix axioms))
          (term1 (lterm-fix term1))
          (term2 (lterm-fix term2))
@@ -854,7 +844,6 @@
                                        (proof1 theoremp-proofp)
                                        (proof2 theoremp-proofp))
     :returns (new-proof theoremp-proofp)
-    :parents nil
     (b* ((axioms (form-set-fix axioms))
          (term1 (lterm-fix term1))
          (term2 (lterm-fix term2))
@@ -936,7 +925,6 @@
                                       (proof1 theoremp-proofp)
                                       (proof2 theoremp-proofp))
     :returns (new-proof theoremp-proofp)
-    :parents nil
     (b* ((axioms (form-set-fix axioms))
          (term1 (lterm-fix term1))
          (term2 (lterm-fix term2))

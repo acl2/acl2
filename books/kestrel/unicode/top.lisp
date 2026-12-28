@@ -17,6 +17,7 @@
 (include-book "runs")
 (include-book "range-trees")
 (include-book "maps")
+(include-book "map-value-ranges")
 (include-book "general-category-tables")
 (include-book "general-category")
 (include-book "general-category-changes")
@@ -78,7 +79,9 @@
 (include-book "utf-32")
 (include-book "encoding-schemes")
 (include-book "encoding-form-conversions")
+(include-book "code-unit-offsets")
 (include-book "binary-order")
+(include-book "cesu-8")
 (include-book "property-relations")
 (include-book "identifier-status-normalization")
 (include-book "confusables")
@@ -87,6 +90,11 @@
 (include-book "bidi-insertion-theorem")
 (include-book "bidi-canonical-equivalence")
 (include-book "bidi-canonical-theorem")
+(include-book "bidi-reordering-pairs")
+(include-book "bidi-lines")
+(include-book "bidi-boundary-neutrals")
+(include-book "bidi-bracket-pair-directions")
+(include-book "bidi-plain-bracket-pairs")
 (include-book "mixed-scripts")
 (include-book "confusable-kinds")
 (include-book "bidi-confusable-kinds")
@@ -98,7 +106,17 @@
 (include-book "visibly-mixed-script-chunks")
 (include-book "source-code-security-profile")
 (include-book "block-comments")
+(include-book "source-code-ordering")
+(include-book "source-code-ordering-theorem")
+(include-book "source-code-nested-ordering")
+(include-book "source-code-plain-text")
+(include-book "source-code-plain-text-theorem")
+(include-book "source-code-plain-text-brackets")
+(include-book "source-code-plain-text-corrected")
+(include-book "source-code-plain-text-corrected-theorem")
+(include-book "multiple-visual-forms")
 (include-book "name-tables")
+(include-book "jamo-short-names")
 (include-book "names")
 (include-book "name-aliases")
 (include-book "named-sequences")
@@ -106,6 +124,7 @@
 (include-book "code-point-labels")
 (include-book "grapheme-cluster-break-tables")
 (include-book "grapheme-extend")
+(include-book "escaped-code-points")
 (include-book "indic-conjunct-break")
 (include-book "grapheme-cluster-break")
 (include-book "grapheme-clusters")
@@ -117,6 +136,10 @@
 (include-book "hangul-syllable-type")
 (include-book "indic-syllabic-category-tables")
 (include-book "indic-syllabic-category")
+(include-book "indic-positional-category-tables")
+(include-book "indic-positional-category")
+(include-book "age-tables")
+(include-book "age")
 (include-book "indic-conjunct-break-derivation")
 (include-book "hangul-syllable-boundaries")
 (include-book "word-break-tables")
@@ -165,6 +188,17 @@
 (include-book "compatibility-properties")
 (include-book "simple-loose-matches")
 (include-book "line-boundaries")
+(include-book "property-classes")
+(include-book "property-string-classes")
+(include-book "character-classes")
+(include-book "regular-expressions")
+(include-book "string-classes")
+(include-book "case-insensitive-matching")
+(include-book "regular-expression-line-variants")
+(include-book "regular-expression-captures")
+(include-book "regular-expression-match-orders")
+(include-book "regular-expression-ordered-captures")
+(include-book "regular-expression-match-iterations")
 (include-book "variation-sequences")
 (include-book "emoji-sequences")
 (include-book "emoji-qualification")
@@ -253,6 +287,17 @@
       and that UTF-16 does not:
       see @(see binary-order).")
     (xdoc::li
+     "The offsets of a UTF-8 byte sequence
+      at which the encoding of a scalar value starts,
+      which are where the sequence can be cut:
+      see @(see utf-8-code-point-boundaries).")
+    (xdoc::li
+     "CESU-8, the compatibility encoding scheme
+      that writes each UTF-16 code unit as UTF-8 writes a code point,
+      with the proofs that decoding undoes encoding
+      and that its bytes are in the order of the UTF-16 code units:
+      see @(see cesu-8).")
+    (xdoc::li
      "A decoder of UTF-8
       that replaces what is not well-formed by U+FFFD
       as Section 3.9.6 of the Standard describes,
@@ -274,6 +319,14 @@
       with the proofs that each conversion
       gives what decoding and then encoding gives:
       see @(see encoding-form-conversions).")
+    (xdoc::li
+     "The number of code units of a text in each encoding form,
+      and the offsets, in code units, of the positions of a text,
+      which count code points, with the position of an offset,
+      the proofs that the two are inverses of each other,
+      and the proof that in UTF-8 these offsets
+      are the code point boundaries of the encoding of the text:
+      see @(see code-unit-offsets).")
     (xdoc::li
      "The @('General_Category') property,
       which says whether a code point is a letter, a mark, a number,
@@ -375,10 +428,42 @@
       which allows the join controls where their contexts allow them,
       with the proof that it has every identifier
       of the General Security Profile,
-      and the check of the extent of block comments,
+      the check of the extent of block comments,
+      and the check for an entity that is referred to
+      by identifiers of several visual forms,
       of Unicode Source Code Handling:
-      see @(see source-code-security-profile)
-      and @(see block-comment-extent).")
+      see @(see source-code-security-profile),
+      @(see block-comment-extent)
+      and @(see multiple-visual-forms).")
+    (xdoc::li
+     "The order in which a line of source code is displayed,
+      of Unicode Source Code Handling:
+      the atoms into which a computer language cuts a line,
+      the basic ordering,
+      and the insertion of isolates that the specification
+      gives as equivalent to it,
+      with the examples of the specification,
+      with lines for which the two differ,
+      and with the proof that the two are the same
+      for every line that meets three conditions:
+      see @(see source-code-ordering).
+      The same for an atom whose text is in a nested computer language,
+      and the ordering for literal text with interspersed syntax,
+      with the examples of the specification:
+      see @(see source-code-nested-ordering).
+      The conversion of source code to plain text,
+      which puts formatting characters between the atoms
+      and in the comments,
+      with the proof that it is idempotent
+      on the lines whose atoms meet three conditions,
+      and the check of the bracket pairs of the converted lines:
+      see @(see source-code-plain-text).
+      That conversion with four changes of this library,
+      for which a line converted without an error
+      is displayed as the specification says
+      on the lines of a check,
+      which is proved for a part of the lines:
+      see @(see corrected-plain-text-conversion).")
     (xdoc::li
      "The four normalization forms, which are
       Normalization Forms D, C, KD and KC (NFD, NFC, NFKD and NFKC),
@@ -690,6 +775,29 @@
       and the newline sequences and the logical lines of a text:
       see @(see simple-loose-matches) and @(see line-boundaries).")
     (xdoc::li
+     "Regular expressions over code points [UTS #18]:
+      character classes given by lists of ranges,
+      by properties whose names match loosely,
+      and by the operations on sets;
+      the stretches of a text that a regular expression matches,
+      and a matcher that lists them
+      in the order in which a backtracking matcher finds them,
+      with the proof that the two agree;
+      the boundaries of words and of lines as regular expressions;
+      the search for the first match;
+      and matching without regard to case,
+      with the proofs that it does not tell apart two texts
+      that have the same simple case folding,
+      and that a literal matches the strings
+      that have the same simple case folding as its own:
+      see @(see regular-expressions).")
+    (xdoc::li
+     "The character classes with strings of regular expressions
+      and the properties of strings, such as @('RGI_Emoji'),
+      with the complement in the set of the code points
+      and the full complement:
+      see @(see string-classes).")
+    (xdoc::li
      "The bidirectional control characters,
       which a lexer may have to reject or report:
       see @(see bidi-controls).")
@@ -813,6 +921,23 @@
       see @(see logical-order-exception)
       and @(see modifier-combining-marks).")
     (xdoc::li
+     "The @('Indic_Positional_Category') property,
+      which tells on which side of a consonant
+      a dependent vowel of an Indic script is placed,
+      with the proof that its value for the vowels
+      that are stored before the consonant
+      is the @('Logical_Order_Exception') property:
+      see @(see indic-positional-category-property).")
+    (xdoc::li
+     "The @('Age') property,
+      which gives the version of Unicode
+      in which a code point was first assigned,
+      with the proofs that an age does not change
+      from a version to a later one,
+      and that the code points with the age of a version
+      are those that the version assigns:
+      see @(see age-property).")
+    (xdoc::li
      "The @('Block') property: see @(see blocks).")
     (xdoc::li
      "The names of the characters,
@@ -832,7 +957,10 @@
     (xdoc::li
      "The seven basic types of code points,
       such as graphic, control and reserved:
-      see @(see code-point-types).")
+      see @(see code-point-types).
+      The code points that a display for programmers
+      writes as escapes:
+      see @(see escaped-code-points).")
     (xdoc::li
      "The extended and the legacy grapheme clusters of a text,
       which are what a reader takes as single characters,
@@ -991,7 +1119,11 @@
       @('kestrel/unicode/range-trees')
       for @(tsee range-tree-from-entries), @(tsee range-tree-find)
       and the macro @(tsee def-range-tree).
-      It loads no tables either.")
+      It loads no tables either.
+      @('kestrel/unicode/map-value-ranges')
+      for @(tsee map-value-ranges), the ranges of the code points
+      to which a map gives a value.
+      It loads @('range-operations') and no tables.")
     (xdoc::li
      "@('kestrel/unicode/id') for @(tsee id-start-p)
       and @(tsee id-continue-p), which loads @('xid');
@@ -1056,7 +1188,44 @@
       @('kestrel/unicode/block-comments')
       for @(tsee block-comment-warning-p),
       which loads @('bidi-skeleton'), @('line-boundaries')
-      and @('line-break').")
+      and @('line-break');
+      @('kestrel/unicode/source-code-ordering')
+      for @(tsee basic-ordering-display)
+      and @(tsee basic-ordering-with-isolates),
+      which loads @('bidi-display');
+      @('kestrel/unicode/source-code-ordering-theorem')
+      for @(tsee isolate-insertion-conditions-p)
+      and the theorems about the isolate insertion,
+      which loads @('source-code-ordering')
+      and @('bidi-closed-classes')
+      (for @(tsee bidi-closed-classes-p));
+      @('kestrel/unicode/source-code-nested-ordering')
+      for @(tsee nested-text-with-isolates)
+      and @(tsee nested-ordering-order),
+      which loads @('source-code-ordering');
+      @('kestrel/unicode/source-code-plain-text')
+      for @(tsee plain-text-conversion-of-lines)
+      and @(tsee directional-formatting-warning-p),
+      which loads @('source-code-ordering');
+      @('kestrel/unicode/source-code-plain-text-theorem')
+      for the theorems about that conversion,
+      which loads @('source-code-plain-text');
+      @('kestrel/unicode/source-code-plain-text-brackets')
+      for @(tsee plain-text-bracket-warning-p),
+      which loads @('source-code-plain-text')
+      and @('bidi-bracket-pair-directions');
+      @('kestrel/unicode/source-code-plain-text-corrected')
+      for @(tsee corrected-plain-text-conversion-of-lines),
+      which loads @('source-code-plain-text-brackets')
+      and @('right-to-left-free');
+      @('kestrel/unicode/source-code-plain-text-corrected-theorem')
+      for the theorems about that conversion,
+      which loads @('source-code-plain-text-corrected'),
+      @('source-code-plain-text-theorem')
+      and @('bidi-self-contained');
+      @('kestrel/unicode/multiple-visual-forms')
+      for @(tsee multiple-visual-forms-p),
+      which loads @('normalization').")
     (xdoc::li
      "@('kestrel/unicode/grapheme-clusters')
       for @(tsee grapheme-clusters) and @(tsee grapheme-boundary-p),
@@ -1256,6 +1425,17 @@
       Each loads @('general-category') and @('scripts'),
       and the second also loads @('combining-classes').")
     (xdoc::li
+     "@('kestrel/unicode/indic-positional-category')
+      for @(tsee code-point-indic-positional-category),
+      which loads @('general-category') and @('logical-order-exception');
+      and @('kestrel/unicode/age')
+      for @(tsee code-point-age) and @(tsee age-at-most-p),
+      which loads @('general-category') and @('noncharacters').")
+    (xdoc::li
+     "@('kestrel/unicode/escaped-code-points')
+      for @(tsee escaped-code-point-p),
+      which loads @('code-point-types') and @('grapheme-extend').")
+    (xdoc::li
      "@('kestrel/unicode/case-mappings')
       for @(tsee uppercase-mapping), @(tsee lowercase-mapping),
       @(tsee titlecase-mapping) and the simple case mappings,
@@ -1295,8 +1475,9 @@
       @('normalization'), @('scripts') and @('general-category');
       @('kestrel/unicode/property-aliases')
       for @(tsee property-with-loose-alias),
-      @(tsee property-value-with-loose-alias)
-      and @(tsee symbolic-value-loose-key),
+      @(tsee property-value-with-loose-alias),
+      @(tsee symbolic-value-loose-key) and @(tsee numeral-value)
+      (see @(see numeric-value-matching)),
       which loads its tables only;
       @('kestrel/unicode/case-folding-by-case-mappings')
       for @(tsee to-simple-lowercase-of-uppercase),
@@ -1342,7 +1523,8 @@
       and @(tsee bidi-explicit-formatting-class).")
     (xdoc::li
      "@('kestrel/unicode/bidi-brackets')
-      for @(tsee code-point-bidi-bracket),
+      for @(tsee code-point-bidi-bracket)
+      and @(tsee code-point-bidi-paired-bracket-type),
       and @('kestrel/unicode/bidi-mirroring')
       for @(tsee code-point-bidi-mirroring-glyph),
       which loads @('bidi-brackets').")
@@ -1358,8 +1540,13 @@
       in @('bidi-rearrangement'), @('bidi-left-to-right'),
       @('bidi-confinement'), @('bidi-guarded-theorem'),
       @('bidi-self-contained'), @('bidi-insertion-theorem'),
-      @('bidi-canonical-equivalence') and @('bidi-canonical-theorem'):
+      @('bidi-canonical-equivalence'), @('bidi-canonical-theorem'),
+      @('bidi-reordering-pairs') and @('bidi-boundary-neutrals'):
       see @(see bidirectional-algorithm).
+      @('kestrel/unicode/bidi-lines')
+      for @(tsee bidi-levels-of-line)
+      and @(tsee bidi-display-order-of-line),
+      which loads the first six of those seven books.
       @('kestrel/unicode/right-to-left-free')
       for @(tsee right-to-left-free-p),
       which loads only @('bidi-class').
@@ -1376,7 +1563,16 @@
       for the theorems that the algorithm displays a name
       that satisfies @(tsee bidi-rule-wide-p)
       as @(tsee bidi-name-display) says,
-      which loads the whole algorithm.")
+      which loads the whole algorithm.
+      @('kestrel/unicode/bidi-bracket-pair-directions')
+      for @(tsee bidi-paragraph-directed-pairs),
+      which loads the rules of the algorithm up to the resolved levels
+      (@('bidi-resolved-levels')) and not the rest.
+      @('kestrel/unicode/bidi-plain-bracket-pairs')
+      for the two theorems about those pairs in a plain paragraph
+      (see @(see bidi-plain-bracket-pairs)),
+      which loads @('bidi-bracket-pair-directions')
+      and @('bidi-confinement').")
     (xdoc::li
      "@('kestrel/unicode/normalization') for @(tsee nfd), @(tsee nfc),
       @(tsee nfkd) and @(tsee nfkc),
@@ -1469,9 +1665,13 @@
     (xdoc::li
      "@('kestrel/unicode/names') for @(tsee code-point-name),
       @(tsee name-code-point) and @(tsee loose-name-code-point).
-      It loads @('hangul') and @('general-category'),
+      It loads @('jamo-short-names'), @('hangul')
+      and @('general-category'),
       and the tables of the names, which are the largest of the library
-      and which only this part and the next two load.")
+      and which this part, the next two and the character classes load.
+      @('kestrel/unicode/jamo-short-names') for @(tsee jamo-short-name)
+      loads the table of the short names of the jamo
+      and not those of the names.")
     (xdoc::li
      "@('kestrel/unicode/name-aliases')
       for @(tsee code-point-name-aliases),
@@ -1509,6 +1709,39 @@
       for @(tsee newline-sequence-length) and @(tsee logical-lines),
       which loads no table.")
     (xdoc::li
+     "@('kestrel/unicode/regular-expressions')
+      for @(tsee regular-expression-match-p),
+      @(tsee regular-expression-match-ends)
+      and @(tsee regular-expression-search);
+      it loads @('character-classes') for @(tsee character-class),
+      which loads @('property-string-classes'),
+      @('property-classes') and @('simple-loose-matches'),
+      and with them the tables of the properties
+      that a character class can name,
+      those of the names of the code points among them.
+      @('kestrel/unicode/case-insensitive-matching')
+      for @(tsee regular-expression-case-insensitive);
+      it loads @('regular-expressions').
+      @('kestrel/unicode/regular-expression-match-orders')
+      for @(tsee regular-expression-ordered-search),
+      the first match in an order that has a name;
+      it loads @('regular-expressions').
+      @('kestrel/unicode/regular-expression-ordered-captures')
+      for @(tsee regular-expression-ordered-search-captures),
+      that match with the stretches of the groups;
+      it loads @('regular-expression-captures')
+      and @('regular-expression-match-orders').
+      @('kestrel/unicode/regular-expression-match-iterations')
+      for @(tsee regular-expression-all-matches),
+      the matches of a text one after the other
+      in an iteration that has a name;
+      it loads @('regular-expression-match-orders').
+      @('kestrel/unicode/string-classes')
+      for @(tsee string-class), the character classes with strings
+      and the properties of strings,
+      and for @(tsee string-class-expression);
+      it loads @('regular-expressions') and @('emoji-sequences').")
+    (xdoc::li
      "@('kestrel/unicode/utf-16') and @('kestrel/unicode/utf-32')
       for the encoding forms UTF-16 and UTF-32,
       and @('kestrel/unicode/encoding-schemes')
@@ -1520,7 +1753,17 @@
       @('kestrel/unicode/encoding-form-conversions')
       for the conversions between UTF-8, UTF-16 and UTF-32,
       which loads @('utf-8-substitution'), @('utf-16') and @('utf-32'),
-      and no table.")
+      and no table.
+      @('kestrel/unicode/cesu-8') for CESU-8,
+      which loads @('utf-8-substitution') and @('utf-16'),
+      and no table.
+      @('kestrel/unicode/code-unit-offsets')
+      for the number of code units of a text
+      and the offsets of its positions,
+      which loads @('utf-8-substitution') and @('utf-16'),
+      and no table.
+      The code point boundaries of UTF-8
+      are in @('utf-8-substitution').")
     (xdoc::li
      "@('kestrel/unicode/property-relations') for the theorems
       that relate properties to each other.
@@ -1555,7 +1798,9 @@
      typically needs @('compatibility-properties')
      for its classes of characters,
      @('simple-loose-matches') if it matches without regard to case,
-     and @('line-boundaries') for the lines of a text.
+     and @('line-boundaries') for the lines of a text;
+     @('regular-expressions') has an abstract syntax
+     and the matching to relate it to.
      None of these loads the tests.
      A book in another package can call the functions of this library
      with the package prefix once it has included the book;
@@ -1566,6 +1811,36 @@
      so a model that has its own type of code points or scalar values
      needs a theorem that its values are code points of this library.
      See the file @('README.md') for more.")
+   (xdoc::h3 "Definitions that are not from the specifications")
+   (xdoc::p
+    "Nearly all the definitions of this library
+     formalize the Unicode specifications,
+     and are meant as the target of the formal verification
+     of an implementation that follows those specifications.
+     A few say what implementations do otherwise, and are kept apart
+     in two categories.
+     A nonconforming behavior is one that is not
+     what a specification asks for:
+     see @(see nonconforming-behavior).
+     An unspecified behavior is one that the specifications
+     do not address, so that implementations have to choose:
+     see @(see unspecified-behavior).
+     These definitions are not stated
+     with the way an implementation works,
+     and are not by themselves a model of one.")
+   (xdoc::p
+    "This library does not depend on a model of a programming language,
+     and it has no specification of one implementation.
+     A definition is here when it can be stated
+     without naming an implementation,
+     with the Unicode data and the other definitions of this library,
+     and it is of use beyond one implementation, actual or future.
+     A definition that can only be stated
+     in terms of how one implementation works
+     (its syntax, its interface, the automaton that it builds)
+     belongs with the model of the programming language
+     of that implementation, which builds on this library.
+     The file @('README.md') says more.")
    (xdoc::h3 "Versions")
    (xdoc::p
     "The properties of code points depend on the version of Unicode.
@@ -1666,6 +1941,8 @@
      with those of the ICU library,
      three classes of the regular expressions of Python
      with what they are in terms of the properties,
+     the first matches of random regular expressions
+     with those of a Rust crate,
      and the encoders and decoders of UTF-16 and UTF-32
      with the codecs of Python.")
    (xdoc::h3 "References")
@@ -1692,6 +1969,8 @@
      [UTS #46] is Unicode IDNA Compatibility Processing,
      [UTS #51] is Unicode Emoji
      and [UTS #55] is Unicode Source Code Handling.
+     [UTR #26] is the Unicode Technical Report
+     Compatibility Encoding Scheme for UTF-16: 8-Bit (CESU-8).
      [RFC n] refers to the Request for Comments with that number,
      of the Internet Engineering Task Force:
      [RFC 3492] is Punycode: A Bootstring encoding of Unicode
@@ -1719,7 +1998,17 @@
      IEEE Std 1003.1, 2004 Edition,
      which is the edition that [UTS #18] refers to
      for the classes of characters of POSIX
-     (the Portable Operating System Interface).")
+     (the Portable Operating System Interface).
+     [ECMA-262] refers to the section "
+    (xdoc::ahref
+     "https://tc39.es/ecma262/2026/multipage/text-processing.html"
+     "Text Processing")
+    " of the ECMAScript 2026 Language Specification,
+     the 17th edition of the standard ECMA-262 of Ecma International.
+     Its operation @('RepeatMatcher'), under Pattern Semantics,
+     is the rule for a repetition of one of the orders of the matches
+     of a regular expression
+     (see @(see regular-expression-match-orders)).")
    (xdoc::p
     "[unicode-width] and [unicode-security] refer to two libraries
      for the Rust programming language, which the Rust compiler uses.
@@ -1776,7 +2065,7 @@
    (xdoc::p
     "Each topic of this library says where its definitions come from:
      a document of Unicode, a Request for Comments, [XML], [POSIX],
-     or one of the four libraries above, cited as above;
+     [ECMA-262], or one of the four libraries above, cited as above;
      or this library itself, for a notion of its own,
      and then the topic says so.
      Where a function, a type, or a section of theorems or examples
@@ -1790,6 +2079,7 @@
                     encoding-schemes
                     encoding-form-conversions
                     binary-order
+                    cesu-8
                     versions
                     xid
                     id-properties
@@ -1815,6 +2105,8 @@
                     identifier-word-boundaries
                     source-code-security-profile
                     block-comment-extent
+                    multiple-visual-forms
+                    source-code-ordering
                     scripts
                     pattern-white-space
                     white-space
@@ -1832,6 +2124,7 @@
                     compatibility-properties
                     simple-loose-matches
                     line-boundaries
+                    regular-expressions
                     bidi-controls
                     bidi-class-property
                     bidi-paired-brackets
@@ -1842,6 +2135,7 @@
                     property-aliases
                     code-point-labels
                     code-point-types
+                    escaped-code-points
                     grapheme-cluster-boundaries
                     grapheme-cluster-break-property
                     grapheme-extend
@@ -1860,12 +2154,173 @@
                     line-break-property
                     line-breaking
                     vertical-orientation-property
+                    indic-positional-category-property
+                    age-property
                     grapheme-link
                     icu-case-conversions
                     case-sensitive
                     emoji-sequences
                     variation-sequences
+                    nonconforming-behavior
+                    unspecified-behavior
                     tables))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(defxdoc nonconforming-behavior
+  :parents (unicode)
+  :short "The definitions of this library for behaviors
+          that are not what a specification asks for."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "Nearly all the definitions of this library
+     formalize the Unicode Standard, its annexes,
+     the Unicode Technical Standards and Reports,
+     and the few other specifications that those rely on.
+     Each says which rule or which table it comes from.
+     Together they are meant as the target of the formal verification
+     of an implementation that follows the specifications:
+     such an implementation is correct
+     if it computes what these definitions say.")
+   (xdoc::p
+    "An implementation does not always follow the specifications.
+     Where a specification asks for a behavior
+     and an implementation has another,
+     the implementation does not conform to the specification there:
+     its behavior is nonconforming,
+     and the implementation cannot be verified
+     against the definitions of the first kind alone:
+     there must also be a definition of what it does.
+     The definitions of nonconforming behaviors are under this topic.
+     Each says that it is one,
+     and what the specification asks for.
+     They are stated with the Unicode data
+     and the other definitions of this library,
+     not with the way an implementation works;
+     @(see unicode-coverage), and a comment in the book of each,
+     say which implementations are known to have them.
+     They are not, by themselves, a model of an implementation.
+     See also @(see unspecified-behavior),
+     for what the specifications do not address.")
+   (xdoc::p
+    "The definitions of nonconforming behaviors are these.")
+   (xdoc::ul
+    (xdoc::li
+     "The line boundaries of regular expression engines
+      that have fewer line terminators
+      than [UTS #18, Section 1.6] asks for:
+      see @(see regular-expression-line-variants).")
+    (xdoc::li
+     "The comparison of strings by the simple uppercase mapping
+      followed by the simple lowercase mapping,
+      where the Unicode Standard defines
+      the comparison without regard to case by the case folding
+      [Unicode, Section 3.13.3]:
+      see @(see case-folding-by-case-mappings)."))))
+
+;;;;;;;;;;;;;;;;;;;;
+
+(defxdoc unspecified-behavior
+  :parents (unicode)
+  :short "The definitions of this library for behaviors
+          that the specifications do not address."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "Where the Unicode specifications say nothing,
+     an implementation has to choose,
+     and two implementations that both follow the specifications
+     can choose differently.
+     Such a behavior is unspecified.
+     To verify an implementation,
+     there must be a definition of the behavior that it chose,
+     which is not a definition of a specification.
+     The definitions of unspecified behaviors are under this topic.
+     Each says that it is one,
+     and that the specification of its subject does not address it.
+     They are stated with the Unicode data
+     and the other definitions of this library,
+     not with the way an implementation works;
+     @(see unicode-coverage), and a comment in the book of each,
+     say which implementations are known to have them.
+     They are not, by themselves, a model of an implementation:
+     one that has them may differ from this library in other ways,
+     which need definitions that are not here.
+     A behavior that can only be stated
+     with the way one implementation works
+     is not in the books of this library:
+     its place is with the model of the programming language
+     of that implementation, which builds on this library.
+     See also @(see nonconforming-behavior),
+     for what is not what a specification asks for.")
+   (xdoc::p
+    "The definitions of unspecified behaviors are these.")
+   (xdoc::ul
+    (xdoc::li
+     "The order in which a regular expression matcher tries the matches,
+      and with it the match that a search finds,
+      the lazy repetitions,
+      and the way in which the repetitions with numbers are built:
+      see @(see regular-expression-match-order).
+      [UTS #18] does not say which match an engine finds.")
+    (xdoc::li
+     "Two more orders of the matches,
+      which differ from the first and from each other in the repetitions
+      of a part that can match the empty stretch,
+      with a name for each of the three orders:
+      see @(see regular-expression-match-orders).
+      The three are the same order, by a theorem,
+      for a regular expression without such a repetition.")
+    (xdoc::li
+     "The groups of regular expressions and their captures:
+      see @(see regular-expression-captures).
+      [UTS #18] says nothing about groups.
+      The captures in each of the three named orders,
+      where the third order starts each repetition
+      without the captures of the repeated part, as [ECMA-262] says:
+      see @(see regular-expression-ordered-captures).")
+    (xdoc::li
+     "The matches of a regular expression in a text,
+      one after the other, in three iterations with a name for each,
+      which differ in what follows a match of the empty stretch:
+      see @(see regular-expression-match-iterations).
+      The three give the same list, by a theorem,
+      for a regular expression that cannot match the empty stretch.")
+    (xdoc::li
+     "The strings that are numerals
+      for the values of the numeric properties,
+      such as the number of a combining class:
+      see @(see numeric-value-matching).
+      [UAX #44, Section 5.9.1] has examples
+      and no syntax for the numerals.")
+    (xdoc::li
+     "The number of columns that a character takes on a display,
+      by the rules of a library:
+      see @(see display-width).
+      Unicode does not define this number.")
+    (xdoc::li
+     "The code points that a display for programmers writes as escapes:
+      see @(see escaped-code-points).")
+    (xdoc::li
+     "The characters that a library calls
+      potential mixed-script confusables:
+      see @(see potential-mixed-script-confusables).
+      Unicode does not define these characters.")
+    (xdoc::li
+     "Case conversions that a library has
+      and that the Unicode Standard leaves to tailorings:
+      the uppercase for Greek, the titlecase of the Dutch IJ,
+      the Armenian ligature, the titlecase of a segment
+      and the case closure
+      (see @(see icu-case-conversions)).")
+    (xdoc::li
+     "Six properties of characters that a library has
+      and Unicode does not define:
+      the case sensitive code points (see @(see case-sensitive)),
+      the code points that are inert under each normalization form
+      (see @(see inert-under-normalization-forms)),
+      and the segment starters (see @(see segment-starters))."))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -1902,6 +2357,8 @@
       @(see sentence-break-tables),
       @(see hangul-syllable-type-tables),
       @(see indic-syllabic-category-tables),
+      @(see indic-positional-category-tables),
+      @(see age-tables),
       @(see east-asian-width-tables),
       @(see joining-type-tables)
       and @(see idna-status-tables)."))
@@ -1985,6 +2442,8 @@
                     sentence-break-tables
                     hangul-syllable-type-tables
                     indic-syllabic-category-tables
+                    indic-positional-category-tables
+                    age-tables
                     east-asian-width-tables
                     joining-type-tables
                     joining-group-tables

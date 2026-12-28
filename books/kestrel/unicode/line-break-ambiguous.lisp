@@ -33,7 +33,7 @@
      The class @('AI'), Ambiguous (Alphabetic or Ideographic),
      is that of characters that break like letters
      or like ideographs according to the context.
-     The line breaking algorithm is not in this library.
+     The rules of the algorithm are in @(see line-breaking).
      The class @('AI') has a predicate of its own here
      because the widths on a display
      of @(see display-width) use it.

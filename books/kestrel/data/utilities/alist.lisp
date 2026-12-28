@@ -15,6 +15,8 @@
 
 (local (include-book "kestrel/alists-light/alistp" :dir :system))
 (local (include-book "kestrel/alists-light/assoc-equal" :dir :system))
+(local (include-book "kestrel/alists-light/remove-assoc-equal" :dir :system))
+(local (include-book "kestrel/alists-light/strip-cars" :dir :system))
 (local (include-book "kestrel/alists-light/symbol-alistp" :dir :system))
 
 (local (include-book "kestrel/lists-light/revappend" :dir :system))
@@ -105,3 +107,32 @@
                   (assoc-equal key alist)))
   :rule-classes ((:rewrite :backchain-limit-lst (0 nil)))
   :by assoc-equal-of-reverse-when-not-assoc-equal-of-cdr)
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+;; The hons functions skip the atoms in a list, so they agree with the
+;; ordinary alist functions on an alistp.
+
+(defruled alist-keys-becomes-strip-cars
+  (implies (alistp alist)
+           (equal (alist-keys alist)
+                  (strip-cars alist)))
+  :induct (alist-keys alist)
+  :enable (alist-keys
+           strip-cars))
+
+(defruled hons-assoc-equal-becomes-assoc-equal
+  (implies (alistp alist)
+           (equal (hons-assoc-equal key alist)
+                  (assoc-equal key alist)))
+  :induct (hons-assoc-equal key alist)
+  :enable (assoc-equal
+           hons-assoc-equal))
+
+(defruled hons-remove-assoc-becomes-remove-assoc-equal
+  (implies (alistp alist)
+           (equal (acl2::hons-remove-assoc key alist)
+                  (remove-assoc-equal key alist)))
+  :induct (acl2::hons-remove-assoc key alist)
+  :enable (acl2::hons-remove-assoc
+           remove-assoc-equal))

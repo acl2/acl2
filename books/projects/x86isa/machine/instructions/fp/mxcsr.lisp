@@ -4,7 +4,7 @@
 ; http://opensource.org/licenses/BSD-3-Clause
 
 ; Copyright (C) 2015, Regents of the University of Texas
-; Copyright (C) 2018, Kestrel Technology, LLC
+; Copyright (C) 2026, Kestrel Technology, LLC
 ; All rights reserved.
 
 ; Redistribution and use in source and binary forms, with or without
@@ -35,9 +35,9 @@
 ; OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ; Original Author(s):
-; Cuong Chau          <ckcuong@cs.utexas.edu>
+; Cuong Chau <ckcuong@cs.utexas.edu>
 ; Contributing Author(s):
-; Alessandro Coglio   <coglio@kestrel.edu>
+; Alessandro Coglio (www.alessandrocoglio.info)
 
 (in-package "X86ISA")
 
@@ -107,6 +107,12 @@
        (badlength? (check-instruction-length start-rip temp-rip 0))
        ((when badlength?)
         (!!fault-fresh :gp 0 :instruction-length badlength?)) ;; #GP(0)
+
+       ;; LDMXCSR faults if any reserved bit is set
+       ;; [Intel 1, Sep 2026, Section 10.2.3].
+       ((when (and (eql reg 2)
+                   (not (equal (mxcsrBits->reserved mem) 0))))
+        (!!fault-fresh :gp 0 :mxcsr-error mem))
 
        ;; Update the x86 state:
        (x86

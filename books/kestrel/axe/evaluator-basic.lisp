@@ -66,6 +66,7 @@
     (coerce coerce-unguarded) ; primitive
     all-natp
     all-unsigned-byte-p
+    unsigned-byte-listp
     (acons acons-unguarded)
     (endp endp-unguarded)
     (take take-unguarded)

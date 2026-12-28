@@ -51,7 +51,12 @@ type-no-bounds; those of patterns come in two too: <name> in the place
 pattern, and <name>-nta in the place pattern-no-top-alt.
 
 The categories lt-* have lifetimes and labels with the names of
-keywords, in the places where the grammar has a lifetime or a label.
+keywords, in the places where the grammar has a lifetime or a label;
+the categories lt-nfc-* have lifetimes and labels whose spellings are
+not in Unicode Normalization Form C, and pairs of spellings with the
+same NFC form, whose names rustc 1.100.0 normalizes and rustc 1.87.0
+does not; and the categories id-nfc-* have identifiers written the
+same ways, whose names both versions normalize.
 
 With FILES, the file that gen_files.py writes, the category files has
 each of its whole files, in the place items: a source file is inner
@@ -827,6 +832,88 @@ assoc('lt-assoc', lifetimes([
     'm!(%L);']))
 externs('lt-extern', lifetimes([
     'fn f<%L>();', 'fn f(x: &%L u8);', 'static X: &%L u8;', 'm!(%L);']))
+
+# Lifetimes and labels whose names change under Unicode Normalization
+# Form C, which rustc 1.100.0 applies to the names of lifetimes and
+# labels and rustc 1.87.0 does not; and identifiers written the same
+# ways, whose names both versions normalize.
+# Each pair in NFC_PAIRS is two spellings that have the same NFC form:
+# a letter and a combining mark, and the precomposed letter (also raw);
+# the Kelvin sign, and K; two Hangul jamo, and their syllable; and two
+# orders of the same two combining marks.  The spelling in NFC_ALONE is
+# in NFC already, though it has a combining mark.  %L in a template is
+# each spelling, and %L and %M are the two spellings of a pair, in
+# both orders.  The script stays in ASCII: the characters are given by
+# their code points.
+
+
+def lt(*cps):
+    return "'" + ''.join(chr(c) for c in cps)
+
+
+NFC_PAIRS = [(lt(0x65, 0x301), lt(0xe9)),
+             ("'r#" + lt(0x65, 0x301)[1:], "'r#" + lt(0xe9)[1:]),
+             (lt(0x61, 0x308), lt(0xe4)),
+             (lt(0x212a), "'K"),
+             (lt(0x1100, 0x1161), lt(0xac00)),
+             (lt(0x61, 0x302, 0x323), lt(0x61, 0x323, 0x302))]
+NFC_ALONE = [lt(0x78, 0x301)]
+
+
+def nfc_names(templates, quote=True):
+    """The templates with the spellings of NFC_PAIRS and NFC_ALONE,
+    as lifetimes, or as identifiers if not quote."""
+    def name(s):
+        return s if quote else s[1:]
+    for t in templates:
+        if '%M' in t:
+            for a, b in NFC_PAIRS:
+                yield t.replace('%L', name(a)).replace('%M', name(b))
+                yield t.replace('%L', name(b)).replace('%M', name(a))
+        else:
+            for l in [s for pair in NFC_PAIRS for s in pair] + NFC_ALONE:
+                yield t.replace('%L', name(l))
+
+
+def nfc_lifetimes(templates):
+    return nfc_names(templates)
+
+
+def nfc_identifiers(templates):
+    return nfc_names(templates, quote=False)
+
+
+types2('lt-nfc-type', nfc_lifetimes([
+    '&%L u8', '&%L mut u8', 'dyn A + %L', 'S<%L>', 'S<%L, %M>', 'for<%L> fn(&%M u8)',
+    'impl Sized + use<%L>', 'm!(%L)', 'm!(%L %M)']))
+params('lt-nfc-params', nfc_lifetimes([
+    '%L>', '%L: %M>', '%L, %M>', 'T: %L>', 'T: for<%L> A<%M>>']))
+wheres('lt-nfc-where', nfc_lifetimes([
+    '%L: %M', 'T: %L', 'for<%L> T: A<%M>']))
+pats2('lt-nfc-pat', nfc_lifetimes([
+    'S::<%L>::A', 'm!(%L %M)']))
+exprs('lt-nfc-expr', nfc_lifetimes([
+    '%L: loop {}', '%L: loop { break %M }', '%L: loop { continue %M }',
+    '%L: { break %M 1 }', '%L: while x { break %L }', '%L: for x in y {}',
+    'x as &%L u8', '|x: &%L u8| x', 'f::<%L>()', 'm!(%L %M)']))
+stmts('lt-nfc-stmt', nfc_lifetimes([
+    'let x: &%L u8;', '%L: loop { break %M; }', 'fn f<%L>(x: &%M u8) {}', 'm!(%L);']))
+items('lt-nfc-item', nfc_lifetimes([
+    'fn f<%L>(x: &%M u8) -> &%L u8 {}', 'struct S<%L>(&%M u8);', 'impl<%L> S<%M> {}',
+    'fn f() { %L: loop { break %M; } }', 'macro_rules! m { (%L) => { %M }; }',
+    '#[a(%L)] fn f() {}', 'm!(%L);']))
+assoc('lt-nfc-assoc', nfc_lifetimes([
+    'fn f<%L>(&%M self);', 'type A<%L> = &%M u8;']))
+types('id-nfc-type', nfc_identifiers([
+    '%L', 'S<%L>', '%L::%M', 'dyn %L', 'm!(%L %M)']))
+pats2('id-nfc-pat', nfc_identifiers([
+    '%L', 'S { %L }', '%L @ 1', 'S { %L: %M }']))
+exprs('id-nfc-expr', nfc_identifiers([
+    '%L + %M', 'f(%L)', 'x.%L', 'S { %L: 1 }', '|%L| %M', '%L::%M', 'm!(%L %M)']))
+items('id-nfc-item', nfc_identifiers([
+    'fn %L() {}', 'fn f(%L: u8) -> u8 { %M }', 'struct %L;', 'struct S { %L: u8 }',
+    'enum E { %L }', 'mod %L {}', 'use a::%L;', 'fn f<%L>() {}', 'const %L: u8 = 0;',
+    'macro_rules! %L { () => {} }', 'm!(%L %M);']))
 
 # The strings of the unit tests of tests/parser.lisp
 # in the places expression, statements, and items.

@@ -13,8 +13,13 @@
 (include-book "editions")
 (include-book "versions")
 (include-book "syntax/top")
+(include-book "subsets/top")
+(include-book "resolve/top")
+(include-book "types/top")
+(include-book "evaluation/top")
 (include-book "mir/top")
 (include-book "import/top")
+(include-book "crates/regex/top")
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -75,9 +80,9 @@
      the syntax track goes from the bytes of a source file
      to its abstract syntax tree and back
      (see @(see rust$::syntax-for-tools)).
-     Its parser reads Rust as rustc 1.87.0 and 1.100.0 read it,
-     without the syntax of unstable features;
-     its lexer follows rustc 1.87.0, in both versions.
+     Its lexer and its parser read Rust
+     as rustc 1.87.0 and 1.100.0 read it,
+     without the syntax of unstable features.
      The lexer is proved to accept exactly the inputs
      that a declarative specification of lexing allows,
      and to split them into lexemes as the specification does;
@@ -98,4 +103,19 @@
      The formalization track formalizes a subset of MIR,
      with an interpreter that runs
      the MIR of an AES-128 implementation extracted from rustc
-     (see @(see mir)).")))
+     (see @(see mir)).")
+   (xdoc::p
+    "Specifications of crates go under the directory @('crates'),
+     one subdirectory for each crate.
+     The first is for the crate @('regex') (see @(see regex-crate)):
+     it has an abstract syntax of the patterns of the crate,
+     their translation to regular expressions of the Unicode library,
+     the methods of the crate that search a string,
+     fixtypes that mirror the syntax trees
+     that the crate makes of patterns,
+     and a grammar of the patterns, the side conditions
+     that say which tree of the grammar is that of a text, a parser,
+     and the pattern of each tree of the grammar,
+     which with the translation give what @('Regex::new') does
+     with a text,
+     all tested against the crate.")))

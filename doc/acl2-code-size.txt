@@ -10,5 +10,5 @@ Source files (not including doc.lisp):
   301102 lines,  13258339 characters
 ------------------------------------
 Documentation (file books/system/doc/acl2-doc.lisp):
-  177538 lines,   7830227 characters
+  177542 lines,   7830533 characters
 ------------------------------------

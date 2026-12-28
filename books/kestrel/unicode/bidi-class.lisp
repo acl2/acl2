@@ -52,7 +52,8 @@
      are also in @(see bidi-controls),
      which has a smaller table of its own;
      a theorem here says that the two tables agree.
-     The Bidirectional Algorithm itself is not in this library.")
+     The Unicode Bidirectional Algorithm, which uses the classes,
+     is in @(see bidirectional-algorithm).")
    (xdoc::p
     "The property is not stable:
      the class of an assigned character is sometimes corrected.

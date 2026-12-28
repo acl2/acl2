@@ -13,7 +13,8 @@
 (in-package "ACL2")
 
 ;; Lists of rules to be used by Axe and other tools.  This book does not
-;; actually include the theorems mentioned in these lists of rules (should it?).
+;; actually include the theorems mentioned in these lists of rules, but see
+;; rules-in-rule-lists.lisp.
 
 ;; I am defining these as 0-ary functions instead of defconsts so I can change
 ;; them after the fact using :redef.

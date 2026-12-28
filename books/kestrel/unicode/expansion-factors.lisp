@@ -11,8 +11,7 @@
 
 (include-book "normalization")
 (include-book "case-folding")
-(include-book "utf-8")
-(include-book "utf-16")
+(include-book "code-unit-offsets")
 
 (local (include-book "std/lists/top" :dir :system)) ; for more DEFLIST theorems
 
@@ -43,8 +42,8 @@
      @(tsee utf-8-length) and @(tsee utf-16-length)
      give the first two for a code point,
      and @(tsee utf-8-list-length) and @(tsee utf-16-list-length)
-     for a list of code points;
-     theorems relate them to the encoders.")
+     for a list of code points
+     (see @(see code-unit-offsets)).")
    (xdoc::p
     "@(see case-folding-expansion) proves the promise about case folding,
      for every text and each of the three encoding forms.
@@ -58,170 +57,6 @@
      is at most three times as long as the text."))
   :order-subtopics t
   :default-parent t)
-
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-
-(define utf-8-length ((cp code-point-p))
-  :returns (n posp :rule-classes (:rewrite :type-prescription))
-  :short "The number of bytes that represent a code point in UTF-8."
-  :long
-  (xdoc::topstring
-   (xdoc::p
-    "That is one byte up to U+007F, two up to U+07FF,
-     three up to U+FFFF, and four above
-     [Unicode, Section 3.9, Table 3-6].
-     UTF-8 represents scalar values only;
-     for a surrogate code point the result is three,
-     as for the other code points of that range.
-     The theorem says that, for a scalar value,
-     this is the length of what the encoder
-     of the library @(see acl2::unicode) gives.
-     It is disabled by default:
-     enable it to rewrite that length to this function."))
-  (b* ((cp (code-point-fix cp)))
-    (cond ((< cp #x80) 1)
-          ((< cp #x800) 2)
-          ((< cp #x10000) 3)
-          (t 4)))
-  :hooks (:fix)
-
-  ///
-
-  (defruled len-of-uchar=>utf8-is-utf-8-length
-    (implies (scalar-value-p sv)
-             (equal (len (acl2::uchar=>utf8 sv))
-                    (utf-8-length sv)))
-    :enable (acl2::uchar=>utf8
-             scalar-value-p
-             code-point-p
-             len)))
-
-;;;;;;;;;;;;;;;;;;;;
-
-(define utf-8-list-length ((cps code-point-listp))
-  :returns (n natp :rule-classes (:rewrite :type-prescription))
-  :short "The number of bytes that represent
-          a list of code points in UTF-8."
-  :long
-  (xdoc::topstring
-   (xdoc::p
-    "This is the sum of @(tsee utf-8-length) over the code points.
-     The last theorem says that, for a list of scalar values,
-     this is the length of what the encoder
-     of the library @(see acl2::unicode) gives.
-     It is disabled by default."))
-  (if (endp cps)
-      0
-    (+ (utf-8-length (car cps))
-       (utf-8-list-length (cdr cps))))
-  :hooks nil
-
-  ///
-
-  (fty::deffixequiv utf-8-list-length
-    :hints (("Goal"
-             :induct (utf-8-list-length cps)
-             :expand ((utf-8-list-length cps)
-                      (utf-8-list-length (code-point-list-fix cps))))))
-
-  (defrule utf-8-list-length-of-nil
-    (equal (utf-8-list-length nil) 0))
-
-  (defrule utf-8-list-length-of-cons
-    (equal (utf-8-list-length (cons cp cps))
-           (+ (utf-8-length cp)
-              (utf-8-list-length cps))))
-
-  (defrule utf-8-list-length-of-append
-    (equal (utf-8-list-length (append cps1 cps2))
-           (+ (utf-8-list-length cps1)
-              (utf-8-list-length cps2)))
-    :induct (utf-8-list-length cps1)
-    :enable fix)
-
-  (defruled len-of-ustring=>utf8-is-utf-8-list-length
-    (implies (scalar-value-listp svs)
-             (equal (len (acl2::ustring=>utf8 svs))
-                    (utf-8-list-length svs)))
-    :induct (utf-8-list-length svs)
-    :enable (acl2::ustring=>utf8
-             len-of-uchar=>utf8-is-utf-8-length)))
-
-;;;;;;;;;;;;;;;;;;;;
-
-(define utf-16-length ((cp code-point-p))
-  :returns (n posp :rule-classes (:rewrite :type-prescription))
-  :short "The number of 16-bit code units
-          that represent a code point in UTF-16."
-  :long
-  (xdoc::topstring
-   (xdoc::p
-    "That is one code unit up to U+FFFF and two above
-     [Unicode, Section 3.9, Table 3-5].
-     The theorem says that, for a scalar value,
-     this is the length of what
-     @(tsee utf-16-encode-scalar-value) gives.
-     It is disabled by default:
-     that function has a rule for the length already."))
-  (if (< (code-point-fix cp) #x10000) 1 2)
-  :hooks (:fix)
-
-  ///
-
-  (defruled len-of-utf-16-encode-scalar-value-is-utf-16-length
-    (implies (scalar-value-p sv)
-             (equal (len (utf-16-encode-scalar-value sv))
-                    (utf-16-length sv)))))
-
-;;;;;;;;;;;;;;;;;;;;
-
-(define utf-16-list-length ((cps code-point-listp))
-  :returns (n natp :rule-classes (:rewrite :type-prescription))
-  :short "The number of 16-bit code units
-          that represent a list of code points in UTF-16."
-  :long
-  (xdoc::topstring
-   (xdoc::p
-    "This is the sum of @(tsee utf-16-length) over the code points.
-     The last theorem says that, for a list of scalar values,
-     this is the length of what @(tsee utf-16-encode) gives.
-     It is disabled by default."))
-  (if (endp cps)
-      0
-    (+ (utf-16-length (car cps))
-       (utf-16-list-length (cdr cps))))
-  :hooks nil
-
-  ///
-
-  (fty::deffixequiv utf-16-list-length
-    :hints (("Goal"
-             :induct (utf-16-list-length cps)
-             :expand ((utf-16-list-length cps)
-                      (utf-16-list-length (code-point-list-fix cps))))))
-
-  (defrule utf-16-list-length-of-nil
-    (equal (utf-16-list-length nil) 0))
-
-  (defrule utf-16-list-length-of-cons
-    (equal (utf-16-list-length (cons cp cps))
-           (+ (utf-16-length cp)
-              (utf-16-list-length cps))))
-
-  (defrule utf-16-list-length-of-append
-    (equal (utf-16-list-length (append cps1 cps2))
-           (+ (utf-16-list-length cps1)
-              (utf-16-list-length cps2)))
-    :induct (utf-16-list-length cps1)
-    :enable fix)
-
-  (defruled len-of-utf-16-encode-is-utf-16-list-length
-    (implies (scalar-value-listp svs)
-             (equal (len (utf-16-encode svs))
-                    (utf-16-list-length svs)))
-    :induct (utf-16-list-length svs)
-    :enable (utf-16-encode
-             utf-16-length)))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 

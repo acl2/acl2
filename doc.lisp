@@ -75388,7 +75388,8 @@ Subtopics
             [30m[47m{https://utlists.utexas.edu/sympa/info/acl2 |
             https://utlists.utexas.edu/sympa/info/acl2}[0m[0m
 
-      * [31;1macl2-help list[0m: ACL2 help list, for questions about using ACL2(recommended for new users)
+      * [31;1macl2-help list[0m: ACL2 help list, for questions about using ACL2
+        (recommended for new users)
 
           * To post: [30m[47m{acl2-help@utlists.utexas.edu |
             mailto:acl2-help@utlists.utexas.edu}[0m[0m
@@ -115415,17 +115416,21 @@ Supporters and corresponding encapsulate
   and hence their inclusion is optional.
 
   The list of supporters is used for generating proof obligations for a
-  [30m[47m:functional-instance[0m[0m [lemma-instance].  Specifically, the
-  supporters serve as the ``ancestors'' of the partial encapsulate's
-  signature functions, in the constraint-generation algorithm
-  described in the documentation for [constraint].  Thus, if
-  supporters are missing that occur in the intended corresponding
-  encapsulate, then functional instantiation may be unsound because
-  some proof obligations fail to be generated.  Note that in the
-  typical application described next, where the implicit constraints
-  all specify evaluation results for calls of signature functions as
-  discussed below, the specified list of supporters can simply be
-  [30m[47mnil[0m[0m.
+  [30m[47m:functional-instance[0m[0m [lemma-instance].  Here we are not talking
+  about instantiating functions introduced by the [30m[47mpartial-encapsulate[0m[0m
+  event, which is illegal as noted above; rather, we are talking
+  about the collection of proof obligations from functional
+  instantiation involving later events that might depend on those
+  functions.  Specifically, the supporters serve as the ``ancestors''
+  of the partial encapsulate's signature functions, in the
+  constraint-generation algorithm described in the documentation for
+  [constraint].  Thus, if supporters are missing that occur in the
+  intended corresponding encapsulate, then functional instantiation
+  may be unsound because some proof obligations fail to be generated.
+  Note that in the typical application described next, where the
+  implicit constraints all specify evaluation results for calls of
+  signature functions as discussed below, the specified list of
+  supporters can simply be [30m[47mnil[0m[0m.
 
 
 Applications
@@ -118753,8 +118758,8 @@ Subtopics
   | http://www.cs.utexas.edu/users/moore/acl2/} to see if there are
   other shortcuts available.
 
-  [31;1mWARNING[0m: Some of these packages might be for old versions of ACL2.  We
-  recommend that you use the latest version of ACL2 (Version 8.7).
+  [31;1mWARNING[0m: Some of these packages might be for old versions of ACL2.
+  We recommend that you use the latest version of ACL2 (Version 8.7).
 
 
 Linux/Mac/Windows Binaries in ACL2s

@@ -449,7 +449,7 @@
                             ;; Neither is ready: ;; todo: this is now already checked above
                             (mv :finished nil nil))))))
                 (if (eq 'jvm::obtain-and-throw-exception fn)
-                    (progn$ (cw "(Exception branch detected (will try to prune it later).)~%")
+                    (progn$ ; (cw "(Exception branch detected (will try to prune it later).)~%")
                             (mv :finished nil nil))
                   (if (eq 'jvm::error-state fn)
                       (progn$ (cw "(Error branch detected (may try to prune it later).)~%")

@@ -301,7 +301,8 @@
 
 (define tokenization-error-place ((trees abnf::tree-listp)
                                   (offset natp)
-                                  (edition rust::editionp))
+                                  (edition rust::editionp)
+                                  (version rust::versionp))
   :returns (mv (message stringp) (span span-optionp))
   :short "Where the tokenizer rejects a list of lexeme CSTs, and why."
   :long
@@ -327,13 +328,14 @@
        ((when (and (consp (cdr trees))
                    (lexeme-csts-reserved-guard-p tree (cadr trees) edition)))
         (mv "reserved token: # before # or \", in the edition 2024" span))
-       ((when (reserrp (abs-lexeme tree edition)))
+       ((when (reserrp (abs-lexeme tree edition version)))
         (mv "raw identifier or raw lifetime whose name cannot be raw" span)))
-    (tokenization-error-place (cdr trees) end edition))
+    (tokenization-error-place (cdr trees) end edition version))
   :measure (len trees))
 
 (define lexical-syntax-error ((source source-textp)
                               (edition rust::editionp)
+                              (version rust::versionp)
                               (label stringp))
   :returns (error syntax-errorp)
   :short "The syntax error of a source text
@@ -348,14 +350,16 @@
      (see @(tsee tokenization-error-place))."))
   (b* ((text (source-text->text source))
        (shebang (shebang-length text))
-       ((mv trees rest) (lex-*-lexeme (nthcdr shebang text)))
+       ((mv trees rest) (lex-*-lexeme (identifier-unicode-version version)
+                                      (nthcdr shebang text)))
        ((when (consp rest))
         (b* ((start (nfix (- (len text) (len rest)))))
           (syntax-error-at "no token starts here"
                            (make-span :start start :end (1+ start))
                            label
                            text)))
-       ((mv message span) (tokenization-error-place trees shebang edition))
+       ((mv message span)
+        (tokenization-error-place trees shebang edition version))
        ((unless span)
         (syntax-error-nowhere "text that is not tokens" label)))
     (syntax-error-at message span label text)))
@@ -622,7 +626,7 @@
      An error holds a syntax error (see @(see parser-entry-points))."))
   (b* ((unit (source-unit-from-source-text source edition version label))
        ((when (reserrp unit))
-        (reserrf (lexical-syntax-error source edition label)))
+        (reserrf (lexical-syntax-error source edition version label)))
        (crate (parse-source-unit unit))
        ((when (reserrp crate)) crate))
     (make-parsed-unit :unit unit :crate crate))

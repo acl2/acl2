@@ -415,10 +415,16 @@
      without the leading @('''),
      and without the @('r#') prefix if raw
      (raw lifetimes such as @(''r#fn') were added in rustc 1.83);
-     the anonymous lifetime @(''_') has name @('\"_\"').
-     The name is as it is written:
-     rustc 1.87.0 does not normalize the names of lifetimes and labels
-     (rustc 1.100.0 does).")
+     whether it is raw;
+     and its spelling, as for an identifier.
+     The anonymous lifetime @(''_') has name @('\"_\"').
+     Whether the name is normalized depends on the version of Rust:
+     rustc 1.87.0 does not normalize the names of lifetimes and labels,
+     so there the name is the spelling;
+     rustc 1.100.0 normalizes them as it does identifiers,
+     so there the name is the NFC form of the spelling.
+     The two are equal for a lifetime in ASCII,
+     and for most others.")
    (xdoc::p
     "A punctuation token stores its text,
      expected to satisfy @(tsee punctuationp).")
@@ -432,7 +438,8 @@
            (spelling string)))
   (:keyword ((name string)))
   (:lifetime ((name string)
-              (raw bool)))
+              (raw bool)
+              (spelling string)))
   (:lit ((lit lit)))
   (:punct ((value string)))
   (:open-delim ((delim delim)))
@@ -592,8 +599,8 @@
 (assert-event (tokenp (token-ident "foo" nil "foo")))
 (assert-event (tokenp (token-ident "union" nil "union"))) ; weak keyword
 (assert-event (tokenp (token-keyword "fn")))
-(assert-event (tokenp (token-lifetime "a" nil)))
-(assert-event (tokenp (token-lifetime "_" nil)))
+(assert-event (tokenp (token-lifetime "a" nil "a")))
+(assert-event (tokenp (token-lifetime "_" nil "_")))
 (assert-event (punctuationp "->"))
 (assert-event (punctuationp "_"))
 (assert-event (not (punctuationp "**")))
@@ -688,7 +695,9 @@
     "This is the token as it is written in a source text,
      computed from the components of the token alone.
      The text of an identifier is its spelling, not its name,
-     which is the spelling in Normalization Form C.
+     which is the spelling in Normalization Form C,
+     and so is the text of a lifetime,
+     whose name may be the spelling in Normalization Form C too.
      The text of a raw identifier starts with @('r#'),
      and that of a lifetime with a single quote, or with @(''r#') if raw.
      A doc comment has its markers:
@@ -706,7 +715,7 @@
    token
    :ident (if token.raw (str::cat "r#" token.spelling) token.spelling)
    :keyword token.name
-   :lifetime (str::cat (if token.raw "'r#" "'") token.name)
+   :lifetime (str::cat (if token.raw "'r#" "'") token.spelling)
    :lit (lit-text token.lit)
    :punct token.value
    :open-delim (delim-case token.delim :paren "(" :bracket "[" :brace "{")

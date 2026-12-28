@@ -21,8 +21,11 @@
 (include-book "kestrel/jvm/ads2" :dir :system) ; drop?
 (include-book "../known-booleans")
 (include-book "../bv-list-rules-axe")
+(include-book "kestrel/bv-arrays/bv-array-if" :dir :system) ; todo: split out the def
 (include-book "kestrel/utilities/def-constant-opener" :dir :system)
 (local (include-book "kestrel/jvm/jvm-facts" :dir :system))
+(local (include-book "kestrel/lists-light/true-list-fix" :dir :system))
+(local (include-book "kestrel/lists-light/take" :dir :system))
 
 ;; Declare some JVM-related functions to be known-booleans:
 (add-known-boolean set::in)
@@ -251,8 +254,14 @@
 ;; support for lookupswitch:
 (def-constant-opener jvm::lookupswitch-pairsp)
 (def-constant-opener jvm::good-lookupswitch-pairsp)
-(def-constant-opener jvm::add-pc-to-offsets)
+(def-constant-opener jvm::add-pc-to-lookupswitch-offsets)
 (def-constant-opener jvm::convert-keys-to-unsigned)
+
+;; support for tableswitch:
+(def-constant-opener jvm::tableswitch-offsetsp)
+(def-constant-opener jvm::good-tableswitch-offsetsp)
+(def-constant-opener jvm::add-pc-to-tableswitch-offsets)
+(def-constant-opener jvm::resolve-tableswitch2) ; I have a case where this will fire on a list of 255 offsets
 
 ;fixme add type-prescription rule-classes to lots of booleanp rules?
 (defthm booleanp-of-array-refp
@@ -280,3 +289,9 @@
 (defopeners jvm::make-array-type)
 (defopeners jvm::resolve-class)
 (defopeners jvm::reference-typep)
+
+;; needed for a rule about s
+(defthm not-equal-of-nil-and-bv-array-if
+  (implies (posp len)
+           (not (equal nil (bv-array-if element-size len test array1 array2))))
+  :hints (("Goal" :in-theory (enable bv-array-if))))
