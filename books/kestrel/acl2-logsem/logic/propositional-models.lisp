@@ -549,13 +549,14 @@
   :guard (and (form-list-literalp lits1)
               (form-list-literalp lits2))
   :returns (clashes form-listp)
-  :short "Atomic formulas in a list whose negations are in another list."
+  :short "Atomic formulas in a list of literals
+          whose negations are in another list of literals."
   (b* (((when (endp lits1)) nil)
-       (form (form-fix (car lits1)))
+       (lit (form-fix (car lits1)))
        (clashes (prop-literal-clashes (cdr lits1) lits2)))
-    (if (and (form-case form :eq)
-             (member-equal (form-not form) (form-list-fix lits2)))
-        (cons form clashes)
+    (if (and (form-case lit :eq)
+             (member-equal (form-not lit) (form-list-fix lits2)))
+        (cons lit clashes)
       clashes))
 
   ///
