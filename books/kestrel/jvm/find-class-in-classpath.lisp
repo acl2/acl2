@@ -139,4 +139,11 @@
                              fully-qualified-class-name))
   :hints (("Goal" :in-theory (enable find-class-in-classpath))))
 
+(defthm class-infop0-of-mv-nth-2-of-find-class-in-classpath
+  (implies (and (not (mv-nth 0 (find-class-in-classpath fully-qualified-class-name classpath state)))
+                (mv-nth 1 (find-class-in-classpath fully-qualified-class-name classpath state)))
+           (jvm::class-infop0 (mv-nth 2 (find-class-in-classpath fully-qualified-class-name classpath state))))
+  :hints (("Goal" :use (class-infop-of-mv-nth-2-of-find-class-in-classpath)
+                  :in-theory (disable class-infop-of-mv-nth-2-of-find-class-in-classpath))))
+
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
