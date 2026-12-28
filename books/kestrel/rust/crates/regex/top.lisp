@@ -15,6 +15,8 @@
 (include-book "translation")
 (include-book "translation-theorems")
 (include-book "methods")
+(include-book "syntax-trees")
+(include-book "syntax-tree-patterns")
 (include-book "differential-testing")
 
 (include-book "xdoc/constructors" :dir :system)
@@ -51,8 +53,12 @@
      to a regular expression of the Unicode library
      (see @(see regex-translation)),
      and the methods that search a string
-     (see @(see regex-methods)),
-     which are tested against the crate
+     (see @(see regex-methods)).
+     It also has fixtypes that mirror the syntax trees
+     of the parser of the crate (see @(see regex-syntax-trees)),
+     and the pattern that each tree stands for
+     (see @(see regex-syntax-tree-patterns)).
+     All are tested against the crate
      (see @(see regex-differential-testing)).
      This topic says why the specification is here,
      what it builds on, which parts of the crate it follows,
@@ -157,7 +163,9 @@
       and the tables of Unicode (@('src/unicode_tables')).
       The abstract syntax and the translation here follow these:
       see @(see regex-translation) for the patterns that are rejected,
-      and @(see regex-unicode-classes) for the names.")
+      and @(see regex-unicode-classes) for the names.
+      The types of the syntax tree (@('src/ast/mod.rs'))
+      are mirrored: see @(see regex-syntax-trees).")
     (xdoc::li
      "@('regex-automata') builds an automaton
       from the intermediate form and searches with it.
@@ -217,20 +225,27 @@
       and @('i') the matching without regard to case;
       and it says which names of properties the crate accepts
       (see @(see regex-unicode-classes)).
-      Still to add are fixtypes
-      that mirror the trees of the crate's own parser,
-      the types @('Ast') and @('Hir') of @('regex-syntax'),
-      for a version of it, with a mapping to them,
-      so that our trees can be compared with the trees that the crate makes,
-      as is done for the trees of rustc
-      (see @(see rust$::rustc-abstract-syntax-trees));
-      and the concrete syntax, with a grammar,
+      The trees of the crate's own parser,
+      the type @('Ast') of @('regex-syntax'), are mirrored
+      for a version of it (see @(see regex-syntax-trees)),
+      as the trees of rustc are
+      (see @(see rust$::rustc-abstract-syntax-trees)),
+      and each has its pattern (see @(see regex-syntax-tree-patterns)).
+      Still to add is the concrete syntax, with a grammar,
       and parsing specified as it is for Rust
-      (see @(see rust$::syntax-for-tools)).
+      (see @(see rust$::syntax-for-tools)):
+      which texts are patterns, and which pattern each is.
+      The pattern that a parser of ours gives for a text
+      can then be compared with the pattern of the tree
+      that the crate makes of the same text.
       The concrete syntax has what the flag @('x') allows,
       and the characters that the name of a capture group can have,
       which follow the version of Unicode
-      of the Rust standard library (see @(see regex-translation)).")
+      of the Rust standard library (see @(see regex-translation)).
+      Also still to add are fixtypes that mirror
+      the intermediate form of the crate, the type @('Hir'),
+      which has the classes as ranges and the flags applied,
+      for a comparison with the regular expressions of the translation.")
     (xdoc::li
      "The other methods of the type @('Regex').
       Six are here (see @(see regex-methods)).

@@ -23,7 +23,8 @@
 
 (defxdoc+ regex-differential-testing
   :parents (regex-crate)
-  :short "How the translation of patterns and the methods
+  :short "How the translation of patterns, the methods
+          and the patterns of syntax trees
           are tested against the crate @('regex')."
   :long
   (xdoc::topstring
@@ -39,12 +40,17 @@
      to the crate and to the functions here
      and comparing the results.")
    (xdoc::p
-    "There are three comparisons with the same program and the same book:
+    "There are four comparisons with the same program and the same book:
      one of random patterns, on what they match in random texts;
+     one of patterns that are given as texts,
+     those of the tests of the crate itself among them,
+     on what they match in the texts of those tests;
      one of the names of Unicode classes,
      on the scalar values that each class has;
      and one of the Perl classes and of the matching without regard
-     to case, on every scalar value.")
+     to case, on every scalar value.
+     In all four, the syntax tree that the parser of the crate makes
+     of each pattern is compared too.")
    (xdoc::h3 "What is compared for the random patterns")
    (xdoc::p
     "A program that uses the crate makes random patterns,
@@ -90,6 +96,77 @@
    (xdoc::p
     "The offsets are in the bytes of the text, as the crate returns them.
      The texts have scalar values of one, two, three and four bytes.")
+   (xdoc::h3 "The syntax trees of the crate")
+   (xdoc::p
+    "For each pattern, the program also gives the pattern as it is written
+     to the parser of @('regex-syntax'), with the options
+     that @('Regex::new') gives it, which are its default ones,
+     and writes the syntax tree that the parser makes, with its comments,
+     or that the parser rejects the pattern.
+     The functions that write a tree take each struct apart
+     by the names of all its fields and each enum by all its variants,
+     so the Rust compiler checks them against the types of the crate.
+     The ACL2 side reads the tree into a value of the fixtypes
+     that mirror those types (see @(see regex-syntax-trees)),
+     and takes the pattern that the tree stands for
+     (see @(tsee regex-ast-ast-to-pattern)).
+     It compares that pattern with the value of the abstract syntax
+     from which the program wrote the pattern:
+     so the comparison checks that the crate reads each form
+     as the abstract syntax has it, and not only how the program writes it.
+     It checks three more things of each tree:
+     that no concatenation, alternation or union of items
+     has fewer than two elements
+     (see @(tsee regex-ast-ast-no-short-list-p));
+     that the numbers that the tree records for the capture groups
+     are those from 1, in the order of the opening parentheses
+     (see @(tsee regex-ast-ast-capture-indexes));
+     and that the tree is not nested deeper than the limit of the crate
+     (see @(tsee regex-ast-ast-nesting)).")
+   (xdoc::p
+    "The program gives each pattern for which the parser makes a tree
+     to the translator of @('regex-syntax') too,
+     and checks that @('Regex::new') rejects a pattern with a syntax error
+     exactly when the parser or the translator rejects it:
+     so the tree that is compared is of the parser
+     that @('Regex::new') uses, with the options that it has there.
+     It counts the patterns that each of the two rejects,
+     by the kind of the error.")
+   (xdoc::h3 "The patterns that are given as texts")
+   (xdoc::p
+    "The second comparison is of patterns that the program does not make.
+     A script of the directory of the tests reads files of tests in TOML,
+     in the form of the tests of the crate, and writes the patterns
+     and the texts of the tests; the program gives each pattern
+     to the crate and writes what the comparison of the random patterns
+     has: the syntax tree, whether the crate accepts the pattern,
+     the capture groups, and the results of the four methods
+     for each text of the pattern.
+     What a test says that the result should be is not read.
+     There is no parser on the ACL2 side:
+     the pattern that the ACL2 side translates and searches with
+     is the pattern of the syntax tree of the crate.
+     For a text that the parser of the crate rejects
+     there is then nothing to compare.")
+   (xdoc::p
+    "The files are of two kinds.
+     One is the directory @('testdata') of the crate @('regex'),
+     which the crate has as it is published: the tests of the crate itself.
+     Where a test says that the Unicode mode is off
+     or that the search is without regard to case,
+     the pattern is put in a group that clears the flag @('u')
+     or sets the flag @('i');
+     the other options of the tests are for searches
+     that @('Regex::new') does not make, and are not read,
+     so those tests give patterns and texts and no more.
+     The other is the file @('syntax-cases.toml')
+     of the directory of the tests,
+     whose patterns together have every form
+     that the parser reads with the options of @('Regex::new'):
+     every way of writing a character,
+     white space and comments where the flag @('x') is on,
+     names of capture groups that are not ASCII,
+     and patterns that the parser or the translator rejects.")
    (xdoc::h3 "The random patterns")
    (xdoc::p
     "The patterns have literals, the dot, the Perl classes,
@@ -142,7 +219,7 @@
      that give the matches in order take long on those.")
    (xdoc::h3 "The names of Unicode classes")
    (xdoc::p
-    "The second comparison is of every name that the files of Unicode
+    "The third comparison is of every name that the files of Unicode
      give to a property or to a value.
      A function of the Unicode library writes the names
      of a version of Unicode:
@@ -184,7 +261,7 @@
      that the Unicode library has.")
    (xdoc::h3 "The Perl classes and the matching without regard to case")
    (xdoc::p
-    "The third comparison is of the three Perl classes
+    "The fourth comparison is of the three Perl classes
      of the Unicode mode, @('\\d'), @('\\s') and @('\\w'),
      and of the flag @('i').
      The program writes the scalar values of each class.
@@ -202,19 +279,20 @@
      So the comparison is of every scalar value.")
    (xdoc::h3 "What is not compared")
    (xdoc::p
-    "The flag @('x') is in the patterns,
-     but the program writes no white space in a pattern,
-     so the comparison says nothing on what that flag lets a pattern have.
-     No name of the comparisons has a character that is not ASCII;
-     an example of the tests has one.
-     The program writes each pattern from a value of the abstract syntax:
-     the comparison checks how the program writes each form,
-     and not that the crate's parser reads a pattern as that value.
-     A comparison with the trees of the crate's parser
-     is future work (see @(see regex-crate)).
-     The names of the capture groups of the patterns
-     are a letter and digits:
-     which characters a name can have is not compared.
+    "Which texts are patterns, and which pattern a text is:
+     the specification has no concrete syntax yet
+     (see @(see regex-crate)).
+     The comparisons take the tree of the crate's parser for each text,
+     so they say nothing on a text that the parser rejects;
+     the patterns that the parser rejects are compared
+     where the program makes them from a value of the abstract syntax,
+     which has the forms of the section on the random patterns
+     and no white space or comment.
+     In particular, which characters the name of a capture group can have
+     is not compared.
+     The spans and the comments of the trees are read
+     and compared with nothing.
+     The names of the Unicode classes of the comparisons are ASCII.
      The patterns that are too big for the crate
      are those of the numbers near 4,294,967,296 only.")
    (xdoc::h3 "Results")
@@ -231,20 +309,26 @@
      have 271 keys of properties and 908 keys of values,
      which give 5,512 lines and, with the 40 others, 16,656 classes.
      The crate accepts 5,386 of them and rejects 11,270,
-     with the same two results.")
+     with the same two results.
+     The parser of the crate makes a tree of every one of these classes,
+     and the pattern of each tree is the class that the program wrote.")
    (xdoc::p
     "The classes @('\\d'), @('\\s') and @('\\w') have the scalar values
      of their translations.
      The scalar values that have others under simple case folding
      are 2,938, in the crate and in the Unicode library,
      and the literal of each matches, under the flag @('i'),
-     the scalar values of the class of its translation.")
+     the scalar values of the class of its translation.
+     The pattern of the tree of each of the 2,941 patterns
+     is the pattern that the program wrote.")
    (xdoc::p
     "With the same version and 10,000 random patterns (the seed 1):")
    (xdoc::ul
     (xdoc::li
      "The crate rejects 2,969 patterns with a syntax error.
       They are the patterns with no translation.
+      The parser rejects 939 of them and the translator 2,030,
+      and no other pattern.
       It rejects 21 more as too big, each of which has a translation.
       The flag @('u') is cleared somewhere in 1,705 patterns,
       of which the crate rejects 1,131;
@@ -260,6 +344,13 @@
       or differ in the case of a letter, of which the crate rejects 152;
       and 231 are nested about as deep as the limit,
       of which the crate rejects 133.")
+    (xdoc::li
+     "The parser makes a tree of 9,061 patterns.
+      The pattern of each tree is the value
+      from which the program wrote the pattern.
+      No tree has a list of fewer than two elements,
+      the numbers of the capture groups of each are those from 1,
+      and none is nested deeper than the limit.")
     (xdoc::li
      "For every pattern that the crate accepts,
       the names that it reports for the capture groups
@@ -288,6 +379,42 @@
      "On all the 56,080 texts, of the two kinds of patterns,
       the result of @('is_match') and the start of the match
       of @('find') are the same."))
+   (xdoc::p
+    "With the same version and the patterns that are given as texts:")
+   (xdoc::ul
+    (xdoc::li
+     "The directory @('testdata') of the crate has 1,207 tests,
+      with 710 patterns and 1,090 texts;
+      21 more texts are not UTF-8 and are left out.
+      The parser rejects 5 patterns.
+      The translator rejects 28, which are those with no translation.
+      Of the other 677 patterns,
+      92 have a repetition of a part that can match the empty string.
+      On each of the 1,058 texts of the 677 patterns,
+      the results of the four methods are the same,
+      and so are the names of the capture groups of each pattern.")
+    (xdoc::li
+     "The file @('syntax-cases.toml') has 75 tests,
+      with 74 patterns and 75 texts.
+      The parser rejects 14 patterns, for 13 kinds of errors.
+      The translator rejects 6, which are those with no translation.
+      On each of the 55 texts of the other 54 patterns,
+      the results of the four methods are the same,
+      and so are the names of the capture groups of each pattern.
+      The trees of these patterns have 94 of the 96 variants
+      of the enums of the syntax tree.
+      The two others are the octal escape, which the parser reads
+      only with an option that @('Regex::new') does not set,
+      and the escape of a space
+      (see @(tsee regex-ast-special-literal-kind)).")
+    (xdoc::li
+     "No tree of the two has a list of fewer than two elements,
+      the numbers of the capture groups of each are those from 1,
+      and none is nested deeper than the limit."))
+   (xdoc::p
+    "In all the comparisons, @('Regex::new') rejected a pattern
+     with a syntax error exactly when the parser or the translator
+     of @('regex-syntax') rejected it.")
    (xdoc::h3 "What the file of the crate on Unicode does not say")
    (xdoc::p
     "The comparison of the names shows two things

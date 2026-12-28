@@ -8,9 +8,10 @@
 
 //! Write patterns of the crate regex, as the abstract syntax of the ACL2
 //! books of kestrel/rust/crates/regex has them, with what the crate does
-//! with each: see ../README.md.  The program has two uses.
+//! with each: see ../README.md.  The program has these uses.
 //!
 //! Usage: regex-driver VERSION SEED COUNT > FILE
+//!        regex-driver VERSION cases CASES > FILE
 //!        regex-driver VERSION names < NAMES > FILE
 //!        regex-driver VERSION keys NAMES-RS VALUES-RS > NAMES
 //!        regex-driver VERSION tables > FILE
@@ -26,16 +27,19 @@
 //! line with its number and the pattern as it is given to the crate, and
 //! one ACL2 object:
 //!
-//!   (number tree :rejected)
-//!   (number tree :too-big)
+//!   (number tree parsed :rejected)
+//!   (number tree parsed :too-big)
 //!
 //! if Regex::new rejects the pattern, with a syntax error or because the
 //! compiled pattern is too big, and otherwise
 //!
-//!   (number tree names (text is-match find matches captures) ...)
+//!   (number tree parsed names (text is-match find matches captures) ...)
 //!
 //! where tree is the pattern in the notation that the book ../driver.lisp
-//! reads (see the functions tree_of_set and tree_of_pattern); names is
+//! reads (see the functions tree_of_set and tree_of_pattern); parsed is
+//! nil if the parser of the crate regex-syntax rejects the pattern as it
+//! is written, and otherwise the syntax tree that it makes, with the
+//! comments of the pattern, in the notation of the module tree; names is
 //! the list of what capture_names gives, a string or nil for each group
 //! from the group 0, so that its length is captures_len(); each text is
 //! a list of scalar values; is-match is t or nil, the result of
@@ -50,10 +54,16 @@
 //! in some change of flags and how many of those the crate rejected, how
 //! many patterns set the flag i, how many patterns have a Unicode
 //! class and how many of those the crate rejected, and how many patterns
-//! were given each fault and how many of those the crate rejected.
+//! were given each fault and how many of those the crate rejected.  Then
+//! it writes how many patterns the parser of regex-syntax rejected and
+//! how many its translator rejected, by the kind of the error; how many
+//! patterns Regex::new rejected with a syntax error without the parser or
+//! the translator rejecting them, or the other way round; and which
+//! variants of the enums of the syntax tree were in no tree.
 //!
-//! The pattern is written from the same value as the tree, so the
-//! comparison also checks how this program writes each form.  A pattern
+//! The pattern is written from the same value as the tree, and the
+//! syntax tree is what the crate reads in the pattern, so the comparison
+//! of the two checks how this program writes each form.  A pattern
 //! is written without white space; a character is written as itself if
 //! it is an ASCII letter or digit, and otherwise as \x{...} or, for
 //! some of the characters below 0x100, as \x with two digits.  The tree
@@ -77,6 +87,19 @@
 //! repetition of a part that can match an empty stretch is not inside
 //! another such repetition.
 //!
+//! Patterns from a file
+//!
+//! CASES is a file with a line for each pattern: the pattern and texts,
+//! with a tab between two of them, each as its scalar values in
+//! hexadecimal digits with a space between two of them.  The script
+//! ../toml-cases.py writes such a file.  The output is as for the random
+//! patterns, with the texts of the file, and with
+//!
+//!   (:text scalar ...)
+//!
+//! as the tree: the pattern as it was given, since the program has no
+//! tree of its own for it.
+//!
 //! Names of Unicode classes
 //!
 //! NAMES is a file of names, such as the one that the function
@@ -89,8 +112,8 @@
 //! EXTRA_NAMES.  For each class the output has a comment line as above,
 //! and one ACL2 object:
 //!
-//!   (number tree :rejected)
-//!   (number tree :set (first . last) ... (first . last))
+//!   (number tree parsed :rejected)
+//!   (number tree parsed :set (first . last) ... (first . last))
 //!
 //! The second form has the scalar values that the class matches, as
 //! ranges in increasing order: they are the matches of one or more
@@ -121,8 +144,13 @@
 //! by the simple case folding of the crate regex-syntax (the method
 //! try_case_fold_simple of its type ClassUnicode).
 
+mod tree;
+
 use regex::Regex;
+use regex_syntax::ast::parse::{Parser, ParserBuilder};
+use regex_syntax::hir::translate::Translator;
 use regex_syntax::hir::{ClassUnicode, ClassUnicodeRange};
+use std::collections::BTreeMap;
 use std::env;
 use std::io::{self, BufRead, Write};
 
@@ -907,6 +935,110 @@ impl Generator {
     }
 }
 
+/// The name of a variant, from the text that its Debug gives.
+fn variant_name(kind: &dyn std::fmt::Debug) -> String {
+    let text = format!("{kind:?}");
+    text.chars().take_while(|c| c.is_ascii_alphanumeric()).collect()
+}
+
+/// The parser and the translator of the crate regex-syntax, with the
+/// options that Regex::new gives them, which are their default ones; the
+/// writer of the trees; and what is counted for the standard error.
+struct Parses {
+    parser: Parser,
+    writer: tree::Writer,
+    /// The patterns that the parser rejected, by the kind of the error.
+    parse_errors: BTreeMap<String, usize>,
+    /// The patterns that the parser accepted and the translator
+    /// rejected, by the kind of the error.
+    translate_errors: BTreeMap<String, usize>,
+    /// The patterns for which Regex::new and regex-syntax disagreed.
+    disagreements: usize,
+}
+
+impl Parses {
+    fn new() -> Parses {
+        Parses {
+            parser: ParserBuilder::new().build(),
+            writer: tree::Writer::new(),
+            parse_errors: BTreeMap::new(),
+            translate_errors: BTreeMap::new(),
+            disagreements: 0,
+        }
+    }
+
+    /// The tree that the parser makes of a pattern, with its comments, in
+    /// the notation of the module tree; or nil if the parser rejects the
+    /// pattern.  `syntax_error` says whether Regex::new rejected the
+    /// pattern with a syntax error, which it should do exactly when the
+    /// parser or the translator rejects it.
+    fn parsed(&mut self, pattern: &str, syntax_error: bool) -> String {
+        let (text, rejected) = match self.parser.parse_with_comments(pattern) {
+            Err(error) => {
+                let kind = variant_name(error.kind());
+                *self.parse_errors.entry(kind).or_insert(0) += 1;
+                (String::from("nil"), true)
+            }
+            Ok(parsed) => {
+                let translated =
+                    Translator::new().translate(pattern, &parsed.ast);
+                if let Err(error) = &translated {
+                    let kind = variant_name(error.kind());
+                    *self.translate_errors.entry(kind).or_insert(0) += 1;
+                }
+                let text = tree::tree_of(&parsed, &mut self.writer);
+                (text, translated.is_err())
+            }
+        };
+        if rejected != syntax_error {
+            self.disagreements += 1;
+            eprintln!("regex-driver: Regex::new and regex-syntax: {pattern}");
+        }
+        text
+    }
+
+    /// Write the counts.  `variants` says whether to write which variants
+    /// of the trees were written, for the uses in which the patterns
+    /// have every form.
+    fn report(&self, variants: bool) {
+        let list = |errors: &BTreeMap<String, usize>| {
+            let parts: Vec<String> = errors
+                .iter()
+                .map(|(kind, count)| format!("{kind} {count}"))
+                .collect();
+            format!("{}: {}", errors.values().sum::<usize>(), parts.join(", "))
+        };
+        eprintln!("rejected by the parser: {}", list(&self.parse_errors));
+        eprintln!(
+            "rejected by the translator: {}",
+            list(&self.translate_errors)
+        );
+        eprintln!(
+            "{} patterns on which Regex::new and regex-syntax disagree",
+            self.disagreements
+        );
+        if !variants {
+            return;
+        }
+        let unseen: Vec<String> = tree::VARIANTS
+            .iter()
+            .filter(|variant| !self.writer.seen.contains_key(*variant))
+            .map(|(name, keyword)| format!("{name} {keyword}"))
+            .collect();
+        eprintln!(
+            "{} of the {} variants of the trees were written; not written: {}",
+            tree::VARIANTS.len() - unseen.len(),
+            tree::VARIANTS.len(),
+            unseen.join(", ")
+        );
+    }
+}
+
+/// Whether an error of Regex::new is a syntax error.
+fn is_syntax_error(error: &regex::Error) -> bool {
+    !matches!(error, regex::Error::CompiledTooBig(_))
+}
+
 fn written_scalar(cp: u32) -> String {
     match char::from_u32(cp) {
         Some(c) if c.is_ascii_alphanumeric() => c.to_string(),
@@ -1250,6 +1382,7 @@ fn variant(name: &str, value: Option<&str>, kind: usize, odd: bool) -> Pattern {
 /// the start of this file.
 fn write_set(
     out: &mut impl Write,
+    parses: &mut Parses,
     number: usize,
     pattern: &Pattern,
     text: &str,
@@ -1258,14 +1391,16 @@ fn write_set(
     let tree = tree_of_pattern(pattern);
     let shown = written.replace('\t', "<tab>");
     writeln!(out, "; {number} {shown}").unwrap();
-    let compiled = match Regex::new(&format!("(?:{written})+")) {
+    let compiled = Regex::new(&format!("(?:{written})+"));
+    let parsed = parses.parsed(&written, compiled.is_err());
+    let compiled = match compiled {
         Ok(compiled) => compiled,
         Err(_) => {
-            writeln!(out, "({number} {tree} :rejected)").unwrap();
+            writeln!(out, "({number} {tree} {parsed} :rejected)").unwrap();
             return false;
         }
     };
-    write!(out, "({number} {tree} :set").unwrap();
+    write!(out, "({number} {tree} {parsed} :set").unwrap();
     for m in compiled.find_iter(text) {
         let first = m.as_str().chars().next().unwrap() as u32;
         let last = m.as_str().chars().next_back().unwrap() as u32;
@@ -1287,6 +1422,7 @@ fn names(version: &str) {
     lines.extend(EXTRA_NAMES.iter().map(|s| String::from(*s)));
     let out = io::stdout();
     let mut out = io::BufWriter::new(out.lock());
+    let mut parses = Parses::new();
     let mut number = 0;
     let mut accepted = 0;
     for (index, line) in lines.iter().enumerate() {
@@ -1298,7 +1434,7 @@ fn names(version: &str) {
         let second = (first + 1 + (index / 10) % 9) % 10;
         for kind in [10, first, second] {
             let pattern = variant(name, value, kind, index % 2 == 1);
-            if write_set(&mut out, number, &pattern, &text) {
+            if write_set(&mut out, &mut parses, number, &pattern, &text) {
                 accepted += 1;
             }
             number += 1;
@@ -1309,6 +1445,7 @@ fn names(version: &str) {
         "{from_file} lines and {} more: {number} classes, {accepted} accepted",
         EXTRA_NAMES.len()
     );
+    parses.report(false);
     eprintln!("Unicode {version}");
 }
 
@@ -1394,10 +1531,11 @@ fn tables(version: &str) {
     let text: String = (0..=0x10FFFF).filter_map(char::from_u32).collect();
     let out = io::stdout();
     let mut out = io::BufWriter::new(out.lock());
+    let mut parses = Parses::new();
     let mut number = 0;
     for letter in ['d', 's', 'w'] {
         let class = Pattern::Perl(letter, false);
-        assert!(write_set(&mut out, number, &class, &text));
+        assert!(write_set(&mut out, &mut parses, number, &class, &text));
         number += 1;
     }
     let mut variants = Vec::new();
@@ -1419,7 +1557,7 @@ fn tables(version: &str) {
         };
         let literal = Pattern::Literal(cp, false);
         let pattern = Pattern::Group(change, Box::new(literal));
-        assert!(write_set(&mut out, number, &pattern, &text));
+        assert!(write_set(&mut out, &mut parses, number, &pattern, &text));
         number += 1;
     }
     out.flush().unwrap();
@@ -1427,7 +1565,112 @@ fn tables(version: &str) {
         "{} scalar values match others under the flag i; {number} objects",
         variants.len()
     );
+    parses.report(false);
     eprintln!("Unicode {version}");
+}
+
+/// The list of what capture_names gives: a string or nil for each group.
+fn names_of(compiled: &Regex) -> String {
+    let names: Vec<String> = compiled
+        .capture_names()
+        .map(|name| name.map_or(String::from("nil"), lisp_string))
+        .collect();
+    assert_eq!(names.len(), compiled.captures_len());
+    format!("({})", names.join(" "))
+}
+
+/// Write what four methods of a compiled pattern return for a text: see
+/// the comment at the start of this file.
+fn write_text(out: &mut impl Write, compiled: &Regex, text: &str) {
+    let scalars: Vec<String> =
+        text.chars().map(|c| (c as u32).to_string()).collect();
+    let span = |m: regex::Match| format!("({} {})", m.start(), m.end());
+    let option =
+        |m: Option<regex::Match>| m.map_or(String::from("nil"), span);
+    write!(
+        out,
+        "\n (({}) {} {} (",
+        scalars.join(" "),
+        tree_of_bool(compiled.is_match(text)),
+        option(compiled.find(text))
+    )
+    .unwrap();
+    let matches: Vec<String> = compiled.find_iter(text).map(span).collect();
+    write!(out, "{}) ", matches.join(" ")).unwrap();
+    match compiled.captures(text) {
+        None => write!(out, "nil)").unwrap(),
+        Some(captures) => {
+            assert_eq!(captures.len(), compiled.captures_len());
+            let captures: Vec<String> = (0..captures.len())
+                .map(|group| option(captures.get(group)))
+                .collect();
+            write!(out, "({}))", captures.join(" ")).unwrap();
+        }
+    }
+}
+
+/// The string of a field of a file of cases: the scalar values, in
+/// hexadecimal digits, with a space between two of them.
+fn decoded(field: &str) -> String {
+    field
+        .split(' ')
+        .filter(|digits| !digits.is_empty())
+        .map(|digits| {
+            let cp = u32::from_str_radix(digits, 16).expect("hex digits");
+            char::from_u32(cp).expect("a scalar value")
+        })
+        .collect()
+}
+
+fn cases(file: &str, version: &str) {
+    let lines = std::fs::read_to_string(file)
+        .unwrap_or_else(|e| panic!("cannot read {file}: {e}"));
+    let out = io::stdout();
+    let mut out = io::BufWriter::new(out.lock());
+    let mut parses = Parses::new();
+    let mut count = 0;
+    let mut rejected = 0;
+    let mut too_big = 0;
+    let mut texts = 0;
+    for (number, line) in lines.lines().enumerate() {
+        let mut fields = line.split('\t');
+        let pattern = decoded(fields.next().unwrap());
+        count += 1;
+        writeln!(out, "; {number} {}", pattern.escape_default()).unwrap();
+        let scalars: Vec<String> =
+            pattern.chars().map(|c| (c as u32).to_string()).collect();
+        let tree = format!("(:text {})", scalars.join(" "));
+        let compiled = Regex::new(&pattern);
+        let syntax_error = compiled.as_ref().is_err_and(is_syntax_error);
+        let parsed = parses.parsed(&pattern, syntax_error);
+        let compiled = match compiled {
+            Ok(compiled) => compiled,
+            Err(error) => {
+                rejected += 1;
+                let how = if is_syntax_error(&error) {
+                    ":rejected"
+                } else {
+                    too_big += 1;
+                    ":too-big"
+                };
+                writeln!(out, "({number} {tree} {parsed} {how})").unwrap();
+                continue;
+            }
+        };
+        write!(out, "({number} {tree} {parsed} {}", names_of(&compiled))
+            .unwrap();
+        for field in fields {
+            texts += 1;
+            write_text(&mut out, &compiled, &decoded(field));
+        }
+        writeln!(out, ")").unwrap();
+    }
+    out.flush().unwrap();
+    eprintln!(
+        "{count} patterns, {rejected} rejected, {too_big} of them as too \
+         big; {texts} texts of the others; Unicode {version}"
+    );
+    parses.report(true);
 }
 
 fn main() {
@@ -1436,11 +1679,13 @@ fn main() {
     let ok = match (args.len(), mode) {
         (3, Some("names")) | (3, Some("tables")) => true,
         (5, Some("keys")) => true,
+        (4, Some("cases")) => true,
         (4, Some(seed)) => seed.parse::<u64>().is_ok(),
         _ => false,
     };
     if !ok {
         eprintln!("usage: regex-driver VERSION SEED COUNT > FILE");
+        eprintln!("       regex-driver VERSION cases CASES > FILE");
         eprintln!("       regex-driver VERSION names < NAMES > FILE");
         eprintln!(
             "       regex-driver VERSION keys NAMES-RS VALUES-RS > NAMES"
@@ -1457,6 +1702,7 @@ fn main() {
         Some("names") => return names(&version),
         Some("tables") => return tables(&version),
         Some("keys") => return keys(&args[3], &args[4]),
+        Some("cases") => return cases(&args[3], &version),
         _ => (),
     }
     let seed: u64 = args[2].parse().expect("SEED is a number");
@@ -1470,6 +1716,7 @@ fn main() {
     };
     let out = io::stdout();
     let mut out = io::BufWriter::new(out.lock());
+    let mut parses = Parses::new();
     let mut rejected = 0;
     let mut ascii = 0;
     let mut ascii_rejected = 0;
@@ -1521,7 +1768,14 @@ fn main() {
                     let levels = 2 + generator.rng.below(40);
                     let set = generator.deep_set(levels);
                     let class = Pattern::Bracketed(false, set);
-                    pattern = Pattern::Alternation(vec![pattern, class]);
+                    // One more alternative, as the pattern is written.
+                    pattern = match pattern {
+                        Pattern::Alternation(mut items) => {
+                            items.push(class);
+                            Pattern::Alternation(items)
+                        }
+                        other => Pattern::Alternation(vec![other, class]),
+                    };
                 }
                 pattern = generator.deepened(pattern, target);
             }
@@ -1543,7 +1797,10 @@ fn main() {
         if with_class {
             unicode += 1;
         }
-        let compiled = match Regex::new(&written) {
+        let compiled = Regex::new(&written);
+        let syntax_error = compiled.as_ref().is_err_and(is_syntax_error);
+        let parsed = parses.parsed(&written, syntax_error);
+        let compiled = match compiled {
             Ok(compiled) => compiled,
             Err(error) => {
                 rejected += 1;
@@ -1563,51 +1820,18 @@ fn main() {
                     }
                     _ => ":rejected",
                 };
-                writeln!(out, "({number} {tree} {how})").unwrap();
+                writeln!(out, "({number} {tree} {parsed} {how})").unwrap();
                 continue;
             }
         };
-        let names: Vec<String> = compiled
-            .capture_names()
-            .map(|name| name.map_or(String::from("nil"), lisp_string))
-            .collect();
-        assert_eq!(names.len(), compiled.captures_len());
-        write!(out, "({number} {tree} ({})", names.join(" ")).unwrap();
+        write!(out, "({number} {tree} {parsed} {}", names_of(&compiled))
+            .unwrap();
         for _ in 0..8 {
             let mut text = String::new();
-            let mut scalars = Vec::new();
             for _ in 0..generator.rng.below(9) {
-                let cp = generator.scalar();
-                scalars.push(cp);
-                text.push(char::from_u32(cp).unwrap());
+                text.push(char::from_u32(generator.scalar()).unwrap());
             }
-            let scalars: Vec<String> =
-                scalars.iter().map(|cp| cp.to_string()).collect();
-            let span = |m: regex::Match| format!("({} {})", m.start(), m.end());
-            let option = |m: Option<regex::Match>| {
-                m.map_or(String::from("nil"), span)
-            };
-            write!(
-                out,
-                "\n (({}) {} {} (",
-                scalars.join(" "),
-                tree_of_bool(compiled.is_match(&text)),
-                option(compiled.find(&text))
-            )
-            .unwrap();
-            let matches: Vec<String> =
-                compiled.find_iter(&text).map(span).collect();
-            write!(out, "{}) ", matches.join(" ")).unwrap();
-            match compiled.captures(&text) {
-                None => write!(out, "nil)").unwrap(),
-                Some(captures) => {
-                    assert_eq!(captures.len(), names.len());
-                    let captures: Vec<String> = (0..captures.len())
-                        .map(|group| option(captures.get(group)))
-                        .collect();
-                    write!(out, "({}))", captures.join(" ")).unwrap();
-                }
-            }
+            write_text(&mut out, &compiled, &text);
         }
         writeln!(out, ")").unwrap();
     }
@@ -1630,4 +1854,5 @@ fn main() {
             faulty[index], faulty_rejected[index]
         );
     }
+    parses.report(true);
 }
