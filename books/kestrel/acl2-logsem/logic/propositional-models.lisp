@@ -28,7 +28,9 @@
      but it has a propositional structure.
      We define notions of propositional interpretations and models,
      and we prove soundness and completeness
-     of the propositional fragment of the logic."))
+     of the propositional fragment of the logic.
+     We also prove that the theorems of the whole logic
+     are closed under propositional consequence."))
   :order-subtopics t
   :default-parent t)
 
@@ -505,9 +507,19 @@
   (exists (proof)
           (and (theoremp-proofp proof)
                (prop-theoremp-proof-validp proof axioms theorem)))
+
   ///
+
   (fty::deffixequiv-sk prop-theoremp
-    :args ((axioms form-setp) (theorem formp))))
+    :args ((axioms form-setp) (theorem formp)))
+
+  (defruled theoremp-when-prop-theoremp
+    (implies (and (form-setp axioms)
+                  (formp form)
+                  (prop-theoremp axioms form))
+             (theoremp axioms form))
+    :enable (prop-theoremp-proof-validp
+             theoremp-when-proof-validp)))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -981,3 +993,36 @@
              (prop-theoremp axioms form))
     :use (:instance prop-theoremp-when-prop-conseqp-lemma
                     (axioms (form-set-fix axioms)))))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(defsection propositional-closure
+  :short "Closure of provability under propositional consequence."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "If the formulas in a list are theorems of a set of axioms,
+     every propositional consequence of the set of those formulas
+     is also a theorem of the set of axioms.
+     The theorems are those of the whole logic,
+     not just the propositional ones.")
+   (xdoc::p
+    "By @(see propositional-completeness),
+     the propositional consequence is a propositional theorem,
+     and thus a theorem,
+     of the set of those formulas;
+     by @(see provability-transitivity),
+     it is a theorem of the set of axioms."))
+
+  (defruled theoremp-when-theoremsp-and-prop-conseqp
+    (implies (and (formp form)
+                  (theoremsp axioms theorems)
+                  (prop-conseqp (set::mergesort theorems) form))
+             (theoremp axioms form))
+    :use ((:instance prop-theoremp-when-prop-conseqp
+                     (axioms (set::mergesort theorems)))
+          (:instance theoremp-when-prop-theoremp
+                     (axioms (set::mergesort theorems)))
+          theoremp-trans)
+    :enable (form-setp-of-mergesort
+             form-setp-and-form-listp-when-theoremsp)))
