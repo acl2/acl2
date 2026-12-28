@@ -18,15 +18,20 @@
 ; This book only documents the differential tests.
 ; The program that runs the crate, and the ACL2 book that compares,
 ; are in tests/harness; its README.md has the commands.
-; The numbers in the section on results are from 2026-12-27:
+; The numbers in the section on results are from 2026-12-27,
+; and from 2026-12-28 for the file syntax-cases.toml,
+; for the patterns of the texts, for Regex::new on the texts
+; and for the side conditions:
 ; update them, with the versions, when the comparison is run again.
 
 (defxdoc+ regex-differential-testing
   :parents (regex-crate)
   :short "How the translation of patterns, the methods,
-          the patterns of syntax trees, and the grammar
-          and the parser of the patterns
-          are tested against the crate @('regex')."
+          the patterns of syntax trees, the grammar of the patterns,
+          their parser, the pattern of each text
+          and the function for @('Regex::new')
+          are tested against the crate @('regex'),
+          and the parser against the side conditions of the grammar."
   :long
   (xdoc::topstring
    (xdoc::p
@@ -52,10 +57,20 @@
      to case, on every scalar value.
      In all four, the syntax tree that the parser of the crate makes
      of each pattern is compared too.
-     Two more comparisons, with other books, are of the grammar
-     of the patterns (see @(see regex-grammar))
-     and of the parser of the patterns (see @(see regex-parser))
-     with the parser of the crate, on which texts are patterns.")
+     Four more comparisons, with other books, are on texts.
+     Three are with the parser of the crate:
+     of the grammar of the patterns (see @(see regex-grammar))
+     and of the parser of the patterns (see @(see regex-parser)),
+     on which texts are patterns;
+     and of the pattern of a text (see @(see regex-abstraction)),
+     on which pattern each text is.
+     The fourth is of the function for @('Regex::new')
+     (see @(see regex-construction)) with @('Regex::new') itself,
+     on which texts it accepts.
+     A ninth test does not run the crate:
+     it is of the parser of the patterns
+     with the side conditions of the grammar that say how a text is read
+     (see @(see regex-side-conditions)).")
    (xdoc::h3 "What is compared for the random patterns")
    (xdoc::p
     "A program that uses the crate makes random patterns,
@@ -148,11 +163,13 @@
      the capture groups, and the results of the four methods
      for each text of the pattern.
      What a test says that the result should be is not read.
-     There is no parser on the ACL2 side:
+     This comparison does not parse on the ACL2 side:
      the pattern that the ACL2 side translates and searches with
      is the pattern of the syntax tree of the crate.
      For a text that the parser of the crate rejects
-     there is then nothing to compare.")
+     there is then nothing to compare here;
+     the last two comparisons are of the patterns of the texts
+     and of what @('Regex::new') does with them.")
    (xdoc::p
     "The files are of two kinds.
      One is the directory @('testdata') of the crate @('regex'),
@@ -174,7 +191,10 @@
      and patterns that the parser or the translator rejects.
      It also has texts at the edges of the rules of the grammar,
      for what the documentation of the crate does not say
-     (see @(see regex-grammar)).")
+     (see @(see regex-grammar)),
+     and at the edges of the side conditions
+     that say which trees of the grammar have no pattern
+     (see @(see regex-abstraction)).")
    (xdoc::h3 "The random patterns")
    (xdoc::p
     "The patterns have literals, the dot, the Perl classes,
@@ -332,8 +352,7 @@
     "So the comparison is of the grammar with those six side conditions.
      It does not check that a text that breaks one of the eight others
      is rejected for that, or that a text that breaks none is accepted:
-     for that the eight have to be stated as predicates on trees
-     (see @(see regex-crate)).")
+     the comparison of the patterns of the texts, below, does.")
    (xdoc::p
     "The texts are of four kinds.
      The program makes random texts from parts of patterns:
@@ -385,30 +404,135 @@
      that are written apart: the tool tries every alternative
      of every rule and applies the side conditions as conditions,
      and the function makes the choices that they say as it reads.")
+   (xdoc::h3 "The patterns of the texts")
+   (xdoc::p
+    "The seventh comparison is of the function
+     @(tsee regex-text-to-pattern) with the parser of the crate,
+     on the same texts.
+     For it the program also writes, for each text
+     that the parser of the crate accepts,
+     the syntax tree that the parser makes of the text,
+     as in the first four comparisons;
+     and it writes the version of Unicode of the Rust standard library
+     that it is built with, which the function is given
+     for the names of the groups.
+     Two things are checked:")
+   (xdoc::ul
+    (xdoc::li
+     "For a text that the parser of the crate accepts,
+      the function returns a pattern, which is the pattern
+      of the syntax tree of the crate
+      (see @(tsee regex-ast-ast-to-pattern)).")
+    (xdoc::li
+     "For a text that the parser of the crate rejects,
+      the function returns an error: @(':no-tree'),
+      or the keyword of one of the eight side conditions
+      that the parser of the patterns does not apply."))
+   (xdoc::p
+    "So, on the texts of the comparison, the function returns a pattern
+     for the texts that the parser of the crate accepts and for no other,
+     and the pattern is what the parser of the crate reads,
+     as far as the abstract syntax tells two readings apart.
+     The comparison also counts the texts that have a tree
+     and that the two reject, by whether the keyword of the function
+     is the kind of the error of the crate;
+     the two can differ where a text breaks two side conditions
+     (see @(see regex-abstraction)).")
+   (xdoc::h3 "Regex::new on the texts")
+   (xdoc::p
+    "The eighth comparison is of the function @(tsee regex-new)
+     with @('Regex::new'), on the same texts.
+     For it the program also writes what @('Regex::new') does
+     with each text that the parser of the crate accepts:
+     it accepts the text, or rejects it with a syntax error,
+     which is then an error of the translator of the crate,
+     or rejects it as too big.
+     The program checks that @('Regex::new') rejects
+     with a syntax error every text that the parser rejects.
+     The function is given the version of Unicode
+     of the tables of the crate and that of the standard library.
+     Three things are checked:")
+   (xdoc::ul
+    (xdoc::li
+     "For a text that @('Regex::new') accepts, or rejects as too big,
+      the function returns a pattern.")
+    (xdoc::li
+     "For a text that the parser of the crate accepts
+      and that @('Regex::new') rejects with a syntax error,
+      the function returns the error @(':no-translation').")
+    (xdoc::li
+     "For a text that the parser of the crate rejects,
+      the function returns another error."))
+   (xdoc::p
+    "The second is a comparison of the patterns with no translation
+     with those that the translator of the crate rejects,
+     as the first comparison has for the random patterns
+     that the program makes;
+     here the patterns are those of texts,
+     which have the forms of the grammar that the program does not write,
+     such as the names of Unicode classes with any character.")
+   (xdoc::h3 "The side conditions and the parser")
+   (xdoc::p
+    "The ninth test is of the parser of the patterns
+     with the grammar and the side conditions
+     that say how a text is read (see @(see regex-side-conditions)):
+     the tree that the parser returns for a text is to be
+     the one tree of the grammar for the text
+     of which the function @(tsee regex-pattern-tree-p) is true.
+     The crate is not run.
+     A tool of the book @('tests/harness/side-conditions-comparison')
+     makes all the trees of a text under the grammar,
+     with no side condition.
+     Their number grows fast with the text, so the texts are short:
+     random ones of at most ten parts,
+     from a list of the characters and of the short texts
+     with which a text has several trees,
+     every other one after @('(?x)'), which sets the flag @('x').
+     Three things are checked for each text:")
+   (xdoc::ul
+    (xdoc::li
+     "Every tree that the tool makes is a tree
+      of the rule @('pattern') of the grammar,
+      and its characters are the text.")
+    (xdoc::li
+     "If the parser returns a tree,
+      the function is true of that tree
+      and of no other tree of the text.")
+    (xdoc::li
+     "If the parser returns no tree,
+      the function is true of no tree of the text."))
+   (xdoc::p
+    "The book has two more checks.
+     One is on the texts of the other comparisons, which are longer:
+     the function is true of every tree that the parser returns for them;
+     their other trees are not made.
+     The other counts, for each of the ten functions
+     that state a condition, the texts with a tree
+     that breaks that condition and no other one:
+     without the condition, such a text would have that tree too.")
    (xdoc::h3 "What is not compared")
    (xdoc::p
-    "Which pattern a text is:
-     the specification has a grammar of the patterns
-     and a parser that returns a tree of the grammar,
-     and not yet the pattern of such a tree
-     (see @(see regex-crate)).
-     So that the tree is how the crate reads the text is not compared,
-     except in what it means for which texts are accepted.
-     The first four comparisons
+    "The first four comparisons
      take the tree of the crate's parser for each text,
      so they say nothing on a text that the parser rejects;
      the patterns that the parser rejects are compared
      where the program makes them from a value of the abstract syntax,
      which has the forms of the section on the random patterns
-     and no white space or comment.
+     and no white space or comment,
+     and, as texts, in the four comparisons on texts.
+     The names of the Unicode classes of the first four are ASCII.
      Which characters the name of a capture group can have
-     is not compared: the grammar allows every character
-     that is not ASCII there.
-     The spans and the comments of the trees are read
+     is compared for one version of Unicode
+     of the Rust standard library:
+     the one that the program is built with.
+     What the abstract syntax does not keep of a text is not compared:
+     the white space and the comments,
+     and how a character is written.
+     The spans and the comments of the trees of the crate are read
      and compared with nothing.
-     The names of the Unicode classes of the comparisons are ASCII.
-     The patterns that are too big for the crate
-     are those of the numbers near 4,294,967,296 only.")
+     When a pattern is too big for the crate is not compared:
+     every pattern of the comparisons that is too big
+     has a translation.")
    (xdoc::h3 "Results")
    (xdoc::p
     "With the version 1.13.2 of the crate,
@@ -508,11 +632,12 @@
       the results of the four methods are the same,
       and so are the names of the capture groups of each pattern.")
     (xdoc::li
-     "The file @('syntax-cases.toml') has 147 tests,
-      with 146 patterns and 147 texts.
-      The parser rejects 45 patterns, for 23 kinds of errors.
+     "The file @('syntax-cases.toml') has 176 tests,
+      with 175 patterns and 176 texts.
+      The parser rejects 65 patterns, for 24 kinds of errors.
       The translator rejects 6, which are those with no translation.
-      On each of the 96 texts of the other 95 patterns,
+      One more is too big, and has a translation.
+      On each of the 104 texts of the other 103 patterns,
       the results of the four methods are the same,
       and so are the names of the capture groups of each pattern.
       The trees of these patterns have 94 of the 96 variants
@@ -559,13 +684,13 @@
      "The parser accepts 705 of the 710 patterns
       of the tests of the crate, and each of them has a tree;
       the 5 others have none.
-      It accepts 101 of the 146 patterns of @('syntax-cases.toml'),
+      It accepts 110 of the 175 patterns of @('syntax-cases.toml'),
       and each of them has a tree;
-      of the 45 others, 26 have no tree,
-      12 are rejected for one of the ten kinds,
-      and 7 are not of the two kinds for the flag @('x').")
+      of the 65 others, 26 have no tree,
+      28 are rejected for one of the ten kinds,
+      and 11 are not of the two kinds for the flag @('x').")
     (xdoc::li
-     "So no text of the 800,856 is accepted by the parser without a tree,
+     "So no text of the 800,885 is accepted by the parser without a tree,
       and none of the two kinds for the flag @('x') has a tree
       and is rejected for another kind of error than the ten.
       Before the tool applied the side conditions
@@ -586,26 +711,120 @@
       such as @('(?x)[!-#c') and, after a line feed, @(']')
       (see @(see regex-grammar))."))
    (xdoc::p
-    "For the function @(tsee regex-parse), on the same 800,856 texts:")
+    "For the function @(tsee regex-parse), on the same 800,885 texts:")
    (xdoc::ul
     (xdoc::li
-     "The function returns a tree for each of the 522,681 texts
+     "The function returns a tree for each of the 522,690 texts
       that the parser of the crate accepts.")
     (xdoc::li
-     "Of the 278,175 texts that the parser of the crate rejects,
+     "Of the 278,195 texts that the parser of the crate rejects,
       the function returns no tree for 206,282.
-      It returns one for 71,893, each of which is rejected
+      It returns one for 71,913, each of which is rejected
       for one of the ten kinds of errors:
       9,896 and 9,897 of the random texts of the program,
       25,988 and 26,100 of those from the rules of the grammar,
-      and 12 of the patterns of @('syntax-cases.toml').")
+      and 32 of the patterns of @('syntax-cases.toml').")
     (xdoc::li
-     "Each of the 594,574 trees is a tree of the grammar for its text.")
+     "Each of the 594,603 trees is a tree of the grammar for its text.")
     (xdoc::li
      "The function and the tool agree on every text;
-      184,512 of the texts are not of the two kinds
+      184,518 of the texts are not of the two kinds
       for which the tool applies the side conditions
       on the flag @('x')."))
+   (xdoc::p
+    "For the function @(tsee regex-text-to-pattern),
+     on the same 800,885 texts,
+     with a standard library of Unicode 17.0.0 (Rust 1.97.0):")
+   (xdoc::ul
+    (xdoc::li
+     "For each of the 522,690 texts that the parser of the crate accepts,
+      the function returns the pattern of the syntax tree of the crate.")
+    (xdoc::li
+     "For each of the 278,195 texts that the parser of the crate rejects,
+      the function returns an error:
+      @(':no-tree') for 206,282,
+      and the keyword of a side condition for the 71,913 others.
+      Every one of the ten keywords is that of some text.")
+    (xdoc::li
+     "For 71,904 of the 71,913, the keyword is the kind
+      of the error of the crate.
+      The 9 others have a name of a group twice,
+      for which the crate rejects them,
+      and break another side condition after the second name,
+      for which the function does.
+      One of the 9 is a pattern of @('syntax-cases.toml')
+      that is written to be so.")
+    (xdoc::li
+     "A pattern of @('syntax-cases.toml') has a group
+      whose name is U+10940, a letter that Unicode has
+      from its version 17.0.0.
+      The parser of the crate accepts it,
+      though the tables of the crate are of Unicode 16.0.0,
+      and so does the function with the version 17.0.0;
+      with the version 16.0.0 the function rejects it
+      (the book @('tests/abstraction')).
+      Another pattern of that file is the class @('\\p{Alphabetic}'),
+      with a text that has that letter:
+      the class of the crate does not match the letter,
+      as the class of the translation with the tables of 16.0.0."))
+   (xdoc::p
+    "For the function @(tsee regex-new), on the same 800,885 texts,
+     with the tables of Unicode 16.0.0
+     and a standard library of Unicode 17.0.0:")
+   (xdoc::ul
+    (xdoc::li
+     "@('Regex::new') accepts 481,708 texts,
+      and the function returns a pattern for each.")
+    (xdoc::li
+     "@('Regex::new') rejects 1,053 texts as too big,
+      and the function returns a pattern for each.")
+    (xdoc::li
+     "@('Regex::new') rejects with a syntax error 39,929 texts
+      that the parser of the crate accepts,
+      and the function returns the error @(':no-translation') for each:
+      9,671 and 9,736 of the random texts of the program,
+      10,198 and 10,290 of those from the rules of the grammar,
+      28 of the patterns of the tests of the crate
+      and 6 of those of @('syntax-cases.toml').")
+    (xdoc::li
+     "For each of the 278,195 texts that the parser of the crate rejects,
+      the function returns another error."))
+   (xdoc::p
+    "For the side conditions that say how a text is read
+     and the parser of the patterns:")
+   (xdoc::ul
+    (xdoc::li
+     "Of 500,000 random short texts
+      (200,000 of at most 6 parts with the seed 1,
+      200,000 of at most 8 parts with the seed 2
+      and 100,000 of at most 10 parts with the seed 3),
+      89,951 have two or more trees of the grammar,
+      and one has 6,912.
+      The parser returns a tree for 202,685 of the texts,
+      and @(tsee regex-pattern-tree-p) is true of that tree
+      and of no other tree of the text.
+      It returns none for the 297,315 others,
+      and the function is true of no tree of those.")
+    (xdoc::li
+     "The function is true of each of the 594,603 trees
+      that the parser returns for the 800,885 texts
+      of the comparisons before this one.")
+    (xdoc::li
+     "Of the first 100,000 of the texts of at most 8 parts,
+      those with a tree that breaks one condition alone are
+      9,813 for the condition of the rule @('ws'),
+      1,430 for that of the rule @('sp'),
+      3,098 for that of the comments,
+      339 for that of the lazy operators,
+      220 for that of the start of a class,
+      86 for that of the operators of classes,
+      2,632 for that of the ASCII classes,
+      58 for that of the items before a hyphen
+      and 18 for that of the ranges.
+      None has a tree that breaks alone the condition @('[SC2]'),
+      of the characters that are not white space
+      where the flag @('x') is on
+      (see @(see regex-side-conditions))."))
    (xdoc::h3 "What the file of the crate on Unicode does not say")
    (xdoc::p
     "The comparison of the names shows two things

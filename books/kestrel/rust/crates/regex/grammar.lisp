@@ -74,18 +74,20 @@
      Sixteen side conditions say which trees are patterns.
      The comments of the grammar state them,
      and label with @('[SC1]') to @('[SC16]') the rules that they are about.
-     The parser (see @(see regex-parser)) applies the eight of them
-     that say how a text is read.
-     No book states them as predicates on trees:
-     that, and the pattern of a tree, are still to add
-     (see @(see regex-crate)).")
+     Eight of them say how a text is read:
+     they are predicates on trees (see @(see regex-side-conditions)),
+     and the parser applies them (see @(see regex-parser)).
+     The functions that give the pattern of a tree
+     (see @(see regex-abstraction)) apply the eight others.")
    (xdoc::ul
     (xdoc::li
      "Three are about the flag @('x').
       The rule @('ws'), of white space and comments,
       is in the rules where the parser of the crate
       skips white space and comments when the flag is on;
-      it is empty where the flag is off (@('[SC1]')).
+      it is empty where the flag is off,
+      and where the flag is on it takes all the white space
+      and all the comments that are there (@('[SC1]')).
       Where the flag is on, white space and @('#')
       are not characters of the pattern
       unless they are escaped (@('[SC2]')),

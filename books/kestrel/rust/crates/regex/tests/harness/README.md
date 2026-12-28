@@ -9,9 +9,15 @@ on random patterns and random texts,
 on patterns and texts from files of tests,
 on the names of Unicode classes,
 and on the Perl classes and the matching without regard to case.
-They also compare the grammar of the patterns (the book `grammar`)
-and the parser of the patterns (the book `parser`)
-with the parser of the crate.
+They also compare the grammar of the patterns (the book `grammar`),
+the parser of the patterns (the book `parser`)
+and the pattern of each text (the book `abstraction`)
+with the parser of the crate,
+and the function for `Regex::new` (the book `construction`)
+with `Regex::new`.
+One book does not run the crate: it compares the parser of the patterns
+with the side conditions of the grammar that say how a text is read
+(the book `side-conditions`).
 The xdoc topic `rust::regex-differential-testing` says what is compared
 and what was found; this file says how to run the comparison.
 
@@ -22,7 +28,9 @@ and what was found; this file says how to run the comparison.
   its file `src/tree.rs` writes the syntax tree
   that the parser of the crate `regex-syntax` makes of a pattern;
   its file `src/texts.rs` makes random texts
-  and asks that parser whether each is a pattern.
+  and asks that parser whether each is a pattern,
+  and which syntax tree it makes of it,
+  and `Regex::new` what it does with it.
 - `driver.lisp`: the ACL2 book that compares.
 - `tree-reader.lisp`: the ACL2 book that reads a syntax tree
   that the program wrote into a value of the fixtypes
@@ -34,11 +42,21 @@ and what was found; this file says how to run the comparison.
 - `parser-comparison.lisp`: the ACL2 book that compares
   the parser of the patterns with the parser of the crate,
   and with the book before it.
+- `abstraction-comparison.lisp`: the ACL2 book that compares
+  the pattern of each text with the pattern of the syntax tree
+  that the parser of the crate makes of the text.
+- `construction-comparison.lisp`: the ACL2 book that compares
+  the function for `Regex::new` with `Regex::new`,
+  on which texts it accepts.
+- `side-conditions-comparison.lisp`: the ACL2 book that makes
+  all the trees of a short text under the grammar of the patterns,
+  and checks that the tree that the parser of the patterns returns
+  is the only one of them that meets the side conditions.
 - `toml-cases.py`: the script that turns files of tests in TOML
   into a file of patterns and texts for the program.
 - `syntax-cases.toml`: tests whose patterns have every form
   that the parser of the crate reads, and texts at the edges
-  of the rules of the grammar.
+  of the rules of the grammar and of its side conditions.
 
 ## Requirements
 
@@ -46,8 +64,9 @@ and what was found; this file says how to run the comparison.
   `regex-driver/Cargo.toml` asks for the version 1.13.2 of the crate
   and for the version 0.8.12 of `regex-syntax`, on which it is built,
   and `regex-driver/Cargo.lock` pins the other crates that it uses.
-- ACL2, with the books `driver`, `grammar-recognizer`
-  and `parser-comparison`
+- ACL2, with the books `driver`, `grammar-recognizer`,
+  `parser-comparison`, `abstraction-comparison`,
+  `construction-comparison` and `side-conditions-comparison`
   of `kestrel/rust/crates/regex/tests/harness` certified.
 - For the patterns from files of tests, Python 3.11 or later
   (the script uses the module `tomllib`).
@@ -249,7 +268,7 @@ is that of the code points that the Unicode library has
 as having case variants; the line before it has the classes.
 These two steps take a few seconds.
 
-## The grammar and the parser of the patterns
+## The grammar, the parser, the patterns of the texts and Regex::new
 
 The book `grammar-recognizer.lisp` says whether a text has a tree
 under the grammar, with the side conditions that the comment
@@ -315,3 +334,104 @@ one whose tree is not a tree of the grammar for the text,
 or one on which the parser and the book `grammar-recognizer.lisp`
 do not agree.  Then it prints the numbers.
 Comparing 200,000 texts takes about a minute.
+
+The book `abstraction-comparison.lisp` reads files with the same texts
+and, for each text that the parser of the crate accepts,
+the syntax tree that the parser makes of it
+and what `Regex::new` does with it.
+The program writes them with the word `trees` after the arguments above:
+
+    cargo run --release -- 16.0.0 texts 1 200000 trees \
+      > $DATA/regex-trees-seed1.lsp
+    cargo run --release -- 16.0.0 verdicts \
+      $DATA/regex-sentences-seed1.txt trees \
+      > $DATA/regex-sentence-trees-seed1.lsp
+
+and so for the two files of patterns of tests.
+Such a file starts with the version of Unicode
+of the Rust standard library that the program is built with,
+which says which characters the name of a group can have.
+In ACL2, in this directory, with that version:
+
+    (include-book "abstraction-comparison")
+    (in-package "RUST")
+    (regex-harness-abstraction-compare
+     (unicode::version-v17.0.0) "/data/regex-trees-seed1.lsp" state)
+
+The function stops if the file starts with another version;
+the Unicode library has the versions 16.0.0, 17.0.0 and 18.0.0.
+It prints a line for each text that is an error:
+one that the parser of the crate accepts
+and whose pattern is not that of the syntax tree of the crate,
+or one that the parser of the crate rejects and that has a pattern.
+It also prints a line for each text that the two reject
+for two different side conditions, which is not an error:
+such a text breaks both.  Then it prints the numbers.
+The files with the trees of 200,000 texts have 50 to 85 MB.
+Writing one takes less than a minute, and comparing it too.
+
+The book `construction-comparison.lisp` reads the same files.
+In ACL2, in this directory, with the version of Unicode
+of the standard library and that of the tables of the crate:
+
+    (include-book "construction-comparison")
+    (in-package "RUST")
+    (regex-harness-construction-compare
+     (unicode::version-v17.0.0) (unicode::version-v16.0.0)
+     "/data/regex-trees-seed1.lsp" state)
+
+It prints a line for each text that is an error:
+one that `Regex::new` accepts, or rejects as too big,
+and for which the function returns no pattern;
+one that the parser of the crate accepts
+and `Regex::new` rejects with a syntax error,
+and for which the function does not return the error `:no-translation`;
+or one that the parser of the crate rejects
+and for which the function returns a pattern or that error.
+Then it prints the numbers.
+Comparing 200,000 texts takes up to three minutes.
+
+## The side conditions and the parser
+
+The book `side-conditions-comparison.lisp` does not need the program
+or a file for its first two checks: it makes its own short texts.
+In ACL2, in this directory:
+
+    (include-book "side-conditions-comparison")
+    (in-package "RUST")
+    (regex-harness-side-conditions-compare 1 200000 6)
+
+The arguments are a seed, the number of texts,
+and the largest number of parts of a text;
+every other text starts with `(?x)`.
+For each text the function makes all its trees under the grammar,
+and checks that the tree that the parser returns
+is the only one that meets the side conditions,
+or that none does if the parser returns no tree.
+It prints a line for each text that is an error, and the numbers.
+The number of the trees of a text grows fast with its parts:
+with at most 10 parts a text can have thousands.
+200,000 texts of at most 6 parts take two minutes,
+and 100,000 of at most 10 parts a little over three.
+
+    (regex-harness-side-conditions-needed 2 100000 8)
+
+With the same three arguments, this prints for each condition
+the number of the texts with a tree that breaks that condition
+and no other one: without the condition,
+the text would have that tree too.
+It also counts the trees for which it and the function
+`regex-pattern-tree-p` do not agree, which are errors.
+100,000 texts of at most 8 parts take a minute and a half.
+
+The third check reads a file that the program wrote,
+one of those with the trees of the crate or one without them:
+
+    (regex-harness-side-conditions-file "/data/regex-trees-seed1.lsp" state)
+
+For each text of the file for which the parser returns a tree,
+it checks that the tree meets the side conditions;
+the other trees of these longer texts are not made.
+It prints a line for each tree that does not, and the two numbers.
+A file of 200,000 random texts of the program takes up to ten minutes,
+and one of 200,000 texts from the rules of the grammar ten seconds.

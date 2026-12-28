@@ -30,7 +30,7 @@
 
 (acl2::controlled-configuration)
 
-(local (comp t)) ; avoid stack overflow in GCL
+(set-compile-fns t) ; avoid stack overflow in GCL
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 

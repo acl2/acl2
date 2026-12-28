@@ -113,5 +113,9 @@
      the methods of the crate that search a string,
      fixtypes that mirror the syntax trees
      that the crate makes of patterns,
-     and a grammar and a parser of the patterns,
+     and a grammar of the patterns, the side conditions
+     that say which tree of the grammar is that of a text, a parser,
+     and the pattern of each tree of the grammar,
+     which with the translation give what @('Regex::new') does
+     with a text,
      all tested against the crate.")))

@@ -123,16 +123,13 @@
       unless it is too big.")
     (xdoc::li
      "The characters of the name of a capture group.
-      The parser accepts a name that is not empty,
-      that starts with a low line or an alphabetic character,
-      and that goes on with low lines, full stops,
-      square brackets and alphanumeric characters,
-      where alphabetic and alphanumeric are the methods
-      @('is_alphabetic') and @('is_alphanumeric')
-      of the type @('char') of the Rust standard library:
-      so they follow the version of Unicode of that library,
+      The parser of the crate accepts only some names,
+      by the version of Unicode of the Rust standard library,
       which need not be that of the tables of the crate.
-      This belongs with the concrete syntax.")
+      This is with the concrete syntax:
+      the pattern of a text has only such names
+      (see @(tsee regex-group-name-p) and @(see regex-abstraction)).
+      The translation takes every name.")
     (xdoc::li
      "The options of @('RegexBuilder') other than the flags:
       the translation is for the values that @('Regex::new') gives them
@@ -227,22 +224,6 @@
     (regex-flags-with-list (cdr list)
                            value
                            (regex-flags-with (car list) value flags)))
-  :hooks (:fix))
-
-;;;;;;;;;;;;;;;;;;;;
-
-(define regex-flag-change-distinct-p ((change regex-flag-changep))
-  :returns (yes/no booleanp)
-  :short "Check that no flag is twice in a change of flags."
-  :long
-  (xdoc::topstring
-   (xdoc::p
-    "The crate rejects a change of flags that has a flag twice,
-     whether the flag is set twice, cleared twice,
-     or set and cleared: @('(?ii)'), @('(?-ii)'), @('(?i-i)').
-     The flag @('x') counts as the others do."))
-  (b* (((regex-flag-change change) change))
-    (no-duplicatesp-equal (append change.set change.clear)))
   :hooks (:fix))
 
 ;;;;;;;;;;;;;;;;;;;;
@@ -1004,19 +985,6 @@
   (verify-guards regex-pattern-translation)
 
   (fty::deffixequiv-mutual regex-pattern-translation))
-
-;;;;;;;;;;;;;;;;;;;;
-
-(define regex-nest-limit ()
-  :returns (limit natp :rule-classes (:rewrite :type-prescription))
-  :short "The deepest nesting of a pattern that @('Regex::new') accepts."
-  :long
-  (xdoc::topstring
-   (xdoc::p
-    "This is the value that @('Regex::new') gives
-     the option @('nest_limit') of @('RegexBuilder')
-     (see @(tsee regex-pattern-nesting))."))
-  250)
 
 ;;;;;;;;;;;;;;;;;;;;
 

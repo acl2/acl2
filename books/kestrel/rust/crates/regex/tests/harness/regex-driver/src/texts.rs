@@ -22,6 +22,28 @@
 //! syntax.  On the standard error the program writes how many texts the
 //! parser accepted and how many it rejected, by the kind of the error.
 //!
+//! With the word trees after the other arguments, the output is for the
+//! comparison of the patterns of the trees of the grammar with those of
+//! the trees of the crate (the book ../abstraction-comparison.lisp).  It
+//! starts with one more object,
+//!
+//!   (:standard-library-unicode version)
+//!
+//! where version is a string, such as "17.0.0": the version of Unicode
+//! of the Rust standard library that the program is built with, which
+//! says which characters the name of a group can have.  And the object
+//! of a text that the parser accepts has two more elements,
+//!
+//!   (number (scalar ...) :accepted parsed new)
+//!
+//! the syntax tree that the parser makes of the text, with its comments,
+//! in the notation of the module tree; and what Regex::new does with the
+//! text: :ok if it accepts it, :syntax if it rejects it with a syntax
+//! error, which is then an error of the translator of the crate, and
+//! :too-big if it rejects it because the compiled pattern is too big.
+//! The program stops if Regex::new accepts a text that the parser
+//! rejects, or rejects it otherwise than with a syntax error.
+//!
 //! The texts are those of a file, or random ones.  A random text is of
 //! one of four kinds, each as likely as the others:
 //!
@@ -43,7 +65,11 @@
 //! of a class.  One in a hundred of them is then put inside 246 to 253
 //! groups, which is about the nesting that the parser allows.
 
-use crate::{decoded, variant_name, written_pattern, Generator, Rng};
+use crate::{
+    decoded, is_syntax_error, tree, variant_name, written_pattern, Generator,
+    Rng,
+};
+use regex::Regex;
 use regex_syntax::ast::parse::{Parser, ParserBuilder};
 use std::collections::BTreeMap;
 use std::io::{self, Write};
@@ -208,29 +234,74 @@ fn changed(rng: &mut Rng, text: &str) -> String {
 }
 
 /// The parser, with the options that Regex::new gives it, which are
-/// its default ones, and the counts for the standard error.
+/// its default ones; the writer of the trees, if they are asked for;
+/// and the counts for the standard error: the texts that the parser
+/// accepts, those that it rejects by the kind of the error, and, where
+/// the trees are asked for, those that Regex::new rejects with a syntax
+/// error and as too big among the texts that the parser accepts.
 struct Verdicts {
     parser: Parser,
+    writer: Option<tree::Writer>,
     accepted: usize,
     rejected: BTreeMap<String, usize>,
+    untranslated: usize,
+    too_big: usize,
 }
 
 impl Verdicts {
-    fn new() -> Verdicts {
+    fn new(trees: bool) -> Verdicts {
         Verdicts {
             parser: ParserBuilder::new().build(),
+            writer: if trees { Some(tree::Writer::new()) } else { None },
             accepted: 0,
             rejected: BTreeMap::new(),
+            untranslated: 0,
+            too_big: 0,
+        }
+    }
+
+    /// What comes before the texts: where the trees are asked for, the
+    /// version of Unicode of the standard library.
+    fn start(&self, out: &mut impl Write) {
+        if self.writer.is_some() {
+            let (major, minor, update) = char::UNICODE_VERSION;
+            writeln!(
+                out,
+                "(:standard-library-unicode \"{major}.{minor}.{update}\")"
+            )
+            .unwrap();
         }
     }
 
     fn write(&mut self, out: &mut impl Write, number: usize, text: &str) {
         let verdict = match self.parser.parse_with_comments(text) {
-            Ok(_) => {
+            Ok(parsed) => {
                 self.accepted += 1;
-                String::from(":accepted")
+                match &mut self.writer {
+                    Some(writer) => {
+                        let new = match Regex::new(text) {
+                            Ok(_) => ":ok",
+                            Err(error) if is_syntax_error(&error) => {
+                                self.untranslated += 1;
+                                ":syntax"
+                            }
+                            Err(_) => {
+                                self.too_big += 1;
+                                ":too-big"
+                            }
+                        };
+                        let tree = tree::tree_of(&parsed, writer);
+                        format!(":accepted {tree} {new}")
+                    }
+                    None => String::from(":accepted"),
+                }
             }
             Err(error) => {
+                if self.writer.is_some() {
+                    let syntax_error =
+                        Regex::new(text).is_err_and(|e| is_syntax_error(&e));
+                    assert!(syntax_error, "Regex::new and the parser: {text}");
+                }
                 let kind = variant_name(error.kind());
                 *self.rejected.entry(kind.clone()).or_insert(0) += 1;
                 format!("\"{kind}\"")
@@ -255,11 +326,18 @@ impl Verdicts {
             self.rejected.values().sum::<usize>(),
             parts.join(", ")
         );
+        if self.writer.is_some() {
+            eprintln!(
+                "of the texts that the parser accepted, Regex::new rejected \
+                 {} with a syntax error and {} as too big",
+                self.untranslated, self.too_big
+            );
+        }
     }
 }
 
-/// Random texts.
-pub fn texts(seed: u64, count: usize) {
+/// Random texts.  `trees` says whether to write the trees.
+pub fn texts(seed: u64, count: usize, trees: bool) {
     let rng = Rng(seed.wrapping_mul(2).wrapping_add(0x9E3779B97F4A7C15));
     let mut generator = Generator {
         rng,
@@ -269,7 +347,8 @@ pub fn texts(seed: u64, count: usize) {
     };
     let out = io::stdout();
     let mut out = io::BufWriter::new(out.lock());
-    let mut verdicts = Verdicts::new();
+    let mut verdicts = Verdicts::new(trees);
+    verdicts.start(&mut out);
     let mut kinds = [0; 4];
     for number in 0..count {
         let kind = generator.rng.below(4);
@@ -312,12 +391,14 @@ pub fn texts(seed: u64, count: usize) {
 
 /// The texts of a file: of each line, what is before the first tab, as
 /// scalar values in hexadecimal digits with a space between two of them.
-pub fn verdicts(file: &str) {
+/// `trees` says whether to write the trees.
+pub fn verdicts(file: &str, trees: bool) {
     let lines = std::fs::read_to_string(file)
         .unwrap_or_else(|e| panic!("cannot read {file}: {e}"));
     let out = io::stdout();
     let mut out = io::BufWriter::new(out.lock());
-    let mut verdicts = Verdicts::new();
+    let mut verdicts = Verdicts::new(trees);
+    verdicts.start(&mut out);
     let mut count = 0;
     for (number, line) in lines.lines().enumerate() {
         let text = decoded(line.split('\t').next().unwrap());

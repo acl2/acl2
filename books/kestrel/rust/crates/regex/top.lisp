@@ -18,7 +18,10 @@
 (include-book "syntax-trees")
 (include-book "syntax-tree-patterns")
 (include-book "grammar")
+(include-book "side-conditions")
 (include-book "parser")
+(include-book "abstraction")
+(include-book "construction")
 (include-book "differential-testing")
 
 (include-book "xdoc/constructors" :dir :system)
@@ -62,8 +65,15 @@
      (see @(see regex-syntax-tree-patterns)),
      a grammar of the texts that are patterns
      (see @(see regex-grammar)),
-     and a parser from a text to a tree of the grammar
-     (see @(see regex-parser)).
+     the side conditions that say which tree of the grammar
+     is the tree of a text (see @(see regex-side-conditions)),
+     a parser from a text to a tree of the grammar
+     (see @(see regex-parser)),
+     and the pattern of each tree of the grammar
+     (see @(see regex-abstraction));
+     with the translation, these give the pattern
+     that @('Regex::new') makes of a text, or its error
+     (see @(see regex-construction)).
      All are tested against the crate
      (see @(see regex-differential-testing)).
      This topic says why the specification is here,
@@ -238,30 +248,38 @@
       (see @(see rust$::rustc-abstract-syntax-trees)),
       and each has its pattern (see @(see regex-syntax-tree-patterns)).
       The concrete syntax has a grammar (see @(see regex-grammar)),
-      written from the documentation of the crate,
-      and a parser that returns a tree of the grammar
+      written from the documentation of the crate;
+      the side conditions that say how a text is read,
+      as predicates on the trees of the grammar
+      (see @(see regex-side-conditions)),
+      so that the tree of a text is specified without a parser,
+      as it is for Rust (see @(see rust$::syntax-for-tools));
+      a parser that returns a tree of the grammar
       (see @(see regex-parser));
-      both are compared with the parser of the crate
-      on which texts are patterns.
-      Still to add are the pattern of a tree of the grammar,
-      and the side conditions of the grammar as predicates on its trees:
-      those that the parser applies as it reads,
-      so that parsing can be specified as it is for Rust
-      (see @(see rust$::syntax-for-tools)),
-      and those that it does not apply,
+      and the pattern of a tree of the grammar
+      (see @(see regex-abstraction)),
+      with the side conditions that say which trees have none,
       among them the characters that the name of a capture group can have,
-      which follow the version of Unicode
-      of the Rust standard library (see @(see regex-translation)).
-      The pattern that the parser gives for a text
-      can then be compared with the pattern of the tree
-      that the crate makes of the same text.
+      which follow the version of Unicode of the Rust standard library.
+      The three are compared with the parser of the crate:
+      on which texts are patterns, and on the pattern of each,
+      which is that of the tree that the crate makes of the same text.
+      The parser is tested against those predicates:
+      its tree is the only tree of a text that meets them.
+      Still to add are the theorems that tie these parts:
+      that the parser returns the tree of the grammar for its text
+      that meets the side conditions, if there is one,
+      and that there is at most one;
+      and that the pattern of a text is not one
+      that the translation rejects for an error of the parser.
       Also still to add are fixtypes that mirror
       the intermediate form of the crate, the type @('Hir'),
       which has the classes as ranges and the flags applied,
       for a comparison with the regular expressions of the translation.")
     (xdoc::li
      "The other methods of the type @('Regex').
-      Six are here (see @(see regex-methods)).
+      Six are here (see @(see regex-methods)),
+      and @('Regex::new') (see @(see regex-construction)).
       Still to add are those that start a search at an offset
       (@('find_at') and the like), @('captures_iter'),
       @('shortest_match'), @('static_captures_len'),

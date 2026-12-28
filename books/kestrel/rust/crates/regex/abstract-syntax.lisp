@@ -11,6 +11,8 @@
 (in-package "RUST")
 
 (include-book "kestrel/unicode/code-points" :dir :system)
+(include-book "kestrel/unicode/utf-8" :dir :system)
+(include-book "kestrel/utilities/strings/strings-codes" :dir :system)
 
 (include-book "centaur/fty/top" :dir :system)
 (include-book "std/basic/controlled-configuration" :dir :system)
@@ -72,13 +74,14 @@
      are in @(see regex-syntax-trees),
      and @(see regex-syntax-tree-patterns) gives the value
      of the fixtypes here that such a tree stands for.
-     The concrete syntax is future work (see @(see regex-crate)).
-     Not every value of these fixtypes can be written as a pattern:
+     The concrete syntax is a grammar of the texts
+     (see @(see regex-grammar)),
+     and @(see regex-abstraction) gives the value of the fixtypes here
+     that a tree of the grammar, and so a text, stands for.
+     Not every value of these fixtypes is the pattern of a text:
      for example, a repetition of a concatenation
      needs a group around the concatenation.
-     The predicates that say which values can be written
-     come with the concrete syntax.
-     A value that can be written is not always a pattern
+     A value that is the pattern of a text is not always a pattern
      that the crate accepts:
      the translation says which ones it rejects
      (see @(see regex-translation)).")
@@ -115,6 +118,36 @@
      So we turn them off, with @('xdoc::without-xdoc')."))
   :order-subtopics t
   :default-parent t)
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(defrulel unsigned-byte-listp-8-of-uchar=>utf8-when-scalar-value-p
+  (implies (unicode::scalar-value-p sv)
+           (acl2::unsigned-byte-listp 8 (acl2::uchar=>utf8 sv)))
+  :enable unicode::uchar?-is-scalar-value-p)
+
+(defrulel unsigned-byte-listp-8-of-ustring=>utf8-when-scalar-value-listp
+  (implies (unicode::scalar-value-listp svs)
+           (acl2::unsigned-byte-listp 8 (acl2::ustring=>utf8 svs)))
+  :induct (len svs)
+  :enable len)
+
+(define regex-name-from-scalar-values ((scalars unicode::scalar-value-listp))
+  :returns (name stringp)
+  :short "The name of the abstract syntax for a list of scalar values."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "A name of the abstract syntax is an ACL2 string
+     whose characters have the codes of the bytes
+     of the UTF-8 encoding of the name (see @(see regex-abstract-syntax)).
+     The encoder is that of @('[books]/unicode')
+     (@('acl2::ustring=>utf8'))."))
+  (acl2::nats=>string
+   (acl2::ustring=>utf8 (unicode::scalar-value-list-fix scalars)))
+  :guard-hints
+  (("Goal" :in-theory (enable unicode::ustring?-is-scalar-value-listp)))
+  :hooks (:fix))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -200,6 +233,22 @@
 (defxdoc regex-flag-changep
   :parents (regex-flag-change)
   :short "Recognizer of the values of the type @(tsee regex-flag-change).")
+
+;;;;;;;;;;;;;;;;;;;;
+
+(define regex-flag-change-distinct-p ((change regex-flag-changep))
+  :returns (yes/no booleanp)
+  :short "Check that no flag is twice in a change of flags."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "The crate rejects a change of flags that has a flag twice,
+     whether the flag is set twice, cleared twice,
+     or set and cleared: @('(?ii)'), @('(?-ii)'), @('(?i-i)').
+     The flag @('x') counts as the others do."))
+  (b* (((regex-flag-change change) change))
+    (no-duplicatesp-equal (append change.set change.clear)))
+  :hooks (:fix))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -838,3 +887,16 @@
   (verify-guards regex-pattern-nesting)
 
   (fty::deffixequiv-mutual regex-pattern-nesting))
+
+;;;;;;;;;;;;;;;;;;;;
+
+(define regex-nest-limit ()
+  :returns (limit natp :rule-classes (:rewrite :type-prescription))
+  :short "The deepest nesting of a pattern that @('Regex::new') accepts."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "This is the value that @('Regex::new') gives
+     the option @('nest_limit') of @('RegexBuilder')
+     (see @(tsee regex-pattern-nesting))."))
+  250)
