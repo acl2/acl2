@@ -451,6 +451,59 @@ regex = '''(?x)[a #c
  - z]+'''
 haystack = "m"
 
+# Where the flag x is on: the operator {1 2} is one only where the
+# space between its digits is passed over.
+
+[[test]]
+name = "x-with-other-flags"
+regex = '(?x-i)a{1 2}'
+haystack = "aaaaaaaaaaaa"
+
+[[test]]
+name = "x-set-before-alternative"
+regex = 'b(?x)c|a{1 2}'
+haystack = "aaaaaaaaaaaa"
+
+[[test]]
+name = "x-set-in-alternative-of-group"
+regex = '((?x)b|a{1 2})'
+haystack = "aaaaaaaaaaaa"
+
+[[test]]
+name = "x-set-before-groups"
+regex = '(?x)(b(a{1 2}))'
+haystack = "baaaaaaaaaaaa"
+
+[[test]]
+name = "x-cleared-and-set"
+regex = '(?-x)(?x)a{1 2}'
+haystack = "aaaaaaaaaaaa"
+
+[[test]]
+name = "x-cleared-in-closed-group"
+regex = '(?x)((?-x)b)a{1 2}'
+haystack = "baaaaaaaaaaaa"
+
+[[test]]
+name = "x-set-by-group"
+regex = '(?x:a{1 2})'
+haystack = "aaaaaaaaaaaa"
+
+[[test]]
+name = "x-cleared-by-closed-group"
+regex = '(?x)(?-x:b)a{1 2}'
+haystack = "baaaaaaaaaaaa"
+
+[[test]]
+name = "x-kept-by-group"
+regex = '(?x)(?i:a{1 2})'
+haystack = "AAAAAAAAAAAA"
+
+[[test]]
+name = "space-in-group"
+regex = '( ?x)a'
+haystack = "xa"
+
 # A comment after the hyphen of a range: the crate decides by the text of
 # the comment whether there is a range (see the xdoc topic regex-grammar).
 
@@ -471,6 +524,12 @@ name = "x-comment-after-hyphen-nothing"
 regex = '''(?x)[a-#
 ]+'''
 haystack = "a-"
+
+[[test]]
+name = "x-comment-after-hyphen-range-to-bracket"
+regex = '''(?x)[!-#c
+]]+'''
+haystack = "!A]"
 
 # Patterns that the translator of the crate rejects.
 
@@ -706,4 +765,39 @@ haystack = "a"
 [[test]]
 name = "range-to-class"
 regex = '[a-\d]'
+haystack = "a"
+
+[[test]]
+name = "x-set-too-late"
+regex = 'a{1 2}(?x)'
+haystack = "a"
+
+[[test]]
+name = "x-set-in-closed-group"
+regex = '((?x)b)a{1 2}'
+haystack = "a"
+
+[[test]]
+name = "x-cleared"
+regex = '(?x)(?-x)a{1 2}'
+haystack = "a"
+
+[[test]]
+name = "x-cleared-in-alternative-of-group"
+regex = '(?x)((?-x)b|a{1 2})'
+haystack = "a"
+
+[[test]]
+name = "x-set-by-closed-group"
+regex = '(?x:b)a{1 2}'
+haystack = "a"
+
+[[test]]
+name = "x-cleared-by-group"
+regex = '(?x)(?-x:a{1 2})'
+haystack = "a"
+
+[[test]]
+name = "x-after-hyphen"
+regex = '(?i-x)a{1 2}'
 haystack = "a"

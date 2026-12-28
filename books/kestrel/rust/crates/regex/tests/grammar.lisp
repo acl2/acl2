@@ -327,19 +327,15 @@
 (assert! (not (has-tree "(?x)(a # b)")))
 (assert! (has-tree "(?x)(a # b" *lf* ")"))
 
-; A comment after the hyphen of a range.  These have a tree;
-; the crate accepts the first three and rejects the last two,
-; as ClassRangeInvalid and ClassUnclosed
+; A comment after the hyphen of a range: the first character
+; of its text that is not white space says whether there is a range
+; [SC14].  The fourth text has a range from a to "]", and the fifth
+; one from "!" to "]", and then no bracket that closes the class
 ; (see the xdoc topic regex-grammar).
 
 (assert! (has-tree "(?x)[a-#c" *lf* "z]"))
 (assert! (has-tree "(?x)[a-#]" *lf* "z]"))
 (assert! (has-tree "(?x)[a-#" *lf* "]"))
-(assert! (has-tree "(?x)[a-#c" *lf* "]"))
-(assert! (has-tree "(?x)[!-#c" *lf* "]"))
-(assert! (regex-harness-grammar-hyphen-comment-p
-          (scalars (list "(?x)[a- #c" *lf* "]"))
-          nil))
-(assert! (not (regex-harness-grammar-hyphen-comment-p
-               (scalars (list "(?x)[a #c" *lf* " - z]"))
-               nil)))
+(assert! (not (has-tree "(?x)[a-#c" *lf* "]")))
+(assert! (not (has-tree "(?x)[!-#c" *lf* "]")))
+(assert! (has-tree "(?x)[!-#c" *lf* "]]"))

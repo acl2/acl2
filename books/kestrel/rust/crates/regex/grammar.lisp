@@ -74,8 +74,10 @@
      Sixteen side conditions say which trees are patterns.
      The comments of the grammar state them,
      and label with @('[SC1]') to @('[SC16]') the rules that they are about.
+     The parser (see @(see regex-parser)) applies the eight of them
+     that say how a text is read.
      No book states them as predicates on trees:
-     that, a parser, and the pattern of a tree are still to add
+     that, and the pattern of a tree, are still to add
      (see @(see regex-crate)).")
    (xdoc::ul
     (xdoc::li
@@ -99,8 +101,8 @@
       are that operator (@('[SC12]'));
       @('[:alpha:]') in a class is an ASCII class
       and not a class inside the class (@('[SC13]'));
-      and an item, a hyphen and another character are a range
-      (@('[SC14]')).")
+      and an item and a hyphen are the start of a range
+      unless a @(']') or another hyphen comes next (@('[SC14]')).")
     (xdoc::li
      "Eight say which texts are not patterns though they have a tree:
       the numbers of a repetition are below @($2^{32}$) and in order
@@ -216,16 +218,19 @@
      and @('(?x)[a-#]\\nz]') is the three characters
      @('a'), @('-') and @('z');
      @('(?x)[a-#\\n]') is a pattern
-     and @('(?x)[a-#c\\n]') is not.
+     and @('(?x)[a-#c\\n]') is not;
+     and @('(?x)[!-#c\\n]]') is the range from @('!') to @(']').
      This is not in the documentation, by which a comment is ignored,
      and it is not what the parser does
      for the white space that it skips in the same place.
      The pull request 1218 of the repository @('rust-lang/regex'),
      which is open as of this writing, describes the same
      for the parser of the crate @('regex-lite').
-     The side condition @('[SC14]') is stated without it,
-     and the comparison with the crate leaves such texts out
-     where it would matter (see @(see regex-differential-testing))."))
+     The specification is of the crate as it is:
+     the side condition @('[SC14]') is stated as the parser does it,
+     in the grammar and in the function @(tsee regex-next-after-hyphen),
+     and the rule @('range-end-literal') has the two characters
+     that can end a range only in this way."))
   :order-subtopics t
   :default-parent t)
 
