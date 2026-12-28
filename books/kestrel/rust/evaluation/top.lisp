@@ -13,6 +13,10 @@
 (include-book "values")
 (include-book "operations")
 (include-book "temporaries")
+(include-book "matching")
+(include-book "evaluation")
+(include-book "interpreter")
+(include-book "interpreter-correctness")
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -35,5 +39,15 @@
      There are the values and the memory (see @(see evaluation-values)),
      the operators and the casts on values
      (see @(see evaluation-operations)),
-     and how long locals and temporaries live (see @(see temporaries)).
-     The evaluation of expressions, statements, and crates is to follow.")))
+     how long locals and temporaries live (see @(see temporaries)),
+     how patterns match (see @(see matching)),
+     the relation between a crate and the outcome of its run
+     (see @(see evaluation)),
+     and an interpreter that computes the outcome
+     (see @(see interpreter)).
+     The relation gives an outcome for a crate
+     if and only if the interpreter, with some fuel, gives it
+     and it is one of Rust, not that the run is stuck or out of fuel
+     (see @(see interpreter-correctness)).
+     That a crate that is well typed does not get stuck
+     is still to be proved.")))

@@ -92,8 +92,18 @@
        (equal (unicode::regular-expression-group-indices
                (unicode::regular-expression-group index sub))
               (cons (nfix index)
-                    (unicode::regular-expression-group-indices sub))))
+                    (unicode::regular-expression-group-indices sub)))
+       (equal (unicode::regular-expression-group-indices
+               (unicode::regular-expression-preceded-by class))
+              nil)
+       (equal (unicode::regular-expression-group-indices
+               (unicode::regular-expression-followed-by class))
+              nil))
   :expand ((unicode::regular-expression-group-indices
+            (unicode::regular-expression-preceded-by class))
+           (unicode::regular-expression-group-indices
+            (unicode::regular-expression-followed-by class))
+           (unicode::regular-expression-group-indices
             (unicode::regular-expression-empty))
            (unicode::regular-expression-group-indices
             (unicode::regular-expression-class class))
@@ -108,9 +118,15 @@
            (unicode::regular-expression-group-indices
             (unicode::regular-expression-group index sub))))
 
+(defrulel group-indices-of-regex-literal-translation
+  (equal (unicode::regular-expression-group-indices
+          (mv-nth 1 (regex-literal-translation char fixed-hex flags)))
+         nil)
+  :enable regex-literal-translation)
+
 (defrulel group-indices-of-regex-dot-translation
   (equal (unicode::regular-expression-group-indices
-          (regex-dot-translation flags))
+          (mv-nth 1 (regex-dot-translation flags)))
          nil)
   :enable regex-dot-translation)
 
@@ -118,7 +134,13 @@
   (equal (unicode::regular-expression-group-indices
           (regex-assertion-translation kind flags))
          nil)
-  :enable regex-assertion-translation)
+  :enable (regex-assertion-translation
+           unicode::regular-expression-class-boundary
+           unicode::regular-expression-not-class-boundary
+           unicode::regular-expression-class-start
+           unicode::regular-expression-class-end
+           unicode::regular-expression-not-preceded-by
+           unicode::regular-expression-not-followed-by))
 
 (defrulel group-indices-of-regex-repetition-translation
   (b* (((mv erp regex)
@@ -165,7 +187,7 @@
   (defthm-regex-pattern-translation-flag
     (defthm regex-pattern-translation-groups
       (b* (((mv erp regex & new-index)
-            (regex-pattern-translation pattern flags index))
+            (regex-pattern-translation pattern flags index ver))
            (count (regex-pattern-capture-count pattern)))
         (implies (not erp)
                  (and (equal new-index
@@ -177,7 +199,7 @@
     (defthm regex-pattern-list-translation-groups
       (b* (((mv erp regex & new-index)
             (regex-pattern-list-translation patterns alternation
-                                            flags index))
+                                            flags index ver))
            (count (regex-pattern-list-capture-count patterns)))
         (implies (not erp)
                  (and (equal new-index
@@ -188,10 +210,10 @@
       :flag regex-pattern-list-translation)
     :hints (("Goal"
              :in-theory (enable fix)
-             :expand ((regex-pattern-translation pattern flags index)
+             :expand ((regex-pattern-translation pattern flags index ver)
                       (:free (alternation)
                              (regex-pattern-list-translation
-                              patterns alternation flags index))
+                              patterns alternation flags index ver))
                       (regex-pattern-capture-count pattern)
                       (regex-pattern-list-capture-count patterns)
                       (:free (first) (regex-capture-numbers first 0))
@@ -199,7 +221,8 @@
                              (regex-capture-numbers first (+ 1 count)))))))
 
   (defrule group-indices-of-regex-pattern-regular-expression
-    (b* (((mv erp regex) (regex-pattern-regular-expression pattern flags)))
+    (b* (((mv erp regex)
+          (regex-pattern-regular-expression pattern flags ver)))
       (implies (not erp)
                (equal (unicode::regular-expression-group-indices regex)
                       (regex-capture-numbers
@@ -211,6 +234,7 @@
                            '(:capture :named-capture :group))
              (equal (mv-nth 2 (regex-pattern-translation pattern
                                                          flags
-                                                         index))
+                                                         index
+                                                         ver))
                     (regex-flags-fix flags)))
-    :expand (regex-pattern-translation pattern flags index)))
+    :expand (regex-pattern-translation pattern flags index ver)))

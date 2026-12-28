@@ -467,6 +467,60 @@
     match x { ref r => {} }
   }")
 
+; A binding of the rest of an array: it has the type of an array
+; with the length that the other items leave.
+; The edition 2024 rejects ref and mut on it
+; under a default binding mode that is not by value.
+
+(test-elaborates-to
+ "fn main() {
+    let v = [1u8, 2, 3, 4];
+    let [a, r @ .., b] = v;
+    let [_, ref s @ ..] = v;
+    let [_, t @ ..] = &v;
+    let [u @ ..] = v;
+    let w: [u8; 2] = r;
+    let x: &[u8; 3] = s;
+    let y: &[u8; 3] = t;
+    let z: [u8; 4] = u;
+  }"
+ "fn main() {
+    let v: [u8; 4] = [1u8, 2u8, 3u8, 4u8];
+    let [a, r @ .., b]: [u8; 4] = v;
+    let [_, ref s @ ..]: [u8; 4] = v;
+    let &[_, ref t @ ..]: &[u8; 4] = &v;
+    let [u @ ..]: [u8; 4] = v;
+    let w: [u8; 2] = r;
+    let x: &[u8; 3] = s;
+    let y: &[u8; 3] = t;
+    let z: [u8; 4] = u;
+  }")
+
+(test-elaborates-to
+ "fn main() { let v = [1u8, 2]; let [_, ref t @ ..] = &v; }"
+ "fn main() {
+    let v: [u8; 2] = [1u8, 2u8];
+    let &[_, ref t @ ..]: &[u8; 2] = &v;
+  }"
+ (list (list (version-1.87.0) (edition-2021))
+       (list (version-1.100.0) (edition-2021))))
+
+(test-inference-error
+ "fn main() { let v = [1u8, 2]; let [_, ref t @ ..] = &v; }"
+ (:invalid "a pattern of another type")
+ (list (list (version-1.87.0) (edition-2024))
+       (list (version-1.100.0) (edition-2024))))
+
+(test-inference-error
+ "fn main() { let v = [1u8, 2]; let [_, mut t @ ..] = &v; }"
+ (:invalid "a pattern of another type")
+ (list (list (version-1.87.0) (edition-2024))
+       (list (version-1.100.0) (edition-2024))))
+
+(test-inference-error
+ "fn main() { let [_, t @ ..] = [1u8, 2]; let y: [u8; 2] = t; }"
+ (:invalid "an initializer of another type"))
+
 ; The placeholder _ in the type of a let:
 ; the elaboration writes the whole type,
 ; and keeps a type without a placeholder as it is.
