@@ -545,42 +545,42 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(define form-list-clashes ((forms1 form-listp) (forms2 form-listp))
-  :guard (and (form-list-literalp forms1)
-              (form-list-literalp forms2))
+(define prop-literal-clashes ((lits1 form-listp) (lits2 form-listp))
+  :guard (and (form-list-literalp lits1)
+              (form-list-literalp lits2))
   :returns (clashes form-listp)
   :short "Atomic formulas in a list whose negations are in another list."
-  (b* (((when (endp forms1)) nil)
-       (form (form-fix (car forms1)))
-       (clashes (form-list-clashes (cdr forms1) forms2)))
+  (b* (((when (endp lits1)) nil)
+       (form (form-fix (car lits1)))
+       (clashes (prop-literal-clashes (cdr lits1) lits2)))
     (if (and (form-case form :eq)
-             (member-equal (form-not form) (form-list-fix forms2)))
+             (member-equal (form-not form) (form-list-fix lits2)))
         (cons form clashes)
       clashes))
 
   ///
 
-  (defruled member-equal-of-form-list-clashes
-    (implies (and (form-listp forms1)
-                  (form-listp forms2))
-             (iff (member-equal form (form-list-clashes forms1 forms2))
-                  (and (member-equal form forms1)
+  (defruled member-equal-of-prop-literal-clashes
+    (implies (and (form-listp lits1)
+                  (form-listp lits2))
+             (iff (member-equal form (prop-literal-clashes lits1 lits2))
+                  (and (member-equal form lits1)
                        (form-case form :eq)
-                       (member-equal (form-not form) forms2))))
+                       (member-equal (form-not form) lits2))))
     :induct t)
 
-  (defruled member-equal-of-car-of-form-list-clashes
-    (implies (and (form-listp forms)
-                  (consp (form-list-clashes forms forms)))
-             (and (member-equal (car (form-list-clashes forms forms))
-                                forms)
+  (defruled member-equal-of-car-of-prop-literal-clashes
+    (implies (and (form-listp lits)
+                  (consp (prop-literal-clashes lits lits)))
+             (and (member-equal (car (prop-literal-clashes lits lits))
+                                lits)
                   (member-equal (form-not
-                                 (car (form-list-clashes forms forms)))
-                                forms)))
-    :use (:instance member-equal-of-form-list-clashes
-                    (form (car (form-list-clashes forms forms)))
-                    (forms1 forms)
-                    (forms2 forms))))
+                                 (car (prop-literal-clashes lits lits)))
+                                lits)))
+    :use (:instance member-equal-of-prop-literal-clashes
+                    (form (car (prop-literal-clashes lits lits)))
+                    (lits1 lits)
+                    (lits2 lits))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -628,7 +628,7 @@
   (defruledl not-prop-form-truth-when-member-equal-of-literals
     (implies (and (form-listp lits)
                   (form-list-literalp lits)
-                  (not (consp (form-list-clashes lits lits)))
+                  (not (consp (prop-literal-clashes lits lits)))
                   (member-equal lit lits))
              (not (prop-form-truth
                    lit (prop-interp (form-list-negated-atoms lits)))))
@@ -636,10 +636,10 @@
              form-literalp
              in-of-form-list-negated-atoms)
     :disable form-literalp-when-member-equal-of-form-list-literalp
-    :use ((:instance member-equal-of-form-list-clashes
+    :use ((:instance member-equal-of-prop-literal-clashes
                      (form lit)
-                     (forms1 lits)
-                     (forms2 lits))
+                     (lits1 lits)
+                     (lits2 lits))
           (:instance form-literalp-when-member-equal-of-form-list-literalp
                      (a lit)
                      (x lits))))
@@ -647,7 +647,7 @@
   (defruledl prop-form-list-falsep-when-subsetp-equal-of-literals
     (implies (and (form-listp lits)
                   (form-list-literalp lits)
-                  (not (consp (form-list-clashes lits lits)))
+                  (not (consp (prop-literal-clashes lits lits)))
                   (subsetp-equal forms lits))
              (prop-form-list-falsep
               forms (prop-interp (form-list-negated-atoms lits))))
@@ -658,7 +658,7 @@
   (defruled prop-form-list-falsep-of-literals
     (implies (and (form-listp lits)
                   (form-list-literalp lits)
-                  (not (consp (form-list-clashes lits lits))))
+                  (not (consp (prop-literal-clashes lits lits))))
              (prop-form-list-falsep
               lits (prop-interp (form-list-negated-atoms lits))))
     :enable prop-form-list-falsep-when-subsetp-equal-of-literals))
@@ -738,7 +738,7 @@
        (lits (form-list-fix lits))
        (irr-interp (prop-interp nil))
        ((when (endp forms))
-        (b* ((clashes (form-list-clashes lits lits))
+        (b* ((clashes (prop-literal-clashes lits lits))
              ((unless (consp clashes))
               (mv nil
                   (theoremp-proof-imp-refl axioms (car lits))
@@ -851,7 +851,7 @@
   :verify-guards :after-returns
   :guard-hints
   (("Goal" :in-theory (enable form-literalp
-                              member-equal-of-car-of-form-list-clashes)))
+                              member-equal-of-car-of-prop-literal-clashes)))
 
   ///
 
@@ -870,7 +870,7 @@
                           prop-theoremp-proof-validp
                           form-or-list
                           form-literalp
-                          member-equal-of-car-of-form-list-clashes))))
+                          member-equal-of-car-of-prop-literal-clashes))))
 
   (defret prop-form-list-falsep-of-prop-prove
     (implies (and (form-listp lits)
