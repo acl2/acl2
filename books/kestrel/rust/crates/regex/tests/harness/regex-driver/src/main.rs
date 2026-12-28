@@ -15,6 +15,8 @@
 //!        regex-driver VERSION names < NAMES > FILE
 //!        regex-driver VERSION keys NAMES-RS VALUES-RS > NAMES
 //!        regex-driver VERSION tables > FILE
+//!        regex-driver VERSION texts SEED COUNT > FILE
+//!        regex-driver VERSION verdicts TEXTS > FILE
 //!
 //! VERSION, e.g. 16.0.0, must be the version of Unicode of the tables of
 //! the crate, which is taken to be the newest value of the Age property
@@ -143,7 +145,16 @@
 //! with all the scalar values that have such others, in increasing order,
 //! by the simple case folding of the crate regex-syntax (the method
 //! try_case_fold_simple of its type ClassUnicode).
+//!
+//! Texts for the grammar
+//!
+//! The last two uses are for the comparison of the grammar of the
+//! patterns with the parser of the crate: the output has, for each of
+//! COUNT random texts, or for each text of the file TEXTS, whether the
+//! parser accepts it, and if not the kind of its error.  See the module
+//! texts.
 
+mod texts;
 mod tree;
 
 use regex::Regex;
@@ -1679,7 +1690,10 @@ fn main() {
     let ok = match (args.len(), mode) {
         (3, Some("names")) | (3, Some("tables")) => true,
         (5, Some("keys")) => true,
-        (4, Some("cases")) => true,
+        (4, Some("cases")) | (4, Some("verdicts")) => true,
+        (5, Some("texts")) => {
+            args[3].parse::<u64>().is_ok() && args[4].parse::<usize>().is_ok()
+        }
         (4, Some(seed)) => seed.parse::<u64>().is_ok(),
         _ => false,
     };
@@ -1691,6 +1705,8 @@ fn main() {
             "       regex-driver VERSION keys NAMES-RS VALUES-RS > NAMES"
         );
         eprintln!("       regex-driver VERSION tables > FILE");
+        eprintln!("       regex-driver VERSION texts SEED COUNT > FILE");
+        eprintln!("       regex-driver VERSION verdicts TEXTS > FILE");
         std::process::exit(2);
     }
     let version = tables_version();
@@ -1703,6 +1719,12 @@ fn main() {
         Some("tables") => return tables(&version),
         Some("keys") => return keys(&args[3], &args[4]),
         Some("cases") => return cases(&args[3], &version),
+        Some("verdicts") => return texts::verdicts(&args[3]),
+        Some("texts") => {
+            let seed = args[3].parse().expect("SEED is a number");
+            let count = args[4].parse().expect("COUNT is a number");
+            return texts::texts(seed, count);
+        }
         _ => (),
     }
     let seed: u64 = args[2].parse().expect("SEED is a number");
