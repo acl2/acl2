@@ -67,10 +67,12 @@
     "These fixtypes do not mirror the types of the crate's own parser,
      the crate @('regex-syntax'), whose documentation says
      that it is an implementation detail of @('regex').
-     Fixtypes that mirror its types @('Ast') and @('Hir'),
-     for a comparison with the trees that the crate makes,
-     are future work, as is the concrete syntax
-     (see @(see regex-crate)).
+     Fixtypes that mirror its type @('Ast'),
+     the trees that the crate makes of patterns,
+     are in @(see regex-syntax-trees),
+     and @(see regex-syntax-tree-patterns) gives the value
+     of the fixtypes here that such a tree stands for.
+     The concrete syntax is future work (see @(see regex-crate)).
      Not every value of these fixtypes can be written as a pattern:
      for example, a repetition of a concatenation
      needs a group around the concatenation.

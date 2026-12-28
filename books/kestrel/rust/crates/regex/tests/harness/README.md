@@ -1,13 +1,31 @@
 # Differential tests of the books for the crate regex
 
-These files compare the translation of patterns and the methods
-(the books `abstract-syntax`, `unicode-classes`, `translation`
-and `methods` in `kestrel/rust/crates/regex`) with the crate `regex` itself:
+These files compare the translation of patterns, the methods
+and the patterns of syntax trees
+(the books `abstract-syntax`, `unicode-classes`, `translation`,
+`methods`, `syntax-trees` and `syntax-tree-patterns`
+in `kestrel/rust/crates/regex`) with the crate `regex` itself:
 on random patterns and random texts,
+on patterns and texts from files of tests,
 on the names of Unicode classes,
 and on the Perl classes and the matching without regard to case.
 The xdoc topic `rust::regex-differential-testing` says what is compared
 and what was found; this file says how to run the comparison.
+
+## The files
+
+- `regex-driver`: the program that runs the crate.
+  Its file `src/main.rs` makes the patterns and asks the crate;
+  its file `src/tree.rs` writes the syntax tree
+  that the parser of the crate `regex-syntax` makes of a pattern.
+- `driver.lisp`: the ACL2 book that compares.
+- `tree-reader.lisp`: the ACL2 book that reads a syntax tree
+  that the program wrote into a value of the fixtypes
+  of the book `syntax-trees`; `driver.lisp` includes it.
+- `toml-cases.py`: the script that turns files of tests in TOML
+  into a file of patterns and texts for the program.
+- `syntax-cases.toml`: tests whose patterns have every form
+  that the parser of the crate reads.
 
 ## Requirements
 
@@ -17,6 +35,8 @@ and what was found; this file says how to run the comparison.
   and `regex-driver/Cargo.lock` pins the other crates that it uses.
 - ACL2, with the book `kestrel/rust/crates/regex/tests/harness/driver`
   certified.
+- For the patterns from files of tests, Python 3.11 or later
+  (the script uses the module `tomllib`).
 
 ## The data directory
 
@@ -39,10 +59,13 @@ a seed for the pseudorandom choices, and the number of patterns.
 The file has, for each pattern, a comment line with the pattern
 as it was given to the crate, and one ACL2 object
 with the pattern in a notation of its abstract syntax,
+the syntax tree that the parser of `regex-syntax` makes of the pattern,
 what the method `capture_names` of the crate gives,
 and what its methods `is_match`, `find`, `find_iter` and `captures`
 returned for eight texts, with the offsets in bytes:
-the comment at the start of `regex-driver/src/main.rs` has the details.
+the comment at the start of `regex-driver/src/main.rs` has the details,
+and the one at the start of `regex-driver/src/tree.rs`
+has the notation of the trees.
 The program prints, on the standard error,
 how many of the patterns the crate rejected,
 how many clear the flag `u` and how many of those the crate rejected,
@@ -54,6 +77,14 @@ how many patterns were given it and how many of those the crate rejected.
 For a pattern that the crate rejects, the file says
 whether the error is a syntax error
 or that the compiled pattern is too big.
+The program also prints how many patterns the parser of `regex-syntax`
+rejected and how many its translator rejected,
+by the kind of the error;
+how many patterns `Regex::new` rejected with a syntax error
+without the parser or the translator rejecting them,
+or the other way round, which should be none;
+and which variants of the enums of the syntax tree
+were in no tree that it wrote.
 `cargo run` leaves a directory `regex-driver/target`,
 which git ignores.
 
@@ -68,7 +99,19 @@ In ACL2, in this directory:
                            state)
 
 The version is that of the tables of the crate.
-The function prints the first twenty differences, and then the numbers:
+The function prints the first twenty differences, and then the numbers.
+The first lines are about the syntax trees of the crate:
+how many patterns have one;
+for how many of them the pattern of the tree
+(the function `regex-ast-ast-to-pattern`)
+is the pattern that the program wrote, and for how many it is not;
+how many trees have a concatenation, an alternation
+or a union of items of fewer than two elements;
+how many have capture groups whose numbers are not those from 1;
+how many are nested deeper than the limit of the crate;
+and how many patterns were given as a text
+that the parser of the crate rejects, which are not compared.
+The other lines are, in this order:
 the patterns that the crate rejects with a syntax error,
 with and without a translation;
 those that it rejects as too big, with and without a translation
@@ -87,6 +130,38 @@ and, for all these texts together, those on which
 the result of `is_match` differs and those on which
 the start of the match of `find` differs.
 The comparison of 10,000 patterns takes some three minutes.
+
+## Patterns and texts from files of tests
+
+The program can be given patterns as texts.
+The script `toml-cases.py` makes the file of them
+from files of tests in TOML: tables `[[test]]`
+with a pattern (`regex`) and a text (`haystack`).
+That is the form of the tests of the crate `regex` itself,
+which cargo keeps under its registry once the program is built
+(`~/.cargo/registry/src/*/regex-1.13.2/testdata`),
+and of the file `syntax-cases.toml` of this directory.
+The script takes the patterns and the texts only,
+not what a test says that the result should be;
+the comment at its start says which options of a test it reads.
+With `$TESTDATA` for the directory of the tests of the crate:
+
+    python3 toml-cases.py $TESTDATA > $DATA/regex-crate-cases.txt
+    python3 toml-cases.py syntax-cases.toml > $DATA/regex-syntax-cases.txt
+    cd regex-driver
+    cargo run --release -- 16.0.0 cases $DATA/regex-crate-cases.txt \
+      > $DATA/regex-crate-cases.lsp
+    cargo run --release -- 16.0.0 cases $DATA/regex-syntax-cases.txt \
+      > $DATA/regex-syntax-cases.lsp
+
+and then `regex-harness-compare` on each of the two files as above.
+The script prints how many tests, patterns and texts it read,
+and how many texts it left out because they are not UTF-8.
+For these patterns the program has no pattern of its own:
+the comparison is of the pattern of the syntax tree of the crate,
+and a pattern that the parser of the crate rejects is counted
+and not compared.
+The steps take a few seconds.
 
 ## The names of Unicode classes
 
