@@ -29,11 +29,13 @@
 ; with the version of Unicode of the Rust standard library, a string,
 ; and then one object for each text,
 ;
-;   (number (scalar ...) :accepted parsed)
+;   (number (scalar ...) :accepted parsed new)
 ;   (number (scalar ...) kind)
 ;
 ; where parsed is the syntax tree of the crate with its comments,
-; in the notation that the book tree-reader reads,
+; in the notation that the book tree-reader reads;
+; new is what Regex::new does with the text, which is not read here
+; (see the book construction-comparison);
 ; and kind is the name of the kind of the error of the parser, a string.
 ; For each text it checks these things:
 ;
@@ -89,7 +91,7 @@
 (defun regex-harness-abstraction-object (object std-ver counts kinds)
   (b* (((unless (and (true-listp object)
                      (nat-listp (second object))
-                     (or (and (equal (len object) 4)
+                     (or (and (equal (len object) 5)
                               (eq (third object) :accepted))
                          (and (equal (len object) 3)
                               (stringp (third object))))))

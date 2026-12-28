@@ -43,7 +43,8 @@
      that the parser makes of the text (see @(see regex-parser)).
      So it goes from a text that is given to @('Regex::new')
      to the pattern on which the translation is defined
-     (see @(see regex-translation)).")
+     (see @(see regex-translation);
+     @(see regex-construction) puts the two together).")
    (xdoc::h3 "Where the definitions come from")
    (xdoc::p
     "The pattern of each form is the constructor of the abstract syntax

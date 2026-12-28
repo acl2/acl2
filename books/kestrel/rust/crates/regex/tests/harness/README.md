@@ -12,7 +12,9 @@ and on the Perl classes and the matching without regard to case.
 They also compare the grammar of the patterns (the book `grammar`),
 the parser of the patterns (the book `parser`)
 and the pattern of each text (the book `abstraction`)
-with the parser of the crate.
+with the parser of the crate,
+and the function for `Regex::new` (the book `construction`)
+with `Regex::new`.
 The xdoc topic `rust::regex-differential-testing` says what is compared
 and what was found; this file says how to run the comparison.
 
@@ -24,7 +26,8 @@ and what was found; this file says how to run the comparison.
   that the parser of the crate `regex-syntax` makes of a pattern;
   its file `src/texts.rs` makes random texts
   and asks that parser whether each is a pattern,
-  and which syntax tree it makes of it.
+  and which syntax tree it makes of it,
+  and `Regex::new` what it does with it.
 - `driver.lisp`: the ACL2 book that compares.
 - `tree-reader.lisp`: the ACL2 book that reads a syntax tree
   that the program wrote into a value of the fixtypes
@@ -39,6 +42,9 @@ and what was found; this file says how to run the comparison.
 - `abstraction-comparison.lisp`: the ACL2 book that compares
   the pattern of each text with the pattern of the syntax tree
   that the parser of the crate makes of the text.
+- `construction-comparison.lisp`: the ACL2 book that compares
+  the function for `Regex::new` with `Regex::new`,
+  on which texts it accepts.
 - `toml-cases.py`: the script that turns files of tests in TOML
   into a file of patterns and texts for the program.
 - `syntax-cases.toml`: tests whose patterns have every form
@@ -52,7 +58,8 @@ and what was found; this file says how to run the comparison.
   and for the version 0.8.12 of `regex-syntax`, on which it is built,
   and `regex-driver/Cargo.lock` pins the other crates that it uses.
 - ACL2, with the books `driver`, `grammar-recognizer`,
-  `parser-comparison` and `abstraction-comparison`
+  `parser-comparison`, `abstraction-comparison`
+  and `construction-comparison`
   of `kestrel/rust/crates/regex/tests/harness` certified.
 - For the patterns from files of tests, Python 3.11 or later
   (the script uses the module `tomllib`).
@@ -254,7 +261,7 @@ is that of the code points that the Unicode library has
 as having case variants; the line before it has the classes.
 These two steps take a few seconds.
 
-## The grammar, the parser and the patterns of the texts
+## The grammar, the parser, the patterns of the texts and Regex::new
 
 The book `grammar-recognizer.lisp` says whether a text has a tree
 under the grammar, with the side conditions that the comment
@@ -323,7 +330,8 @@ Comparing 200,000 texts takes about a minute.
 
 The book `abstraction-comparison.lisp` reads files with the same texts
 and, for each text that the parser of the crate accepts,
-the syntax tree that the parser makes of it.
+the syntax tree that the parser makes of it
+and what `Regex::new` does with it.
 The program writes them with the word `trees` after the arguments above:
 
     cargo run --release -- 16.0.0 texts 1 200000 trees \
@@ -353,4 +361,25 @@ It also prints a line for each text that the two reject
 for two different side conditions, which is not an error:
 such a text breaks both.  Then it prints the numbers.
 The files with the trees of 200,000 texts have 50 to 85 MB.
-Writing one takes a few seconds, and comparing it less than a minute.
+Writing one takes less than a minute, and comparing it too.
+
+The book `construction-comparison.lisp` reads the same files.
+In ACL2, in this directory, with the version of Unicode
+of the standard library and that of the tables of the crate:
+
+    (include-book "construction-comparison")
+    (in-package "RUST")
+    (regex-harness-construction-compare
+     (unicode::version-v17.0.0) (unicode::version-v16.0.0)
+     "/data/regex-trees-seed1.lsp" state)
+
+It prints a line for each text that is an error:
+one that `Regex::new` accepts, or rejects as too big,
+and for which the function returns no pattern;
+one that the parser of the crate accepts
+and `Regex::new` rejects with a syntax error,
+and for which the function does not return the error `:no-translation`;
+or one that the parser of the crate rejects
+and for which the function returns a pattern or that error.
+Then it prints the numbers.
+Comparing 200,000 texts takes up to three minutes.

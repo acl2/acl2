@@ -115,4 +115,6 @@
      that the crate makes of patterns,
      and a grammar of the patterns, a parser,
      and the pattern of each tree of the grammar,
+     which with the translation give what @('Regex::new') does
+     with a text,
      all tested against the crate.")))

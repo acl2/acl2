@@ -19,15 +19,16 @@
 ; The program that runs the crate, and the ACL2 book that compares,
 ; are in tests/harness; its README.md has the commands.
 ; The numbers in the section on results are from 2026-12-27,
-; and from 2026-12-28 for the file syntax-cases.toml
-; and for the patterns of the texts:
+; and from 2026-12-28 for the file syntax-cases.toml,
+; for the patterns of the texts and for Regex::new on the texts:
 ; update them, with the versions, when the comparison is run again.
 
 (defxdoc+ regex-differential-testing
   :parents (regex-crate)
   :short "How the translation of patterns, the methods,
-          the patterns of syntax trees, and the grammar of the patterns,
-          their parser and the pattern of each text
+          the patterns of syntax trees, the grammar of the patterns,
+          their parser, the pattern of each text
+          and the function for @('Regex::new')
           are tested against the crate @('regex')."
   :long
   (xdoc::topstring
@@ -54,13 +55,16 @@
      to case, on every scalar value.
      In all four, the syntax tree that the parser of the crate makes
      of each pattern is compared too.
-     Three more comparisons, with other books,
-     are with the parser of the crate:
+     Four more comparisons, with other books, are on texts.
+     Three are with the parser of the crate:
      of the grammar of the patterns (see @(see regex-grammar))
      and of the parser of the patterns (see @(see regex-parser)),
      on which texts are patterns;
      and of the pattern of a text (see @(see regex-abstraction)),
-     on which pattern each text is.")
+     on which pattern each text is.
+     The last is of the function for @('Regex::new')
+     (see @(see regex-construction)) with @('Regex::new') itself,
+     on which texts it accepts.")
    (xdoc::h3 "What is compared for the random patterns")
    (xdoc::p
     "A program that uses the crate makes random patterns,
@@ -158,7 +162,8 @@
      is the pattern of the syntax tree of the crate.
      For a text that the parser of the crate rejects
      there is then nothing to compare here;
-     the last comparison is of the patterns of the texts.")
+     the last two comparisons are of the patterns of the texts
+     and of what @('Regex::new') does with them.")
    (xdoc::p
     "The files are of two kinds.
      One is the directory @('testdata') of the crate @('regex'),
@@ -427,6 +432,39 @@
      is the kind of the error of the crate;
      the two can differ where a text breaks two side conditions
      (see @(see regex-abstraction)).")
+   (xdoc::h3 "Regex::new on the texts")
+   (xdoc::p
+    "The eighth comparison is of the function @(tsee regex-new)
+     with @('Regex::new'), on the same texts.
+     For it the program also writes what @('Regex::new') does
+     with each text that the parser of the crate accepts:
+     it accepts the text, or rejects it with a syntax error,
+     which is then an error of the translator of the crate,
+     or rejects it as too big.
+     The program checks that @('Regex::new') rejects
+     with a syntax error every text that the parser rejects.
+     The function is given the version of Unicode
+     of the tables of the crate and that of the standard library.
+     Three things are checked:")
+   (xdoc::ul
+    (xdoc::li
+     "For a text that @('Regex::new') accepts, or rejects as too big,
+      the function returns a pattern.")
+    (xdoc::li
+     "For a text that the parser of the crate accepts
+      and that @('Regex::new') rejects with a syntax error,
+      the function returns the error @(':no-translation').")
+    (xdoc::li
+     "For a text that the parser of the crate rejects,
+      the function returns another error."))
+   (xdoc::p
+    "The second is a comparison of the patterns with no translation
+     with those that the translator of the crate rejects,
+     as the first comparison has for the random patterns
+     that the program makes;
+     here the patterns are those of texts,
+     which have the forms of the grammar that the program does not write,
+     such as the names of Unicode classes with any character.")
    (xdoc::h3 "What is not compared")
    (xdoc::p
     "The first four comparisons
@@ -436,7 +474,7 @@
      where the program makes them from a value of the abstract syntax,
      which has the forms of the section on the random patterns
      and no white space or comment,
-     and, as texts, in the last three comparisons.
+     and, as texts, in the last four comparisons.
      The names of the Unicode classes of the first four are ASCII.
      Which characters the name of a capture group can have
      is compared for one version of Unicode
@@ -447,8 +485,9 @@
      and how a character is written.
      The spans and the comments of the trees of the crate are read
      and compared with nothing.
-     The patterns that are too big for the crate
-     are those of the numbers near 4,294,967,296 only.")
+     When a pattern is too big for the crate is not compared:
+     every pattern of the comparisons that is too big
+     has a translation.")
    (xdoc::h3 "Results")
    (xdoc::p
     "With the version 1.13.2 of the crate,
@@ -683,6 +722,28 @@
       with a text that has that letter:
       the class of the crate does not match the letter,
       as the class of the translation with the tables of 16.0.0."))
+   (xdoc::p
+    "For the function @(tsee regex-new), on the same 800,885 texts,
+     with the tables of Unicode 16.0.0
+     and a standard library of Unicode 17.0.0:")
+   (xdoc::ul
+    (xdoc::li
+     "@('Regex::new') accepts 481,708 texts,
+      and the function returns a pattern for each.")
+    (xdoc::li
+     "@('Regex::new') rejects 1,053 texts as too big,
+      and the function returns a pattern for each.")
+    (xdoc::li
+     "@('Regex::new') rejects with a syntax error 39,929 texts
+      that the parser of the crate accepts,
+      and the function returns the error @(':no-translation') for each:
+      9,671 and 9,736 of the random texts of the program,
+      10,198 and 10,290 of those from the rules of the grammar,
+      28 of the patterns of the tests of the crate
+      and 6 of those of @('syntax-cases.toml').")
+    (xdoc::li
+     "For each of the 278,195 texts that the parser of the crate rejects,
+      the function returns another error."))
    (xdoc::h3 "What the file of the crate on Unicode does not say")
    (xdoc::p
     "The comparison of the names shows two things

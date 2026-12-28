@@ -153,7 +153,8 @@
 //! COUNT random texts, or for each text of the file TEXTS, whether the
 //! parser accepts it, and if not the kind of its error.  With the word
 //! trees, it also has the syntax tree of each text that the parser
-//! accepts.  See the module texts.
+//! accepts, and what Regex::new does with that text.  See the module
+//! texts.
 
 mod texts;
 mod tree;

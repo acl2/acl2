@@ -32,12 +32,17 @@
 //! where version is a string, such as "17.0.0": the version of Unicode
 //! of the Rust standard library that the program is built with, which
 //! says which characters the name of a group can have.  And the object
-//! of a text that the parser accepts has a fourth element,
+//! of a text that the parser accepts has two more elements,
 //!
-//!   (number (scalar ...) :accepted parsed)
+//!   (number (scalar ...) :accepted parsed new)
 //!
 //! the syntax tree that the parser makes of the text, with its comments,
-//! in the notation of the module tree.
+//! in the notation of the module tree; and what Regex::new does with the
+//! text: :ok if it accepts it, :syntax if it rejects it with a syntax
+//! error, which is then an error of the translator of the crate, and
+//! :too-big if it rejects it because the compiled pattern is too big.
+//! The program stops if Regex::new accepts a text that the parser
+//! rejects, or rejects it otherwise than with a syntax error.
 //!
 //! The texts are those of a file, or random ones.  A random text is of
 //! one of four kinds, each as likely as the others:
@@ -60,7 +65,11 @@
 //! of a class.  One in a hundred of them is then put inside 246 to 253
 //! groups, which is about the nesting that the parser allows.
 
-use crate::{decoded, tree, variant_name, written_pattern, Generator, Rng};
+use crate::{
+    decoded, is_syntax_error, tree, variant_name, written_pattern, Generator,
+    Rng,
+};
+use regex::Regex;
 use regex_syntax::ast::parse::{Parser, ParserBuilder};
 use std::collections::BTreeMap;
 use std::io::{self, Write};
@@ -226,12 +235,17 @@ fn changed(rng: &mut Rng, text: &str) -> String {
 
 /// The parser, with the options that Regex::new gives it, which are
 /// its default ones; the writer of the trees, if they are asked for;
-/// and the counts for the standard error.
+/// and the counts for the standard error: the texts that the parser
+/// accepts, those that it rejects by the kind of the error, and, where
+/// the trees are asked for, those that Regex::new rejects with a syntax
+/// error and as too big among the texts that the parser accepts.
 struct Verdicts {
     parser: Parser,
     writer: Option<tree::Writer>,
     accepted: usize,
     rejected: BTreeMap<String, usize>,
+    untranslated: usize,
+    too_big: usize,
 }
 
 impl Verdicts {
@@ -241,6 +255,8 @@ impl Verdicts {
             writer: if trees { Some(tree::Writer::new()) } else { None },
             accepted: 0,
             rejected: BTreeMap::new(),
+            untranslated: 0,
+            too_big: 0,
         }
     }
 
@@ -263,12 +279,29 @@ impl Verdicts {
                 self.accepted += 1;
                 match &mut self.writer {
                     Some(writer) => {
-                        format!(":accepted {}", tree::tree_of(&parsed, writer))
+                        let new = match Regex::new(text) {
+                            Ok(_) => ":ok",
+                            Err(error) if is_syntax_error(&error) => {
+                                self.untranslated += 1;
+                                ":syntax"
+                            }
+                            Err(_) => {
+                                self.too_big += 1;
+                                ":too-big"
+                            }
+                        };
+                        let tree = tree::tree_of(&parsed, writer);
+                        format!(":accepted {tree} {new}")
                     }
                     None => String::from(":accepted"),
                 }
             }
             Err(error) => {
+                if self.writer.is_some() {
+                    let syntax_error =
+                        Regex::new(text).is_err_and(|e| is_syntax_error(&e));
+                    assert!(syntax_error, "Regex::new and the parser: {text}");
+                }
                 let kind = variant_name(error.kind());
                 *self.rejected.entry(kind.clone()).or_insert(0) += 1;
                 format!("\"{kind}\"")
@@ -293,6 +326,13 @@ impl Verdicts {
             self.rejected.values().sum::<usize>(),
             parts.join(", ")
         );
+        if self.writer.is_some() {
+            eprintln!(
+                "of the texts that the parser accepted, Regex::new rejected \
+                 {} with a syntax error and {} as too big",
+                self.untranslated, self.too_big
+            );
+        }
     }
 }
 

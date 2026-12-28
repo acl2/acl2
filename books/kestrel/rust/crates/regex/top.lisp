@@ -20,6 +20,7 @@
 (include-book "grammar")
 (include-book "parser")
 (include-book "abstraction")
+(include-book "construction")
 (include-book "differential-testing")
 
 (include-book "xdoc/constructors" :dir :system)
@@ -66,7 +67,10 @@
      a parser from a text to a tree of the grammar
      (see @(see regex-parser)),
      and the pattern of each tree of the grammar
-     (see @(see regex-abstraction)).
+     (see @(see regex-abstraction));
+     with the translation, these give the pattern
+     that @('Regex::new') makes of a text, or its error
+     (see @(see regex-construction)).
      All are tested against the crate
      (see @(see regex-differential-testing)).
      This topic says why the specification is here,
@@ -266,7 +270,8 @@
       for a comparison with the regular expressions of the translation.")
     (xdoc::li
      "The other methods of the type @('Regex').
-      Six are here (see @(see regex-methods)).
+      Six are here (see @(see regex-methods)),
+      and @('Regex::new') (see @(see regex-construction)).
       Still to add are those that start a search at an offset
       (@('find_at') and the like), @('captures_iter'),
       @('shortest_match'), @('static_captures_len'),
