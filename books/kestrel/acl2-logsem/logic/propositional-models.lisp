@@ -586,9 +586,10 @@
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 (define form-list-negated-atoms ((forms form-listp))
+  :guard (form-list-literalp forms)
   :returns (atoms formatom-setp)
   :short "Set of the atomic formulas
-          whose negations are in a list of formulas."
+          whose negations are in a list of literals."
   (b* (((when (endp forms)) nil)
        (form (form-fix (car forms)))
        (atoms (form-list-negated-atoms (cdr forms))))
@@ -598,18 +599,21 @@
                                :eq (set::insert (formatom form.arg.lhs
                                                           form.arg.rhs)
                                                 atoms)
-                               :not atoms
-                               :or atoms)
-               :or atoms))
+                               :not (impossible)
+                               :or (impossible))
+               :or (impossible)))
   :verify-guards :after-returns
+  :guard-hints (("Goal" :in-theory (enable form-literalp)))
 
   ///
 
   (defruled in-of-form-list-negated-atoms
-    (implies (form-listp forms)
+    (implies (and (form-listp forms)
+                  (form-list-literalp forms))
              (iff (set::in (formatom lhs rhs) (form-list-negated-atoms forms))
                   (member-equal (form-not (form-eq lhs rhs)) forms)))
-    :induct t))
+    :induct t
+    :enable form-literalp))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
