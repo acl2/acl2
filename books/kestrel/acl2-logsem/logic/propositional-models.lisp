@@ -654,9 +654,9 @@
     (implies (and (form-listp lits)
                   (form-list-literalp lits)
                   (not (consp (prop-literal-clashes lits lits)))
-                  (subsetp-equal forms lits))
+                  (subsetp-equal lits0 lits))
              (prop-form-list-falsep
-              forms (prop-interp (formatoms-negated-in-literals lits))))
+              lits0 (prop-interp (formatoms-negated-in-literals lits))))
     :induct t
     :enable (prop-form-list-falsep
              not-prop-form-truth-when-member-equal-of-literals))
