@@ -827,6 +827,76 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
+(defsection provability-transitivity
+  :short "Transitivity of provability."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "Theorems can be used as axioms:
+     if the formulas in a list are theorems of a set of axioms,
+     every theorem of the set of those formulas
+     is also a theorem of the set of axioms.
+     The same holds for lists of theorems.")
+   (xdoc::p
+    "The proof is by induction on proof trees;
+     for the @('from-axiom') inference rule,
+     the formula is in the list,
+     and thus it is a theorem of the set of axioms."))
+
+  (local
+   (defthm-theoremp-proof-validp-clique-flag
+     (defthmd theoremp-trans-when-theoremp-proof-validp
+       (implies (and (theoremsp axioms theorems)
+                     (theoremp-proof-validp proof _axioms _theorem)
+                     (equal _axioms (set::mergesort theorems)))
+                (theoremp axioms _theorem))
+       :flag theoremp-proof-validp)
+     (defthmd theoremsp-trans-when-theoremsp-proof-validp
+       (implies (and (theoremsp axioms theorems)
+                     (theoremsp-proof-validp proof _axioms _theorems)
+                     (equal _axioms (set::mergesort theorems)))
+                (theoremsp axioms _theorems))
+       :flag theoremsp-proof-validp)
+     :hints
+     (("Goal"
+       :in-theory
+       (acl2::e/d* (provability-definition-validp-defs
+                    theoremp-from-builtin-formula-axiom
+                    theoremp-from-builtin-term-axiom
+                    theoremp-propositional
+                    theoremp-expansion
+                    theoremp-contraction
+                    theoremp-associativity
+                    theoremp-cut
+                    theoremp-instantiation
+                    theoremp-equality-func
+                    theoremp-induction
+                    theoremsp-nil
+                    theoremsp-cons
+                    theoremp-when-theoremsp-and-member-equal
+                    form-setp-and-form-listp-when-theoremsp)
+                   (equal-of-form-or))))))
+
+  (defruled theoremp-trans
+    (implies (and (theoremsp axioms theorems)
+                  (theoremp (set::mergesort theorems) form))
+             (theoremp axioms form))
+    :enable (theoremp theoremp-trans-when-theoremp-proof-validp))
+
+  (defruled theoremsp-trans
+    (implies (and (theoremsp axioms theorems)
+                  (theoremsp (set::mergesort theorems) forms))
+             (theoremsp axioms forms))
+    :use ((:instance theoremsp-proof-validp-when-theoremsp
+                     (axioms (set::mergesort theorems))
+                     (theorems forms))
+          (:instance theoremsp-trans-when-theoremsp-proof-validp
+                     (proof (theoremsp-proof (set::mergesort theorems) forms))
+                     (_axioms (set::mergesort theorems))
+                     (_theorems forms)))))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
 (defines theoremp/theoremsp-proof-builtin-axioms
   :short "Built-in axioms used in proof trees."
   :long
