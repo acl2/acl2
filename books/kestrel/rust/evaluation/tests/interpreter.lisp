@@ -768,3 +768,116 @@
 (assert! (equal (run-unchecked "fn main() { 1u8(); }") '(nil nil)))
 (assert! (equal (run-unchecked "fn main() { if 1u8 {} }") '(nil nil)))
 (assert! (equal (run-unchecked "fn main() { (1u8, 2u8).2; }") '(nil nil)))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+; Theorems on what two crates evaluate to.
+; They use the relation between the interpreter and the judgments.
+
+(acl2::controlled-configuration)
+
+(defun crate-constant (name string)
+  (declare (xargs :mode :program))
+  (b* (((mv erp crate) (adjusted-crate-of-string string
+                                                 (version-1.100.0)
+                                                 (edition-2024)))
+       ((when erp) (er hard 'crate-constant "~x0" erp)))
+    `(defconst ,name ',crate)))
+
+; This crate evaluates to its panic, and to no other outcome.
+; One run of the interpreter shows it.
+
+(make-event
+ (crate-constant '*crate-that-panics*
+                 "fn f(x: u8) -> u8 { x + 1 } fn main() { f(255); }"))
+
+(defruled crate-that-panics-evaluates-to-its-panic
+  (b* ((panic (expression-outcome-stop
+               (stop-panic (panic-reason-overflow (overflow-operation-add))))))
+    (equal (crate-evaluates-to-p *crate-that-panics*
+                                 (version-1.100.0)
+                                 (edition-2024)
+                                 t
+                                 outcome)
+           (equal (expression-outcome-fix outcome) panic)))
+  :enable (crate-evaluates-to-p-is-interpret-crate-gives-p
+           interpret-crate-gives-p)
+  :use ((:instance interpret-crate-gives-p-suff
+                   (crate *crate-that-panics*)
+                   (version (version-1.100.0))
+                   (edition (edition-2024))
+                   (overflow-checks t)
+                   (fuel 10))
+        (:instance interpret-crate-with-enough-fuel
+                   (crate *crate-that-panics*)
+                   (version (version-1.100.0))
+                   (edition (edition-2024))
+                   (overflow-checks t)
+                   (fuel1 10)
+                   (fuel2 (interpret-crate-gives-p-witness *crate-that-panics*
+                                                           (version-1.100.0)
+                                                           (edition-2024)
+                                                           t
+                                                           outcome)))))
+
+; This crate does not end, so it evaluates to nothing, in any setting.
+
+(make-event (crate-constant '*crate-that-loops* "fn main() { loop {} }"))
+
+; An induction on the fuel, with the state after each iteration.
+
+(defun loop-state-induct (st fuel)
+  (declare (xargs :measure (nfix fuel)
+                  :hints (("Goal" :in-theory (enable nfix zp o-p o-finp o<)))
+                  :verify-guards nil))
+  (b* (((when (zp fuel)) st)
+       ((mv & st) (eval-state-enter-scope (eval-state-fix st))))
+    (loop-state-induct (eval-state-exit-scope st) (1- fuel))))
+
+(defruled empty-loop-runs-out-of-fuel
+  (b* (((mv outcome &) (interpret-infinite-loop label block env st fuel)))
+    (implies (and (natp fuel)
+                  (endp (block-statements block))
+                  (not (block-tail block)))
+             (equal outcome (expression-outcome-stop (stop-out-of-fuel)))))
+  :induct (loop-state-induct st fuel)
+  :enable (loop-outcome-after endp)
+  :expand ((interpret-infinite-loop label block env st fuel)
+           (:free (env st fuel)
+                  (interpret-block block nil env st fuel))
+           (:free (scope env st fuel)
+                  (interpret-statement-list (block-statements block)
+                                            scope
+                                            env
+                                            st
+                                            fuel))))
+
+(defruled interpret-crate-that-loops
+  (implies (natp fuel)
+           (equal (interpret-crate *crate-that-loops*
+                                   version
+                                   edition
+                                   overflow-checks
+                                   fuel)
+                  (expression-outcome-stop (stop-out-of-fuel))))
+  :enable (interpret-crate crate-eval-env empty-loop-runs-out-of-fuel)
+  :expand ((:free (item vals env st)
+                  (interpret-function item vals env st fuel))
+           (:free (block env st fuel)
+                  (interpret-block block nil env st fuel))
+           (:free (stmts scope env st fuel)
+                  (interpret-statement-list stmts scope env st fuel))
+           (:free (stmt scope env st fuel)
+                  (interpret-statement stmt scope env st fuel))
+           (:free (expr ext env st fuel)
+                  (interpret-expression expr ext env st fuel))))
+
+(defruled crate-that-loops-evaluates-to-nothing
+  (not (crate-evaluates-to-p *crate-that-loops*
+                             version
+                             edition
+                             overflow-checks
+                             outcome))
+  :enable (crate-evaluates-to-p-is-interpret-crate-gives-p
+           interpret-crate-gives-p
+           interpret-crate-that-loops))

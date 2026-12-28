@@ -45,6 +45,9 @@
      (see @(see evaluation)),
      and an interpreter that computes the outcome
      (see @(see interpreter)).
-     That the interpreter does what the relation says
-     is tested, and is to be proved
-     (see @(see interpreter-correctness)).")))
+     The relation gives an outcome for a crate
+     if and only if the interpreter, with some fuel, gives it
+     and it is one of Rust, not that the run is stuck or out of fuel
+     (see @(see interpreter-correctness)).
+     That a crate that is well typed does not get stuck
+     is still to be proved.")))
