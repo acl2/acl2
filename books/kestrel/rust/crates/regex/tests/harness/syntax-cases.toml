@@ -311,6 +311,167 @@ name = "captures-optional"
 regex = '(a)|(b)(c)?'
 haystack = "bc a b"
 
+# What the documentation of the crate does not say, and the grammar of
+# the patterns has (see the xdoc topic regex-grammar): texts at the edges
+# of its rules that the crate accepts.
+
+[[test]]
+name = "closing-bracket-and-brace"
+regex = ']}'
+haystack = "]}"
+
+[[test]]
+name = "operator-after-operator"
+regex = 'a{2}{3}'
+haystack = "aaaaaa"
+
+[[test]]
+name = "assertion-repeated"
+regex = '^*a'
+haystack = "a"
+
+[[test]]
+name = "boundary-repeated"
+regex = '\b{2}a'
+haystack = "a"
+
+[[test]]
+name = "spaces-in-braces"
+regex = 'a{ 2 , 3 }'
+haystack = "aaa"
+
+[[test]]
+name = "space-before-comma"
+regex = 'a{2 ,}'
+haystack = "aaa"
+
+[[test]]
+name = "x-digits-apart"
+regex = '(?x)a{1 2}'
+haystack = "aaaaaaaaaaaa"
+
+[[test]]
+name = "x-space-after-comma"
+regex = '(?x)a{2, }'
+haystack = "aaa"
+
+[[test]]
+name = "x-space-before-question-mark"
+regex = '(?x)a* ?'
+haystack = "aa"
+
+[[test]]
+name = "x-space-before-lazy"
+regex = '(?x)a{1,2} ?'
+haystack = "aa"
+
+[[test]]
+name = "x-space-in-group-opening"
+regex = '(?x)( ?:a)'
+haystack = "a"
+
+[[test]]
+name = "x-escaped-space"
+regex = '(?x)\ a'
+haystack = " a"
+
+[[test]]
+name = "x-spaced-hexadecimal"
+regex = '(?x)\u 0 0 4 1\U{ 4 2 }'
+haystack = "AB"
+
+[[test]]
+name = "x-spaced-unicode-class"
+regex = '(?x)\p { L }'
+haystack = "a"
+
+[[test]]
+name = "x-spaced-boundary"
+regex = '(?x)\b{ st art }a'
+haystack = "a"
+
+[[test]]
+name = "bracket-first"
+regex = '[]-a]+'
+haystack = "]-a"
+
+[[test]]
+name = "hyphen-first"
+regex = '[-]]'
+haystack = "-]"
+
+[[test]]
+name = "range-to-bracket"
+regex = '[!-[]+'
+haystack = "!A["
+
+[[test]]
+name = "empty-sides"
+regex = '[&&]|[a&&]|b'
+haystack = "ab"
+
+[[test]]
+name = "hyphens"
+regex = '[a-b-c]+[a---]'
+haystack = "a-ca"
+
+[[test]]
+name = "not-an-ascii-class"
+regex = '[[:foo:]]+'
+haystack = "of:"
+
+[[test]]
+name = "ascii-class-and-hyphen"
+regex = '[[:alpha:]-z]+'
+haystack = "a-z"
+
+[[test]]
+name = "x-spaced-class"
+regex = '(?x)[ ^ ] a - c ]'
+haystack = "d"
+
+[[test]]
+name = "x-spaced-operator"
+regex = '(?x)[a& &b]+'
+haystack = "a&b"
+
+[[test]]
+name = "x-spaced-ascii-class"
+regex = '(?x)[[ :alpha:]]+'
+haystack = "alph:"
+
+[[test]]
+name = "x-spaced-hyphens"
+regex = '(?x)[a - - b]+'
+haystack = "a-b"
+
+[[test]]
+name = "x-comment-before-hyphen"
+regex = '''(?x)[a #c
+ - z]+'''
+haystack = "m"
+
+# A comment after the hyphen of a range: the crate decides by the text of
+# the comment whether there is a range (see the xdoc topic regex-grammar).
+
+[[test]]
+name = "x-comment-after-hyphen-letter"
+regex = '''(?x)[a-#c
+z]+'''
+haystack = "m"
+
+[[test]]
+name = "x-comment-after-hyphen-bracket"
+regex = '''(?x)[a-#]
+z]+'''
+haystack = "a-zm"
+
+[[test]]
+name = "x-comment-after-hyphen-nothing"
+regex = '''(?x)[a-#
+]+'''
+haystack = "a-"
+
 # Patterns that the translator of the crate rejects.
 
 [[test]]
@@ -423,4 +584,126 @@ haystack = "b"
 [[test]]
 name = "octal"
 regex = '\141'
+haystack = "a"
+
+[[test]]
+name = "brace-unclosed"
+regex = 'a{'
+haystack = "a"
+
+[[test]]
+name = "brace-alone"
+regex = 'a|{'
+haystack = "a"
+
+[[test]]
+name = "digits-apart"
+regex = 'a{1 2}'
+haystack = "a"
+
+[[test]]
+name = "space-after-comma"
+regex = 'a{2, }'
+haystack = "a"
+
+[[test]]
+name = "x-space-in-flags"
+regex = '(?x)(? :a)'
+haystack = "a"
+
+[[test]]
+name = "spaced-hexadecimal"
+regex = '\u{ 4 1 }'
+haystack = "a"
+
+[[test]]
+name = "x-space-before-boundary-name"
+regex = '(?x)\b {start}a'
+haystack = "a"
+
+[[test]]
+name = "boundary-name"
+regex = '\b{foo}'
+haystack = "a"
+
+[[test]]
+name = "unicode-class-backslash"
+regex = '\p\'
+haystack = "a"
+
+[[test]]
+name = "class-of-nothing"
+regex = '[^]'
+haystack = "a"
+
+[[test]]
+name = "hyphens-then-bracket"
+regex = '[--[]'
+haystack = "a"
+
+[[test]]
+name = "operator-not-range"
+regex = '[^-[]--[]]--]*'
+haystack = "a"
+
+[[test]]
+name = "range-to-bracket-out-of-order"
+regex = '[a-[b]]'
+haystack = "a"
+
+[[test]]
+name = "range-from-class"
+regex = '[\d-z]'
+haystack = "a"
+
+[[test]]
+name = "x-comment-after-hyphen-range"
+regex = '''(?x)[a-#c
+]'''
+haystack = "a"
+
+[[test]]
+name = "x-comment-after-hyphen-unclosed"
+regex = '''(?x)[!-#c
+]'''
+haystack = "a"
+
+[[test]]
+name = "flags-of-nothing"
+regex = '(?)'
+haystack = "a"
+
+[[test]]
+name = "flag-twice"
+regex = '(?ii)a'
+haystack = "a"
+
+[[test]]
+name = "name-twice"
+regex = '(?P<n>a)(?<n>b)'
+haystack = "a"
+
+[[test]]
+name = "surrogate"
+regex = '\u{D800}'
+haystack = "a"
+
+[[test]]
+name = "number-too-big"
+regex = 'a{4294967296}'
+haystack = "a"
+
+[[test]]
+name = "name-with-mark"
+regex = "(?<a\u0300>b)"
+haystack = "a"
+
+[[test]]
+name = "above-the-scalar-values"
+regex = '\U00110000'
+haystack = "a"
+
+[[test]]
+name = "range-to-class"
+regex = '[a-\d]'
 haystack = "a"
