@@ -17,6 +17,7 @@
 (include-book "unroller")
 (include-book "../tactic-prover") ; has skip-proofs
 (include-book "kestrel/bv/bvdiv-rules" :dir :system)
+(include-book "kestrel/strings-light/string-starts-with-anyp" :dir :system)
 (local (include-book "kestrel/typed-lists-light/character-listp" :dir :system))
 
 (local (in-theory (disable jvm::method-descriptorp jvm::method-idp jvm::method-namep))) ;todo: push back
@@ -109,6 +110,54 @@
           (mv :failed-to-find-class nil state))
          (class-alist (acons class-name class-info class-alist)))
       (extend-class-alist-using-classpath (rest class-names) classpath class-alist state))))
+
+(local
+ (defthmd true-listp-when-class-name-listp
+   (implies (jvm::class-name-listp names)
+            (true-listp names))))
+
+;; Returns (mv erp class-alist state).
+(defund extend-class-alist-using-classpath*-aux (count   ; for termination
+                                                 class-names ; a worklist
+                                                 classpath
+                                                 excluded-prefixes
+                                                 class-alist state)
+  (declare (xargs :guard (and (natp count)
+                              (jvm::class-name-listp class-names) ; do better?  fully qualified
+                              (stringp classpath)
+                              (jvm::string-listp excluded-prefixes)
+                              (class-alistp class-alist))
+                  :guard-hints (("Goal" :in-theory (enable true-listp-when-class-name-listp)))
+                  :stobjs state))
+  (if (zp count)
+      (prog2$ (er hard? 'extend-class-alist-using-classpath*-aux "Limit reached.")
+              (mv :error nil state))
+    (if (endp class-names)
+        (mv (erp-nil) class-alist state)
+      (let ((class-name (first class-names)))
+        (if (or (string-starts-with-anyp class-name excluded-prefixes)
+                (assoc-equal class-name class-alist))
+            (extend-class-alist-using-classpath*-aux (+ -1 count) (rest class-names) classpath excluded-prefixes class-alist state)
+          (b* (((mv erp foundp class-info state)
+                (find-class-in-classpath class-name classpath state))
+               ((when erp) (mv erp nil state))
+               ((when (not foundp))
+                (er hard? 'extend-class-alist-using-classpath "Failed to find class ~s0 in classpath ~s1." class-name classpath)
+                (mv :failed-to-find-class nil state))
+               (class-alist (acons class-name class-info class-alist))
+               (mentioned-classes (mentioned-classes-from-class-info class-info)))
+            (extend-class-alist-using-classpath*-aux (+ -1 count)
+                                                     (append mentioned-classes (rest class-names))
+                                                     classpath excluded-prefixes class-alist state)))))))
+
+;; Returns (mv erp class-alist state).
+(defund extend-class-alist-using-classpath* (class-names classpath excluded-prefixes class-alist state)
+  (declare (xargs :guard (and (jvm::class-name-listp class-names) ; do better?  fully qualified
+                              (stringp classpath)
+                              (jvm::string-listp excluded-prefixes)
+                              (class-alistp class-alist))
+                  :stobjs state))
+  (extend-class-alist-using-classpath*-aux 1000000000 class-names classpath excluded-prefixes class-alist state))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -811,21 +860,24 @@
        (class-info (lookup-equal class-name class-alist))
 
        (mentioned-classes (mentioned-classes-from-class-info class-info))
-       (mentioned-classes (append mentioned-classes
-                                  extra-classes)
+       (- (cw "(Mentioned classes to bring in: ~X01)~%" mentioned-classes nil))
+       (relevant-classes (append mentioned-classes
+                                 extra-classes)
                           ;; (remove-equal "java.lang.AssertionError" ; special case, we don't want to start creating the error objects (and that code may be provably unreachable once we try to prune), so we now we remove the class -- instead, we are trying to just not open NEW when this is the class
                           ;;               mentioned-classes)
                           )
-       (- (cw "(Mentioned classes to bring in: ~X01)~%" mentioned-classes nil))
 
        ;; TODO: Build in many more classes?
        ;; TODO: Should we save these when we build the FUT executable?
        ;; TODO: Any way to track these dependencies?
+       ;; We could use extend-class-alist-using-classpath* here, but that brings in a lot, including stuff (e.g., javax.crypto.Cipher) that we may not have.
        ((mv erp class-alist state)
-        (extend-class-alist-using-classpath mentioned-classes ;'("java.lang.Object" "java.lang.Class" "java.lang.Math")
+        (extend-class-alist-using-classpath relevant-classes ;'("java.lang.Object" "java.lang.Class" "java.lang.Math")
                                             classpath
+                                            ;; '("javax.crypto") ; excluded-prefixes
                                             class-alist state))
        ((when erp) (mv erp nil state))
+       (- (cw "(All classes brought in: ~X01)~%" (strip-cars class-alist) nil))
 
        ;; ;; (- (cw "Class name: ~s0~%" class-name))
        ;; (absolute-path-to-class-file (concatenate 'string absolute-path-no-extension ".class"))
