@@ -44,15 +44,16 @@
      and the five that choose among the trees of a text
      (@('[SC4]') and @('[SC11]') to @('[SC14]')).
      So it returns at most one tree for a text.
-     The tree is meant to be how the parser of the crate reads the text;
-     the comparison with the crate checks which texts have a tree,
-     and not yet that reading, for which the pattern of a tree
-     of the grammar is needed (see @(see regex-differential-testing)).
+     The tree is how the parser of the crate reads the text,
+     for every text of the comparison with the crate
+     that the parser of the crate accepts:
+     the pattern of the tree (see @(see regex-abstraction))
+     is the pattern of the syntax tree of the crate
+     (see @(see regex-differential-testing)).
      The function does not apply the eight other side conditions,
      which say which texts are not patterns though they have a tree:
      a tree that it returns may break one of them.
-     Those are still to state as predicates on trees
-     (see @(see regex-crate)).")
+     The functions that give the pattern of a tree apply those.")
    (xdoc::h3 "The flag x")
    (xdoc::p
     "Where the flag @('x') is off, the rule @('ws'),

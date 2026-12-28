@@ -75,10 +75,11 @@
      The comments of the grammar state them,
      and label with @('[SC1]') to @('[SC16]') the rules that they are about.
      The parser (see @(see regex-parser)) applies the eight of them
-     that say how a text is read.
-     No book states them as predicates on trees:
-     that, and the pattern of a tree, are still to add
-     (see @(see regex-crate)).")
+     that say how a text is read,
+     and the functions that give the pattern of a tree
+     (see @(see regex-abstraction)) apply the eight others.
+     No book states the first eight as predicates on trees:
+     that is still to add (see @(see regex-crate)).")
    (xdoc::ul
     (xdoc::li
      "Three are about the flag @('x').

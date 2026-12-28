@@ -9,8 +9,9 @@ on random patterns and random texts,
 on patterns and texts from files of tests,
 on the names of Unicode classes,
 and on the Perl classes and the matching without regard to case.
-They also compare the grammar of the patterns (the book `grammar`)
-and the parser of the patterns (the book `parser`)
+They also compare the grammar of the patterns (the book `grammar`),
+the parser of the patterns (the book `parser`)
+and the pattern of each text (the book `abstraction`)
 with the parser of the crate.
 The xdoc topic `rust::regex-differential-testing` says what is compared
 and what was found; this file says how to run the comparison.
@@ -22,7 +23,8 @@ and what was found; this file says how to run the comparison.
   its file `src/tree.rs` writes the syntax tree
   that the parser of the crate `regex-syntax` makes of a pattern;
   its file `src/texts.rs` makes random texts
-  and asks that parser whether each is a pattern.
+  and asks that parser whether each is a pattern,
+  and which syntax tree it makes of it.
 - `driver.lisp`: the ACL2 book that compares.
 - `tree-reader.lisp`: the ACL2 book that reads a syntax tree
   that the program wrote into a value of the fixtypes
@@ -34,11 +36,14 @@ and what was found; this file says how to run the comparison.
 - `parser-comparison.lisp`: the ACL2 book that compares
   the parser of the patterns with the parser of the crate,
   and with the book before it.
+- `abstraction-comparison.lisp`: the ACL2 book that compares
+  the pattern of each text with the pattern of the syntax tree
+  that the parser of the crate makes of the text.
 - `toml-cases.py`: the script that turns files of tests in TOML
   into a file of patterns and texts for the program.
 - `syntax-cases.toml`: tests whose patterns have every form
   that the parser of the crate reads, and texts at the edges
-  of the rules of the grammar.
+  of the rules of the grammar and of its side conditions.
 
 ## Requirements
 
@@ -46,8 +51,8 @@ and what was found; this file says how to run the comparison.
   `regex-driver/Cargo.toml` asks for the version 1.13.2 of the crate
   and for the version 0.8.12 of `regex-syntax`, on which it is built,
   and `regex-driver/Cargo.lock` pins the other crates that it uses.
-- ACL2, with the books `driver`, `grammar-recognizer`
-  and `parser-comparison`
+- ACL2, with the books `driver`, `grammar-recognizer`,
+  `parser-comparison` and `abstraction-comparison`
   of `kestrel/rust/crates/regex/tests/harness` certified.
 - For the patterns from files of tests, Python 3.11 or later
   (the script uses the module `tomllib`).
@@ -249,7 +254,7 @@ is that of the code points that the Unicode library has
 as having case variants; the line before it has the classes.
 These two steps take a few seconds.
 
-## The grammar and the parser of the patterns
+## The grammar, the parser and the patterns of the texts
 
 The book `grammar-recognizer.lisp` says whether a text has a tree
 under the grammar, with the side conditions that the comment
@@ -315,3 +320,37 @@ one whose tree is not a tree of the grammar for the text,
 or one on which the parser and the book `grammar-recognizer.lisp`
 do not agree.  Then it prints the numbers.
 Comparing 200,000 texts takes about a minute.
+
+The book `abstraction-comparison.lisp` reads files with the same texts
+and, for each text that the parser of the crate accepts,
+the syntax tree that the parser makes of it.
+The program writes them with the word `trees` after the arguments above:
+
+    cargo run --release -- 16.0.0 texts 1 200000 trees \
+      > $DATA/regex-trees-seed1.lsp
+    cargo run --release -- 16.0.0 verdicts \
+      $DATA/regex-sentences-seed1.txt trees \
+      > $DATA/regex-sentence-trees-seed1.lsp
+
+and so for the two files of patterns of tests.
+Such a file starts with the version of Unicode
+of the Rust standard library that the program is built with,
+which says which characters the name of a group can have.
+In ACL2, in this directory, with that version:
+
+    (include-book "abstraction-comparison")
+    (in-package "RUST")
+    (regex-harness-abstraction-compare
+     (unicode::version-v17.0.0) "/data/regex-trees-seed1.lsp" state)
+
+The function stops if the file starts with another version;
+the Unicode library has the versions 16.0.0, 17.0.0 and 18.0.0.
+It prints a line for each text that is an error:
+one that the parser of the crate accepts
+and whose pattern is not that of the syntax tree of the crate,
+or one that the parser of the crate rejects and that has a pattern.
+It also prints a line for each text that the two reject
+for two different side conditions, which is not an error:
+such a text breaks both.  Then it prints the numbers.
+The files with the trees of 200,000 texts have 50 to 85 MB.
+Writing one takes a few seconds, and comparing it less than a minute.
