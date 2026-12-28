@@ -676,7 +676,15 @@
      is about values without pointers:
      a reference is a reference to a value, not to a place.
      So the memory is needed to compare the two kinds of values.
-     Nothing in a memory is the invalid value."))
+     Nothing in a memory is the invalid value.")
+   (xdoc::p
+    "A value can have a reference to a place that cannot be read,
+     such as a place in an allocation that has been freed.
+     Any match value stands for what is in such a place:
+     matching a pattern that reads the place stops,
+     and whether another pattern matches does not depend on it.
+     For example, @('match (r, true) { (_, b) => b }') has a way
+     when the allocation that @('r') points into has been freed."))
 
   (define val-represents-p ((val valp) (v match-valuep) (mem memoryp))
     :returns (yes/no booleanp)
@@ -703,11 +711,9 @@
                         :otherwise nil)
      :reference (val-case val
                           :pointer (b* (((mv stop? target)
-                                         (memory-read val.pointer mem)))
-                                     (and (not stop?)
-                                          (val-represents-p target
-                                                            v.value
-                                                            mem)))
+                                         (memory-read val.pointer mem))
+                                        ((when stop?) t))
+                                     (val-represents-p target v.value mem))
                           :otherwise nil)
      :invalid nil))
 
@@ -731,10 +737,11 @@
                               (mem memoryp))
   :returns (yes/no booleanp)
   :short "Check if a pointer points to a value
-          that a @(tsee match-value) stands for."
-  (b* (((mv stop? val) (memory-read pointer mem)))
-    (and (not stop?)
-         (val-represents-p val v mem))))
+          that a @(tsee match-value) stands for,
+          or to a place that cannot be read (see @(tsee val-represents-p))."
+  (b* (((mv stop? val) (memory-read pointer mem))
+       ((when stop?) t))
+    (val-represents-p val v mem)))
 
 ;;;;;;;;;;;;;;;;;;;;
 
@@ -1470,6 +1477,7 @@
   (xdoc::topstring
    (xdoc::p
     "If a place holds a value that a @(tsee match-value) stands for,
+     or cannot be read,
      and matching a pattern against the place does not stop,
      then there is a way exactly if the pattern matches the match value.
      So if some patterns are exhaustive for a type

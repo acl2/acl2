@@ -653,10 +653,17 @@
                  :escapes (node-typing->escapes base)
                  :parts (list base))))
        :continue-expression
-       (retok (make-node-typing :type (type-never)
-                                :diverges t
-                                :escapes nil
-                                :parts nil))
+       (b* (((mv found target)
+             (breakable-list-target (label-name expr.label)
+                                    (typing-env->breakables env)))
+            ((unless found)
+             (reterr (list :invalid span "a continue outside a loop")))
+            ((when (label-kind-case (breakable->kind target) :block))
+             (reterr (list :invalid span "a continue of a block"))))
+         (retok (make-node-typing :type (type-never)
+                                  :diverges t
+                                  :escapes nil
+                                  :parts nil)))
        :break-expression
        (b* ((label (label-name expr.label))
             ((mv found target)
@@ -764,6 +771,8 @@
                  :parts (list condition body))))
        :label-block-expression
        (b* ((label (rust$::lifetime->name expr.label))
+            ((when (equal label ""))
+             (reterr (list :invalid span "a labeled block with no label")))
             (env1 (env-enter-breakable label (label-kind-block) expected env))
             ((erp sub) (check-block-expression expr.block env1 expected label)))
          (retok (make-node-typing

@@ -267,6 +267,37 @@
 (assert! (equal (dangling-ways-of "&ref x") 1))
 (assert! (equal (dangling-ways-of "_") 1))
 
+; Any match value stands for what is in a freed allocation:
+; matching a pair of a reference to it and true
+; agrees with matching each match value for the pair,
+; for the patterns that do not read there.
+; The results are whether the match value stands for the pair,
+; the number of the ways or the kind of the stop,
+; and whether the pattern matches the match value.
+
+(defun dangling-pair-test (pattern referent)
+  (b* (((mv pattern env) (pattern-of-string pattern))
+       ((unless pattern) :unparsed)
+       ((mv allocation mem)
+        (memory-allocate (val-tuple (list *ref* (val-bool t))) *mem*))
+       (mem (memory-free 0 mem))
+       (pointer (pointer allocation nil))
+       (v (match-value-tuple (list (match-value-reference referent)
+                                   (match-value-bool t))))
+       ((mv stop? ways) (pattern-no-top-alt-ways pattern pointer mem env)))
+    (list (pointer-represents-p pointer v mem)
+          (if stop? (stop-kind stop?) (len ways))
+          (pattern-no-top-alt-matches-p pattern v env))))
+
+(assert! (equal (dangling-pair-test "(_, true)" (match-value-integer 5))
+                '(t 1 t)))
+(assert! (equal (dangling-pair-test "(&_, true)" (match-value-bool nil))
+                '(t 1 t)))
+(assert! (equal (dangling-pair-test "(_, false)" (match-value-integer 5))
+                '(t 0 nil)))
+(assert! (equal (dangling-pair-test "(&5u8, true)" (match-value-integer 5))
+                '(t :undefined t)))
+
 ; Stuck: a pattern of another type than the value.
 
 (test-ways "1u8" (val-bool t) :stuck)

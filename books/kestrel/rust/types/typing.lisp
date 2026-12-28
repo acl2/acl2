@@ -245,7 +245,8 @@
 (define breakable-list-target ((label stringp)
                                (breakables breakable-listp))
   :returns (mv (found booleanp) (target breakablep))
-  :short "The loop or labeled block that a @('break') leaves:
+  :short "The loop or labeled block that a @('break') leaves,
+          or that a @('continue') continues:
           the innermost with its label, if it has one,
           or else the innermost loop."
   (b* (((when (endp breakables))
@@ -1133,6 +1134,33 @@
                     (typed-local->type entry))
              (typed-local-list-included-p (cdr locals1) locals2)))))
 
+(define typed-local-list-names ((locals typed-local-listp))
+  :returns (names string-listp)
+  :short "The names of some locals."
+  (if (endp locals)
+      nil
+    (cons (typed-local->name (car locals))
+          (typed-local-list-names (cdr locals)))))
+
+(define typed-local-list-names-valid-p ((locals typed-local-listp))
+  :returns (yes/no booleanp)
+  :short "Check if the names of the locals that a pattern binds are valid:
+          they are distinct (rustc's error E0416), and none is empty."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "Resolution checks that a pattern binds each name once
+     (see @(tsee pattern-bindings-valid-p)),
+     and the text of a crate has no empty name.
+     The judgment of typing checks both as well,
+     since its rules rely on them:
+     an environment gives one type to each name,
+     and the empty name stands for a path that is not a local
+     (see @(tsee path-local-name))."))
+  (b* ((names (typed-local-list-names locals)))
+    (and (no-duplicatesp-equal names)
+         (not (member-equal "" names)))))
+
 (define pattern-no-top-alt-list-same-binding-types-p
   ((patterns rust$::pattern-no-top-alt-listp)
    (locals typed-local-listp)
@@ -1145,8 +1173,13 @@
   (xdoc::topstring
    (xdoc::p
     "Resolution checks that the alternatives bind the same names
-     (see @(tsee pattern-bindings-valid-p)),
-     each once; this checks their types (rustc's error E0308)."))
+     (see @(tsee pattern-bindings-valid-p));
+     this checks their types (rustc's error E0308).
+     Each alternative binds each name once
+     (see @(tsee typed-local-list-names-valid-p)),
+     so if it binds as many locals as the list has,
+     each of them with its type in the list,
+     then it binds all of the list."))
   (or (endp patterns)
       (b* ((locals1 (pattern-no-top-alt-binding-types (car patterns) type env)))
         (and (= (len locals1) (len locals))
@@ -1210,7 +1243,9 @@
      (or fewer, with @('..'), which can be bound);
      a reference pattern a reference type with the same mutability;
      a literal or range pattern the type of its literals.
-     The alternatives of a pattern bind the same locals,
+     A pattern binds each local once
+     (see @(tsee typed-local-list-names-valid-p)),
+     and the alternatives of a pattern bind the same locals,
      with the same types."))
   :flag-local nil
 
@@ -1233,94 +1268,97 @@
                                        (env typing-envp))
     :returns (yes/no booleanp)
     :measure (rust$::pattern-no-top-alt-count pattern)
-    (rust$::pattern-no-top-alt-case
-     pattern
-     :literal-pattern (literal-pattern-typing-p pattern.negative
-                                                pattern.literal
-                                                type)
-     :identifier-pattern (pattern-no-top-alt-option-typing-p
-                          pattern.subpattern type env)
-     :wildcard-pattern t
-     :rest-pattern nil
-     :reference-pattern
-     (b* (((unless (type-case type :reference)) nil)
-          (outer-mut (type-reference->mut type))
-          (inner (type-reference->type type)))
-       (if pattern.and-and
-           (and (not outer-mut)
-                (type-case inner :reference)
-                (equal (type-reference->mut inner) pattern.mut)
-                (pattern-no-top-alt-typing-p pattern.pattern
-                                             (type-reference->type inner)
-                                             env))
-         (and (equal outer-mut pattern.mut)
-              (pattern-no-top-alt-typing-p pattern.pattern inner env))))
-     :struct-pattern
-     (b* (((mv found item-type fields)
-           (path-in-expression-item pattern.path env))
-          (keys (struct-pattern-field-list-keys pattern.fields)))
-       (and found
-            (equal item-type (type-fix type))
-            (no-duplicatesp-equal keys)
-            (or pattern.et-cetera
-                (subsetp-equal (fields-keys fields) keys))
-            (struct-pattern-field-list-typing-p pattern.fields fields env)))
-     :tuple-struct-pattern
-     (b* (((mv found item-type fields)
-           (path-in-expression-item pattern.path env)))
-       (and found
-            (equal item-type (type-fix type))
-            (fields-case fields :tuple)
-            (tuple-pattern-list-typing-p pattern.items
-                                         (fields-tuple->types fields)
-                                         env)))
-     :tuple-pattern
-     (and (type-case type :tuple)
-          (tuple-pattern-list-typing-p pattern.items
-                                       (type-tuple->elements type)
-                                       env))
-     :grouped-pattern (pattern-typing-p pattern.pattern type env)
-     :slice-pattern
-     (b* (((unless (type-case type :array)) nil)
-          (elem (type-array->type type))
-          (length (type-array->length type))
-          (count (pattern-list-rest-count pattern.items))
-          (n (len pattern.items)))
-       (and (<= count 1)
-            (if (= count 0)
-                (= n length)
-              (<= (1- n) length))
-            (slice-pattern-list-typing-p pattern.items elem env)))
-     :path-pattern
-     (b* (((unless (rust$::path-expression-case pattern.path
-                                                :path-in-expression))
-           nil)
-          ((mv found item-type fields)
-           (path-in-expression-item
-            (rust$::path-expression-path-in-expression->path pattern.path)
-            env)))
-       (and found
-            (equal item-type (type-fix type))
-            (fields-case fields :unit)))
-     :macro-invocation nil
-     :range-exclusive-pattern
-     (and (range-pattern-type-p type)
-          (range-pattern-bound-typing-p pattern.lower type)
-          (range-pattern-bound-typing-p pattern.upper type))
-     :range-inclusive-pattern
-     (and (range-pattern-type-p type)
-          (range-pattern-bound-typing-p pattern.lower type)
-          (range-pattern-bound-typing-p pattern.upper type))
-     :range-from-pattern
-     (and (range-pattern-type-p type)
-          (range-pattern-bound-typing-p pattern.lower type))
-     :range-to-exclusive-pattern
-     (and (range-pattern-type-p type)
-          (range-pattern-bound-typing-p pattern.upper type))
-     :range-to-inclusive-pattern
-     (and (range-pattern-type-p type)
-          (range-pattern-bound-typing-p pattern.upper type))
-     :obsolete-range-pattern nil))
+    (and
+     (typed-local-list-names-valid-p
+      (pattern-no-top-alt-binding-types pattern type env))
+     (rust$::pattern-no-top-alt-case
+      pattern
+      :literal-pattern (literal-pattern-typing-p pattern.negative
+                                                 pattern.literal
+                                                 type)
+      :identifier-pattern (pattern-no-top-alt-option-typing-p
+                           pattern.subpattern type env)
+      :wildcard-pattern t
+      :rest-pattern nil
+      :reference-pattern
+      (b* (((unless (type-case type :reference)) nil)
+           (outer-mut (type-reference->mut type))
+           (inner (type-reference->type type)))
+        (if pattern.and-and
+            (and (not outer-mut)
+                 (type-case inner :reference)
+                 (equal (type-reference->mut inner) pattern.mut)
+                 (pattern-no-top-alt-typing-p pattern.pattern
+                                              (type-reference->type inner)
+                                              env))
+          (and (equal outer-mut pattern.mut)
+               (pattern-no-top-alt-typing-p pattern.pattern inner env))))
+      :struct-pattern
+      (b* (((mv found item-type fields)
+            (path-in-expression-item pattern.path env))
+           (keys (struct-pattern-field-list-keys pattern.fields)))
+        (and found
+             (equal item-type (type-fix type))
+             (no-duplicatesp-equal keys)
+             (or pattern.et-cetera
+                 (subsetp-equal (fields-keys fields) keys))
+             (struct-pattern-field-list-typing-p pattern.fields fields env)))
+      :tuple-struct-pattern
+      (b* (((mv found item-type fields)
+            (path-in-expression-item pattern.path env)))
+        (and found
+             (equal item-type (type-fix type))
+             (fields-case fields :tuple)
+             (tuple-pattern-list-typing-p pattern.items
+                                          (fields-tuple->types fields)
+                                          env)))
+      :tuple-pattern
+      (and (type-case type :tuple)
+           (tuple-pattern-list-typing-p pattern.items
+                                        (type-tuple->elements type)
+                                        env))
+      :grouped-pattern (pattern-typing-p pattern.pattern type env)
+      :slice-pattern
+      (b* (((unless (type-case type :array)) nil)
+           (elem (type-array->type type))
+           (length (type-array->length type))
+           (count (pattern-list-rest-count pattern.items))
+           (n (len pattern.items)))
+        (and (<= count 1)
+             (if (= count 0)
+                 (= n length)
+               (<= (1- n) length))
+             (slice-pattern-list-typing-p pattern.items elem env)))
+      :path-pattern
+      (b* (((unless (rust$::path-expression-case pattern.path
+                                                 :path-in-expression))
+            nil)
+           ((mv found item-type fields)
+            (path-in-expression-item
+             (rust$::path-expression-path-in-expression->path pattern.path)
+             env)))
+        (and found
+             (equal item-type (type-fix type))
+             (fields-case fields :unit)))
+      :macro-invocation nil
+      :range-exclusive-pattern
+      (and (range-pattern-type-p type)
+           (range-pattern-bound-typing-p pattern.lower type)
+           (range-pattern-bound-typing-p pattern.upper type))
+      :range-inclusive-pattern
+      (and (range-pattern-type-p type)
+           (range-pattern-bound-typing-p pattern.lower type)
+           (range-pattern-bound-typing-p pattern.upper type))
+      :range-from-pattern
+      (and (range-pattern-type-p type)
+           (range-pattern-bound-typing-p pattern.lower type))
+      :range-to-exclusive-pattern
+      (and (range-pattern-type-p type)
+           (range-pattern-bound-typing-p pattern.upper type))
+      :range-to-inclusive-pattern
+      (and (range-pattern-type-p type)
+           (range-pattern-bound-typing-p pattern.upper type))
+      :obsolete-range-pattern nil)))
 
   (define pattern-no-top-alt-option-typing-p
     ((pattern? rust$::pattern-no-top-alt-optionp)
@@ -2056,6 +2094,16 @@
      which changes a type only when two values of such @('break')s
      have different reference types that are themselves merged.")
    (xdoc::p
+    "The target of a @('break') or of a @('continue') is around it
+     (rustc's errors E0268 and E0426),
+     that of a @('continue') is a loop, not a labeled block (E0696),
+     and a labeled block has a label that is not empty,
+     since the empty name stands for no label (see @(tsee label-name)).
+     Resolution checks the targets (see @(tsee jump-valid-p)),
+     and the text of a crate has no empty label;
+     the judgment checks them as well, as it does for the names of locals
+     (see @(tsee typed-local-list-names-valid-p)).")
+   (xdoc::p
     "A @('let') checks its initializer with its type as the expected type,
      and coerces the initializer to that type
      (but see @(see place-reads)).
@@ -2441,11 +2489,16 @@
                       :escapes (node-typing->escapes base)
                       :parts (list base)))))
        :continue-expression
-       (equal (node-typing-fix typing)
-              (make-node-typing :type (type-never)
-                                :diverges t
-                                :escapes nil
-                                :parts nil))
+       (b* (((mv found target)
+             (breakable-list-target (label-name expr.label)
+                                    (typing-env->breakables env))))
+         (and found
+              (not (label-kind-case (breakable->kind target) :block))
+              (equal (node-typing-fix typing)
+                     (make-node-typing :type (type-never)
+                                       :diverges t
+                                       :escapes nil
+                                       :parts nil))))
        :break-expression
        (b* ((label (label-name expr.label))
             ((mv found target)
@@ -2557,7 +2610,8 @@
        (b* ((sub (part-0 parts))
             (label (rust$::lifetime->name expr.label))
             (env1 (env-enter-breakable label (label-kind-block) expected env)))
-         (and (block-expression-typing-p expr.block sub env1 expected label)
+         (and (not (equal label ""))
+              (block-expression-typing-p expr.block sub env1 expected label)
               (equal (node-typing-fix typing)
                      (make-node-typing
                       :type (node-typing->type sub)

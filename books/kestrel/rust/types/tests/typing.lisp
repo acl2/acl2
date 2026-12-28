@@ -15,7 +15,8 @@
 (include-book "../../syntax/parser-entry-points")
 
 ; Tests of the type checker and of the judgment of typing.
-; Each test parses an elaborated crate and resolves its names.
+; Each test parses an elaborated crate and resolves its names,
+; except those of the names and jumps that resolution rejects.
 ; A test of a crate that type-checks asserts that
 ; the judgment relates the crate to the typings
 ; that the type checker returns.
@@ -24,8 +25,9 @@
 ; or of the resolver's, for a crate that does not resolve.
 ; rustc 1.87.0 and 1.100.0, in the editions 2021 and 2024,
 ; accept the crates that type-check and those outside R0 here,
-; and reject the others, with two exceptions, noted where they are:
+; and reject the others, with three exceptions, noted where they are:
 ; rustc rejects a crate that type-checks, whose let has a ref binding,
+; and one with a local that only one of two alternatives binds with ref,
 ; and accepts a crate that is not elaborated.
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -527,6 +529,126 @@
 (test-typing-error
  "fn main() { match 1u8 { 'a' => {} _ => {} } }"
  (:invalid "a pattern of a type other than the scrutinee's"))
+
+; Repeated and empty names, and targets of continue,
+; in crates that do not resolve or that are the parse of no text:
+; the judgment of typing checks these without relying on the resolver.
+; These tests have no resolution;
+; the last ones replace a name by the empty name in the tree of a crate.
+
+(defun replace-in-tree (new old tree)
+  (cond ((equal tree old) new)
+        ((atom tree) tree)
+        (t (cons (replace-in-tree new old (car tree))
+                 (replace-in-tree new old (cdr tree))))))
+
+(defun unresolved-typing-error (string old)
+  (b* ((parsed (rust$::parse-utf-8-string string
+                                          (edition-2021)
+                                          (version-1.87.0)
+                                          "test"))
+       ((unless (rust$::parsed-unitp parsed)) :parse-error)
+       (crate (rust$::parsed-unit->crate parsed))
+       (crate (if old (replace-in-tree "" old crate) crate))
+       ((unless (rust$::cratep crate)) :no-crate)
+       ((mv erp typings) (check-crate crate)))
+    (if erp
+        (list (first erp) (third erp))
+      (and (not (crate-typing-p crate typings))
+           :no-typing))))
+
+(defmacro test-unresolved-typing-error (string expected &optional old)
+  `(assert-event (equal (unresolved-typing-error ,string ,old) ',expected)))
+
+(test-unresolved-typing-error
+ "fn main() {
+    'a: while true { 'b: { if true { continue 'a; } else { break 'b; } } }
+    loop { if true { continue; } }
+  }"
+ nil)
+
+(test-unresolved-typing-error
+ "fn main() { continue; }"
+ (:invalid "a continue outside a loop"))
+
+(test-unresolved-typing-error
+ "fn main() { loop { continue 'a; } }"
+ (:invalid "a continue outside a loop"))
+
+(test-unresolved-typing-error
+ "fn main() { 'a: { continue; } }"
+ (:invalid "a continue outside a loop"))
+
+(test-unresolved-typing-error
+ "fn main() { loop { 'a: { continue 'a; } } }"
+ (:invalid "a continue of a block"))
+
+(test-unresolved-typing-error
+ "fn main() { let (x, x): (bool, char) = (true, 'a'); }"
+ (:invalid "a pattern of another type"))
+
+(test-unresolved-typing-error
+ "fn main() { let x @ (_, x): (bool, char) = (true, 'a'); }"
+ (:invalid "a pattern of another type"))
+
+(test-unresolved-typing-error
+ "fn main() { match (true, 'a') { (x, x) => {} } }"
+ (:invalid "a pattern of a type other than the scrutinee's"))
+
+(test-unresolved-typing-error
+ "fn main() { if let (x, x) = (true, 'a') {} }"
+ (:invalid "a pattern of a type other than the scrutinee's"))
+
+(test-unresolved-typing-error
+ "fn f((x, x): (bool, char)) {} fn main() {}"
+ (:invalid "a parameter of another type"))
+
+; Each alternative binds the same locals, each once:
+; the second one here binds no y.
+
+(test-unresolved-typing-error
+ "fn main() { match (1u8, 2u8) { (x, y) | (x, x) => {} } }"
+ (:invalid "a pattern of a type other than the scrutinee's"))
+
+(test-unresolved-typing-error
+ "fn main() { match ((1u8, 2u8), 3u8) { ((x, y) | (x, x), _) => {} } }"
+ (:invalid "a pattern of a type other than the scrutinee's"))
+
+(test-unresolved-typing-error
+ "fn main() { match (1u8, 2u8) { (0u8, x) | (x, _) => {} } }"
+ nil)
+
+(test-unresolved-typing-error
+ "fn main() { match (1u8, 2u8) { (x, y) | (y, x) => {} } }"
+ nil)
+
+; One alternative can bind a local with ref and another without it.
+; This is the elaboration of ((x,), _) | (_, x), which rustc accepts;
+; it rejects this crate itself (E0409).
+
+(test-unresolved-typing-error
+ "fn f(t: (&(u8,), &u8)) -> u8 {
+    match t { (&(ref x,), _) | (_, x) => *x }
+  }
+  fn main() {}"
+ nil)
+
+; The empty name is no label and no local.
+
+(test-unresolved-typing-error
+ "fn main() { 'b: { break 'b; } }"
+ (:invalid "a labeled block with no label")
+ "b")
+
+(test-unresolved-typing-error
+ "fn main() { let b: u8 = 1u8; }"
+ (:invalid "a pattern of another type")
+ "b")
+
+(test-unresolved-typing-error
+ "fn f(b: u8) {} fn main() {}"
+ (:invalid "a parameter of another type")
+ "b")
 
 ; Items and crates.
 
