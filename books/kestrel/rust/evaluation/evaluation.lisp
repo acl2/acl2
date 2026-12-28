@@ -574,6 +574,36 @@
                            :value t
                            :stop (stop-of-rust-p outcome.stop)))
 
+(define expression-list-outcome-of-rust-p ((outcome expression-list-outcomep))
+  :returns (yes/no booleanp)
+  :short "Check if an outcome is some values or a stop of a run of a program."
+  (expression-list-outcome-case outcome
+                                :values t
+                                :stop (stop-of-rust-p outcome.stop)))
+
+(define place-outcome-of-rust-p ((outcome place-outcomep))
+  :returns (yes/no booleanp)
+  :short "Check if an outcome is a place or a stop of a run of a program."
+  (place-outcome-case outcome
+                      :place t
+                      :stop (stop-of-rust-p outcome.stop)))
+
+(define condition-outcome-of-rust-p ((outcome condition-outcomep))
+  :returns (yes/no booleanp)
+  :short "Check if an outcome is that a condition holds or fails,
+          or a stop of a run of a program."
+  (condition-outcome-case outcome
+                          :holds t
+                          :fails t
+                          :stop (stop-of-rust-p outcome.stop)))
+
+(define statement-outcome-of-rust-p ((outcome statement-outcomep))
+  :returns (yes/no booleanp)
+  :short "Check if an outcome is some locals or a stop of a run of a program."
+  (statement-outcome-case outcome
+                          :locals t
+                          :stop (stop-of-rust-p outcome.stop)))
+
 (define expression-derivation-list-outcome
   ((derivs expression-derivation-listp))
   :returns (outcome expression-list-outcomep)
@@ -1351,9 +1381,7 @@
   (b* (((place-derivation deriv) deriv))
     (and (equal deriv.outcome (place-outcome-fix outcome))
          (equal deriv.state-after (eval-state-fix st))
-         (place-outcome-case outcome
-                             :place t
-                             :stop (stop-of-rust-p outcome.stop)))))
+         (place-outcome-of-rust-p outcome))))
 
 (define condition-derivation-gives-p ((deriv condition-derivationp)
                                       (outcome condition-outcomep)
@@ -1363,10 +1391,7 @@
   (b* (((condition-derivation deriv) deriv))
     (and (equal deriv.outcome (condition-outcome-fix outcome))
          (equal deriv.state-after (eval-state-fix st))
-         (condition-outcome-case outcome
-                                 :holds t
-                                 :fails t
-                                 :stop (stop-of-rust-p outcome.stop)))))
+         (condition-outcome-of-rust-p outcome))))
 
 (define statement-derivation-gives-p ((deriv statement-derivationp)
                                       (outcome statement-outcomep)
@@ -1376,9 +1401,7 @@
   (b* (((statement-derivation deriv) deriv))
     (and (equal deriv.outcome (statement-outcome-fix outcome))
          (equal deriv.state-after (eval-state-fix st))
-         (statement-outcome-case outcome
-                                 :locals t
-                                 :stop (stop-of-rust-p outcome.stop)))))
+         (statement-outcome-of-rust-p outcome))))
 
 (define block-derivation-gives-p ((deriv block-derivationp)
                                   (outcome expression-outcomep)
