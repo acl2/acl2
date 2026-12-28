@@ -28,9 +28,19 @@
      but it has a propositional structure.
      We define notions of propositional interpretations and models,
      and we prove soundness and completeness
-     of the propositional fragment of the logic.
-     We also prove that the theorems of the whole logic
-     are closed under propositional consequence."))
+     of the propositional fragment of the logic.")
+   (xdoc::p
+    "We also prove that the theorems of the whole logic
+     are closed under propositional consequence.
+     This goes beyond the completeness of the propositional fragment,
+     because the theorems may be proved by any means,
+     not just by propositional reasoning.
+     It is an important meta theorem:
+     it justifies every inference
+     that only depends on the propositional structure of the formulas,
+     without the need to derive it from the inference rules.
+     It is similar to what the literature sometimes calls
+     the `tautology theorem'."))
   :order-subtopics t
   :default-parent t)
 
