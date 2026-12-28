@@ -53,8 +53,12 @@
      (see @(see provability-derived-rules))
      are proved via the rule set in
      @(see propositional-proof-validp-ruleset).
-     The only exception is @(tsee theoremp-modus-ponens-list),
-     whose validity theorem is proved by induction.")
+     The only exceptions are
+     @(tsee theoremp-modus-ponens-list),
+     @(tsee theoremp-detach-axioms),
+     @(tsee theoremp-or-list-from-member-as-thm), and
+     @(tsee theoremp-or-list-from-subset-as-thm),
+     whose validity theorems are proved by induction.")
    (xdoc::p
     "In the derivation sketches in the documentation of these rules,
      words like `cut', `expanded', `contracted', and `associativity'
@@ -93,7 +97,11 @@
    (xdoc::p
     "The validity theorem of each proof tree constructor
      is proved via this rule set,
-     except the one of @(tsee theoremp-modus-ponens-list).
+     except the ones of
+     @(tsee theoremp-modus-ponens-list),
+     @(tsee theoremp-detach-axioms),
+     @(tsee theoremp-or-list-from-member-as-thm), and
+     @(tsee theoremp-or-list-from-subset-as-thm).
      The validity theorems are enabled by default:
      thus, each proof also uses the validity theorems
      of the proof tree constructors that precede it."))
@@ -119,7 +127,6 @@
                                   (form2 formp)
                                   (proof theoremp-proofp))
     :returns (new-proof theoremp-proofp)
-    :parents nil
     (b* ((axioms (form-set-fix axioms))
          (form1 (form-fix form1))
          (form2 (form-fix form2)))
@@ -168,7 +175,6 @@
                                           (form2 formp)
                                           (proof theoremp-proofp))
     :returns (new-proof theoremp-proofp)
-    :parents nil
     (b* ((axioms (form-set-fix axioms))
          (form1 (form-fix form1))
          (form2 (form-fix form2))
@@ -221,7 +227,6 @@
                                               (form3 formp)
                                               (proof theoremp-proofp))
     :returns (new-proof theoremp-proofp)
-    :parents nil
     (b* ((axioms (form-set-fix axioms))
          (form1 (form-fix form1))
          (form2 (form-fix form2))
@@ -284,7 +289,6 @@
                                            (form1 formp)
                                            (form2 formp))
     :returns (proof theoremp-proofp)
-    :parents nil
     (b* ((axioms (form-set-fix axioms))
          (form1 (form-fix form1))
          (form2 (form-fix form2))
@@ -334,7 +338,6 @@
                                                  (form1 formp)
                                                  (form2 formp))
     :returns (proof theoremp-proofp)
-    :parents nil
     (b* ((axioms (form-set-fix axioms))
          (form1 (form-fix form1))
          (form2 (form-fix form2))
@@ -384,7 +387,6 @@
                                                 (proof1 theoremp-proofp)
                                                 (proof2 theoremp-proofp))
     :returns (new-proof theoremp-proofp)
-    :parents nil
     (b* ((axioms (form-set-fix axioms))
          (form1 (form-fix form1))
          (form2 (form-fix form2))
@@ -452,7 +454,6 @@
                                   (proof2 theoremp-proofp)
                                   (proof3 theoremp-proofp))
     :returns (new-proof theoremp-proofp)
-    :parents nil
     (b* ((axioms (form-set-fix axioms))
          (form1 (form-fix form1))
          (form2 (form-fix form2))
@@ -528,7 +529,6 @@
                                   (proof2 theoremp-proofp)
                                   (proof3 theoremp-proofp))
     :returns (new-proof theoremp-proofp)
-    :parents nil
     (b* ((axioms (form-set-fix axioms))
          (form1 (form-fix form1))
          (form2 (form-fix form2))
@@ -599,7 +599,6 @@
                                        (proof1 theoremp-proofp)
                                        (proof2 theoremp-proofp))
     :returns (new-proof theoremp-proofp)
-    :parents nil
     (b* ((axioms (form-set-fix axioms))
          (form1 (form-fix form1))
          (form2 (form-fix form2))
@@ -657,8 +656,7 @@
      yields the implication from the other antecedents to the consequent,
      to which the recursion applies.")
    (xdoc::p
-    "Unlike the validity theorems of
-     the derived rules without a @(tsee theoremsp) premise,
+    "Unlike the validity theorems of most derived rules,
      the one of this rule is an implication:
      if the proof trees of the premises are valid for the premises,
      the constructed proof tree is valid for the conclusion of the rule.
@@ -675,7 +673,6 @@
                                             (proof1 theoremsp-proofp)
                                             (proof2 theoremp-proofp))
     :returns (new-proof theoremp-proofp)
-    :parents nil
     (b* (((when (endp forms)) (theoremp-proof-fix proof2)))
       (theoremsp-proof-case
        proof1
@@ -729,6 +726,83 @@
                      (_axioms axioms)
                      (_theorem form)))))
 
+;;;;;;;;;;;;;;;;;;;;
+
+(defsection theoremp-detach-axioms
+  :short "Detachment of antecedents that are axioms."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "The implication is @(tsee form-imp-set)
+     of a subset of the axioms and of the consequent.
+     The antecedents are detached one at a time,
+     via @(tsee theoremp-modus-ponens)
+     and the defining rule @('from-axiom').")
+   (xdoc::p
+    "The validity theorem of this rule is an implication,
+     because the constructed proof tree
+     may be valid for a formula other than the consequent:
+     if there are no antecedents,
+     it is the proof tree of the premise."))
+
+  (define theoremp-proof-detach-axioms ((axioms form-setp)
+                                        (forms form-setp)
+                                        (form formp)
+                                        (proof theoremp-proofp))
+    :guard (set::subset forms axioms)
+    :returns (new-proof theoremp-proofp)
+    (b* ((axioms (form-set-fix axioms))
+         ((when (set::emptyp (form-set-fix forms))) (theoremp-proof-fix proof))
+         (form1 (set::head forms))
+         (forms1 (set::tail forms))
+         ;; form1, by the fact that it is an axiom:
+         (proof1 (theoremp-proof-from-axiom axioms form1))
+         ;; (form-imp-set forms1 form), by modus ponens:
+         (proof (theoremp-proof-modus-ponens
+                 axioms form1 (form-imp-set forms1 form) proof1 proof)))
+      (theoremp-proof-detach-axioms axioms forms1 form proof))
+    :prepwork ((local (in-theory (enable emptyp-of-form-set-fix))))
+    :guard-hints
+    (("Goal" :use (:instance set::subset-transitive
+                             (x (set::tail forms))
+                             (y forms)
+                             (z axioms))))
+    ///
+    (defret theoremp-proof-validp-of-theoremp-proof-detach-axioms
+      (implies (and (form-setp axioms)
+                    (set::subset forms axioms)
+                    (theoremp-proof-validp
+                     proof axioms (form-imp-set forms form)))
+               (theoremp-proof-validp new-proof axioms (form-fix form)))
+      :hints
+      (("Goal"
+        :induct t
+        :in-theory (enable* propositional-proof-validp-ruleset
+                            form-imp-set
+                            set::subset-in
+                            set::subset-transitive)))))
+
+  (defruled theoremp-detach-axioms
+    (implies (and (formp form)
+                  (set::subset forms axioms)
+                  (theoremp axioms (form-imp-set forms form)))
+             (theoremp axioms form))
+    :use ((:instance theoremp-proof-validp-when-theoremp
+                     (theorem (form-imp-set forms form)))
+          (:instance theoremp-proof-validp-of-theoremp-proof-detach-axioms
+                     (proof (theoremp-proof axioms
+                                            (form-imp-set forms form))))
+          (:instance theoremp-when-proof-validp
+                     (proof (theoremp-proof-detach-axioms
+                             axioms
+                             forms
+                             form
+                             (theoremp-proof axioms
+                                             (form-imp-set forms form))))
+                     (_axioms axioms)
+                     (_theorem form)))
+    :enable form-setp-and-formp-when-theoremp))
+
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 (defsection theoremp-modus-tollens
@@ -747,7 +821,6 @@
                                         (proof1 theoremp-proofp)
                                         (proof2 theoremp-proofp))
     :returns (new-proof theoremp-proofp)
-    :parents nil
     (b* ((axioms (form-set-fix axioms))
          (form1 (form-fix form1))
          (form2 (form-fix form2))
@@ -802,7 +875,6 @@
   (define theoremp-proof-imp-refl ((axioms form-setp)
                                    (form formp))
     :returns (proof theoremp-proofp)
-    :parents nil
     (b* ((axioms (form-set-fix axioms))
          (form (form-fix form)))
       ;; form ==> form, by the propositional axiom:
@@ -841,7 +913,6 @@
                                     (proof1 theoremp-proofp)
                                     (proof2 theoremp-proofp))
     :returns (new-proof theoremp-proofp)
-    :parents nil
     (b* ((axioms (form-set-fix axioms))
          (form1 (form-fix form1))
          (form2 (form-fix form2))
@@ -903,7 +974,6 @@
                                          (form2 formp)
                                          (proof theoremp-proofp))
     :returns (new-proof theoremp-proofp)
-    :parents nil
     (b* ((axioms (form-set-fix axioms))
          (form1 (form-fix form1))
          (form2 (form-fix form2))
@@ -967,7 +1037,6 @@
                                                   (form2 formp)
                                                   (proof theoremp-proofp))
     :returns (new-proof theoremp-proofp)
-    :parents nil
     (b* ((axioms (form-set-fix axioms))
          (form1 (form-fix form1))
          (form2 (form-fix form2))
@@ -1028,7 +1097,6 @@
                                         (form formp)
                                         (proof theoremp-proofp))
     :returns (new-proof theoremp-proofp)
-    :parents nil
     (b* ((axioms (form-set-fix axioms))
          (form (form-fix form))
          ;; ~~form \/ ~form, by the propositional axiom:
@@ -1077,7 +1145,6 @@
   (define theoremp-proof-not-not-intro-as-thm ((axioms form-setp)
                                                (form formp))
     :returns (proof theoremp-proofp)
-    :parents nil
     (b* ((axioms (form-set-fix axioms))
          (form (form-fix form))
          ;; ~~form \/ ~form, by the propositional axiom:
@@ -1117,7 +1184,6 @@
                                        (form formp)
                                        (proof theoremp-proofp))
     :returns (new-proof theoremp-proofp)
-    :parents nil
     (b* ((axioms (form-set-fix axioms))
          (form (form-fix form))
          ;; ~form \/ form, by the propositional axiom:
@@ -1168,7 +1234,6 @@
   (define theoremp-proof-not-not-elim-as-thm ((axioms form-setp)
                                               (form formp))
     :returns (proof theoremp-proofp)
-    :parents nil
     (b* ((axioms (form-set-fix axioms))
          (form (form-fix form))
          ;; ~form ==> ~~~form,
@@ -1214,7 +1279,6 @@
                                        (proof1 theoremp-proofp)
                                        (proof2 theoremp-proofp))
     :returns (new-proof theoremp-proofp)
-    :parents nil
     (b* ((axioms (form-set-fix axioms))
          (form1 (form-fix form1))
          (form2 (form-fix form2))
@@ -1293,7 +1357,6 @@
                                            (form2 formp)
                                            (proof theoremp-proofp))
     :returns (new-proof theoremp-proofp)
-    :parents nil
     (b* ((axioms (form-set-fix axioms))
          (form1 (form-fix form1))
          (form2 (form-fix form2))
@@ -1358,7 +1421,6 @@
                                             (form2 formp)
                                             (proof theoremp-proofp))
     :returns (new-proof theoremp-proofp)
-    :parents nil
     (b* ((axioms (form-set-fix axioms))
          (form1 (form-fix form1))
          (form2 (form-fix form2))
@@ -1422,7 +1484,6 @@
                                         (proof1 theoremp-proofp)
                                         (proof2 theoremp-proofp))
     :returns (new-proof theoremp-proofp)
-    :parents nil
     (b* ((axioms (form-set-fix axioms))
          (form1 (form-fix form1))
          (form2 (form-fix form2))
@@ -1480,7 +1541,6 @@
                                             (form2 formp)
                                             (proof theoremp-proofp))
     :returns (new-proof theoremp-proofp)
-    :parents nil
     (b* ((axioms (form-set-fix axioms))
          (form1 (form-fix form1))
          (form2 (form-fix form2))
@@ -1533,7 +1593,6 @@
                                              (form2 formp)
                                              (proof theoremp-proofp))
     :returns (new-proof theoremp-proofp)
-    :parents nil
     (b* ((axioms (form-set-fix axioms))
          (form1 (form-fix form1))
          (form2 (form-fix form2)))
@@ -1589,7 +1648,6 @@
                                     (proof1 theoremp-proofp)
                                     (proof2 theoremp-proofp))
     :returns (new-proof theoremp-proofp)
-    :parents nil
     (b* ((axioms (form-set-fix axioms))
          (form1 (form-fix form1))
          (form2 (form-fix form2))
@@ -1672,7 +1730,6 @@
                                            (form1 formp)
                                            (form2 formp))
     :returns (proof theoremp-proofp)
-    :parents nil
     (b* ((axioms (form-set-fix axioms))
          (form1 (form-fix form1))
          (form2 (form-fix form2))
@@ -1733,7 +1790,6 @@
                                         (form2 formp)
                                         (proof theoremp-proofp))
     :returns (new-proof theoremp-proofp)
-    :parents nil
     (b* ((axioms (form-set-fix axioms))
          (form1 (form-fix form1))
          (form2 (form-fix form2))
@@ -1809,7 +1865,6 @@
                                                (form1 formp)
                                                (form2 formp))
     :returns (proof theoremp-proofp)
-    :parents nil
     (b* ((axioms (form-set-fix axioms))
          (form1 (form-fix form1))
          (form2 (form-fix form2))
@@ -1866,7 +1921,6 @@
                                          (form2 formp)
                                          (proof theoremp-proofp))
     :returns (new-proof theoremp-proofp)
-    :parents nil
     (b* ((axioms (form-set-fix axioms))
          (form1 (form-fix form1))
          (form2 (form-fix form2))
@@ -1926,7 +1980,6 @@
                                                 (form1 formp)
                                                 (form2 formp))
     :returns (proof theoremp-proofp)
-    :parents nil
     (b* ((axioms (form-set-fix axioms))
          (form1 (form-fix form1))
          (form2 (form-fix form2))
@@ -1983,7 +2036,6 @@
                                    (form2 formp)
                                    (proof theoremp-proofp))
     :returns (new-proof theoremp-proofp)
-    :parents nil
     (b* ((axioms (form-set-fix axioms))
          (form1 (form-fix form1))
          (form2 (form-fix form2))
@@ -2039,7 +2091,6 @@
                                             (form3 formp)
                                             (proof theoremp-proofp))
     :returns (new-proof theoremp-proofp)
-    :parents nil
     (b* ((axioms (form-set-fix axioms))
          (form1 (form-fix form1))
          (form2 (form-fix form2))
@@ -2107,7 +2158,6 @@
                                                   (form3 formp)
                                                   (proof theoremp-proofp))
     :returns (new-proof theoremp-proofp)
-    :parents nil
     (b* ((axioms (form-set-fix axioms))
          (form1 (form-fix form1))
          (form2 (form-fix form2))
@@ -2173,7 +2223,6 @@
                                           (form formp)
                                           (proof theoremp-proofp))
     :returns (new-proof theoremp-proofp)
-    :parents nil
     (b* ((axioms (form-set-fix axioms))
          (form (form-fix form)))
       ;; form, by left elimination of conjunction:
@@ -2218,7 +2267,6 @@
                                         (form formp)
                                         (proof theoremp-proofp))
     :returns (new-proof theoremp-proofp)
-    :parents nil
     (b* ((axioms (form-set-fix axioms))
          (form (form-fix form)))
       ;; form /\ form, by introduction of conjunction:
@@ -2270,7 +2318,6 @@
                                    (proof2 theoremp-proofp)
                                    (proof3 theoremp-proofp))
     :returns (new-proof theoremp-proofp)
-    :parents nil
     (b* ((axioms (form-set-fix axioms))
          (form1 (form-fix form1))
          (form2 (form-fix form2))
@@ -2351,7 +2398,6 @@
                                       (form3 formp)
                                       (proof theoremp-proofp))
     :returns (new-proof theoremp-proofp)
-    :parents nil
     (b* ((axioms (form-set-fix axioms))
          (form1 (form-fix form1))
          (form2 (form-fix form2))
@@ -2448,7 +2494,6 @@
                                                (form3 formp)
                                                (proof theoremp-proofp))
     :returns (new-proof theoremp-proofp)
-    :parents nil
     (b* ((axioms (form-set-fix axioms))
          (form1 (form-fix form1))
          (form2 (form-fix form2))
@@ -2542,7 +2587,6 @@
                                      (form3 formp)
                                      (proof theoremp-proofp))
     :returns (new-proof theoremp-proofp)
-    :parents nil
     (b* ((axioms (form-set-fix axioms))
          (form1 (form-fix form1))
          (form2 (form-fix form2))
@@ -2638,7 +2682,6 @@
                                               (form3 formp)
                                               (proof theoremp-proofp))
     :returns (new-proof theoremp-proofp)
-    :parents nil
     (b* ((axioms (form-set-fix axioms))
          (form1 (form-fix form1))
          (form2 (form-fix form2))
@@ -2737,7 +2780,6 @@
                                         (form2 formp)
                                         (proof theoremp-proofp))
     :returns (new-proof theoremp-proofp)
-    :parents nil
     (b* ((axioms (form-set-fix axioms))
          (form1 (form-fix form1))
          (form2 (form-fix form2))
@@ -2793,7 +2835,6 @@
                                          (form2 formp)
                                          (proof theoremp-proofp))
     :returns (new-proof theoremp-proofp)
-    :parents nil
     (b* ((axioms (form-set-fix axioms))
          (form1 (form-fix form1))
          (form2 (form-fix form2)))
@@ -2849,7 +2890,6 @@
                                       (form3 formp)
                                       (proof theoremp-proofp))
     :returns (new-proof theoremp-proofp)
-    :parents nil
     (b* ((axioms (form-set-fix axioms))
          (form1 (form-fix form1))
          (form2 (form-fix form2))
@@ -2920,7 +2960,6 @@
                                       (form3 formp)
                                       (proof theoremp-proofp))
     :returns (new-proof theoremp-proofp)
-    :parents nil
     (b* ((axioms (form-set-fix axioms))
          (form1 (form-fix form1))
          (form2 (form-fix form2))
@@ -2993,7 +3032,6 @@
                                         (proof1 theoremp-proofp)
                                         (proof2 theoremp-proofp))
     :returns (new-proof theoremp-proofp)
-    :parents nil
     (b* ((axioms (form-set-fix axioms))
          (form1 (form-fix form1))
          (form2 (form-fix form2))
@@ -3069,7 +3107,6 @@
                                        (form3 formp)
                                        (proof theoremp-proofp))
     :returns (new-proof theoremp-proofp)
-    :parents nil
     (b* ((axioms (form-set-fix axioms))
          (form1 (form-fix form1))
          (form2 (form-fix form2))
@@ -3151,7 +3188,6 @@
                                        (proof1 theoremp-proofp)
                                        (proof2 theoremp-proofp))
     :returns (new-proof theoremp-proofp)
-    :parents nil
     (b* ((axioms (form-set-fix axioms))
          (form1 (form-fix form1))
          (form2 (form-fix form2))
@@ -3261,7 +3297,6 @@
                                          (proof1 theoremp-proofp)
                                          (proof2 theoremp-proofp))
     :returns (new-proof theoremp-proofp)
-    :parents nil
     (b* ((axioms (form-set-fix axioms))
          (form1 (form-fix form1))
          (form2 (form-fix form2))
@@ -3321,6 +3356,156 @@
                                          (form-or form3 form4)))))
     :enable form-setp-and-formp-when-theoremp))
 
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(defsection theoremp-or-list-from-member-as-thm
+  :short "Implication from a formula
+          to a disjunction of formulas that include it."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "The disjunction is @(tsee form-or-list) of a list of formulas.")
+   (xdoc::p
+    "If the list consists of just the formula,
+     @(tsee theoremp-imp-refl) applies.
+     If the formula is the first one of a longer list,
+     @(tsee theoremp-expansion-right-as-thm) applies.
+     Otherwise, the implication from the formula
+     to the disjunction of the rest of the list,
+     obtained recursively,
+     is extended to the first formula of the list
+     via @(tsee theoremp-expansion-as-thm)
+     and @(tsee theoremp-imp-trans)."))
+
+  (define theoremp-proof-or-list-from-member-as-thm ((axioms form-setp)
+                                                     (form formp)
+                                                     (forms form-listp))
+    :guard (member-equal form forms)
+    :returns (proof theoremp-proofp)
+    (b* (((when (or (not (mbt (consp forms))) (endp (cdr forms))))
+          ;; form ==> form, by reflexivity of implication:
+          (theoremp-proof-imp-refl axioms form))
+         (form1 (car forms))
+         (disj (form-or-list (cdr forms)))
+         ((when (equal (form-fix form) (form-fix form1)))
+          ;; form ==> (form \/ disj),
+          ;; by expansion on the right as an implication:
+          (theoremp-proof-expansion-right-as-thm axioms form disj))
+         ;; form ==> disj, by recursion:
+         (proof1 (theoremp-proof-or-list-from-member-as-thm
+                  axioms form (cdr forms)))
+         ;; disj ==> (form1 \/ disj), by expansion as an implication:
+         (proof2 (theoremp-proof-expansion-as-thm axioms form1 disj)))
+      ;; form ==> (form1 \/ disj), by transitivity of implication:
+      (theoremp-proof-imp-trans
+       axioms form disj (form-or form1 disj) proof1 proof2))
+    :verify-guards :after-returns
+    ///
+    (defruledl theoremp-proof-or-list-from-member-as-thm-lemma
+      (implies (and (form-setp axioms)
+                    (member-equal form forms))
+               (theoremp-proof-validp
+                (theoremp-proof-or-list-from-member-as-thm axioms form forms)
+                axioms
+                (form-imp form (form-or-list forms))))
+      :induct t
+      :enable form-or-list)
+
+    (defret theoremp-proof-validp-of-theoremp-proof-or-list-from-member-as-thm
+      (implies (and (form-setp axioms)
+                    (member-equal form forms))
+               (equal (theoremp-proof-validp proof axioms theorem)
+                      (equal theorem
+                             (form-imp form (form-or-list forms)))))
+      :hints
+      (("Goal"
+        :expand (form-or-list forms)
+        :in-theory (enable theoremp-proof-or-list-from-member-as-thm-lemma)))))
+
+  (defruled theoremp-or-list-from-member-as-thm
+    (implies (and (form-setp axioms)
+                  (member-equal form forms))
+             (theoremp axioms (form-imp form (form-or-list forms))))
+    :use (:instance theoremp-when-proof-validp
+                    (proof (theoremp-proof-or-list-from-member-as-thm
+                            axioms form forms))
+                    (_axioms axioms)
+                    (_theorem (form-imp form (form-or-list forms))))))
+
+;;;;;;;;;;;;;;;;;;;;
+
+(defsection theoremp-or-list-from-subset-as-thm
+  :short "Implication from a disjunction of formulas
+          to a disjunction of formulas that include all of them."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "The two disjunctions are @(tsee form-or-list) of two lists of formulas.")
+   (xdoc::p
+    "The first formula of the first list implies the second disjunction,
+     via @(tsee theoremp-or-list-from-member-as-thm).
+     If the first list consists of just that formula, that is the result.
+     Otherwise, the disjunction of the rest of the first list
+     implies the second disjunction,
+     via a proof tree obtained recursively,
+     and @(tsee theoremp-or-imp-intro) applies."))
+
+  (define theoremp-proof-or-list-from-subset-as-thm ((axioms form-setp)
+                                                     (forms1 form-listp)
+                                                     (forms2 form-listp))
+    :guard (and (consp forms1) (subsetp-equal forms1 forms2))
+    :returns (proof theoremp-proofp)
+    (b* ((form (car forms1))
+         (disj2 (form-or-list forms2))
+         ;; form ==> disj2, by disjunction from a member as an implication:
+         (proof1 (theoremp-proof-or-list-from-member-as-thm axioms form forms2))
+         ((when (or (not (mbt (consp forms1))) (endp (cdr forms1)))) proof1)
+         (disj1 (form-or-list (cdr forms1)))
+         ;; disj1 ==> disj2, by recursion:
+         (proof2 (theoremp-proof-or-list-from-subset-as-thm
+                  axioms (cdr forms1) forms2)))
+      ;; (form \/ disj1) ==> disj2,
+      ;; by introduction of implication from a disjunction:
+      (theoremp-proof-or-imp-intro axioms form disj1 disj2 proof1 proof2))
+    :verify-guards :after-returns
+    ///
+    (defruledl theoremp-proof-or-list-from-subset-as-thm-lemma
+      (implies (and (form-setp axioms)
+                    (consp forms1)
+                    (subsetp-equal forms1 forms2))
+               (theoremp-proof-validp
+                (theoremp-proof-or-list-from-subset-as-thm axioms forms1 forms2)
+                axioms
+                (form-imp (form-or-list forms1) (form-or-list forms2))))
+      :induct t
+      :enable form-or-list)
+
+    (defret theoremp-proof-validp-of-theoremp-proof-or-list-from-subset-as-thm
+      (implies (and (form-setp axioms)
+                    (consp forms1)
+                    (subsetp-equal forms1 forms2))
+               (equal (theoremp-proof-validp proof axioms theorem)
+                      (equal theorem
+                             (form-imp (form-or-list forms1)
+                                       (form-or-list forms2)))))
+      :hints
+      (("Goal"
+        :expand (form-or-list forms1)
+        :in-theory (enable theoremp-proof-or-list-from-subset-as-thm-lemma)))))
+
+  (defruled theoremp-or-list-from-subset-as-thm
+    (implies (and (form-setp axioms)
+                  (consp forms1)
+                  (subsetp-equal forms1 forms2))
+             (theoremp axioms (form-imp (form-or-list forms1)
+                                        (form-or-list forms2))))
+    :use (:instance theoremp-when-proof-validp
+                    (proof (theoremp-proof-or-list-from-subset-as-thm
+                            axioms forms1 forms2))
+                    (_axioms axioms)
+                    (_theorem (form-imp (form-or-list forms1)
+                                        (form-or-list forms2))))))
+
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 (defsection theoremp-de-morgan-not-or-intro
@@ -3339,7 +3524,6 @@
                                                  (form2 formp)
                                                  (proof theoremp-proofp))
     :returns (new-proof theoremp-proofp)
-    :parents nil
     (b* ((axioms (form-set-fix axioms))
          (form1 (form-fix form1))
          (form2 (form-fix form2))
@@ -3398,7 +3582,6 @@
                                                 (form2 formp)
                                                 (proof theoremp-proofp))
     :returns (new-proof theoremp-proofp)
-    :parents nil
     (b* ((axioms (form-set-fix axioms))
          (form1 (form-fix form1))
          (form2 (form-fix form2))
@@ -3456,7 +3639,6 @@
                                                   (form2 formp)
                                                   (proof theoremp-proofp))
     :returns (new-proof theoremp-proofp)
-    :parents nil
     (b* ((axioms (form-set-fix axioms))
          (form1 (form-fix form1))
          (form2 (form-fix form2)))
@@ -3507,7 +3689,6 @@
                                                  (form2 formp)
                                                  (proof theoremp-proofp))
     :returns (new-proof theoremp-proofp)
-    :parents nil
     (b* ((axioms (form-set-fix axioms))
          (form1 (form-fix form1))
          (form2 (form-fix form2)))
@@ -3562,7 +3743,6 @@
                                     (proof1 theoremp-proofp)
                                     (proof2 theoremp-proofp))
     :returns (new-proof theoremp-proofp)
-    :parents nil
     (b* ((axioms (form-set-fix axioms))
          (form1 (form-fix form1))
          (form2 (form-fix form2))
@@ -3617,7 +3797,6 @@
   (define theoremp-proof-excluded-middle ((axioms form-setp)
                                           (form formp))
     :returns (proof theoremp-proofp)
-    :parents nil
     (b* ((axioms (form-set-fix axioms))
          (form (form-fix form))
          ;; ~form \/ form, by the propositional axiom:
@@ -3654,7 +3833,6 @@
   (define theoremp-proof-non-contradiction ((axioms form-setp)
                                             (form formp))
     :returns (proof theoremp-proofp)
-    :parents nil
     (b* ((axioms (form-set-fix axioms))
          (form (form-fix form))
          ;; ~form \/ ~~form, by excluded middle:
@@ -3696,7 +3874,6 @@
                                 (proof1 theoremp-proofp)
                                 (proof2 theoremp-proofp))
     :returns (new-proof theoremp-proofp)
-    :parents nil
     (b* ((axioms (form-set-fix axioms))
          (form1 (form-fix form1))
          (form2 (form-fix form2))
@@ -3756,7 +3933,6 @@
                                                  (form formp)
                                                  (proof theoremp-proofp))
     :returns (new-proof theoremp-proofp)
-    :parents nil
     (b* ((axioms (form-set-fix axioms))
          (form (form-fix form))
          ;; form ==> form, by reflexivity of implication:
@@ -3812,7 +3988,6 @@
                                                (proof1 theoremp-proofp)
                                                (proof2 theoremp-proofp))
     :returns (new-proof theoremp-proofp)
-    :parents nil
     (b* ((axioms (form-set-fix axioms))
          (form1 (form-fix form1))
          (form2 (form-fix form2))
@@ -3876,7 +4051,6 @@
                                     (proof1 theoremp-proofp)
                                     (proof2 theoremp-proofp))
     :returns (new-proof theoremp-proofp)
-    :parents nil
     (b* ((axioms (form-set-fix axioms))
          (form1 (form-fix form1))
          (form2 (form-fix form2)))
@@ -3930,7 +4104,6 @@
                                         (form2 formp)
                                         (proof theoremp-proofp))
     :returns (new-proof theoremp-proofp)
-    :parents nil
     (b* ((axioms (form-set-fix axioms))
          (form1 (form-fix form1))
          (form2 (form-fix form2)))
@@ -3977,7 +4150,6 @@
                                          (form2 formp)
                                          (proof theoremp-proofp))
     :returns (new-proof theoremp-proofp)
-    :parents nil
     (b* ((axioms (form-set-fix axioms))
          (form1 (form-fix form1))
          (form2 (form-fix form2)))
@@ -4023,7 +4195,6 @@
   (define theoremp-proof-iff-refl ((axioms form-setp)
                                    (form formp))
     :returns (proof theoremp-proofp)
-    :parents nil
     (b* ((axioms (form-set-fix axioms))
          (form (form-fix form))
          ;; form ==> form, by reflexivity of implication:
@@ -4060,7 +4231,6 @@
                                    (form2 formp)
                                    (proof theoremp-proofp))
     :returns (new-proof theoremp-proofp)
-    :parents nil
     (b* ((axioms (form-set-fix axioms))
          (form1 (form-fix form1))
          (form2 (form-fix form2)))
@@ -4113,7 +4283,6 @@
                                     (proof1 theoremp-proofp)
                                     (proof2 theoremp-proofp))
     :returns (new-proof theoremp-proofp)
-    :parents nil
     (b* ((axioms (form-set-fix axioms))
          (form1 (form-fix form1))
          (form2 (form-fix form2))
@@ -4184,7 +4353,6 @@
                                                 (proof1 theoremp-proofp)
                                                 (proof2 theoremp-proofp))
     :returns (new-proof theoremp-proofp)
-    :parents nil
     (b* ((axioms (form-set-fix axioms))
          (form1 (form-fix form1))
          (form2 (form-fix form2))
@@ -4242,7 +4410,6 @@
                                                  (proof1 theoremp-proofp)
                                                  (proof2 theoremp-proofp))
     :returns (new-proof theoremp-proofp)
-    :parents nil
     (b* ((axioms (form-set-fix axioms))
          (form1 (form-fix form1))
          (form2 (form-fix form2))
@@ -4302,7 +4469,6 @@
                                        (form2 formp)
                                        (proof theoremp-proofp))
     :returns (new-proof theoremp-proofp)
-    :parents nil
     (b* ((axioms (form-set-fix axioms))
          (form1 (form-fix form1))
          (form2 (form-fix form2))
@@ -4365,7 +4531,6 @@
                                       (proof1 theoremp-proofp)
                                       (proof2 theoremp-proofp))
     :returns (new-proof theoremp-proofp)
-    :parents nil
     (b* ((axioms (form-set-fix axioms))
          (form1 (form-fix form1))
          (form2 (form-fix form2))
@@ -4450,7 +4615,6 @@
                                        (proof1 theoremp-proofp)
                                        (proof2 theoremp-proofp))
     :returns (new-proof theoremp-proofp)
-    :parents nil
     (b* ((axioms (form-set-fix axioms))
          (form1 (form-fix form1))
          (form2 (form-fix form2))
@@ -4536,7 +4700,6 @@
                                        (proof1 theoremp-proofp)
                                        (proof2 theoremp-proofp))
     :returns (new-proof theoremp-proofp)
-    :parents nil
     (b* ((axioms (form-set-fix axioms))
          (form1 (form-fix form1))
          (form2 (form-fix form2))
@@ -4606,7 +4769,6 @@
                                        (proof1 theoremp-proofp)
                                        (proof2 theoremp-proofp))
     :returns (new-proof theoremp-proofp)
-    :parents nil
     (b* ((axioms (form-set-fix axioms))
          (form1 (form-fix form1))
          (form2 (form-fix form2))
