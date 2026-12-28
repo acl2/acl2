@@ -585,14 +585,14 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(define form-list-negated-atoms ((lits form-listp))
+(define formatoms-negated-in-literals ((lits form-listp))
   :guard (form-list-literalp lits)
   :returns (atoms formatom-setp)
   :short "Set of the atomic formulas
           whose negations are in a list of literals."
   (b* (((when (endp lits)) nil)
        (form (form-fix (car lits)))
-       (atoms (form-list-negated-atoms (cdr lits))))
+       (atoms (formatoms-negated-in-literals (cdr lits))))
     (form-case form
                :eq atoms
                :not (form-case form.arg
@@ -607,10 +607,11 @@
 
   ///
 
-  (defruled in-of-form-list-negated-atoms
+  (defruled in-of-formatoms-negated-in-literals
     (implies (and (form-listp lits)
                   (form-list-literalp lits))
-             (iff (set::in (formatom lhs rhs) (form-list-negated-atoms lits))
+             (iff (set::in (formatom lhs rhs)
+                           (formatoms-negated-in-literals lits))
                   (member-equal (form-not (form-eq lhs rhs)) lits)))
     :induct t
     :enable form-literalp))
@@ -636,10 +637,10 @@
                   (not (consp (prop-literal-clashes lits lits)))
                   (member-equal lit lits))
              (not (prop-form-truth
-                   lit (prop-interp (form-list-negated-atoms lits)))))
+                   lit (prop-interp (formatoms-negated-in-literals lits)))))
     :enable (prop-form-truth
              form-literalp
-             in-of-form-list-negated-atoms)
+             in-of-formatoms-negated-in-literals)
     :disable form-literalp-when-member-equal-of-form-list-literalp
     :use ((:instance member-equal-of-prop-literal-clashes
                      (form lit)
@@ -655,7 +656,7 @@
                   (not (consp (prop-literal-clashes lits lits)))
                   (subsetp-equal forms lits))
              (prop-form-list-falsep
-              forms (prop-interp (form-list-negated-atoms lits))))
+              forms (prop-interp (formatoms-negated-in-literals lits))))
     :induct t
     :enable (prop-form-list-falsep
              not-prop-form-truth-when-member-equal-of-literals))
@@ -665,7 +666,7 @@
                   (form-list-literalp lits)
                   (not (consp (prop-literal-clashes lits lits))))
              (prop-form-list-falsep
-              lits (prop-interp (form-list-negated-atoms lits))))
+              lits (prop-interp (formatoms-negated-in-literals lits))))
     :enable prop-form-list-falsep-when-subsetp-equal-of-literals))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -747,7 +748,7 @@
              ((unless (consp clashes))
               (mv nil
                   (theoremp-proof-imp-refl axioms (car lits))
-                  (prop-interp (form-list-negated-atoms lits))))
+                  (prop-interp (formatoms-negated-in-literals lits))))
              (form (car clashes))
              (disj (form-or-list lits))
              ;; form ==> disj, by disjunction from a member as an implication:
