@@ -17,6 +17,7 @@
 (include-book "evaluation")
 (include-book "interpreter")
 (include-book "interpreter-correctness")
+(include-book "value-typing")
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -50,4 +51,8 @@
      and it is one of Rust, not that the run is stuck or out of fuel
      (see @(see interpreter-correctness)).
      That a crate that is well typed does not get stuck
-     is still to be proved.")))
+     is still to be proved.
+     The first part of this is proved:
+     the operations on values and on memory
+     are not stuck on operands of the right types,
+     and give values of the right types (see @(see value-typing)).")))

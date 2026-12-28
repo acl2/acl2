@@ -111,6 +111,7 @@
      it has an abstract syntax of the patterns of the crate,
      their translation to regular expressions of the Unicode library,
      the methods of the crate that search a string,
-     and fixtypes that mirror the syntax trees
+     fixtypes that mirror the syntax trees
      that the crate makes of patterns,
+     and a grammar and a parser of the patterns,
      all tested against the crate.")))

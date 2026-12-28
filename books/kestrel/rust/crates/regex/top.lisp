@@ -17,6 +17,8 @@
 (include-book "methods")
 (include-book "syntax-trees")
 (include-book "syntax-tree-patterns")
+(include-book "grammar")
+(include-book "parser")
 (include-book "differential-testing")
 
 (include-book "xdoc/constructors" :dir :system)
@@ -56,8 +58,12 @@
      (see @(see regex-methods)).
      It also has fixtypes that mirror the syntax trees
      of the parser of the crate (see @(see regex-syntax-trees)),
-     and the pattern that each tree stands for
-     (see @(see regex-syntax-tree-patterns)).
+     the pattern that each tree stands for
+     (see @(see regex-syntax-tree-patterns)),
+     a grammar of the texts that are patterns
+     (see @(see regex-grammar)),
+     and a parser from a text to a tree of the grammar
+     (see @(see regex-parser)).
      All are tested against the crate
      (see @(see regex-differential-testing)).
      This topic says why the specification is here,
@@ -231,17 +237,24 @@
       as the trees of rustc are
       (see @(see rust$::rustc-abstract-syntax-trees)),
       and each has its pattern (see @(see regex-syntax-tree-patterns)).
-      Still to add is the concrete syntax, with a grammar,
-      and parsing specified as it is for Rust
-      (see @(see rust$::syntax-for-tools)):
-      which texts are patterns, and which pattern each is.
-      The pattern that a parser of ours gives for a text
-      can then be compared with the pattern of the tree
-      that the crate makes of the same text.
-      The concrete syntax has what the flag @('x') allows,
-      and the characters that the name of a capture group can have,
+      The concrete syntax has a grammar (see @(see regex-grammar)),
+      written from the documentation of the crate,
+      and a parser that returns a tree of the grammar
+      (see @(see regex-parser));
+      both are compared with the parser of the crate
+      on which texts are patterns.
+      Still to add are the pattern of a tree of the grammar,
+      and the side conditions of the grammar as predicates on its trees:
+      those that the parser applies as it reads,
+      so that parsing can be specified as it is for Rust
+      (see @(see rust$::syntax-for-tools)),
+      and those that it does not apply,
+      among them the characters that the name of a capture group can have,
       which follow the version of Unicode
       of the Rust standard library (see @(see regex-translation)).
+      The pattern that the parser gives for a text
+      can then be compared with the pattern of the tree
+      that the crate makes of the same text.
       Also still to add are fixtypes that mirror
       the intermediate form of the crate, the type @('Hir'),
       which has the classes as ranges and the flags applied,

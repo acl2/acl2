@@ -9,6 +9,9 @@ on random patterns and random texts,
 on patterns and texts from files of tests,
 on the names of Unicode classes,
 and on the Perl classes and the matching without regard to case.
+They also compare the grammar of the patterns (the book `grammar`)
+and the parser of the patterns (the book `parser`)
+with the parser of the crate.
 The xdoc topic `rust::regex-differential-testing` says what is compared
 and what was found; this file says how to run the comparison.
 
@@ -17,15 +20,25 @@ and what was found; this file says how to run the comparison.
 - `regex-driver`: the program that runs the crate.
   Its file `src/main.rs` makes the patterns and asks the crate;
   its file `src/tree.rs` writes the syntax tree
-  that the parser of the crate `regex-syntax` makes of a pattern.
+  that the parser of the crate `regex-syntax` makes of a pattern;
+  its file `src/texts.rs` makes random texts
+  and asks that parser whether each is a pattern.
 - `driver.lisp`: the ACL2 book that compares.
 - `tree-reader.lisp`: the ACL2 book that reads a syntax tree
   that the program wrote into a value of the fixtypes
   of the book `syntax-trees`; `driver.lisp` includes it.
+- `grammar-recognizer.lisp`: the ACL2 book that says
+  whether a text has a tree under the grammar of the patterns,
+  writes random texts made from the rules of the grammar,
+  and compares with what the parser of the crate says.
+- `parser-comparison.lisp`: the ACL2 book that compares
+  the parser of the patterns with the parser of the crate,
+  and with the book before it.
 - `toml-cases.py`: the script that turns files of tests in TOML
   into a file of patterns and texts for the program.
 - `syntax-cases.toml`: tests whose patterns have every form
-  that the parser of the crate reads.
+  that the parser of the crate reads, and texts at the edges
+  of the rules of the grammar.
 
 ## Requirements
 
@@ -33,8 +46,9 @@ and what was found; this file says how to run the comparison.
   `regex-driver/Cargo.toml` asks for the version 1.13.2 of the crate
   and for the version 0.8.12 of `regex-syntax`, on which it is built,
   and `regex-driver/Cargo.lock` pins the other crates that it uses.
-- ACL2, with the book `kestrel/rust/crates/regex/tests/harness/driver`
-  certified.
+- ACL2, with the books `driver`, `grammar-recognizer`
+  and `parser-comparison`
+  of `kestrel/rust/crates/regex/tests/harness` certified.
 - For the patterns from files of tests, Python 3.11 or later
   (the script uses the module `tomllib`).
 
@@ -234,3 +248,70 @@ The last line that it prints says whether the list
 is that of the code points that the Unicode library has
 as having case variants; the line before it has the classes.
 These two steps take a few seconds.
+
+## The grammar and the parser of the patterns
+
+The book `grammar-recognizer.lisp` says whether a text has a tree
+under the grammar, with the side conditions that the comment
+at its start lists.  The program says, for each text of a file
+or for random texts, whether the parser of the crate accepts it,
+and if not the kind of the error.
+The texts come from four places.
+
+Random texts that the program makes from parts of patterns
+(the comment at the start of `regex-driver/src/texts.rs`
+says which), with a seed and a count:
+
+    cd regex-driver
+    cargo run --release -- 16.0.0 texts 1 200000 \
+      > $DATA/regex-texts-seed1.lsp
+
+Random texts that the book makes from the rules of the grammar.
+In ACL2, in this directory, with a seed and a count:
+
+    (include-book "grammar-recognizer")
+    (in-package "RUST")
+    (regex-harness-grammar-sentences
+     1 200000 "/data/regex-sentences-seed1.txt" state)
+
+and then the program on that file:
+
+    cargo run --release -- 16.0.0 verdicts $DATA/regex-sentences-seed1.txt \
+      > $DATA/regex-sentences-seed1.lsp
+
+The patterns of the tests of the crate and those of `syntax-cases.toml`,
+from the two files that `toml-cases.py` wrote (see above),
+of which the program takes the patterns and leaves the texts:
+
+    cargo run --release -- 16.0.0 verdicts $DATA/regex-crate-cases.txt \
+      > $DATA/regex-crate-verdicts.lsp
+    cargo run --release -- 16.0.0 verdicts $DATA/regex-syntax-cases.txt \
+      > $DATA/regex-syntax-verdicts.lsp
+
+Then, in ACL2 as above, for each of the files that the program wrote:
+
+    (regex-harness-grammar-compare "/data/regex-texts-seed1.lsp" state)
+
+It prints a line for each text that is an error of the grammar:
+one that the parser of the crate accepts and that has no tree,
+or one that has a tree and that the parser rejects
+with an error that is not of a side condition.
+Then it prints how many texts it found of each kind.
+Writing 200,000 texts takes a few seconds,
+and comparing them less than a minute.
+
+The book `parser-comparison.lisp` reads the same files.
+In ACL2, in this directory:
+
+    (include-book "parser-comparison")
+    (in-package "RUST")
+    (regex-harness-parser-compare "/data/regex-texts-seed1.lsp" state)
+
+It prints a line for each text that is an error of the parser:
+one that the parser of the crate accepts and that is not parsed,
+one that is parsed and that the parser of the crate rejects
+with an error that is not of a side condition,
+one whose tree is not a tree of the grammar for the text,
+or one on which the parser and the book `grammar-recognizer.lisp`
+do not agree.  Then it prints the numbers.
+Comparing 200,000 texts takes about a minute.
