@@ -534,7 +534,8 @@
 ; in crates that do not resolve or that are the parse of no text:
 ; the judgment of typing checks these without relying on the resolver.
 ; These tests have no resolution;
-; the last ones replace a name by the empty name in the tree of a crate.
+; the last ones replace a name, or the text of a literal,
+; in the tree of a crate.
 
 (defun replace-in-tree (new old tree)
   (cond ((equal tree old) new)
@@ -542,14 +543,14 @@
         (t (cons (replace-in-tree new old (car tree))
                  (replace-in-tree new old (cdr tree))))))
 
-(defun unresolved-typing-error (string old)
+(defun unresolved-typing-error (string old new)
   (b* ((parsed (rust$::parse-utf-8-string string
                                           (edition-2021)
                                           (version-1.87.0)
                                           "test"))
        ((unless (rust$::parsed-unitp parsed)) :parse-error)
        (crate (rust$::parsed-unit->crate parsed))
-       (crate (if old (replace-in-tree "" old crate) crate))
+       (crate (if old (replace-in-tree new old crate) crate))
        ((unless (rust$::cratep crate)) :no-crate)
        ((mv erp typings) (check-crate crate)))
     (if erp
@@ -557,8 +558,10 @@
       (and (not (crate-typing-p crate typings))
            :no-typing))))
 
-(defmacro test-unresolved-typing-error (string expected &optional old)
-  `(assert-event (equal (unresolved-typing-error ,string ,old) ',expected)))
+(defmacro test-unresolved-typing-error
+  (string expected &optional old (new '""))
+  `(assert-event
+    (equal (unresolved-typing-error ,string ,old ,new) ',expected)))
 
 (test-unresolved-typing-error
  "fn main() {
@@ -649,6 +652,26 @@
  "fn f(b: u8) {} fn main() {}"
  (:invalid "a parameter of another type")
  "b")
+
+; The text of a character literal is that of a character.
+
+(test-unresolved-typing-error
+ "fn main() { match 'b' { 'b' => {} _ => {} } }"
+ nil
+ "b"
+ "\\u{D7FF}")
+
+(test-unresolved-typing-error
+ "fn main() { 'b'; }"
+ (:invalid "a literal without a type in R0")
+ "b"
+ "\\u{D800}")
+
+(test-unresolved-typing-error
+ "fn main() { match 'a' { 'b' => {} _ => {} } }"
+ (:invalid "a pattern of a type other than the scrutinee's")
+ "b"
+ "\\u{110000}")
 
 ; Items and crates.
 

@@ -686,7 +686,12 @@
     "An integer literal has the type of its suffix,
      which elaboration writes;
      @('true') and @('false') are of type @('bool'),
-     and a character literal is of type @('char')."))
+     and a character literal is of type @('char').
+     The lexer rejects a character literal such as @(''\\u{D800}''),
+     which is not that of a character;
+     the judgment of typing checks this as well,
+     as it does for the names of locals
+     (see @(tsee typed-local-list-names-valid-p))."))
   (rust$::literal-case
    literal
    :bool (type-bool)
@@ -696,6 +701,7 @@
            :int (int-lit-type lit.int)
            :char (and (not (rust$::char-lit->byte lit.char))
                       (equal (rust$::char-lit->suffix lit.char) "")
+                      (char-code-value-p (char-lit-code lit.char))
                       (type-char))
            :otherwise nil))))
 

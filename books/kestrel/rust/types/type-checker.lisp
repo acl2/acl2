@@ -267,9 +267,15 @@
              (reterr
               (list :invalid
                     span
-                    (if (literal-too-large-p expr.literal)
-                        "an integer literal too large for every integer type"
-                      "an integer literal without the suffix of a type")))))
+                    (cond
+                     ((literal-too-large-p expr.literal)
+                      "an integer literal too large for every integer type")
+                     ((rust$::literal-case
+                       expr.literal
+                       :bool nil
+                       :lit (rust$::lit-case expr.literal.lit :int))
+                      "an integer literal without the suffix of a type")
+                     (t "a literal without a type in R0"))))))
          (retok (make-node-typing :type type?
                                   :diverges nil
                                   :escapes nil
