@@ -23,6 +23,7 @@
 (include-book "pattern-checker")
 (include-book "pattern-checker-correctness")
 (include-book "adjusted-typing")
+(include-book "adjustments-correctness")
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -94,4 +95,7 @@
     "A simpler judgment gives types to adjusted crates
      (see @(see typing-of-adjusted-crates)),
      without expected types and automatic dereferences.
-     It is for proving type soundness.")))
+     It is for proving type soundness.
+     @(see adjustments-correctness) proves that
+     the adjusted crate of a well-typed crate with valid patterns
+     is well typed by this judgment.")))

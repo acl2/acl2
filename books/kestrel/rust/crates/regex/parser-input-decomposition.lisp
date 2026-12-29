@@ -43,9 +43,10 @@
      (see @(see regex-side-conditions)).
      The theorem here is the first part of it.
      That the tree is a tree of the grammar is another book
-     (see @(see regex-parser-grammar-soundness)).
-     That it meets the side conditions,
-     and that no other tree of the text does, is not proved.")
+     (see @(see regex-parser-grammar-soundness)),
+     and that it meets the side conditions is a third
+     (see @(see regex-parser-side-conditions)).
+     That no other tree of the text meets them is not proved.")
    (xdoc::h3 "The lemmas of the functions")
    (xdoc::p
     "The lemma of a function @('f') is @('input-decomposition-of-f').

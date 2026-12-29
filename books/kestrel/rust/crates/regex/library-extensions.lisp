@@ -11,11 +11,14 @@
 (in-package "RUST")
 
 (include-book "projects/abnf/parsing-tools/primitives-defresult" :dir :system)
+(include-book "kestrel/utilities/strings/chars-codes" :dir :system)
+(include-book "std/lists/prefixp" :dir :system)
 
 (include-book "std/basic/controlled-configuration" :dir :system)
 (include-book "xdoc/constructors" :dir :system)
 (include-book "xdoc/defxdoc-plus" :dir :system)
 
+(local (include-book "std/lists/append" :dir :system))
 (local (include-book "std/lists/len" :dir :system))
 (local (include-book "std/typed-lists/nat-listp" :dir :system))
 
@@ -36,15 +39,17 @@
    (xdoc::p
     "These theorems are used in the books of the crate,
      in the proofs about its parser
-     (see @(see regex-parser-input-decomposition)
-     and @(see regex-parser-grammar-soundness)),
+     (see @(see regex-parser-input-decomposition),
+     @(see regex-parser-grammar-soundness),
+     @(see regex-parser-postconditions)
+     and @(see regex-parser-side-conditions)),
      but they are more general:
      they are about the ABNF library alone,
      and should be moved there eventually.
      They say nothing of the crate, of its grammar or of its parser,
      and their book includes no other book of the crate.")
    (xdoc::p
-    "The lexer of Rust has theorems of the same two kinds,
+    "The lexer of Rust has theorems of two of these kinds,
      in the package @('RUST$')
      (see @(see rust$::parsing-primitive-theorems)
      and @(see rust$::tree-construction-theorems)).
@@ -53,6 +58,7 @@
      so that one copy in the ABNF library can serve both.
      Each section says where the two books differ."))
   :order-subtopics (abnf-parsing-primitive-theorems
+                    abnf-parsing-primitive-success-theorems
                     abnf-tree-construction-theorems)
   :default-parent t)
 
@@ -378,6 +384,248 @@
                (abnf::tree-terminatedp tree)))
     :enable (abnf::parse-schars
              abnf::tree-terminatedp)))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(defsection abnf-parsing-primitive-success-theorems
+  :short "Theorems about when the ABNF parsing primitives succeed."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "A proof that the tree of a parser meets conditions
+     on what comes after its parts,
+     or that a parser returns a given tree,
+     needs to know when the "
+    (xdoc::seetopic "abnf::parsing-primitives-defresult"
+                    "parsing primitives")
+    " return a tree and when they return an error.
+     There are four groups of theorems here.")
+   (xdoc::ul
+    (xdoc::li
+     "The tree that a primitive returns is a leaf.")
+    (xdoc::li
+     "A primitive returns a tree if the input starts
+      with numbers that match what it parses:
+      for @(tsee abnf::parse-direct), the numbers themselves;
+      for @(tsee abnf::parse-range), one number in the range;
+      for @(tsee abnf::parse-ichars) and @(tsee abnf::parse-schars),
+      numbers that match the characters as the "
+     (xdoc::seetopic "abnf::semantics" "semantics of ABNF")
+     " says.
+      That the input starts with the numbers is expressed
+      with @(tsee acl2::prefixp).
+      The theorem of @(tsee abnf::parse-range) is an equality,
+      which also says when the primitive returns an error.")
+    (xdoc::li
+     "For a string of one character and for a list of one number,
+      there are equalities that say when the primitive returns an error,
+      what the rest of the input is, and what the string of the tree is.
+      They are stated for any such string and list,
+      and they rewrite a call on a constant
+      to a condition on the first number of the input.")
+    (xdoc::li
+     "A list of numbers matches characters case-sensitively
+      exactly when it is the list of the codes of the characters.
+      As a rewrite rule, this turns a match with a constant string
+      into an equality with a constant list."))
+   (xdoc::p
+    "The lexer of Rust has none of these theorems."))
+
+  (local (in-theory (enable acl2::not-reserrp-when-natp
+                            acl2::not-reserrp-when-nat-listp
+                            acl2::natp-when-result-not-error)))
+
+  ;; the tree is a leaf:
+
+  (defruled tree-kind-of-parse-direct
+    (b* (((mv tree &) (abnf::parse-direct nats input)))
+      (implies (not (fty::reserrp tree))
+               (equal (abnf::tree-kind tree) :leafterm)))
+    :enable abnf::parse-direct)
+
+  (defruled tree-kind-of-parse-range
+    (b* (((mv tree &) (abnf::parse-range min max input)))
+      (implies (not (fty::reserrp tree))
+               (equal (abnf::tree-kind tree) :leafterm)))
+    :enable abnf::parse-range)
+
+  (defruled tree-kind-of-parse-ichars
+    (b* (((mv tree &) (abnf::parse-ichars chars input)))
+      (implies (not (fty::reserrp tree))
+               (equal (abnf::tree-kind tree) :leafterm)))
+    :enable abnf::parse-ichars)
+
+  (defruled tree-kind-of-parse-schars
+    (b* (((mv tree &) (abnf::parse-schars chars input)))
+      (implies (not (fty::reserrp tree))
+               (equal (abnf::tree-kind tree) :leafterm)))
+    :enable abnf::parse-schars)
+
+  ;; the primitive returns a tree if the input starts with a match:
+
+  (defruled not-reserrp-of-parse-direct-when-prefixp
+    (implies (acl2::prefixp (nat-list-fix nats) (nat-list-fix input))
+             (not (fty::reserrp (mv-nth 0 (abnf::parse-direct nats input)))))
+    :enable (abnf::parse-direct
+             not-reserrp-of-parse-direct-aux-when-prefixp)
+    :prep-lemmas
+    ((defruled not-reserrp-of-parse-direct-aux-when-prefixp
+       (implies (acl2::prefixp (nat-list-fix nats) (nat-list-fix input))
+                (not (fty::reserrp
+                      (mv-nth 0 (abnf::parse-direct-aux nats input)))))
+       :induct t
+       :enable (abnf::parse-direct-aux
+                abnf::parse-next
+                acl2::prefixp
+                nat-list-fix))))
+
+  (defruled reserrp-of-parse-range
+    (equal (fty::reserrp (mv-nth 0 (abnf::parse-range min max input)))
+           (not (and (consp input)
+                     (<= (nfix min) (nfix (car input)))
+                     (<= (nfix (car input)) (nfix max)))))
+    :enable (abnf::parse-range
+             abnf::parse-next))
+
+  (local
+   (defun chars-nats-input-induction (chars nats input)
+     (if (endp chars)
+         (list nats input)
+       (chars-nats-input-induction (cdr chars) (cdr nats) (cdr input)))))
+
+  (defruled not-reserrp-of-parse-ichars-when-match
+    (implies (and (abnf::nats-match-insensitive-chars-p nats
+                                                        (str::explode chars))
+                  (acl2::prefixp (nat-list-fix nats) (nat-list-fix input)))
+             (not (fty::reserrp (mv-nth 0 (abnf::parse-ichars chars input)))))
+    :enable (abnf::parse-ichars
+             not-reserrp-of-parse-ichars-aux-when-match)
+    :prep-lemmas
+    ((defruled not-reserrp-of-parse-ichars-aux-when-match
+       (implies (and (abnf::nats-match-insensitive-chars-p nats chars)
+                     (acl2::prefixp (nat-list-fix nats) (nat-list-fix input)))
+                (not (fty::reserrp
+                      (mv-nth 0 (abnf::parse-ichars-aux chars input)))))
+       :induct (chars-nats-input-induction chars nats input)
+       :enable (abnf::parse-ichars-aux
+                abnf::parse-next
+                abnf::nats-match-insensitive-chars-p
+                abnf::nat-match-insensitive-char-p
+                acl2::prefixp
+                nat-list-fix))))
+
+  (defruled not-reserrp-of-parse-schars-when-match
+    (implies (and (abnf::nats-match-sensitive-chars-p nats
+                                                      (str::explode chars))
+                  (acl2::prefixp (nat-list-fix nats) (nat-list-fix input)))
+             (not (fty::reserrp (mv-nth 0 (abnf::parse-schars chars input)))))
+    :enable (abnf::parse-schars
+             not-reserrp-of-parse-schars-aux-when-match)
+    :prep-lemmas
+    ((defruled not-reserrp-of-parse-schars-aux-when-match
+       (implies (and (abnf::nats-match-sensitive-chars-p nats chars)
+                     (acl2::prefixp (nat-list-fix nats) (nat-list-fix input)))
+                (not (fty::reserrp
+                      (mv-nth 0 (abnf::parse-schars-aux chars input)))))
+       :induct (chars-nats-input-induction chars nats input)
+       :enable (abnf::parse-schars-aux
+                abnf::parse-next
+                abnf::nats-match-sensitive-chars-p
+                abnf::nat-match-sensitive-char-p
+                acl2::prefixp
+                nat-list-fix))))
+
+  ;; a string of one character and a list of one number:
+
+  (defruled reserrp-of-parse-ichars-when-one-character
+    (implies (and (consp (str::explode chars))
+                  (not (consp (cdr (str::explode chars)))))
+             (equal (fty::reserrp (mv-nth 0 (abnf::parse-ichars chars input)))
+                    (not (and (consp input)
+                              (abnf::nat-match-insensitive-char-p
+                               (car input)
+                               (car (str::explode chars)))))))
+    :enable (abnf::parse-ichars
+             abnf::parse-next)
+    :expand ((abnf::parse-ichars-aux (str::explode chars) input)
+             (:free (input) (abnf::parse-ichars-aux nil input))))
+
+  (defruled rest-of-parse-ichars-when-one-character
+    (implies (and (consp (str::explode chars))
+                  (not (consp (cdr (str::explode chars))))
+                  (not (fty::reserrp
+                        (mv-nth 0 (abnf::parse-ichars chars input)))))
+             (equal (mv-nth 1 (abnf::parse-ichars chars input))
+                    (nat-list-fix (cdr input))))
+    :enable (abnf::parse-ichars
+             abnf::parse-next)
+    :expand ((abnf::parse-ichars-aux (str::explode chars) input)
+             (:free (input) (abnf::parse-ichars-aux nil input))))
+
+  (defruled tree->string-of-parse-ichars-when-one-character
+    (implies (and (consp (str::explode chars))
+                  (not (consp (cdr (str::explode chars))))
+                  (not (fty::reserrp
+                        (mv-nth 0 (abnf::parse-ichars chars input)))))
+             (equal (abnf::tree->string
+                     (mv-nth 0 (abnf::parse-ichars chars input)))
+                    (list (nfix (car input)))))
+    :enable (abnf::parse-ichars
+             abnf::parse-next
+             abnf::tree->string)
+    :expand ((abnf::parse-ichars-aux (str::explode chars) input)
+             (:free (input) (abnf::parse-ichars-aux nil input))))
+
+  (defruled reserrp-of-parse-direct-when-one-number
+    (implies (and (consp nats)
+                  (not (consp (cdr nats))))
+             (equal (fty::reserrp (mv-nth 0 (abnf::parse-direct nats input)))
+                    (not (and (consp input)
+                              (equal (nfix (car input))
+                                     (nfix (car nats)))))))
+    :enable (abnf::parse-direct
+             abnf::parse-next)
+    :expand ((abnf::parse-direct-aux nats input)
+             (:free (input) (abnf::parse-direct-aux (cdr nats) input))))
+
+  (defruled rest-of-parse-direct-when-one-number
+    (implies (and (consp nats)
+                  (not (consp (cdr nats)))
+                  (not (fty::reserrp
+                        (mv-nth 0 (abnf::parse-direct nats input)))))
+             (equal (mv-nth 1 (abnf::parse-direct nats input))
+                    (nat-list-fix (cdr input))))
+    :enable (abnf::parse-direct
+             abnf::parse-next)
+    :expand ((abnf::parse-direct-aux nats input)
+             (:free (input) (abnf::parse-direct-aux (cdr nats) input))))
+
+  (defruled tree->string-of-parse-direct-when-one-number
+    (implies (and (consp nats)
+                  (not (consp (cdr nats)))
+                  (not (fty::reserrp
+                        (mv-nth 0 (abnf::parse-direct nats input)))))
+             (equal (abnf::tree->string
+                     (mv-nth 0 (abnf::parse-direct nats input)))
+                    (list (nfix (car input)))))
+    :enable (abnf::parse-direct
+             abnf::parse-next
+             abnf::tree->string)
+    :expand ((abnf::parse-direct-aux nats input)
+             (:free (input) (abnf::parse-direct-aux (cdr nats) input))))
+
+  ;; a case-sensitive match is an equality:
+
+  (defruled nats-match-sensitive-chars-p-to-equal
+    (equal (abnf::nats-match-sensitive-chars-p nats chars)
+           (equal (nat-list-fix nats)
+                  (acl2::chars=>nats chars)))
+    :induct (abnf::nats-match-sensitive-chars-p nats chars)
+    :enable (abnf::nats-match-sensitive-chars-p
+             abnf::nat-match-sensitive-char-p
+             acl2::chars=>nats
+             nat-list-fix)
+    :expand (acl2::chars=>nats chars)))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 

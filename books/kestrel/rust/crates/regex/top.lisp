@@ -23,6 +23,8 @@
 (include-book "library-extensions")
 (include-book "parser-input-decomposition")
 (include-book "parser-grammar-soundness")
+(include-book "parser-postconditions")
+(include-book "parser-side-conditions")
 (include-book "abstraction")
 (include-book "construction")
 (include-book "differential-testing")
@@ -275,14 +277,17 @@
       which is that of the tree that the crate makes of the same text.
       The parser is tested against those predicates:
       its tree is the only tree of a text that meets them.
-      Two of the theorems that tie these parts are proved:
+      Three of the theorems that tie these parts are proved:
       the tree that the parser returns for a text
       has the characters of the text
       (see @(see regex-parser-input-decomposition)),
-      and it is a tree of the grammar
-      (see @(see regex-parser-grammar-soundness)).
+      it is a tree of the grammar
+      (see @(see regex-parser-grammar-soundness)),
+      and, for a text of Unicode scalar values,
+      it meets the side conditions
+      (see @(see regex-parser-side-conditions),
+      and @(see regex-parser-postconditions) for where the parser stops).
       Still to add are the others:
-      that the tree meets the side conditions,
       that the parser returns a tree if the text has such a tree,
       and that there is at most one;
       and that the pattern of a text is not one

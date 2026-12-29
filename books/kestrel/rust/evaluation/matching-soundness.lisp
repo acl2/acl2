@@ -2856,80 +2856,6 @@
                                                             mem
                                                             env)))))))
 
-(local
- (defthm-pattern-binding-types-flag
-   (defthm pattern-binding-types-of-env-of-sigs
-     (b* ((sigs-env (env-of-sigs (typing-env->sigs env))))
-       (equal (pattern-binding-types pattern type sigs-env)
-              (pattern-binding-types pattern type env)))
-     :flag pattern-binding-types)
-   (defthm pattern-no-top-alt-binding-types-of-env-of-sigs
-     (b* ((sigs-env (env-of-sigs (typing-env->sigs env))))
-       (equal (pattern-no-top-alt-binding-types pattern type sigs-env)
-              (pattern-no-top-alt-binding-types pattern type env)))
-     :flag pattern-no-top-alt-binding-types)
-   (defthm pattern-no-top-alt-option-binding-types-of-env-of-sigs
-     (b* ((sigs-env (env-of-sigs (typing-env->sigs env))))
-       (equal (pattern-no-top-alt-option-binding-types pattern? type sigs-env)
-              (pattern-no-top-alt-option-binding-types pattern? type env)))
-     :flag pattern-no-top-alt-option-binding-types)
-   (defthm tuple-pattern-list-binding-types-of-env-of-sigs
-     (b* ((sigs-env (env-of-sigs (typing-env->sigs env))))
-       (equal (tuple-pattern-list-binding-types patterns types sigs-env)
-              (tuple-pattern-list-binding-types patterns types env)))
-     :flag tuple-pattern-list-binding-types)
-   (defthm slice-pattern-list-binding-types-of-env-of-sigs
-     (b* ((sigs-env (env-of-sigs (typing-env->sigs env))))
-       (equal (slice-pattern-list-binding-types patterns
-                                                elem
-                                                rest-type
-                                                sigs-env)
-              (slice-pattern-list-binding-types patterns elem rest-type env)))
-     :flag slice-pattern-list-binding-types)
-   (defthm struct-pattern-field-binding-types-of-env-of-sigs
-     (b* ((sigs-env (env-of-sigs (typing-env->sigs env))))
-       (equal (struct-pattern-field-binding-types field fields sigs-env)
-              (struct-pattern-field-binding-types field fields env)))
-     :flag struct-pattern-field-binding-types)
-   (defthm struct-pattern-field-list-binding-types-of-env-of-sigs
-     (b* ((sigs-env (env-of-sigs (typing-env->sigs env))))
-       (equal (struct-pattern-field-list-binding-types fields
-                                                       item-fields
-                                                       sigs-env)
-              (struct-pattern-field-list-binding-types fields
-                                                       item-fields
-                                                       env)))
-     :flag struct-pattern-field-list-binding-types)
-   :hints (("Goal"
-            :in-theory (enable pattern-no-top-alt-option-binding-types)
-            :expand ((:free (env) (pattern-binding-types pattern type env))
-                     (:free (env)
-                            (pattern-no-top-alt-binding-types pattern
-                                                              type
-                                                              env))
-                     (:free (env)
-                            (pattern-no-top-alt-option-binding-types pattern?
-                                                                     type
-                                                                     env))
-                     (:free (env)
-                            (tuple-pattern-list-binding-types patterns
-                                                              types
-                                                              env))
-                     (:free (env)
-                            (slice-pattern-list-binding-types patterns
-                                                              elem
-                                                              rest-type
-                                                              env))
-                     (:free (env)
-                            (struct-pattern-field-binding-types field
-                                                                fields
-                                                                env))
-                     (:free (env)
-                            (struct-pattern-field-list-binding-types
-                             fields
-                             item-fields
-                             env)))))))
-
 (defrule pattern-ways-when-same-sigs
   :short "Matching depends only on the signatures of the environment."
   (implies (equal (typing-env->sigs env1)
@@ -2952,30 +2878,6 @@
   :use ((:instance pattern-no-top-alt-ways-of-env-of-sigs (env env1))
         (:instance pattern-no-top-alt-ways-of-env-of-sigs (env env2)))
   :disable pattern-no-top-alt-ways-of-env-of-sigs)
-
-(defrule pattern-no-top-alt-binding-types-when-same-sigs
-  :short "The locals of the pattern of a @('let') or of a parameter
-          depend only on the signatures of the environment."
-  (implies (equal (typing-env->sigs env1)
-                  (typing-env->sigs env2))
-           (equal (pattern-no-top-alt-binding-types pattern type env1)
-                  (pattern-no-top-alt-binding-types pattern type env2)))
-  :rule-classes nil
-  :use ((:instance pattern-no-top-alt-binding-types-of-env-of-sigs (env env1))
-        (:instance pattern-no-top-alt-binding-types-of-env-of-sigs (env env2)))
-  :disable pattern-no-top-alt-binding-types-of-env-of-sigs)
-
-(defrule pattern-binding-types-when-same-sigs
-  :short "The locals of a pattern
-          depend only on the signatures of the environment."
-  (implies (equal (typing-env->sigs env1)
-                  (typing-env->sigs env2))
-           (equal (pattern-binding-types pattern type env1)
-                  (pattern-binding-types pattern type env2)))
-  :rule-classes nil
-  :use ((:instance pattern-binding-types-of-env-of-sigs (env env1))
-        (:instance pattern-binding-types-of-env-of-sigs (env env2)))
-  :disable pattern-binding-types-of-env-of-sigs)
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
