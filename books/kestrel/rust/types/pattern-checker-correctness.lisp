@@ -6336,9 +6336,192 @@
                                struct-pattern-field-typing-p
                                struct-pattern-field-list-typing-p)))))
 
+; So do the locals that patterns bind, and the values that they match.
+
+(defrule pattern-typing-p-when-same-sigs
+  :short "The typing of a pattern
+          depends only on the signatures of the environment."
+  (implies (equal (typing-env->sigs env1)
+                  (typing-env->sigs env2))
+           (equal (pattern-typing-p pattern type env1)
+                  (pattern-typing-p pattern type env2)))
+  :rule-classes nil)
+
+(defrule pattern-no-top-alt-typing-p-when-same-sigs
+  :short "The typing of the pattern of a @('let') or of a parameter
+          depends only on the signatures of the environment."
+  (implies (equal (typing-env->sigs env1)
+                  (typing-env->sigs env2))
+           (equal (pattern-no-top-alt-typing-p pattern type env1)
+                  (pattern-no-top-alt-typing-p pattern type env2)))
+  :rule-classes nil)
+
+(defrule pattern-binding-types-when-same-sigs
+  :short "The locals of a pattern
+          depend only on the signatures of the environment."
+  (implies (equal (typing-env->sigs env1)
+                  (typing-env->sigs env2))
+           (equal (pattern-binding-types pattern type env1)
+                  (pattern-binding-types pattern type env2)))
+  :rule-classes nil)
+
+(defrule pattern-no-top-alt-binding-types-when-same-sigs
+  :short "The locals of the pattern of a @('let') or of a parameter
+          depend only on the signatures of the environment."
+  (implies (equal (typing-env->sigs env1)
+                  (typing-env->sigs env2))
+           (equal (pattern-no-top-alt-binding-types pattern type env1)
+                  (pattern-no-top-alt-binding-types pattern type env2)))
+  :rule-classes nil)
+
+(defrulel pattern-path-constructor-of-sigs-env
+  (implies (syntaxp (not (and (consp env) (eq (car env) 'sigs-env))))
+           (equal (pattern-path-constructor path env)
+                  (pattern-path-constructor
+                   path
+                   (sigs-env (typing-env->sigs env)))))
+  :enable pattern-path-constructor)
+
+(local
+ (defthm-pattern-matches-flag
+   (defthm pattern-matches-p-of-sigs-env
+     (implies (syntaxp (not (and (consp env) (eq (car env) 'sigs-env))))
+              (equal (pattern-matches-p pattern v env)
+                     (pattern-matches-p pattern
+                                        v
+                                        (sigs-env (typing-env->sigs env)))))
+     :flag pattern-matches-p)
+   (defthm pattern-no-top-alt-list-matches-some-p-of-sigs-env
+     (implies (syntaxp (not (and (consp env) (eq (car env) 'sigs-env))))
+              (equal (pattern-no-top-alt-list-matches-some-p patterns v env)
+                     (pattern-no-top-alt-list-matches-some-p
+                      patterns
+                      v
+                      (sigs-env (typing-env->sigs env)))))
+     :flag pattern-no-top-alt-list-matches-some-p)
+   (defthm pattern-no-top-alt-matches-p-of-sigs-env
+     (implies (syntaxp (not (and (consp env) (eq (car env) 'sigs-env))))
+              (equal (pattern-no-top-alt-matches-p pattern v env)
+                     (pattern-no-top-alt-matches-p
+                      pattern
+                      v
+                      (sigs-env (typing-env->sigs env)))))
+     :flag pattern-no-top-alt-matches-p)
+   (defthm tuple-pattern-list-matches-p-of-sigs-env
+     (implies (syntaxp (not (and (consp env) (eq (car env) 'sigs-env))))
+              (equal (tuple-pattern-list-matches-p patterns vs env)
+                     (tuple-pattern-list-matches-p
+                      patterns
+                      vs
+                      (sigs-env (typing-env->sigs env)))))
+     :flag tuple-pattern-list-matches-p)
+   (defthm slice-pattern-list-matches-p-of-sigs-env
+     (implies (syntaxp (not (and (consp env) (eq (car env) 'sigs-env))))
+              (equal (slice-pattern-list-matches-p patterns vs env)
+                     (slice-pattern-list-matches-p
+                      patterns
+                      vs
+                      (sigs-env (typing-env->sigs env)))))
+     :flag slice-pattern-list-matches-p)
+   (defthm struct-pattern-field-matches-p-of-sigs-env
+     (implies (syntaxp (not (and (consp env) (eq (car env) 'sigs-env))))
+              (equal (struct-pattern-field-matches-p field vs fields env)
+                     (struct-pattern-field-matches-p
+                      field
+                      vs
+                      fields
+                      (sigs-env (typing-env->sigs env)))))
+     :flag struct-pattern-field-matches-p)
+   (defthm struct-pattern-field-list-matches-p-of-sigs-env
+     (implies (syntaxp (not (and (consp env) (eq (car env) 'sigs-env))))
+              (equal (struct-pattern-field-list-matches-p patterns
+                                                          vs
+                                                          fields
+                                                          env)
+                     (struct-pattern-field-list-matches-p
+                      patterns
+                      vs
+                      fields
+                      (sigs-env (typing-env->sigs env)))))
+     :flag struct-pattern-field-list-matches-p)
+   :hints (("Goal"
+            :in-theory (enable pattern-matches-p
+                               pattern-no-top-alt-list-matches-some-p
+                               pattern-no-top-alt-matches-p
+                               tuple-pattern-list-matches-p
+                               slice-pattern-list-matches-p
+                               struct-pattern-field-matches-p
+                               struct-pattern-field-list-matches-p)))))
+
+(defrulel pattern-list-matches-some-p-of-sigs-env
+  (implies (syntaxp (not (and (consp env) (eq (car env) 'sigs-env))))
+           (equal (pattern-list-matches-some-p patterns v env)
+                  (pattern-list-matches-some-p
+                   patterns
+                   v
+                   (sigs-env (typing-env->sigs env)))))
+  :induct (len patterns)
+  :enable (pattern-list-matches-some-p (:induction len)))
+
+; A value of a type at a place known to be valid
+; is also one at another place,
+; so patterns that are exhaustive at any place are so at a valid one.
+
+(defthm-value-of-type-flag
+  (defthm value-of-type-p-at-other-place
+    (implies (value-of-type-p v type valid sigs)
+             (value-of-type-p v type nil sigs))
+    :flag value-of-type-p)
+  (defthm value-list-of-types-p-at-other-place
+    (implies (value-list-of-types-p vs types valid sigs)
+             (value-list-of-types-p vs types nil sigs))
+    :flag value-list-of-types-p)
+  (defthm value-list-of-type-p-at-other-place
+    (implies (value-list-of-type-p vs type valid sigs)
+             (value-list-of-type-p vs type nil sigs))
+    :flag value-list-of-type-p)
+  :hints (("Goal" :in-theory (enable value-of-type-p
+                                     value-list-of-types-p
+                                     value-list-of-type-p))))
+
+(defrule patterns-exhaustive-p-at-valid-place
+  :short "Patterns that are exhaustive at a place of either kind
+          are exhaustive at a place known to hold a valid value."
+  (implies (and (patterns-exhaustive-p patterns type valid env)
+                (booleanp valid))
+           (patterns-exhaustive-p patterns type t env))
+  :use (:instance patterns-exhaustive-p-necc
+                  (v (patterns-exhaustive-p-witness patterns type t env)))
+  :cases (valid)
+  :expand (patterns-exhaustive-p patterns type t env))
+
+(defrule patterns-exhaustive-p-when-same-sigs
+  :short "Whether patterns are exhaustive
+          depends only on the signatures of the environment."
+  (implies (equal (typing-env->sigs env1)
+                  (typing-env->sigs env2))
+           (equal (patterns-exhaustive-p patterns type valid env1)
+                  (patterns-exhaustive-p patterns type valid env2)))
+  :rule-classes nil
+  :use ((:instance patterns-exhaustive-p-necc
+                   (env env1)
+                   (v (patterns-exhaustive-p-witness patterns
+                                                     type
+                                                     valid
+                                                     env2)))
+        (:instance patterns-exhaustive-p-necc
+                   (env env2)
+                   (v (patterns-exhaustive-p-witness patterns
+                                                     type
+                                                     valid
+                                                     env1))))
+  :enable patterns-exhaustive-p)
+
 ; The patterns that the typing of a crate gives types to.
 
-(defrulel pattern-list-typing-p-of-match-arm-list-unguarded-patterns
+(defrule pattern-list-typing-p-of-match-arm-list-unguarded-patterns
+  :short "The patterns of the arms of a well-typed @('match')
+          have the type of its scrutinee."
   (implies (and (match-arm-list-typing-p arms typings env type expected)
                 (equal (typing-env->sigs env) (typing-env->sigs env2)))
            (pattern-list-typing-p (match-arm-list-unguarded-patterns arms)
@@ -6349,7 +6532,9 @@
   :expand ((match-arm-list-typing-p arms typings env type expected)
            (match-arm-typing-p (car arms) (car typings) env type expected)))
 
-(defrulel pattern-list-typing-p-of-pattern-of-no-top-alt
+(defrule pattern-list-typing-p-of-pattern-of-no-top-alt
+  :short "The pattern of a @('let') or of a parameter has its type
+          as a pattern with one alternative."
   (implies (and (pattern-no-top-alt-typing-p pattern type env)
                 (equal (typing-env->sigs env) (typing-env->sigs env2)))
            (pattern-list-typing-p (list (pattern-of-no-top-alt pattern))
