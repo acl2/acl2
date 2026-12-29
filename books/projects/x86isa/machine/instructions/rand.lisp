@@ -63,7 +63,16 @@
                                                 (force (force))))))
 
   :long
-  "<p>Note from the Intel Manual (March 2017, Vol. 1, Section 7.3.17):</p>
+  "<p>RDRAND first checks whether the hardware random number generator
+ is ready. If it is ready, RDRAND writes the generated value to the
+ destination operand and sets @('CF') to 1. Otherwise, RDRAND writes
+ zero to the destination operand and sets @('CF') to 0.</p>
+
+ <p>The model follows the Intel manual (Vol. 2, RDRAND).
+ The AMD manual (Vol. 3, RDRAND) describes the destination value
+ as invalid when the generator is not ready.</p>
+
+ <p>Note from the Intel Manual (March 2017, Vol. 1, Section 7.3.17):</p>
 
  <p><em>Under heavy load, with multiple cores executing RDRAND in parallel, it
  is possible, though unlikely, for the demand of random numbers by software
@@ -88,7 +97,7 @@
         (select-operand-size
          proc-mode nil rex-byte nil prefixes nil nil nil x86))
 
-       ((mv cf rand x86)
+       ((mv ready rand x86)
         (HW_RND_GEN operand-size x86))
 
        ;; (- (cw "~%~%HW_RND_GEN: If RDRAND does not return the result you ~
@@ -99,14 +108,14 @@
 
        ((when (ms x86))
         (!!ms-fresh :x86-rdrand (ms x86)))
-       ((when (or (not (unsigned-byte-p 1 cf))
+       ((when (or (not (unsigned-byte-p 1 ready))
                   (not (unsigned-byte-p (ash operand-size 3) rand))))
         (!!ms-fresh :x86-rdrand-ill-formed-outputs (ms x86)))
 
        ;; Update the x86 state:
        (x86 (!rgfi-size operand-size (reg-index r/m rex-byte #.*b*)
-                        rand rex-byte x86))
-       (x86 (let* ((x86 (!flgi :cf cf x86))
+                        (if (equal ready 1) rand 0) rex-byte x86))
+       (x86 (let* ((x86 (!flgi :cf ready x86))
                    (x86 (!flgi :pf 0 x86))
                    (x86 (!flgi :af 0 x86))
                    (x86 (!flgi :zf 0 x86))
