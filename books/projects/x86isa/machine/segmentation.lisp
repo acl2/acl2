@@ -937,7 +937,7 @@
      This function returns the error code with both flags clear,
      i.e. for a selector that refers to the GDT or to the LDT,
      and for an exception that does not occur
-     during the delivery of an interrupt or of an earlier exception."))
+     during the delivery of an event external to the program."))
   (logand #xFFFC selector))
 
 ;; ======================================================================
