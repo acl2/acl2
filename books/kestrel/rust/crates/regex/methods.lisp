@@ -36,7 +36,8 @@
      which are about the pattern alone.
      Each is a function here of the pattern that was given to @('Regex::new'),
      as a value of the abstract syntax
-     (see @(see regex-abstract-syntax)),
+     (see @(see regex-abstract-syntax);
+     @(see regex-construction) has the pattern of a text),
      and of the version of Unicode of the tables of the crate
      (see @(tsee regex-unicode-version)).
      For a pattern with no translation,

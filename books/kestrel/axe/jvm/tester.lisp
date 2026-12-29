@@ -17,6 +17,7 @@
 (include-book "unroller")
 (include-book "../tactic-prover") ; has skip-proofs
 (include-book "kestrel/bv/bvdiv-rules" :dir :system)
+(include-book "kestrel/strings-light/string-starts-with-anyp" :dir :system)
 (local (include-book "kestrel/typed-lists-light/character-listp" :dir :system))
 
 (local (in-theory (disable jvm::method-descriptorp jvm::method-idp jvm::method-namep))) ;todo: push back
@@ -109,6 +110,54 @@
           (mv :failed-to-find-class nil state))
          (class-alist (acons class-name class-info class-alist)))
       (extend-class-alist-using-classpath (rest class-names) classpath class-alist state))))
+
+(local
+ (defthmd true-listp-when-class-name-listp
+   (implies (jvm::class-name-listp names)
+            (true-listp names))))
+
+;; Returns (mv erp class-alist state).
+(defund extend-class-alist-using-classpath*-aux (count   ; for termination
+                                                 class-names ; a worklist
+                                                 classpath
+                                                 excluded-prefixes
+                                                 class-alist state)
+  (declare (xargs :guard (and (natp count)
+                              (jvm::class-name-listp class-names) ; do better?  fully qualified
+                              (stringp classpath)
+                              (jvm::string-listp excluded-prefixes)
+                              (class-alistp class-alist))
+                  :guard-hints (("Goal" :in-theory (enable true-listp-when-class-name-listp)))
+                  :stobjs state))
+  (if (zp count)
+      (prog2$ (er hard? 'extend-class-alist-using-classpath*-aux "Limit reached.")
+              (mv :error nil state))
+    (if (endp class-names)
+        (mv (erp-nil) class-alist state)
+      (let ((class-name (first class-names)))
+        (if (or (string-starts-with-anyp class-name excluded-prefixes)
+                (assoc-equal class-name class-alist))
+            (extend-class-alist-using-classpath*-aux (+ -1 count) (rest class-names) classpath excluded-prefixes class-alist state)
+          (b* (((mv erp foundp class-info state)
+                (find-class-in-classpath class-name classpath state))
+               ((when erp) (mv erp nil state))
+               ((when (not foundp))
+                (er hard? 'extend-class-alist-using-classpath "Failed to find class ~s0 in classpath ~s1." class-name classpath)
+                (mv :failed-to-find-class nil state))
+               (class-alist (acons class-name class-info class-alist))
+               (mentioned-classes (mentioned-classes-from-class-info class-info)))
+            (extend-class-alist-using-classpath*-aux (+ -1 count)
+                                                     (append mentioned-classes (rest class-names))
+                                                     classpath excluded-prefixes class-alist state)))))))
+
+;; Returns (mv erp class-alist state).
+(defund extend-class-alist-using-classpath* (class-names classpath excluded-prefixes class-alist state)
+  (declare (xargs :guard (and (jvm::class-name-listp class-names) ; do better?  fully qualified
+                              (stringp classpath)
+                              (jvm::string-listp excluded-prefixes)
+                              (class-alistp class-alist))
+                  :stobjs state))
+  (extend-class-alist-using-classpath*-aux 1000000000 class-names classpath excluded-prefixes class-alist state))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -495,16 +544,6 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-;; todo: use this
-(defun bool-intro-rules ()
-  (declare (xargs :guard t))
-  '(;; these introduce boolor / booland , which pruning doesn't handle well:
-    boolif-when-quotep-arg2 ; introduces boolor, or booland of not
-    boolif-when-quotep-arg3 ; introduces boolor of not, or booland
-    boolif-x-x-y-becomes-boolor ; introduces boolor
-    boolif-x-y-x-becomes-booland ; introduces booland
-    ))
-
 ;; Returns (mv erp failedp state)
 (defun run-formal-test-on-method (method-id class-name methods-expected-to-fail error-on-unexpectedp method-info-alist assumptions classes-to-assume-initialized class-alist count-hits print extra-rules remove-rules prune-precise prune-approx monitor assume-object-params-non-null assume-java-type-ranges state)
   (declare (xargs :guard (and (jvm::method-idp method-id)
@@ -574,12 +613,12 @@
                                ;; remove-rules, to remove from default set (since boolif isn't handled right by pruning -- todo, maybe it is handled now?):
                                ;; todo: commenting these out caused a loop:
                                (append '(;MYIF-OF-T-BECOMES-BOOLOR
-                                         MYIF-BECOMES-BOOLIF-T-ARG2
-                                         MYIF-BECOMES-BOOLIF-NIL-ARG1
+                                         ;MYIF-BECOMES-BOOLIF-T-ARG2
+                                         ;MYIF-BECOMES-BOOLIF-NIL-ARG1
                                          ;MYIF-OF-NIL-BECOMES-BOOLAND
-                                         MYIF-BECOMES-BOOLIF-AXE
+                                         ;MYIF-BECOMES-BOOLIF-AXE
                                          )
-                                       ;; (bool-intro-rules)
+                                       (boolif-removal-rules) ; because rule-alists-for-unroll brings in the boolif-removal-rules
                                        (sbvlt-of-bvif-rules) ; caused problems with BinarySearch ; todo: make cheap versions?
                                        remove-rules)
                                nil ; extra-assumption-rules ; consider adding support for this
@@ -617,16 +656,16 @@
        ;;        (dag2term dag) ;todo: limit
        ;;        nil))
        ;; put boolifs back:
-       ((mv erp dag state) ; todo: use jvm rewriter here?
-        (simp-dag dag :rules (set-difference-equal
-                               (append (formal-unit-tester-extra-simplification-rules)
-                                       ;; '(booland-becomes-boolif
-                                       ;;   boolor-becomes-boolif)
-                                       )
-                               nil ;; (bool-intro-rules)
-                               )
-                  :check-inputs nil))
-       ((when erp) (mv erp t state))
+       ;; ((mv erp dag state) ; todo: use jvm rewriter here?
+       ;;  (simp-dag dag :rules (set-difference-equal
+       ;;                         (append (formal-unit-tester-extra-simplification-rules)
+       ;;                                 ;; '(booland-becomes-boolif
+       ;;                                 ;;   boolor-becomes-boolif)
+       ;;                                 )
+       ;;                         nil ;; (boolif-removal-rules)
+       ;;                         )
+       ;;            :check-inputs nil))
+       ;; ((when erp) (mv erp t state))
        (- (cw "Done unrolling code (~x0 nodes))~%" (len dag)))
        ;; Handle the :assert case, if applicable:
        ((mv erp dag state)
@@ -638,7 +677,7 @@
                  ((mv erp dag state)
                   (simp-dag dag
                             :rules (append (set-difference-equal (amazing-rules-bv)
-                                                                 (append ;; (bool-intro-rules)
+                                                                 (append ;; (boolif-removal-rules) ; todo: put back
                                                                          remove-rules))
                                            extra-rules)
                             :use-internal-contextsp t
@@ -674,7 +713,7 @@
        ;; Make the rule-alist:
        (rules (append extra-rules
                       (set-difference-eq (formal-unit-tester-extra-simplification-rules)
-                                         (append ;; (bool-intro-rules)
+                                         (append ;; (boolif-removal-rules)
                                           remove-rules))))
        ((mv erp rule-alist) (make-rule-alist rules (w state)))
        ((when erp) (mv :error-making-rule-list t state))
@@ -821,21 +860,24 @@
        (class-info (lookup-equal class-name class-alist))
 
        (mentioned-classes (mentioned-classes-from-class-info class-info))
-       (mentioned-classes (append mentioned-classes
-                                  extra-classes)
+       (- (cw "(Mentioned classes to bring in: ~X01)~%" mentioned-classes nil))
+       (relevant-classes (append mentioned-classes
+                                 extra-classes)
                           ;; (remove-equal "java.lang.AssertionError" ; special case, we don't want to start creating the error objects (and that code may be provably unreachable once we try to prune), so we now we remove the class -- instead, we are trying to just not open NEW when this is the class
                           ;;               mentioned-classes)
                           )
-       (- (cw "(Mentioned classes to bring in: ~X01)~%" mentioned-classes nil))
 
        ;; TODO: Build in many more classes?
        ;; TODO: Should we save these when we build the FUT executable?
        ;; TODO: Any way to track these dependencies?
+       ;; We could use extend-class-alist-using-classpath* here, but that brings in a lot, including stuff (e.g., javax.crypto.Cipher) that we may not have.
        ((mv erp class-alist state)
-        (extend-class-alist-using-classpath mentioned-classes ;'("java.lang.Object" "java.lang.Class" "java.lang.Math")
+        (extend-class-alist-using-classpath relevant-classes ;'("java.lang.Object" "java.lang.Class" "java.lang.Math")
                                             classpath
+                                            ;; '("javax.crypto") ; excluded-prefixes
                                             class-alist state))
        ((when erp) (mv erp nil state))
+       (- (cw "(All classes brought in: ~X01)~%" (strip-cars class-alist) nil))
 
        ;; ;; (- (cw "Class name: ~s0~%" class-name))
        ;; (absolute-path-to-class-file (concatenate 'string absolute-path-no-extension ".class"))
@@ -902,7 +944,7 @@
                                 (prune-precise '10000) ; todo: can explode
                                 (prune-approx 't)
                                 (monitor 'nil)
-                                (print 'nil)
+                                (print ':brief)
                                 (assume-object-params-non-null 't)
                                 (assume-java-type-ranges 't)
                                 (extra-classes 'nil))
@@ -935,6 +977,8 @@
                                          ;;(assumptions 'nil)
                                          (methods ':auto) ;;which methods to test (default is ones whose names start with "test" or "fail_test")
                                          (classes-to-assume-initialized ':system)
+                                         (expected-failures ':auto)
+                                         (error-on-unexpectedp 'nil) ; for non-interactive use, don't cause hard error on unexpected result
                                          (count-hits 'nil)
                                          (extra-rules 'nil)
                                          (remove-rules 'nil)
@@ -950,8 +994,8 @@
                    ;;',assumptions
                    ,methods
                    ,classes-to-assume-initialized
-                   :auto ; methods-expected-to-fail
-                   nil ; error-on-unexpectedp, don't cause hard error on unexpected result
+                   ,expected-failures
+                   ,error-on-unexpectedp
                    ,count-hits
                    ,print
                    ,extra-rules

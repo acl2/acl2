@@ -44,7 +44,13 @@
 ;        innermost group around the item, or of the pattern, also in
 ;        the alternatives that follow; a group with flags changes it
 ;        inside the group.  (The white space of the rule sp can be there
-;        with the flag on or off.)
+;        with the flag on or off.)  Where the flag x is on, a ws takes
+;        all the white space and all the comments that are there: what
+;        follows it does not start with white space or with "#".  A sp
+;        takes all the white space that is there, with the flag on or
+;        off.  This says which of the two rules has the white space
+;        where either could, as between the braces of a counted
+;        operator.
 ; [SC2]  No bare white space with the flag x: where the flag x is on, a
 ;        character of the rule white-space and the character "#" are
 ;        read only by the rule ws, not by the rules literal,

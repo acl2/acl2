@@ -592,6 +592,9 @@
             ((unless found)
              (reterr (list :invalid span
                            "a struct expression of no struct or variant")))
+            ((when expr.et-cetera)
+             (reterr (list :invalid span
+                           "a struct expression with .. and no base")))
             (keys (struct-expr-field-list-keys expr.fields))
             ((unless (no-duplicatesp-equal keys))
              (reterr (list :invalid span "a field given twice")))

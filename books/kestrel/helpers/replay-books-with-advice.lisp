@@ -1,6 +1,6 @@
 ; Replaying many books with proof advice
 ;
-; Copyright (C) 2022-2024 Kestrel Institute
+; Copyright (C) 2022-2026 Kestrel Institute
 ;
 ; License: A 3-clause BSD license. See the file books/3BSD-mod.txt.
 ;
@@ -15,7 +15,7 @@
 (include-book "kestrel/utilities/defmergesort" :dir :system)
 (include-book "std/util/bstar" :dir :system)
 (include-book "replay-book-with-advice")
-(include-book "kestrel/strings-light/string-starts-withp" :dir :system)
+(include-book "kestrel/strings-light/string-starts-with-anyp" :dir :system)
 (include-book "kestrel/utilities/shuffle-list2" :dir :system)
 
 (defun cons-with-string-carp (x)
@@ -66,13 +66,7 @@
              (group-pairs new-pairs (acons car cdrs acc)))))))
 
 ;move
-(defun string-starts-any-withp (string prefixes)
-  (declare (xargs :guard (and (stringp string)
-                              (string-listp prefixes))))
-  (if (endp prefixes)
-      nil
-    (or (string-starts-withp string (first prefixes))
-        (string-starts-any-withp string (rest prefixes)))))
+
 
 (defun clear-keys-with-matching-prefixes (alist prefixes acc)
   (declare (xargs :guard (and (alistp alist)
@@ -83,7 +77,7 @@
       (reverse acc)
     (let* ((pair (first alist))
            (key (car pair)))
-      (if (string-starts-any-withp key prefixes)
+      (if (string-starts-with-anyp key prefixes)
           ;; Drop it:
           (clear-keys-with-matching-prefixes (rest alist) prefixes acc)
         (clear-keys-with-matching-prefixes (rest alist) prefixes (cons pair acc))))))

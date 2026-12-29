@@ -6558,6 +6558,21 @@
            pattern-irrefutable-p
            same-items-env-p))
 
+(defrule check-function-param-list-patterns-correct
+  :short "The checker of patterns reports an error
+          for the parameters of a function whose patterns have their types
+          exactly when the judgment on these patterns does not hold."
+  (implies (mv-nth 0 (function-param-list-env params env))
+           (iff (check-function-param-list-patterns
+                 params
+                 env
+                 (crate-inhabited-adts (typing-env->sigs env)))
+                (not (function-param-list-patterns-p params env))))
+  :use (:instance check-function-param-list-patterns-iff-not-patterns-p
+                  (env2 env)
+                  (inh (crate-inhabited-adts (typing-env->sigs env))))
+  :enable same-items-env-p)
+
 (defruledl check-function-patterns-iff-not-function-patterns-p
   (implies (and (function-typing-p item typing env)
                 (same-items-env-p env env2)

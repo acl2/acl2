@@ -11,6 +11,7 @@
 (in-package "RUST")
 
 (include-book "grammar")
+(include-book "side-conditions")
 
 (include-book "projects/abnf/parsing-tools/defdefparse" :dir :system)
 (include-book "std/basic/two-nats-measure" :dir :system)
@@ -44,15 +45,21 @@
      and the five that choose among the trees of a text
      (@('[SC4]') and @('[SC11]') to @('[SC14]')).
      So it returns at most one tree for a text.
-     The tree is meant to be how the parser of the crate reads the text;
-     the comparison with the crate checks which texts have a tree,
-     and not yet that reading, for which the pattern of a tree
-     of the grammar is needed (see @(see regex-differential-testing)).
+     The eight are stated as predicates on trees,
+     without the parser (see @(see regex-side-conditions));
+     on the texts of a test, the tree that the parser returns
+     is the only tree of the text that meets them
+     (see @(see regex-differential-testing)).
+     The tree is how the parser of the crate reads the text,
+     for every text of the comparison with the crate
+     that the parser of the crate accepts:
+     the pattern of the tree (see @(see regex-abstraction))
+     is the pattern of the syntax tree of the crate
+     (see @(see regex-differential-testing)).
      The function does not apply the eight other side conditions,
      which say which texts are not patterns though they have a tree:
      a tree that it returns may break one of them.
-     Those are still to state as predicates on trees
-     (see @(see regex-crate)).")
+     The functions that give the pattern of a tree apply those.")
    (xdoc::h3 "The flag x")
    (xdoc::p
     "Where the flag @('x') is off, the rule @('ws'),
@@ -73,7 +80,11 @@
      The functions that are written by hand take the state of the flag
      and call the functions of one family or of the other.
      Those for the rules in which an item can set the flag
-     for the rest of its group also return its state.")
+     for the rest of its group also return its state,
+     which the functions @(tsee regex-x-after-flags)
+     and @(tsee regex-x-after-set-flags) give:
+     they are in the book of the side conditions,
+     which uses them too (see @(see regex-side-conditions)).")
    (xdoc::h3 "The functions that are written by hand")
    (xdoc::ul
     (xdoc::li
@@ -104,9 +115,12 @@
    (xdoc::p
     "The functions are proved to end, to return trees or errors,
      and to leave no more input than they are given.
-     That a tree that @(tsee regex-parse) returns is a tree of the grammar
-     whose terminals are the text is not proved; it is checked on each tree
-     of the comparison with the crate, which also checks
+     The tree that @(tsee regex-parse) returns for a text
+     is proved to have the characters of the text
+     (see @(see regex-parser-input-decomposition))
+     and to be a tree of the grammar
+     (see @(see regex-parser-grammar-soundness)).
+     The comparison with the crate checks
      that the function returns a tree for each text
      that the parser of the crate accepts, and for no other text
      but those that break one of the eight side conditions
@@ -504,78 +518,6 @@
 
 ;;;;;;;;;;;;;;;;;;;;
 
-(define regex-x-after-flags ((flags abnf::stringp) (x booleanp))
-  :returns (new-x booleanp)
-  :short "The state of the flag @('x') after a list of flags."
-  :long
-  (xdoc::topstring
-   (xdoc::p
-    "The list is given as its characters.
-     The flag is on if the letter @('x') is before the hyphen,
-     or if there is no hyphen; off if it is after the hyphen;
-     and as it was if the list does not have the letter.
-     If the letter is there twice, the first one counts:
-     such a list breaks the side condition @('[SC6]')."))
-  (cond ((endp flags) (and x t))
-        ((equal (car flags) (char-code #\x)) t)
-        ((equal (car flags) (char-code #\-))
-         (and (not (member-equal (char-code #\x) (cdr flags)))
-              x
-              t))
-        (t (regex-x-after-flags (cdr flags) x)))
-)
-
-(define regex-x-after-set-flags ((tree abnf::treep) (x booleanp))
-  :returns (new-x booleanp)
-  :short "The state of the flag @('x') after an item that sets flags."
-  :long
-  (xdoc::topstring
-   (xdoc::p
-    "The tree is one of the rule @('set-flags'),
-     whose two alternatives start with a parenthesis,
-     the rule @('ws') and a question mark.
-     What follows these three has the flags."))
-  (abnf::tree-case
-   tree
-   :leafterm (and x t)
-   :leafrule (and x t)
-   :nonleaf (regex-x-after-flags
-             (abnf::tree-list-list->string (nthcdr 3 tree.branches))
-             x))
-)
-
-;;;;;;;;;;;;;;;;;;;;
-
-(define regex-next-after-hyphen ((input nat-listp) (x booleanp))
-  :returns (next acl2::maybe-natp)
-  :short "The character that comes next after the hyphen of a class,
-          for the side condition @('[SC14]')."
-  :long
-  (xdoc::topstring
-   (xdoc::p
-    "The input is what follows the hyphen.
-     Where the flag @('x') is off,
-     the character is the first one of the input.
-     Where it is on, the character is the first one
-     that is not white space, with one @('#') passed over before it;
-     if there is none, it is the first one of the input.
-     This is the function @('peek_space') of the parser of the crate
-     (@('regex-syntax') 0.8.12, file @('src/ast/parse.rs')),
-     which does not pass over a comment
-     as the rest of that parser does (see @(see regex-grammar))."))
-  (b* ((first (and (consp input) (lnfix (car input))))
-       ((unless x) first)
-       ((mv & input1) (regex-parse-on-sp input))
-       ((mv mark input2) (abnf::parse-ichars "#" input1))
-       ((mv & input3) (regex-parse-on-sp input2))
-       (rest (if (fty::reserrp mark) input1 input3)))
-    (if (consp rest)
-        (lnfix (car rest))
-      first))
-)
-
-;;;;;;;;;;;;;;;;;;;;
-
 (define regex-parse-class-start ((input nat-listp) (x booleanp))
   :returns (mv (tree abnf::tree-resultp)
                (rest-input nat-listp))
@@ -811,6 +753,7 @@
 
   :hints (("Goal" :in-theory (enable o< o-finp two-nats-measure)))
   :verify-guards nil
+  :flag-local nil
   ///
 
   (std::defret-mutual len-of-regex-parse-classes
@@ -1070,7 +1013,7 @@
          ((mv alternation input6 &)
           (regex-parse-alternation
            input5
-           (regex-x-after-flags (abnf::tree->string flags) x)))
+           (regex-x-after-flags (regex-tree-codes flags) x)))
          ((when (fty::reserrp alternation))
           (mv (fty::reserrf-push alternation) input6))
          ((mv close input7) (abnf::parse-ichars ")" input6))
@@ -1088,6 +1031,7 @@
 
   :hints (("Goal" :in-theory (enable o< o-finp two-nats-measure)))
   :verify-guards nil
+  :flag-local nil
   ///
 
   (std::defret-mutual len-of-regex-parse-patterns

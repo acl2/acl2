@@ -1531,6 +1531,16 @@
     sbvlt-of-bvif-when-not-sbvlt-arg3-alt
     sbvlt-of-bvif-when-not-sbvlt-arg4-alt))
 
+;; todo: use this
+(defun boolif-removal-rules ()
+  (declare (xargs :guard t))
+  '(;; these introduce boolor / booland , which pruning doesn't handle well:
+    boolif-when-quotep-arg2 ; introduces boolor, or booland of not
+    boolif-when-quotep-arg3 ; introduces boolor of not, or booland
+    boolif-x-x-y-becomes-boolor ; introduces boolor
+    boolif-x-y-x-becomes-booland ; introduces booland
+    ))
+
 ;; Used during lifting and after
 (defun formal-unit-tester-extra-simplification-rules ()
   (declare (xargs :guard t))
@@ -1579,7 +1589,9 @@
             sbvlt-of-0-and-sbvdiv
             sbvlt-false-when-sbvlt-gen ; move to more basic rule set (but this is in a big expensive file that we may not want to depend on)
             )
-          (amazing-rules-spec-and-dag)))
+          (set-difference-eq (amazing-rules-spec-and-dag)
+                             (boolif-removal-rules) ; need to keep boolif, since STP and pruning know about it
+                             )))
 
 ;; ;;only used just below?
 ;; (defun formal-unit-tester-extra-simplification-rules-no-boolif ()
@@ -1601,7 +1613,7 @@
             equal-of-addressfix-same
             jvm::execute-model-static-boolean-method
             ;boolif ; why? ; note that Axe (specifically STP) does better with boolif than with myif
-            booland ; why?
+            ;booland ; why?
             myif-becomes-bv-array-if-axe ; proofs using this essentially require some of the rules just below too ; todo: push back to more fundamental rule set, maybe even into the unroller
             bv-arrayp-of-bv-array-write ; needed for myif-becomes-bv-array-if-axe
             bv-arrayp-of-bv-array-if

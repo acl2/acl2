@@ -25,6 +25,7 @@
 (include-book "parse-decimal-digits")
 (include-book "string-ends-withp")
 (include-book "string-starts-withp")
+(include-book "string-starts-with-anyp")
 (include-book "add-prefix-to-strings")
 (include-book "strip-prefix-from-string")
 (include-book "strip-suffix-from-string")

@@ -13,9 +13,6 @@
 (include-book "abstract-syntax")
 (include-book "syntax-trees")
 
-(include-book "kestrel/unicode/utf-8" :dir :system)
-(include-book "kestrel/utilities/strings/strings-codes" :dir :system)
-
 (local (include-book "kestrel/arithmetic-light/plus" :dir :system))
 (local (include-book "std/lists/top" :dir :system))
 
@@ -104,37 +101,6 @@
      see @(see regex-syntax-tree-pattern-theorems)."))
   :order-subtopics t
   :default-parent t)
-
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-
-(defrulel unsigned-byte-listp-8-of-uchar=>utf8-when-scalar-value-p
-  (implies (unicode::scalar-value-p sv)
-           (acl2::unsigned-byte-listp 8 (acl2::uchar=>utf8 sv)))
-  :enable unicode::uchar?-is-scalar-value-p)
-
-(defrulel unsigned-byte-listp-8-of-ustring=>utf8-when-scalar-value-listp
-  (implies (unicode::scalar-value-listp svs)
-           (acl2::unsigned-byte-listp 8 (acl2::ustring=>utf8 svs)))
-  :induct (len svs)
-  :enable len)
-
-(define regex-ast-string-name ((string unicode::scalar-value-listp))
-  :returns (name stringp)
-  :short "The name of the abstract syntax for a string of a tree."
-  :long
-  (xdoc::topstring
-   (xdoc::p
-    "A string of a tree is a list of scalar values.
-     A name of the abstract syntax is an ACL2 string
-     whose characters have the codes of the bytes
-     of the UTF-8 encoding of the name (see @(see regex-abstract-syntax)).
-     The encoder is that of @('[books]/unicode')
-     (@('acl2::ustring=>utf8'))."))
-  (acl2::nats=>string
-   (acl2::ustring=>utf8 (unicode::scalar-value-list-fix string)))
-  :guard-hints
-  (("Goal" :in-theory (enable unicode::ustring?-is-scalar-value-listp)))
-  :hooks (:fix))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -309,11 +275,12 @@
   (regex-ast-class-unicode-kind-case
    kind
    :one-letter (regex-unicode-class-property
-                (regex-ast-string-name (list kind.a0)))
-   :named (regex-unicode-class-property (regex-ast-string-name kind.a0))
+                (regex-name-from-scalar-values (list kind.a0)))
+   :named (regex-unicode-class-property
+           (regex-name-from-scalar-values kind.a0))
    :named-value (regex-unicode-class-property-value
-                 (regex-ast-string-name kind.name)
-                 (regex-ast-string-name kind.value)
+                 (regex-name-from-scalar-values kind.name)
+                 (regex-name-from-scalar-values kind.value)
                  (regex-ast-class-unicode-op-kind-case kind.op
                                                        :not-equal t
                                                        :otherwise nil)))
@@ -504,7 +471,7 @@
                group.kind
                :capture-index (regex-pattern-capture sub)
                :capture-name (regex-pattern-named-capture
-                              (regex-ast-string-name
+                              (regex-name-from-scalar-values
                                (regex-ast-capture-name->name group.kind.name))
                               sub)
                :non-capturing (regex-pattern-group
