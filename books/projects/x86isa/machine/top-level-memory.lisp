@@ -88,12 +88,12 @@
    </p>
    <p>
    If the operand size is 6, the operand must be an m16:32 pointer.
-   If the operand size is 10, the operand must an m16:64 pointer.
+   If the operand size is 10, the operand must be an m16:64 pointer.
    If the operand size is 4, it may be either an m16:16 pointer or not;
    in this case, the @('memory-ptr?') argument is used to
    determine whether the address should be aligned
    at a word or doubleword boundary.
-   If the operand size is 1, 2, 8, or 16,
+   If the operand size is 1, 2, 8, 16, 32, or 64,
    it cannot be a memory pointer of the form m16:xx.
    </p>"
   (b* ((addr (the (signed-byte #.*max-linear-address-size*) addr))
