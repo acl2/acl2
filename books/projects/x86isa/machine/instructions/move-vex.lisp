@@ -240,33 +240,16 @@
                    x86))
 
        ;; Obtain the address of the destination operand, if in memory.
-       ;; Read the value from register or memory.
-       ;; There is no alignment check, since it is an 'unaligned' move.
-       ;; Also see Intel Manual Volume 1 (Jun 2025), Table 14-23.
-       (inst-ac? nil)
        ((mv flg
-            & ; old value of the operand
-            (the (integer 0 4) increment-rip-by)
             (the (signed-byte 64) addr) ; 0 if destination is register
+            (the (integer 0 4) increment-rip-by)
             x86)
-        (x86-operand-from-modr/m-and-sib-bytes proc-mode
-                                               (if (= operand-size 16)
-                                                   #.*vex-xmm-access*
-                                                 #.*ymm-access*)
-                                               operand-size
-                                               inst-ac?
-                                               nil ; memory-ptr?
-                                               seg-reg
-                                               p4?
-                                               temp-rip
-                                               rex-byte
-                                               r/m
-                                               mod
-                                               sib
-                                               0 ; no immediate operand
-                                               x86))
-       ((when flg)
-        (!!ms-fresh :x86-operand-from-modr/m-and-sib-bytes flg))
+        (if (int= mod #b11)
+            (mv nil 0 0 x86)
+          (x86-effective-addr proc-mode p4? temp-rip rex-byte r/m mod sib
+                              0 ; no immediate operand
+                              x86)))
+       ((when flg) (!!ms-fresh :x86-effective-addr-error flg))
 
        ;; Increment the instruction pointer in the temp-rip variable.
        ((mv flg (the (signed-byte #.*max-linear-address-size*) temp-rip))
@@ -284,6 +267,9 @@
        ;; In our model, MAXVL is 512,
        ;; because our model of the x86 state has just the ZMM registers,
        ;; whose lower bits are aliased to YMM and XMM.
+       ;; There is no alignment check, since it is an 'unaligned' move.
+       ;; Also see Intel Manual Volume 1 (Jun 2025), Table 14-23.
+       (inst-ac? nil)
        ((mv flg x86)
         (x86-operand-to-zmm/mem proc-mode
                                 (if (= operand-size 16)
