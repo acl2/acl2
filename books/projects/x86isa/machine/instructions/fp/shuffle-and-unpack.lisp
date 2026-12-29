@@ -286,9 +286,6 @@
   :returns (x86 x86p :hyp (x86p x86))
 
   :prepwork
-  ;; This is one of those cases where without this dumb lemma
-  ;; logtail-96-of-usb-128, the guard proof succeeds if :guard-debug t
-  ;; is provided.
   ((local
     (defthm-unsigned-byte-p logtail-96-of-usb-128
       :hyp (unsigned-byte-p 128 x)
@@ -402,9 +399,6 @@
   :returns (x86 x86p :hyp (x86p x86))
 
   :prepwork
-  ;; This is one of those cases where without this dumb lemma
-  ;; logtail-64-of-usb-128, the guard proof succeeds if :guard-debug t
-  ;; is provided.
   ((local
     (defthm-unsigned-byte-p logtail-64-of-usb-128
       :hyp (unsigned-byte-p 128 x)
