@@ -72,11 +72,11 @@
  [AMD 3, Oct 2026, page 309] describes the destination value
  as invalid when the generator is not ready.</p>
 
- <p>Note from the Intel Manual (March 2017, Vol. 1, Section 7.3.17):</p>
+ <p>Note from [Intel 1, Sep 2026, Section 7.3.17.1]:</p>
 
  <p><em>Under heavy load, with multiple cores executing RDRAND in parallel, it
  is possible, though unlikely, for the demand of random numbers by software
- processes or threads to exceed the rate at which the random number generator
+ processes/threads to exceed the rate at which the random number generator
  hardware can supply them. This will lead to the RDRAND instruction returning
  no data transitorily. The RDRAND instruction indicates the occurrence of this
  rare situation by clearing the CF flag.</em></p>
