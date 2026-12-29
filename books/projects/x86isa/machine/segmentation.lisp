@@ -924,6 +924,23 @@
               (= ldtr.ti 0)))))
 
 ;; ======================================================================
+(define selector-error-code ((selector :type (unsigned-byte 16)))
+  :parents (segmentation)
+  :short "Error code of an exception that refers to a segment selector."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "The error code has the index and the TI flag of the selector
+     (see @(tsee segment-selectorBits)),
+     and the EXT and IDT flags in place of the RPL
+     [Intel 3A, Sep 2026, Section 7.13].
+     This function returns the error code with both flags clear,
+     i.e. for a selector that refers to the GDT or to the LDT,
+     and for an exception that does not occur
+     during the delivery of an interrupt or of an earlier exception."))
+  (logand #xFFFC selector))
+
+;; ======================================================================
 ;; The model state has two seperate sets of fields for system segment registers
 ;; and regular segment registers. The code to load these is basically identical
 ;; except for using different updaters and different sized reads. We use the
@@ -977,7 +994,9 @@
 
          (b* (((segment-selectorBits selector))
               ((when (invalid-ldt-reference-p selector.ti x86))
-               (mv (list :gp selector :invalid-ldtr) 0 x86))
+               (mv (list :gp (selector-error-code selector) :invalid-ldtr)
+                   0
+                   x86))
               (offset (ash selector.index 3))
               ;; The TI flag of the selector selects the GDT or the current LDT
               ;; [Intel 3A, Sep 2026, Section 3.4.2].
@@ -1002,7 +1021,9 @@
                      (mv :non-canonical-descriptor-addr 0 x86)))
                  (mv nil descriptor-addr x86)))
               ((when gp-selector?)
-               (mv (list :gp selector gp-selector?) 0 x86))
+               (mv (list :gp (selector-error-code selector) gp-selector?)
+                   0
+                   x86))
 
               (prev-implicit-supervisor-access (implicit-supervisor-access x86))
               (x86 (!implicit-supervisor-access t x86))

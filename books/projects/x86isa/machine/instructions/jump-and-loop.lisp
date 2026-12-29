@@ -511,7 +511,7 @@ indirectly with a memory location \(m16:16 or m16:32 or m16:64\).</p>"
         (!!fault-fresh :gp 0 :gp-nullselector 0)) ;; #GP(0)
 
        ((when (invalid-ldt-reference-p sel-ti x86))
-        (!!fault-fresh :gp selector :invalid-ldtr))
+        (!!fault-fresh :gp (selector-error-code selector) :invalid-ldtr))
 
        ((mv dt-base-addr dt-limit)
         (if (equal sel-ti 0)
@@ -544,7 +544,7 @@ indirectly with a memory location \(m16:16 or m16:32 or m16:64\).</p>"
        (largest-address (+ (ash sel-index 3) 7))
        ((when (< dt-limit largest-address))
         (!!fault-fresh
-         :gp sel-index ;; #GP(selector)
+         :gp (selector-error-code selector) ;; #GP(selector)
          :gp-selector-limit-check-failed (list selector dt-base-addr dt-limit)))
 
        ;; Now that we know the segment selector is valid, we check if
@@ -599,7 +599,7 @@ indirectly with a memory location \(m16:16 or m16:32 or m16:64\).</p>"
               (code-segment-descriptorBits->msb-of-type descriptor))
              ((unless (= msb-of-type 1))
               (!!fault-fresh
-               :gp sel-index ;; #GP(selector)
+               :gp (selector-error-code selector) ;; #GP(selector)
                :jmp-far-data-segment sel-index))
 
              ;; Ensure that D = 0 in 64-bit mode:
@@ -608,7 +608,7 @@ indirectly with a memory location \(m16:16 or m16:32 or m16:64\).</p>"
              ;; (see 64-BIT-MODEP):
              ((when (and (eql proc-mode #.*64-bit-mode*) (= d 1)))
               (!!fault-fresh
-               :gp sel-index ;; #GP(selector)
+               :gp (selector-error-code selector) ;; #GP(selector)
                :cs.d=1-in-64-bit-mode sel-index))
 
              ;; Privilege check (differs for conforming and nonconforming
@@ -628,7 +628,7 @@ indirectly with a memory location \(m16:16 or m16:32 or m16:64\).</p>"
              ;; If access is not allowed, #GP(segment-selector) is raised.
              ((when (not allowed))
               (!!fault-fresh
-               :gp sel-index ;; #GP(selector)
+               :gp (selector-error-code selector) ;; #GP(selector)
                :privilege-check-fail (acons :dpl dpl
                                             (acons :cpl cpl
                                                    (acons :rpl sel-rpl nil)))))
@@ -637,7 +637,7 @@ indirectly with a memory location \(m16:16 or m16:32 or m16:64\).</p>"
              (p (code-segment-descriptorBits->p descriptor))
              ((unless (= p 1))
               (!!fault-fresh
-               :np sel-index ;; #NP(selector)
+               :np (selector-error-code selector) ;; #NP(selector)
                :code-segment-not-present sel-index))
 
              ;; Trimming the offset based on the operand-size,
@@ -709,7 +709,7 @@ indirectly with a memory location \(m16:16 or m16:32 or m16:64\).</p>"
        (largest-address (+ (ash sel-index 3) 15))
        ((when (< dt-limit largest-address))
         (!!fault-fresh
-         :gp sel-index ;; #GP(selector)
+         :gp (selector-error-code selector) ;; #GP(selector)
          :gp-selector-limit-check-failed (list selector dt-base-addr dt-limit)))
        ((mv flg (the (unsigned-byte 128) descriptor) x86)
         ;; [TO-DO@Shilpi]: I believe I should use :x below and not
@@ -745,7 +745,7 @@ indirectly with a memory location \(m16:16 or m16:32 or m16:64\).</p>"
              ((when (not (and (<= cpl dpl)
                               (<= sel-rpl dpl))))
               (!!fault-fresh
-               :gp sel-index ;; #GP(selector)
+               :gp (selector-error-code selector) ;; #GP(selector)
                :privilege-check-fail (acons :dpl dpl
                                             (acons :cpl cpl
                                                    (acons :rpl sel-rpl nil)))))
@@ -767,7 +767,8 @@ indirectly with a memory location \(m16:16 or m16:32 or m16:64\).</p>"
                              :call-gate-code-segment-nullselector 0))
 
              ((when (invalid-ldt-reference-p cs-sel-ti x86))
-              (!!fault-fresh :gp cs-selector :invalid-ldtr))
+              (!!fault-fresh :gp (selector-error-code cs-selector)
+                             :invalid-ldtr))
 
              ;; Is the call gate code segment selector index outside
              ;; the descriptor table limit?  If so, #GP(code segment
@@ -798,7 +799,7 @@ indirectly with a memory location \(m16:16 or m16:32 or m16:64\).</p>"
              ;; AMD manual, Dec'17, Volume 2, Figures 4-14 and 4-20).
              (largest-address (+ (ash cs-sel-index 3) 7))
              ((when (< cs-dt-limit largest-address))
-              (!!fault-fresh :gp cs-sel-index
+              (!!fault-fresh :gp (selector-error-code cs-selector)
                              :gp-selector-limit-check-failed (list
                                                               cs-selector
                                                               cs-dt-base-addr
@@ -823,7 +824,7 @@ indirectly with a memory location \(m16:16 or m16:32 or m16:64\).</p>"
               (ia32e-valid-code-segment-descriptor-p cs-descriptor))
              ((when (not valid?))
               (!!fault-fresh
-               :gp cs-sel-index ;; #GP(selector)
+               :gp (selector-error-code cs-selector) ;; #GP(selector)
                :call-gate-code-segment-descriptor-invalid (cons reason cs-descriptor)))
 
              ;; Checking the privileges of the code segment:
@@ -835,7 +836,7 @@ indirectly with a memory location \(m16:16 or m16:32 or m16:64\).</p>"
                         (and ;; Non-conforming code segment
                          (equal c-bit 0)
                          (not (eql cs-dpl cpl)))))
-              (!!fault-fresh :gp cs-sel-index ;; #GP(selector)
+              (!!fault-fresh :gp (selector-error-code cs-selector) ;; #GP(selector)
                              :privilege-check-fail (acons :c-bit c-bit
                                                           (acons :cpl cpl
                                                                  (acons :cs-dpl cs-dpl nil)))))
@@ -894,7 +895,7 @@ indirectly with a memory location \(m16:16 or m16:32 or m16:64\).</p>"
     ;; If it is not a code segment or call gate descriptor, since we are in
     ;; 64-bit mode for now, #GP(selector) is raised.
     (!!fault-fresh
-     :gp sel-index ;; #GP(selector)
+     :gp (selector-error-code selector) ;; #GP(selector)
      :either-both-code-segment-or-call-gate-are-absent-or-some-other-descriptor-is-present
      (cons reason2 descriptor))))
 
