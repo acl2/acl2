@@ -54,6 +54,29 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
+;; Rules about rb-1
+
+(defthm rb-1-returns-no-error-strong
+  (implies (posp n)
+           (iff (mv-nth 0 (rb-1 n addr r-x x86))
+                (not (and (canonical-address-p addr)
+                          (canonical-address-p (+ -1 n addr))))))
+  :hints (("Goal" :in-theory (e/d (rb-1) nil))))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+;; Rules about rb
+
+(defthm rb-returns-no-error-app-view-strong
+  (implies (and (app-view x86)
+                (posp n))
+           (iff (mv-nth 0 (rb n addr r-x x86))
+                (not (and (canonical-address-p addr)
+                          (canonical-address-p (+ -1 n addr))))))
+  :hints (("Goal" :in-theory (enable rb))))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
 (defthm mv-nth-0-of-rb-1-of-xw
   (implies (not (equal :mem fld))
            (equal (mv-nth 0 (rb-1 n addr r-x (xw fld index val x86)))
