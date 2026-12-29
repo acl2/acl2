@@ -196,6 +196,20 @@
     *'l: { if true { break 'l &a; } if false { &&a } else { &&a } };
   }")
 
+; Values of breaks that do not fit the hint of the first one.
+
+(test-adjusted-typed
+ "fn f(c: bool) {
+    let mut a: u8 = 1u8;
+    ***loop { if c { break &&&a; } break & &mut { &&&a }; };
+    *loop {
+      if c { break &mut a; }
+      if c { break &2u8; }
+      break if c { &mut &mut 3u8 } else { & &mut 4u8 };
+    };
+  }
+  fn main() {}")
+
 ; Patterns: of a let, of parameters, of arms with and without a guard,
 ; and of an if let and a while let.
 

@@ -78,15 +78,16 @@
      such as one with an array @('[s; 2]')
      where the type of @('s') is not @('Copy').")
    (xdoc::p
-    "It divides type soundness into two claims,
-     which are not proved yet.
+    "It divides type soundness into two claims.
      The first is about the static semantics:
      a crate with typings (see @(tsee crate-typing-p))
      and valid patterns (see @(tsee crate-patterns-p))
      adjusts to a crate with adjusted typings,
-     which @(tsee crate-adjusted-typings) gives.
+     which @(tsee crate-adjusted-typings) gives
+     (proved in @(see adjustments-correctness)).
      The second is about the dynamic semantics:
-     a run of a crate with adjusted typings does not get stuck.")
+     a run of a crate with adjusted typings does not get stuck
+     (still to be proved).")
    (xdoc::p
     "What a typing is to mean for a run is as follows.
      If the evaluation of an expression ends with a value,
@@ -1169,20 +1170,23 @@
            :break-expression
            (b* (((mv & target)
                  (break-target-list-lookup (label-name expr.label) targets))
-                (break-hint (break-target->hint target)))
+                (to (break-target->type target)))
              (rust$::expression-option-case
               expr.expression
-              :some (list (adjusted-typing-coerce
-                           expr.expression.val
-                           (expression-adjusted-typing expr.expression.val
-                                                       p0
-                                                       break-hint
-                                                       targets
-                                                       env)
-                           (expression-adjusted-type expr.expression.val
-                                                     p0
-                                                     break-hint)
-                           (break-target->type target)))
+              :some
+              (b* ((hint (expression-usable-hint expr.expression.val
+                                                 p0
+                                                 (break-target->hint target)
+                                                 to)))
+                (list (adjusted-typing-coerce
+                       expr.expression.val
+                       (expression-adjusted-typing expr.expression.val
+                                                   p0
+                                                   hint
+                                                   targets
+                                                   env)
+                       (expression-adjusted-type expr.expression.val p0 hint)
+                       to)))
               :none nil))
            :return-expression
            (rust$::expression-option-case
@@ -1237,26 +1241,34 @@
                    targets)
                   env))
            :if-expression
-           (b* ((p2 (part-0 (cddr parts))))
+           (b* ((p2 (part-0 (cddr parts)))
+                (hint1 (usable-hint (type-with-hint type1 hint)
+                                    hint
+                                    new-type)))
              (list* (conditions-adjusted-typing expr.conditions p0 targets env)
                     (adjusted-typing-block-coerce
                      expr.block
-                     (block-adjusted-typing expr.block p1 hint targets env)
-                     (type-with-hint type1 hint)
+                     (block-adjusted-typing expr.block p1 hint1 targets env)
+                     (type-with-hint type1 hint1)
                      new-type)
                     (rust$::expression-option-case
                      expr.else
-                     :some (list (adjusted-typing-else-coerce
-                                  expr.else.val
-                                  (expression-adjusted-typing expr.else.val
-                                                              p2
-                                                              hint
-                                                              targets
-                                                              env)
-                                  (expression-adjusted-type expr.else.val
-                                                            p2
-                                                            hint)
-                                  new-type))
+                     :some
+                     (b* ((hint2 (expression-usable-hint expr.else.val
+                                                         p2
+                                                         hint
+                                                         new-type)))
+                       (list (adjusted-typing-else-coerce
+                              expr.else.val
+                              (expression-adjusted-typing expr.else.val
+                                                          p2
+                                                          hint2
+                                                          targets
+                                                          env)
+                              (expression-adjusted-type expr.else.val
+                                                        p2
+                                                        hint2)
+                              new-type)))
                      :none nil)))
            :match-expression
            (cons (expression-adjusted-typing expr.scrutinee p0 nil targets env)
@@ -1367,6 +1379,7 @@
          (parts (node-typing->parts typing))
          (guardp (rust$::conditions-option-case arm.guard :some))
          (body-typing (if guardp (part-1 parts) (part-0 parts)))
+         (hint (expression-usable-hint arm.body body-typing hint type))
          (body (adjusted-typing-coerce
                 arm.body
                 (expression-adjusted-typing arm.body
@@ -1463,6 +1476,7 @@
               :parts (cons (default-adjusted-typing) stmt-typings))
        :some
        (b* ((tail-typing (part-0 (node-typing-list-suffix stmts parts)))
+            (hint (expression-usable-hint tail?.val tail-typing hint type))
             (tail (adjusted-typing-coerce
                    tail?.val
                    (expression-adjusted-typing tail?.val
