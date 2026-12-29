@@ -371,9 +371,7 @@
           16))
 
        ;; Read the value from register or memory.
-       ;; There is an alignment check, since it is an 'aligned' move.
-       ;; Also see Intel Manual Volume 1 (Jun 2025), Table 14-22.
-       (inst-ac? t)
+       (inst-ac? :mandatory) ; Type 1 [Intel 2A, Sep 2026, Tables 2-15 and 2-18]
        ((mv flg
             (the (unsigned-byte 256) reg/mem-value)
             (the (integer 0 4) increment-rip-by)
@@ -396,7 +394,8 @@
                                                0 ; no immediate operand
                                                x86))
        ((when flg)
-        (!!ms-fresh :x86-operand-from-modr/m-and-sib-bytes flg))
+        (aligned-operand-error ctx :x86-operand-from-modr/m-and-sib-bytes
+                               flg x86))
 
        ;; Increment the instruction pointer in the temp-rip variable.
        ((mv flg (the (signed-byte #.*max-linear-address-size*) temp-rip))
@@ -495,33 +494,16 @@
                    x86))
 
        ;; Obtain the address of the destination operand, if in memory.
-       ;; Read the value from register or memory.
-       ;; There is an alignment check, since it is an 'aligned' move.
-       ;; Also see Intel Manual Volume 1 (Jun 2025), Table 14-22.
-       (inst-ac? t)
        ((mv flg
-            & ; old value of the operand
-            (the (integer 0 4) increment-rip-by)
             (the (signed-byte 64) addr) ; 0 if destination is register
+            (the (integer 0 4) increment-rip-by)
             x86)
-        (x86-operand-from-modr/m-and-sib-bytes proc-mode
-                                               (if (= operand-size 16)
-                                                   #.*vex-xmm-access*
-                                                 #.*ymm-access*)
-                                               operand-size
-                                               inst-ac?
-                                               nil ; memory-ptr?
-                                               seg-reg
-                                               p4?
-                                               temp-rip
-                                               rex-byte
-                                               r/m
-                                               mod
-                                               sib
-                                               0 ; no immediate operand
-                                               x86))
-       ((when flg)
-        (!!ms-fresh :x86-operand-from-modr/m-and-sib-bytes flg))
+        (if (int= mod #b11)
+            (mv nil 0 0 x86)
+          (x86-effective-addr proc-mode p4? temp-rip rex-byte r/m mod sib
+                              0 ; no immediate operand
+                              x86)))
+       ((when flg) (!!ms-fresh :x86-effective-addr-error flg))
 
        ;; Increment the instruction pointer in the temp-rip variable.
        ((mv flg (the (signed-byte #.*max-linear-address-size*) temp-rip))
@@ -539,6 +521,7 @@
        ;; In our model, MAXVL is 512,
        ;; because our model of the x86 state has just the ZMM registers,
        ;; whose lower bits are aliased to YMM and XMM.
+       (inst-ac? :mandatory) ; Type 1 [Intel 2A, Sep 2026, Tables 2-15 and 2-18]
        ((mv flg x86)
         (x86-operand-to-zmm/mem proc-mode
                                 (if (= operand-size 16)
@@ -553,7 +536,8 @@
                                 r/m
                                 mod
                                 x86))
-       ((when flg) (!!ms-fresh :x86-operand-to-zmm/mem flg))
+       ((when flg)
+        (aligned-operand-error ctx :x86-operand-to-zmm/mem flg x86))
 
        ;; Update the instruction pointer in the state.
        (x86 (write-*ip proc-mode temp-rip x86)))
