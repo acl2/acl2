@@ -64,6 +64,7 @@
 
   :long
   "<p>RDRAND first checks whether the hardware random number generator
+ (see @(tsee HW_RND_GEN))
  is ready. If it is ready, RDRAND writes the generated value to the
  destination operand and sets @('CF') to 1. Otherwise, RDRAND writes
  zero to the destination operand and sets @('CF') to 0.</p>

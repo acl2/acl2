@@ -84,6 +84,16 @@ HW_RND_GEN)\).</p>"
   ((size :type (integer 2 8))
    x86)
   :parents (other-non-deterministic-computations)
+  :short "Model of the hardware random number generator used by RDRAND."
+  :long
+  "<p>
+   This returns a bit that tells whether the generator is ready,
+   and a value of @('size') bytes.
+   In the logic, both are unknown values,
+   obtained via @('undef-flg') and @(tsee undef-read):
+   see @(see characterizing-undefined-behavior).
+   For execution, see @(see other-non-deterministic-computations-exec).
+   </p>"
   :inline nil
   :guard (or (equal size 2)
              (equal size 4)
