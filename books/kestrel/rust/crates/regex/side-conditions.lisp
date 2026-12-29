@@ -128,18 +128,21 @@
      with the state of the flag @('x'),
      and checks on each tree inside it the conditions of its rule
      (see @(tsee regex-rule-conditions-p)).")
-   (xdoc::h3 "What is not proved")
+   (xdoc::h3 "What is proved and what is not")
    (xdoc::p
     "The tree that the parser returns for a text
      (see @(see regex-parser)) has the characters of the text
      (see @(see regex-parser-input-decomposition)),
-     and it is a tree of the rule @('pattern') of the grammar
-     (see @(see regex-parser-grammar-soundness)).
-     No theorem says that it meets the side conditions,
-     so that @(tsee regex-pattern-tree-p) is true of it,
+     it is a tree of the rule @('pattern') of the grammar
+     (see @(see regex-parser-grammar-soundness)),
+     and, for a text of Unicode scalar values,
+     it meets the side conditions,
+     so that @(tsee regex-pattern-tree-p) is true of it
+     (see @(see regex-parser-side-conditions)).
+     No theorem says
      that the parser returns a tree for every text that has one,
      or that a text has at most one.
-     The three are tested (see @(see regex-differential-testing)):
+     All three are tested (see @(see regex-differential-testing)):
      on the texts of the comparison with the crate,
      the predicate is true of every tree that the parser returns;
      and on random short texts, of which all the trees are made,
