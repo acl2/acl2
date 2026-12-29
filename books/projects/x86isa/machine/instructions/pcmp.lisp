@@ -201,7 +201,7 @@
 
        ;; The second source operand (Operand 2 in the Intel manual)
        ;; is the XMM register, or memory operand, specified in Mod and R/M.
-       (inst-ac? t) ; Intel Manual Volume 2 Table 2-21 (Dec 2023)
+       (inst-ac? :mandatory) ; Type 4 [Intel 2A, Sep 2026, Tables 2-15 and 2-21]
        ((mv flg
             (the (unsigned-byte 128) src2)
             (the (integer 0 4) increment-rip-by)
@@ -221,7 +221,9 @@
                                                sib
                                                0 ; no immediate operand
                                                x86))
-       ((when flg) (!!ms-fresh :x86-operand-from-modr/m-and-sib-bytes flg))
+       ((when flg)
+        (aligned-operand-error ctx :x86-operand-from-modr/m-and-sib-bytes
+                               flg x86))
 
        ;; Increment the instruction pointer in the temp-rip variable.
        ((mv flg (the (signed-byte #.*max-linear-address-size*) temp-rip))
@@ -523,7 +525,7 @@
 
        ;; The second source operand (Operand 2 in the Intel manual)
        ;; is the XMM register, or memory operand, specified in Mod and R/M.
-       (inst-ac? t) ; Intel Manual Volume 2 Table 2-21 (Dec 2023)
+       (inst-ac? :mandatory) ; Type 4 [Intel 2A, Sep 2026, Tables 2-15 and 2-21]
        ((mv flg
             (the (unsigned-byte 128) src2)
             (the (integer 0 4) increment-rip-by)
@@ -543,7 +545,9 @@
                                                sib
                                                0 ; no immediate operand
                                                x86))
-       ((when flg) (!!ms-fresh :x86-operand-from-modr/m-and-sib-bytes flg))
+       ((when flg)
+        (aligned-operand-error ctx :x86-operand-from-modr/m-and-sib-bytes
+                               flg x86))
 
        ;; Increment the instruction pointer in the temp-rip variable.
        ((mv flg (the (signed-byte #.*max-linear-address-size*) temp-rip))
