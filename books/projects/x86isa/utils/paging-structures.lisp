@@ -65,7 +65,23 @@
      this paging mode was previously called `IA-32e paging':
      this is why the names of the bitstructs below start with @('ia32e').
      We may want to update these names at some point,
-     perhaps when we add structures for the other three paging modes."))
+     perhaps when we add structures for the other three paging modes.")
+   (xdoc::p
+    "In [Intel 3, Sep 2026, Tables 5-15 through 5-20 and Figure 5-11],
+     the address in an entry ends at bit M-1,
+     and bits 51:M are reserved (must be 0),
+     where M is MAXPHYADDR [Intel 3, Sep 2026, Section 5.1.4],
+     which is at most 52 and varies across processors.
+     Our bitstructs instead have a single field that ends at bit 51,
+     consisting of the address and the reserved bits.
+     This works for any M:
+     the reserved bits are 0 in every entry used for translation,
+     so the field contains the address;
+     [Intel 3, Sep 2026, Section 5.5.4] also takes
+     bits 51:12, 51:21, or 51:30 from the entries.
+     However, our model currently assumes M = 52:
+     it has 52-bit physical addresses,
+     and it does not check that bits 51:M are 0."))
   :default-parent t)
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -156,7 +172,7 @@
    (ps bitp)     ;; Reserved
    (res2 3bits)  ;; Ignored (bits 10:8)
    (r bitp)      ;; Ignored for ordinary paging; restart for HLAT paging
-   (pdpt 40bits) ;; Address of page-directory-pointer table (bits 51:12, any M)
+   (pdpt 40bits) ;; Address of page-directory-pointer table (bits 51:12)
    (res3 11bits) ;; Ignored (bits 62:52)
    (xd bitp))    ;; If IA32_EFER.NXE = 1, execute-disable; otherwise reserved
   :msb-first nil
@@ -184,7 +200,7 @@
    (r bitp)      ;; Ignored for ordinary paging; restart for HLAT paging
    (pat bitp)    ;; PAT
    (res2 17bits) ;; Reserved (bits 29:13)
-   (page 22bits) ;; Address of 1GB page (bits 51:30, any M)
+   (page 22bits) ;; Address of 1GB page (bits 51:30)
    (res3 7bits)  ;; Ignored (bits 58:52)
    (pkey 4bits)  ;; Protection key
    (xd bitp))    ;; If IA32_EFER.NXE = 1, execute disable;
@@ -211,7 +227,7 @@
    (ps bitp)     ;; Page size (must be 0)
    (res2 3bits)  ;; Ignored (bits 10:8)
    (r bitp)      ;; Ignored for ordinary paging; restart for HLAT paging
-   (pd 40bits)   ;; Address of 4K-aligned page directory (bits 51:12, any M)
+   (pd 40bits)   ;; Address of 4K-aligned page directory (bits 51:12)
    (res3 11bits) ;; Ignored (bits 62:52)
    (xd bitp))    ;; If IA32_EFER.NXE = 1, execute disable;
                  ;; otherwise reserved (must be 0)
@@ -240,7 +256,7 @@
    (r bitp)      ;; Ignored for ordinary paging; restart for HLAT paging
    (pat bitp)    ;; PAT
    (res2 8bits)  ;; Reserved (bits 20:13)
-   (page 31bits) ;; Address of the 2MB page (bits 51-21, any M)
+   (page 31bits) ;; Address of the 2MB page (bits 51-21)
    (res3 7bits)  ;; Ignored (bits 58:52)
    (pkey 4bits)  ;; Protection key
    (xd bitp)     ;; If IA32_EFER.NXE = 1, execute disable;
@@ -268,7 +284,7 @@
    (ps bitp)     ;; Page size (must be 0)
    (res2 3bits)  ;; Ignored (bits 10:8)
    (r bitp)      ;; Ignored for ordinary paging; restart for HLAT paging
-   (pt 40bits)   ;; Address of the 4K-aligned page table (bits 51:12, any M)
+   (pt 40bits)   ;; Address of the 4K-aligned page table (bits 51:12)
    (res3 11bits) ;; Ignored (bits 62:52)
    (xd bitp)     ;; If IA32_EFER.NXE = 1, execute disable;
                  ;; otherwise reserved (must be 0)
@@ -296,7 +312,7 @@
    (g bitp)      ;; Global translation
    (res1 2bits)  ;; Ignored (bits 10:9)
    (r bitp)      ;; Ignored for ordinary paging; restart for HLAT paging
-   (page 40bits) ;; Address of the 4K page (bits 51:12, any M)
+   (page 40bits) ;; Address of the 4K page (bits 51:12)
    (res3 7bits)  ;; Ignored (bits 58:52)
    (pkey 4bits)  ;; Protection key
    (xd bitp)     ;; If IA32_EFER.NXE = 1, execute disable;
