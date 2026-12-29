@@ -693,15 +693,23 @@
        ((mv flg x86)
         (if (member reg '(5 6 7))
             ;; If BTR/BTS/BTC, we need to clear/set/complement the tested bit
-            (x86-operand-to-reg/mem
-             proc-mode operand-size inst-ac? nil
-             (install-bit bitOffset
-                          (case reg
-                            (5 1)
-                            (6 0)
-                            (7 (b-not (logbit bitOffset bitBase))))
-                          bitBase)
-             seg-reg addr rex-byte r/m mod x86)
+            (x86-operand-to-reg/mem proc-mode
+                                    operand-size
+                                    inst-ac?
+                                    nil ; memory-ptr?
+                                    (install-bit bitOffset
+                                                 (case reg
+                                                   (5 1)
+                                                   (6 0)
+                                                   (7 (b-not (logbit bitOffset
+                                                                     bitBase))))
+                                                 bitBase)
+                                    seg-reg
+                                    addr
+                                    rex-byte
+                                    r/m
+                                    mod
+                                    x86)
           (mv nil x86)))
        ((when flg) (!!ms-fresh :x86-operand-to-reg/mem flg))
        (x86 (write-*ip proc-mode temp-rip x86)))
