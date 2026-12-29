@@ -186,15 +186,21 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(defbitstruct ia32e-pdpte-1GB-pageBits ; Table 5-16
+(defbitstruct ia32e-pdpte-1GB-pageBits
+  :short "Format of a page-directory-pointer-table entry (PDPTE)
+          that maps a 1GB page."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "See [Intel 3, Sep 2026, Table 5-16 and Figure 5-11]."))
   ((p bitp)      ;; Present
    (r/w bitp)    ;; Read/write
    (u/s bitp)    ;; User/supervisor
-   (pwt bitp)    ;; Page-level Write-Through
-   (pcd bitp)    ;; Page-level Cache-Disable
-   (a bitp)      ;; Accessed (whether entry has been used for LA translation)
-   (d bitp)      ;; Dirty (whether referenced page was written)
-   (ps bitp)     ;; Page size (Must be 1 for 1GB pages)
+   (pwt bitp)    ;; Page-level write-through
+   (pcd bitp)    ;; Page-level cache disable
+   (a bitp)      ;; Accessed
+   (d bitp)      ;; Dirty
+   (ps bitp)     ;; Page size
    (g bitp)      ;; Global translation
    (res1 2bits)  ;; Ignored (bits 10:9)
    (r bitp)      ;; Ignored for ordinary paging; restart for HLAT paging
@@ -202,9 +208,8 @@
    (res2 17bits) ;; Reserved (bits 29:13)
    (page 22bits) ;; Address of 1GB page (bits 51:30)
    (res3 7bits)  ;; Ignored (bits 58:52)
-   (pkey 4bits)  ;; Protection key
-   (xd bitp))    ;; If IA32_EFER.NXE = 1, execute disable;
-                 ;; otherwise reserved (must be 0)
+   (pkey 4bits)  ;; Protection key (bits 62:59)
+   (xd bitp))    ;; If IA32_EFER.NXE = 1, execute-disable; otherwise reserved
   :msb-first nil
   :inline t)
 
@@ -216,21 +221,26 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(defbitstruct ia32e-pdpte-pg-dirBits ; Table 5-17
+(defbitstruct ia32e-pdpte-pg-dirBits
+  :short "Format of a page-directory-pointer-table entry (PDPTE)
+          that references a page directory."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "See [Intel 3, Sep 2026, Table 5-17 and Figure 5-11]."))
   ((p bitp)      ;; Present
    (r/w bitp)    ;; Read/write
    (u/s bitp)    ;; User/supervisor
-   (pwt bitp)    ;; Page-level Write-Through
-   (pcd bitp)    ;; Page-level Cache-Disable
-   (a bitp)      ;; Accessed (whether this entry has been used for LA translation)
+   (pwt bitp)    ;; Page-level write-through
+   (pcd bitp)    ;; Page-level cache disable
+   (a bitp)      ;; Accessed
    (res1 bitp)   ;; Ignored
-   (ps bitp)     ;; Page size (must be 0)
+   (ps bitp)     ;; Page size
    (res2 3bits)  ;; Ignored (bits 10:8)
    (r bitp)      ;; Ignored for ordinary paging; restart for HLAT paging
-   (pd 40bits)   ;; Address of 4K-aligned page directory (bits 51:12)
+   (pd 40bits)   ;; Address of 4K page directory (bits 51:12)
    (res3 11bits) ;; Ignored (bits 62:52)
-   (xd bitp))    ;; If IA32_EFER.NXE = 1, execute disable;
-                 ;; otherwise reserved (must be 0)
+   (xd bitp))    ;; If IA32_EFER.NXE = 1, execute-disable; otherwise reserved
   :msb-first nil
   :inline t)
 
