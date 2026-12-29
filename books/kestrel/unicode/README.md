@@ -9330,6 +9330,32 @@ the Python Language Reference documents the language Python.
   scalar values; so are the classes of every key of the crate's own
   tables of names.  The searches made on 2026-12-27 in the issues of
   the crate found no report of this.
+- `regex` and the Unicode version of the names of groups.  The
+  documentation of the crate `regex` 1.13.2 says that the name of a
+  capture group starts with a low line or an alphabetic code point and
+  goes on with those, full stops, square brackets and numeric code
+  points; that alphabetic is the property `Alphabetic`; and that
+  numeric is the general categories `Decimal_Number`, `Letter_Number`
+  and `Other_Number`.  It does not say of which version of Unicode.
+  The parser of the crate asks the Rust standard library: the function
+  `is_capture_char` of the file `src/ast/parse.rs` of `regex-syntax`
+  0.8.12 calls `char::is_alphabetic` and `char::is_alphanumeric`.  So
+  the version is that of the toolchain that compiles the program,
+  while a class in a pattern, such as `\p{Alphabetic}` or `\w`, has
+  the code points of the crate's own tables, which are of Unicode
+  16.0.0.  With Rust 1.97.0, whose standard library has Unicode
+  17.0.0, the crate accepts a group name with U+10940 (SIDETIC LETTER
+  N01), which is new in 17.0.0, and the same program finds that
+  U+10940 is not in `\p{Alphabetic}` and is in `\p{Cn}`.  In this
+  library, `alphabetic-p` is false of U+10940 in 16.0.0 and true in
+  17.0.0 and 18.0.0.  So which patterns one release of the crate
+  accepts depends on the toolchain.  This was found while writing a
+  specification of the crate (see `crates/regex` in the Rust library
+  of the community books, `kestrel/rust`), whose functions
+  `regex-group-name-p` and `regex-new` take the two versions as two
+  arguments; its comparison with the crate has the case.  The searches
+  made on 2026-12-28 in the issues and the pull requests of the crate
+  found no report of this.
 - `unicode-segmentation` and rule WB3c.  The function
   `split_word_bounds` of the Rust crate `unicode-segmentation`, versions
   1.12.0 and 1.13.3, departs from the rules of UAX #29 after a zero width
