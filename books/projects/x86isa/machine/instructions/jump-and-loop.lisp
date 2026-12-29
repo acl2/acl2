@@ -510,6 +510,9 @@ indirectly with a memory location \(m16:16 or m16:32 or m16:64\).</p>"
                    (equal sel-index 0)))
         (!!fault-fresh :gp 0 :gp-nullselector 0)) ;; #GP(0)
 
+       ((when (invalid-ldt-reference-p sel-ti x86))
+        (!!fault-fresh :gp selector :invalid-ldtr))
+
        ((mv dt-base-addr dt-limit)
         (if (equal sel-ti 0)
             ;; Selector references the GDT.
@@ -762,6 +765,9 @@ indirectly with a memory location \(m16:16 or m16:32 or m16:64\).</p>"
                          (equal cs-sel-index 0)))
               (!!fault-fresh :gp 0 ;; #GP(0)
                              :call-gate-code-segment-nullselector 0))
+
+             ((when (invalid-ldt-reference-p cs-sel-ti x86))
+              (!!fault-fresh :gp cs-selector :invalid-ldtr))
 
              ;; Is the call gate code segment selector index outside
              ;; the descriptor table limit?  If so, #GP(code segment

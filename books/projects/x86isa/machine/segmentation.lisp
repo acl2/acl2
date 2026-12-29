@@ -895,6 +895,35 @@
     :gen-linear t))
 
 ;; ======================================================================
+(define invalid-ldt-reference-p ((ti :type (unsigned-byte 1)) x86)
+  :parents (segmentation)
+  :short "Check whether a descriptor lookup would use an invalid LDTR."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "The caller supplies the table indicator bit @('ti')
+     of the segment selector used to look up a descriptor
+     (see @(tsee segment-selectorBits)).
+     This bit alone determines which table to use.
+     If @('ti') is 0, the lookup uses the global descriptor table (GDT)
+     and this predicate returns @('nil').
+     If @('ti') is 1, the lookup requires the local descriptor table (LDT)
+     and this predicate returns @('t') exactly when
+     the LDT register (LDTR) is invalid.")
+   (xdoc::p
+    "LDTR has its own selector, which identifies the LDT descriptor in the GDT.
+     Loading a null selector with LLDT invalidates LDTR
+     [Intel manual, Sep 2026, Vol. 2A, LLDT].
+     In this case the model leaves the cached base and limit intact,
+     so we check the selector in the visible part of LDTR.
+     This selector is null when its index and its own TI bit are both zero,
+     regardless of its RPL (selector values 0 through 3)."))
+  (and (= ti 1)
+       (b* (((segment-selectorBits ldtr) (ssr-visiblei #.*ldtr* x86)))
+         (and (= ldtr.index 0)
+              (= ldtr.ti 0)))))
+
+;; ======================================================================
 ;; The model state has two seperate sets of fields for system segment registers
 ;; and regular segment registers. The code to load these is basically identical
 ;; except for using different updaters and different sized reads. We use the
@@ -947,6 +976,8 @@
                       (x86 x86p :hyp (x86p x86)))
 
          (b* (((segment-selectorBits selector))
+              ((when (invalid-ldt-reference-p selector.ti x86))
+               (mv (list :gp selector :invalid-ldtr) 0 x86))
               (offset (ash selector.index 3))
               ;; The TI flag of the selector selects the GDT or the current LDT
               ;; [Intel 3A, Sep 2026, Section 3.4.2].
