@@ -118,7 +118,7 @@
        ;; so we case-split based on Mod;
        ;; note that x86-operand-from-modr/m-and-sib-bytes is called
        ;; only for a memory operand, which justifies the operand size.
-       (inst-ac? t) ; Intel Manual Volume 2 Table 2-21 (Dec 2023)
+       (inst-ac? t) ; [Intel 3B, Sep 2026, Table 25-7]
        ((mv flg
             (the (unsigned-byte 32) src2)
             (the (integer 0 4) increment-rip-by)
@@ -223,7 +223,7 @@
        ;; is the MMX register, or memory operand, specified in Mod and R/M.
        ;; Unlike the PUNPCKL* instructions, 64 bits are read from memory.
        ;; We keep the hight 32 bits from the register or memory.
-       (inst-ac? t) ; Intel Manual Volume 2 Table 2-21 (Dec 2023)
+       (inst-ac? t) ; [Intel 3B, Sep 2026, Table 25-7]
        ((mv flg
             (the (unsigned-byte 64) src2)
             (the (integer 0 4) increment-rip-by)

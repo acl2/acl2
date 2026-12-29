@@ -112,7 +112,7 @@
 
        ;; The second source operand (Operand 2 in the Intel manual)
        ;; is the MMX register, or memory operand, specified in Mod and R/M.
-       (inst-ac? t) ; Intel Manual Volume 2 Table 2-21 (Dec 2023)
+       (inst-ac? t) ; [Intel 3B, Sep 2026, Table 25-7]
        ((mv flg
             (the (unsigned-byte 64) src2)
             (the (integer 0 4) increment-rip-by)
@@ -436,7 +436,7 @@
 
        ;; The second source operand (Operand 2 in the Intel manual)
        ;; is the MMX register, or memory operand, specified in Mod and R/M.
-       (inst-ac? t) ; Intel Manual Volume 2 Table 2-21 (Dec 2023)
+       (inst-ac? t) ; [Intel 3B, Sep 2026, Table 25-7]
        ((mv flg
             (the (unsigned-byte 64) src2)
             (the (integer 0 4) increment-rip-by)
