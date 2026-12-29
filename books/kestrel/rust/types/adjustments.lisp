@@ -302,6 +302,39 @@
      :otherwise type))
   :verify-guards :after-returns)
 
+(define usable-hint ((type typep) (hint type-optionp) (to typep))
+  :returns (new-hint type-optionp)
+  :short "A hint for a tree that has a type when it is adjusted with the hint,
+          or none if that type does not coerce to the type
+          that the tree is coerced to."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "Where rustc accepts a crate, each hint is usable.
+     The judgment of typing checks the value of a @('break') without a hint,
+     and so accepts some crates that rustc rejects, such as one with")
+   (xdoc::codeblock
+    "loop { if c { break &&&a; } break & &mut { &&&a }; }")
+   (xdoc::p
+    "where @('a') has type @('u8').
+     The loop has type @('&&&u8'), and the second value,
+     of type @('&&mut &&&u8'), coerces to it.
+     With the hint, its block would be coerced to @('&u8'),
+     and the value would have type @('&&mut &u8'),
+     which does not coerce to the type of the loop.
+     So it is adjusted without the hint."))
+  (and (coercible-p type to)
+       (type-option-fix hint)))
+
+(define expression-usable-hint ((expr rust$::expressionp)
+                                (typing node-typingp)
+                                (hint type-optionp)
+                                (to typep))
+  :returns (new-hint type-optionp)
+  :short "The hint with which an expression is adjusted
+          that is then coerced to a type (see @(tsee usable-hint))."
+  (usable-hint (expression-adjusted-type expr typing hint) hint to))
+
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 ; Targets of breaks.
@@ -386,7 +419,10 @@
      (see @(tsee expression-typing-p)),
      so its typing does not say this, and the hint does.
      With a hint, the result has the type
-     that @(tsee expression-adjusted-type) gives."))
+     that @(tsee expression-adjusted-type) gives.
+     The parts of a construct that give its value,
+     such as the branches of an @('if'), get its hint
+     if they are then coerced to its type (see @(tsee usable-hint))."))
   :flag-local nil
   :ruler-extenders :all
 
@@ -553,21 +589,27 @@
        :break-expression
        (b* (((mv & target)
              (break-target-list-lookup (label-name expr.label) targets))
-            (break-hint (break-target->hint target)))
+            (to (break-target->type target)))
          (rust$::change-break-expression
           expr
           :expression (rust$::expression-option-case
                        expr.expression
-                       :some (expression-coerce
-                              (expression-adjust expr.expression.val
-                                                 p0
-                                                 break-hint
-                                                 targets
-                                                 env)
-                              (expression-adjusted-type expr.expression.val
-                                                        p0
-                                                        break-hint)
-                              (break-target->type target))
+                       :some
+                       (b* ((hint (expression-usable-hint
+                                   expr.expression.val
+                                   p0
+                                   (break-target->hint target)
+                                   to)))
+                         (expression-coerce
+                          (expression-adjust expr.expression.val
+                                             p0
+                                             hint
+                                             targets
+                                             env)
+                          (expression-adjusted-type expr.expression.val
+                                                    p0
+                                                    hint)
+                          to))
                        :none nil)))
        :return-expression
        (rust$::change-return-expression
@@ -631,20 +673,27 @@
                               targets)
                              env))
        :if-expression
-       (b* ((p2 (part-0 (cddr parts))))
+       (b* ((p2 (part-0 (cddr parts)))
+            (type1 (node-typing->type p1))
+            (hint1 (usable-hint (type-with-hint type1 hint) hint new-type)))
          (rust$::change-if-expression
           expr
           :conditions (conditions-adjust expr.conditions p0 targets env)
           :block (block-coerce
-                  (block-adjust expr.block p1 hint targets env)
-                  (type-with-hint (node-typing->type p1) hint)
+                  (block-adjust expr.block p1 hint1 targets env)
+                  (type-with-hint type1 hint1)
                   new-type)
           :else (rust$::expression-option-case
                  expr.else
-                 :some (else-coerce
-                        (expression-adjust expr.else.val p2 hint targets env)
-                        (expression-adjusted-type expr.else.val p2 hint)
-                        new-type)
+                 :some
+                 (b* ((hint2 (expression-usable-hint expr.else.val
+                                                     p2
+                                                     hint
+                                                     new-type)))
+                   (else-coerce
+                    (expression-adjust expr.else.val p2 hint2 targets env)
+                    (expression-adjusted-type expr.else.val p2 hint2)
+                    new-type))
                  :none nil)))
        :match-expression
        (rust$::change-match-expression
@@ -762,6 +811,7 @@
          (parts (node-typing->parts typing))
          (guardp (rust$::conditions-option-case arm.guard :some))
          (body-typing (if guardp (part-1 parts) (part-0 parts)))
+         (hint (expression-usable-hint arm.body body-typing hint type))
          (from (expression-adjusted-type arm.body body-typing hint))
          (body (expression-coerce
                 (expression-adjust arm.body body-typing hint targets env)
@@ -865,8 +915,9 @@
           (rust$::change-block-expression block :statements new-stmts))
          (tail (rust$::expression-option-some->val tail?))
          (tail-typing (part-0 (node-typing-list-suffix stmts parts)))
-         (from (expression-adjusted-type tail tail-typing hint))
          (to (type-with-hint (node-typing->type typing) hint))
+         (hint (expression-usable-hint tail tail-typing hint to))
+         (from (expression-adjusted-type tail tail-typing hint))
          (new-tail (expression-coerce
                     (expression-adjust tail tail-typing hint targets env)
                     from
