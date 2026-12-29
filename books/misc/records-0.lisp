@@ -43,7 +43,7 @@
 ;; - This book uses 0 instead of NIL for absent fields and for the empty record.
 ;; - This book uses (ILL-FORMED-KEY) instead of NIL as the "bad key".
 
-(in-package "X86ISA")
+(in-package "ACL2")
 
 (include-book "misc/total-order" :dir :system)
 
@@ -63,7 +63,7 @@
            (not (eql (cdar x) 0))
            (or (atom (cdr x))
                (and (consp (cadr x))
-                    (ACL2::<< (caar x) (caadr x))))
+                    (<< (caar x) (caadr x))))
            (well-formed-alistp-aux (cdr x)))))
 
 ; Recognize 0 and non-empty WELL-FORMED-ALISTP-AUX values (see above).
@@ -85,7 +85,7 @@
            (not (eql (cdar x) 0))
            (or (atom (cdr x))
                (and (consp (cadr x))
-                    (ACL2::<< (caar x) (caadr x))))
+                    (<< (caar x) (caadr x))))
            (good-alistp-aux (cdr x)))))
 
 ; Recognize 0 and non-empty GOOD-ALISTP-AUX values (see above).
@@ -140,7 +140,7 @@
           (atom r)
           (atom (car r)))
       0
-    (if (ACL2::<< i (caar r))
+    (if (<< i (caar r))
         0
       (if (equal (caar r) i)
           (cdar r)
@@ -156,7 +156,7 @@
       (cons (cons i v) nil)
     (if (equal (caar r) i)
         (cons (cons i v) (cdr r))
-      (if (ACL2::<< i (caar r))
+      (if (<< i (caar r))
           (cons (cons i v) r)
         (cons (car r) (si-aux i v (cdr r)))))))
 

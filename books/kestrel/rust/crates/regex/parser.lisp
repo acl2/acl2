@@ -115,9 +115,12 @@
    (xdoc::p
     "The functions are proved to end, to return trees or errors,
      and to leave no more input than they are given.
-     That a tree that @(tsee regex-parse) returns is a tree of the grammar
-     whose terminals are the text is not proved; it is checked on each tree
-     of the comparison with the crate, which also checks
+     The tree that @(tsee regex-parse) returns for a text
+     is proved to have the characters of the text
+     (see @(see regex-parser-input-decomposition))
+     and to be a tree of the grammar
+     (see @(see regex-parser-grammar-soundness)).
+     The comparison with the crate checks
      that the function returns a tree for each text
      that the parser of the crate accepts, and for no other text
      but those that break one of the eight side conditions
@@ -750,6 +753,7 @@
 
   :hints (("Goal" :in-theory (enable o< o-finp two-nats-measure)))
   :verify-guards nil
+  :flag-local nil
   ///
 
   (std::defret-mutual len-of-regex-parse-classes
@@ -1027,6 +1031,7 @@
 
   :hints (("Goal" :in-theory (enable o< o-finp two-nats-measure)))
   :verify-guards nil
+  :flag-local nil
   ///
 
   (std::defret-mutual len-of-regex-parse-patterns

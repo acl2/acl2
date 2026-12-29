@@ -2110,6 +2110,10 @@
      the judgment checks them as well, as it does for the names of locals
      (see @(tsee typed-local-list-names-valid-p)).")
    (xdoc::p
+    "A struct expression does not end with @('..') without a base,
+     as in @('S { a: 1u8, .. }') (E0797),
+     which resolution also rejects.")
+   (xdoc::p
     "A @('let') checks its initializer with its type as the expected type,
      and coerces the initializer to that type
      (but see @(see place-reads)).
@@ -2432,7 +2436,8 @@
             (keys (struct-expr-field-list-keys expr.fields))
             (field-typings (node-typing-list-prefix expr.fields parts))
             (base-typings (node-typing-list-suffix expr.fields parts)))
-         (and (no-duplicatesp-equal keys)
+         (and (not expr.et-cetera)
+              (no-duplicatesp-equal keys)
               (struct-expr-field-list-typing-p expr.fields
                                                field-typings
                                                env
