@@ -283,25 +283,14 @@
 
                (inst-ac? (alignment-checking-enabled-p x86))
                ((mv flg0
-                    &
-                    (the (unsigned-byte 3) increment-RIP-by)
                     (the (signed-byte 64) addr)
+                    (the (unsigned-byte 3) increment-RIP-by)
                     x86)
-                (x86-operand-from-modr/m-and-sib-bytes proc-mode 0
-                                                       base-size+2
-                                                       inst-ac?
-                                                       t ; memory-ptr?
-                                                       seg-reg
-                                                       p4?
-                                                       temp-rip
-                                                       rex-byte
-                                                       r/m
-                                                       mod
-                                                       sib
-                                                       0 ;; No immediate operand
-                                                       x86))
+                (x86-effective-addr proc-mode p4? temp-rip rex-byte r/m mod sib
+                                    0 ; no immediate operand
+                                    x86))
                ((when flg0)
-                (!!ms-fresh :x86-operand-from-modr/m-and-sib-bytes flg0))
+                (!!ms-fresh :x86-effective-addr-error flg0))
 
                ((mv flg (the (signed-byte #.*max-linear-address-size*) temp-rip))
                 (add-to-*ip proc-mode temp-rip increment-RIP-by x86))
