@@ -20,6 +20,7 @@
 (include-book "grammar")
 (include-book "side-conditions")
 (include-book "parser")
+(include-book "library-extensions")
 (include-book "parser-input-decomposition")
 (include-book "parser-grammar-soundness")
 (include-book "abstraction")
@@ -43,6 +44,12 @@
 ; its syntax of patterns, its methods, and how it finds a match.
 ; Its books include books of the Unicode library; none of those includes
 ; a book of this library.
+;
+; In the same way, what is about another library alone is kept apart
+; from what is about the crate: the theorems about the ABNF library
+; that the proofs about the parser use are in the book library-extensions,
+; which includes no other book of this directory,
+; so that they can move to that library.
 
 (defxdoc+ regex-crate
   :parents (rust)
@@ -333,4 +340,11 @@
     (xdoc::li
      "A definition that turns out to be of use beyond the crate,
       and that can be stated without it,
-      moves to the Unicode library, with a name."))))
+      moves to the Unicode library, with a name.")
+    (xdoc::li
+     "A theorem that is about another library alone,
+      such as the ABNF library,
+      is in the book of the library extensions
+      (see @(see regex-library-extensions)),
+      apart from the theorems about the crate,
+      so that it can move to that library."))))

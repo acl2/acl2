@@ -215,7 +215,13 @@
     (equal (regex-tree-codes (abnf::tree-leafterm nats))
            (nat-list-fix nats))
     :enable regex-string-codes-when-nat-listp
-    :expand (abnf::tree->string (abnf::tree-leafterm nats))))
+    :expand (abnf::tree->string (abnf::tree-leafterm nats)))
+
+  (defruled regex-tree-codes-when-tree-terminatedp
+    (implies (abnf::tree-terminatedp tree)
+             (equal (regex-tree-codes tree)
+                    (abnf::tree->string tree)))
+    :enable regex-string-codes-when-nat-listp))
 
 ;;;;;;;;;;;;;;;;;;;;
 
