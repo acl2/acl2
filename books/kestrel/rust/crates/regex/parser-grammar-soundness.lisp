@@ -51,8 +51,9 @@
      the tree is a tree of the rule @('pattern') of the grammar,
      and it meets the side conditions.
      The theorem here is the first part.
-     That the tree that the parser returns meets the side conditions,
-     and that no other tree of the text does, is not proved.")
+     That the tree that the parser returns meets the side conditions
+     is another book (see @(see regex-parser-side-conditions)).
+     That no other tree of the text meets them is not proved.")
    (xdoc::h3 "The lemmas of the functions")
    (xdoc::p
     "The lemma of a function @('f') that returns a tree
