@@ -763,6 +763,20 @@ int main(void) {
   :with-output-off nil)
 
 (acl2::must-succeed*
+  ;; Only the third operand of a conditional expression is split.
+  ;; The second operand is a null pointer constant.
+  (c$::input-files :files '("null-ptr-cond.c")
+                   :const *old*)
+
+  (must-fail
+    (struct-type-split *old*
+                       *new*
+                       :struct-tag "point"
+                       :right-members ("z")))
+
+  :with-output-off nil)
+
+(acl2::must-succeed*
   ;; An array of the split struct type, including field routing and
   ;; passing a pointer to an array element to a split function parameter.
   (c$::input-files :files '("array.c")

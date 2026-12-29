@@ -2028,11 +2028,9 @@
                                         :else left-else))
              ((unless (or right-then? right-else?))
               (retok left-expr nil st))
-             ((unless right-else?)
-              (retmsg$ "INTERNAL ERROR. ~
-                        One of (but not both) ~
-                        the two subexpressions ~
-                        of a ternary expression was split.~%~@0"
+             ((unless (and right-then? right-else?))
+              (retmsg$ "Only one of the second and third operands ~
+                        of a ternary expression is split.~%~@0"
                        (context-msg-expr expr
                                          (sts-split-state->dialect st))))
              ((unless (expr-purep left-test))
