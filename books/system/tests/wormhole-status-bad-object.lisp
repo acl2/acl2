@@ -9,6 +9,8 @@
 ; violation, which ACL2 stores with the actual arguments, here a live stobj.  A
 ; clause processor that is correct for every ACL2 object thus proved nil.
 
+; cert_param: (non-acl2r)
+
 (in-package "ACL2")
 
 (include-book "std/testing/must-fail" :dir :system)
