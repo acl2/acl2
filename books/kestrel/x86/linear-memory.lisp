@@ -63,41 +63,19 @@
                           (canonical-address-p (+ -1 n addr))))))
   :hints (("Goal" :in-theory (e/d (rb-1) nil))))
 
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-
-;; Rules about rb
-
-(defthm rb-returns-no-error-app-view-strong
-  (implies (and (app-view x86)
-                (posp n))
-           (iff (mv-nth 0 (rb n addr r-x x86))
-                (not (and (canonical-address-p addr)
-                          (canonical-address-p (+ -1 n addr))))))
-  :hints (("Goal" :in-theory (enable rb))))
-
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-
+;; The XW is irrelevant.
 (defthm mv-nth-0-of-rb-1-of-xw
   (implies (not (equal :mem fld))
            (equal (mv-nth 0 (rb-1 n addr r-x (xw fld index val x86)))
                   (mv-nth 0 (rb-1 n addr r-x x86))))
   :hints (("Goal" :in-theory (enable rb-1))))
 
+;; The XW is irrelevant.
 (defthm mv-nth-1-of-rb-1-of-xw
   (implies (not (equal :mem fld))
            (equal (mv-nth 1 (rb-1 n addr r-x (xw fld index val x86)))
                   (mv-nth 1 (rb-1 n addr r-x x86))))
   :hints (("Goal" :in-theory (e/d (rb-1) (x86p-xw)))))
-
-(defthm mv-nth-0-of-rb-of-xw-when-app-view
-  (implies (and (not (equal fld :mem))
-                (not (equal fld :app-view))
-                (app-view x86))
-           (equal (mv-nth 0 (rb n addr r-x (xw fld index val x86)))
-                  (mv-nth 0 (rb n addr r-x x86))))
-  :hints (("Goal" :in-theory (e/d (rb) (rb-1)))))
-
-
 
 ;TODO: The r-x param of rb-1 is irrelevant (drop it?)
 ;; This clearly shows that the param is irrelevant, but this would loop as a rewrite rule.
@@ -107,18 +85,12 @@
   :rule-classes nil
   :hints (("Goal" :in-theory (enable rb-1))))
 
-;; Take advance of the fact that the r-w-x param is irrelevant to normalize it.
+;; Use the fact that the r-w-x param is irrelevant to normalize it.
 (defthm rb-1-when-not-r
   (implies (not (eq :r r-x))
            (equal (rb-1 n addr r-x x86)
                   (rb-1 n addr :r x86)))
   :hints (("Goal" :in-theory (enable rb-1))))
-
-
-
-
-
-;; Take advance of the fact that the r-w-x param is irrelevant to normalize it.
 
 (defthm mv-nth-1-of-rb-1-when-not-natp-cheap
   (implies (not (natp n))
@@ -133,11 +105,44 @@
                   x86))
   :hints (("Goal" :in-theory (enable rb-1))))
 
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+;; Rules about rb
+
+(defthm rb-returns-no-error-app-view-strong
+  (implies (and (app-view x86)
+                (posp n))
+           (iff (mv-nth 0 (rb n addr r-x x86))
+                (not (and (canonical-address-p addr)
+                          (canonical-address-p (+ -1 n addr))))))
+  :hints (("Goal" :in-theory (enable rb))))
+
+;; Special case for n=1
+;; generalize to multi-byte read
+;; See also x86isa::rb-returns-no-error-app-view
+(defthmd mv-nth-0-of-rb-of-1
+  (implies (app-view x86)
+           (equal (mv-nth 0 (rb 1 x86isa::addr x86isa::r-x x86))
+                  (if (canonical-address-p x86isa::addr)
+                      nil
+                    'rb-1)))
+  :hints (("Goal" :in-theory (enable rb rb-1))))
+
+(defthm mv-nth-0-of-rb-of-xw-when-app-view
+  (implies (and (not (equal fld :mem))
+                (not (equal fld :app-view))
+                (app-view x86))
+           (equal (mv-nth 0 (rb n addr r-x (xw fld index val x86)))
+                  (mv-nth 0 (rb n addr r-x x86))))
+  :hints (("Goal" :in-theory (e/d (rb) (rb-1)))))
+
 (defthm mv-nth-2-of-rb-when-app-view
   (implies (app-view x86)
            (equal (mv-nth 2 (rb n addr r-x x86))
                   x86))
   :hints (("Goal" :in-theory (enable rb))))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 (defthm mv-nth-2-of-rml08-when-app-view
   (implies (app-view x86)
@@ -256,15 +261,7 @@
                                   (;acl2::nth-of-cdr
                                    )))))
 
-;; generalize to multi-byte read
-;; See also x86isa::rb-returns-no-error-app-view
-(defthmd mv-nth-0-of-rb-of-1
-  (implies (app-view x86)
-           (equal (mv-nth 0 (rb 1 x86isa::addr x86isa::r-x x86))
-                  (if (canonical-address-p x86isa::addr)
-                      nil
-                    'rb-1)))
-  :hints (("Goal" :in-theory (enable rb rb-1))))
+
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -593,16 +590,25 @@
 
 ;; Rules about RML-SIZE
 
-(defthm mv-nth-0-of-rml-size-of-xw-when-app-view
-  (implies (and (not (equal fld :mem))
-                (not (equal fld :app-view))
+;; We get an error iff some address is non-canonical.
+(defthm mv-nth-0-of-rml-size-iff
+  (implies (and (posp nbytes)
                 (app-view x86))
-           (equal (mv-nth 0 (rml-size nbytes addr r-x (xw fld index val x86)))
-                  (mv-nth 0 (rml-size nbytes addr r-x x86))))
-  :hints (("Goal" :in-theory (enable rml-size))))
+           (iff (mv-nth 0 (rml-size nbytes addr r-x x86))
+                (not (and (canonical-address-p addr)
+                          (canonical-address-p (+ -1 nbytes addr))))))
+  :hints (("Goal" :in-theory (enable rml-size
+                                     rml08
+                                     rml16
+                                     rml32
+                                     rml48
+                                     rml64
+                                     rml80
+                                     rml128
+                                     rml256))))
 
 ;avoids all the special cases in rml-size
-(defthm rml-size-becomes-rb
+(defthmd rml-size-becomes-rb
   (implies (and (app-view x86)
                 (canonical-address-p addr)
                 (canonical-address-p (+ -1 addr nbytes)))
@@ -617,6 +623,15 @@
                                      rml80
                                      rml128
                                      rml256))))
+
+(defthm mv-nth-0-of-rml-size-of-xw-when-app-view
+  (implies (and (not (equal fld :mem))
+                (not (equal fld :app-view))
+                (app-view x86))
+           (equal (mv-nth 0 (rml-size nbytes addr r-x (xw fld index val x86)))
+                  (mv-nth 0 (rml-size nbytes addr r-x x86))))
+  :hints (("Goal" :in-theory (enable rml-size))))
+
 
 (defthm mv-nth-1-of-rml-size-of-0
   (equal (mv-nth 1 (rml-size 0 addr r-x x86))

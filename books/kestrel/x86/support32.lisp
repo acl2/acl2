@@ -2644,8 +2644,7 @@
                 (app-view x86))
            (equal (mv-nth 0 (x86isa::rme-size$inline proc-mode nbytes eff-addr seg-reg r-x check-alignment? (xw fld index val x86) mem-ptr?))
                   (mv-nth 0 (x86isa::rme-size$inline proc-mode nbytes eff-addr seg-reg r-x check-alignment? x86 mem-ptr?))))
-  :hints (("Goal" :in-theory (e/d (x86isa::rme-size) (x86isa::rml-size$inline
-                                                      x86isa::ea-to-la-is-i48p-when-no-error)))))
+  :hints (("Goal" :in-theory (e/d (x86isa::rme-size) (x86isa::ea-to-la-is-i48p-when-no-error)))))
 
 (defthm not-mv-nth-0-of-rme-size$inline
   (implies (and (eff-addrs-okp nbytes eff-addr seg-reg x86)
@@ -2673,9 +2672,7 @@
                                      x86isa::rme-size$inline segment-base-and-bounds
                                      segment-min-eff-addr32
                                      segment-max-eff-addr32
-                                     rb
-                                     ;rb-1
-                                     ;x86isa::rml-size
+                                     x86isa::rml-size-becomes-rb ;x86isa::rml-size
                                      ea-to-la
                                      (:e expt)
                                      canonical-address-p
