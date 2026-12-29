@@ -45,7 +45,7 @@
 
 (include-book "basic-structs")
 
-(include-book "xdoc/constructors" :dir :system)
+(include-book "xdoc/defxdoc-plus" :dir :system)
 
 ;; We do these once, here, to avoid each defbitstruct below doing them locally:
 (local (include-book "centaur/bitops/ihsext-basics" :dir :system))
@@ -54,7 +54,7 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(defsection paging-bitstructs
+(defxdoc+ paging-bitstructs
   :parents (structures)
   :short "Bitstructs related to the paging data structures."
   :long
@@ -71,9 +71,8 @@
      this paging mode was previously called `IA-32e paging':
      this is why the names of the bitstructs below start with @('ia32e').
      We may want to update these names at some point,
-     perhaps when we add structures for the other paging three modes.")))
-
-(local (xdoc::set-default-parents paging-bitstructs))
+     perhaps when we add structures for the other paging three modes."))
+  :default-parent t)
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
