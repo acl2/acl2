@@ -69,12 +69,12 @@ HW_RND_GEN)\).</p>"
              (equal size 8))
   ;; Old implementation used the env field.
   ;; (pop-x86-oracle x86)
-  (b* (((mv cf x86)
+  (b* (((mv ready x86)
         (undef-flg x86))
        ((mv rand x86)
         (undef-read x86))
        (rand (loghead (ash size 3) rand)))
-      (mv cf rand x86))
+      (mv ready rand x86))
   ///
   (defthm x86p-of-mv-nth-2-hw_rnd_gen-logic
           (implies (x86p x86)
