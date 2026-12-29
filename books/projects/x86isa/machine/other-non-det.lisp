@@ -69,12 +69,12 @@ HW_RND_GEN)\).</p>"
              (equal size 8))
   ;; Old implementation used the env field.
   ;; (pop-x86-oracle x86)
-  (b* (((mv cf x86)
+  (b* (((mv ready x86)
         (undef-flg x86))
        ((mv rand x86)
         (undef-read x86))
        (rand (loghead (ash size 3) rand)))
-      (mv cf rand x86))
+      (mv ready rand x86))
   ///
   (defthm x86p-of-mv-nth-2-hw_rnd_gen-logic
           (implies (x86p x86)
@@ -84,6 +84,16 @@ HW_RND_GEN)\).</p>"
   ((size :type (integer 2 8))
    x86)
   :parents (other-non-deterministic-computations)
+  :short "Model of the hardware random number generator used by RDRAND."
+  :long
+  "<p>
+   This returns a bit that tells whether the generator is ready,
+   and a value of @('size') bytes.
+   In the logic, both are unknown values,
+   obtained via @('undef-flg') and @(tsee undef-read):
+   see @(see characterizing-undefined-behavior).
+   For execution, see @(see other-non-deterministic-computations-exec).
+   </p>"
   :inline nil
   :guard (or (equal size 2)
              (equal size 4)
