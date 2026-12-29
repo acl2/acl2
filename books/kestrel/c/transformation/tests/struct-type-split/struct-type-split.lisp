@@ -722,6 +722,47 @@ int main(void) {
   :with-output-off nil)
 
 (acl2::must-succeed*
+  ;; A pointer to the split struct type is converted to void * by a call.
+  ;; The function is variadic, so an extra argument would go unnoticed.
+  (c$::input-files :files '("void-ptr-arg.c")
+                   :const *old*)
+
+  (must-fail
+    (struct-type-split *old*
+                       *new*
+                       :struct-tag "point"
+                       :right-members ("z")))
+
+  :with-output-off nil)
+
+(acl2::must-succeed*
+  ;; A pointer to the split struct type is passed as a variadic argument.
+  (c$::input-files :files '("variadic-arg.c")
+                   :const *old*)
+
+  (must-fail
+    (struct-type-split *old*
+                       *new*
+                       :struct-tag "point"
+                       :right-members ("z")))
+
+  :with-output-off nil)
+
+(acl2::must-succeed*
+  ;; A null pointer constant, which is not split,
+  ;; is passed to a split parameter of a variadic function.
+  (c$::input-files :files '("null-ptr-arg.c")
+                   :const *old*)
+
+  (must-fail
+    (struct-type-split *old*
+                       *new*
+                       :struct-tag "point"
+                       :right-members ("z")))
+
+  :with-output-off nil)
+
+(acl2::must-succeed*
   ;; An array of the split struct type, including field routing and
   ;; passing a pointer to an array element to a split function parameter.
   (c$::input-files :files '("array.c")

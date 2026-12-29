@@ -1576,6 +1576,62 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
+(define sts-callee-param-types ((type typep))
+  :returns (params type-listp)
+  :short "Known parameter types of a called function,
+          given the type of the function expression."
+  :long
+  (xdoc::topstring-p
+   "The type may be a function type or a pointer to one.
+    If the parameter types are not known,
+    either because the type is not known to be of that form
+    or because the function has no prototype,
+    we return the empty list.
+    An ellipsis is not represented in the result.")
+  (b* ((type (c$::type-fpconvert type))
+       ((unless (type-case type :pointer)) nil)
+       (to-type (c$::type-pointer->to type))
+       ((unless (type-case to-type :function)) nil)
+       (params (c$::type-function->params to-type)))
+    (c$::type-params-case
+      params
+      :prototype params.params
+      :old-style params.params
+      :unspecified nil)))
+
+(define sts-args-match-params-p
+  ((splitps boolean-listp)
+   (params type-listp)
+   (struct-uid c$::uidp))
+  :returns (yes/no booleanp)
+  :short "Check that the arguments of a function call are split
+          exactly when their parameters are."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "The @('splitps') input says, for each argument, whether it is split.
+     The @('params') input consists of the known parameter types
+     (see @(tsee sts-callee-param-types)).")
+   (xdoc::p
+    "Arguments are converted to the types of their parameters,
+     so an argument may be split when its parameter is not
+     (e.g. a pointer to the split struct type
+     passed to a @('void *') parameter)
+     or vice versa (e.g. a null pointer constant).
+     Either way, the transformed call would pass
+     the wrong number of arguments,
+     which goes unnoticed if the function is variadic
+     or has no prototype.")
+   (xdoc::p
+    "An argument without a known parameter type must not be split."))
+  (b* (((when (endp splitps)) t)
+       (param-splitp (and (consp params)
+                          (eq (sts-splittablep (first params) struct-uid) t))))
+    (and (eq (and (first splitps) t) param-splitp)
+         (sts-args-match-params-p (rest splitps) (rest params) struct-uid))))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
 (defines sts-split
   :short "The core splitting phase of STS."
 
@@ -1703,8 +1759,16 @@
               (retmsg$ "Splits are not supported in the first subexpression ~
                         of a function call.~%~@0"
                        (context-msg-expr expr (sts-split-state->dialect st))))
-             ((erp args st)
-              (expr-list-sts-split expr.args st)))
+             ((erp args splitps st)
+              (expr-list-sts-split expr.args st))
+             ((unless (sts-args-match-params-p
+                        splitps
+                        (sts-callee-param-types (sts-expr-type expr.fun))
+                        (sts-split-state->target-struct-uid st)))
+              (retmsg$ "The split arguments of a function call ~
+                        do not match the split parameters ~
+                        of the called function.~%~@0"
+                       (context-msg-expr expr (sts-split-state->dialect st)))))
           (retok (make-expr-funcall :fun left-fun
                                     :args args)
                  nil
@@ -2099,25 +2163,29 @@
     :guard (expr-list-annop exprs)
     :returns (mv (er? maybe-msgp)
                  (exprs$ expr-listp)
+                 (splitps boolean-listp)
                  (st$ sts-split-statep))
     :parents (sts-split)
     :short "Transform an expression list."
     :long
     (xdoc::topstring-p
      "If an expression in the list is split,
-      the two expressions are added to the new list.")
+      the two expressions are added to the new list.
+      We also return a list of booleans
+      saying which of the original expressions are split.")
     (b* ((st (sts-split-state-fix st))
-         ((reterr) nil st)
+         ((reterr) nil nil st)
          ((when (endp exprs))
-          (retok nil st))
+          (retok nil nil st))
          ((erp left-expr right-expr? st)
           (expr-sts-split (first exprs) st))
-         ((erp exprs st)
+         ((erp exprs splitps st)
           (expr-list-sts-split (rest exprs) st)))
       (retok (cons left-expr
                    (if right-expr?
                        (cons right-expr? exprs)
                      exprs))
+             (cons (and right-expr? t) splitps)
              st))
     :measure (expr-list-count exprs))
 
