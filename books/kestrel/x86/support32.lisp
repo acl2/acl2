@@ -555,20 +555,6 @@
                   (bvchop 32 (eip x86))))
   :hints (("Goal" :in-theory (enable x86isa::read-*ip bvchop))))
 
-;; Converting a valid effective address in the code segment to a linear address returns no error:
-(defthm not-mv-nth-0-of-ea-to-la-of-cs
-  (implies (and (not (64-bit-modep x86))
-                (code-segment-assumptions32-for-code code offset x86) ;code is a free var and usually will be a constant
-                (< eff-addr (+ offset (len code)))
-                (<= offset eff-addr)
-                (integerp eff-addr)
-                (natp offset)
-                ;; (x86p x86) ;drop?
-                )
-           (not (mv-nth 0 (ea-to-la *compatibility-mode* eff-addr *cs* 1 x86))))
-  :hints (("Goal" :in-theory (enable ea-to-la code-segment-assumptions32-for-code
-                                     segment-base-and-bounds
-                                     acl2::bvchop-identity))))
 
 ;; ;; Under suitable assumptions, we turn rme08 into a call of read-byte-from-segment, which is a much simpler function
 ;; (defthm mv-nth-1-of-rme08-of-cs-becomes-read-byte-from-segment
@@ -1298,6 +1284,71 @@
          (eff-addr-okp eff-addr seg-reg x86))
   :hints (("Goal" :in-theory (enable fix eff-addr-okp))))
 
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+;; rules about ea-to-la
+
+(defthm mv-nth-0-of-ea-to-la
+  (implies (and (or (equal seg-reg *cs*)
+                    (equal seg-reg *ss*)
+                    (not (< (xr :seg-visible seg-reg x86) 4)) ; avoid null segment selector (see what ea-to-la does)
+                    ))
+           (iff (mv-nth 0 (ea-to-la *compatibility-mode* eff-addr seg-reg nbytes x86))
+                (not (eff-addrs-okp nbytes eff-addr seg-reg x86))))
+  :hints (("Goal" :in-theory (enable ea-to-la segment-max-eff-addr32 segment-base-and-bounds segment-min-eff-addr32))))
+
+;; Converting a valid effective address in the code segment to a linear address returns no error:
+(defthm not-mv-nth-0-of-ea-to-la-of-cs
+  (implies (and (not (64-bit-modep x86))
+                (code-segment-assumptions32-for-code code offset x86) ;code is a free var and usually will be a constant
+                (< eff-addr (+ offset (len code)))
+                (<= offset eff-addr)
+                (integerp eff-addr)
+                (natp offset))
+           (not (mv-nth 0 (ea-to-la *compatibility-mode* eff-addr *cs* 1 x86))))
+  :hints (("Goal" :in-theory (enable ea-to-la code-segment-assumptions32-for-code
+                                     segment-base-and-bounds
+                                     acl2::bvchop-identity))))
+
+;; I wonder if this fact would let us drop some checks from the model
+(defthm canonical-address-p-of-mv-nth-1-of-ea-to-la-of-cs
+  (canonical-address-p (mv-nth 1 (ea-to-la *compatibility-mode* eff-addr *cs* nbytes x86)))
+  :hints (("Goal" :in-theory (enable ea-to-la))))
+
+;; I wonder if this fact would let us drop some checks from the model
+(defthm canonical-address-p-of-mv-nth-1-of-ea-to-la-of-ss
+  (canonical-address-p (mv-nth 1 (ea-to-la *compatibility-mode* eff-addr *ss* nbytes x86)))
+  :hints (("Goal" :in-theory (enable ea-to-la))))
+
+(defthm fix-of-mv-nth-1-of-ea-to-la
+  (equal (fix (mv-nth 1 (ea-to-la proc-mode eff-addr seg-reg nbytes x86)))
+         (mv-nth 1 (ea-to-la proc-mode eff-addr seg-reg nbytes x86)))
+  :hints (("Goal" :in-theory (enable ea-to-la))))
+
+;; I wonder if this fact would let us drop come checks from the model
+;rename
+(defthm canonical-address-p-of-+-of-mv-nth-1-of-ea-to-la-of-ss
+  (implies (and (signed-byte-p 33 k) ;gen?
+                )
+           (canonical-address-p (+ k (mv-nth 1 (ea-to-la *compatibility-mode* eff-addr *ss* nbytes x86)))))
+  :hints (("Goal" :in-theory (enable ea-to-la SIGNED-BYTE-P CANONICAL-ADDRESS-P))))
+
+(defthm canonical-address-p-of-+-of-ea-to-la-last-address
+  (implies (and (eff-addrs-okp nbytes eff-addr seg-reg x86)
+                (natp eff-addr)
+                (<= (+ nbytes eff-addr) (expt 2 32))
+                (natp nbytes)
+                )
+           (canonical-address-p (+ -1 nbytes (mv-nth 1 (ea-to-la 1 eff-addr seg-reg nbytes x86)))))
+  :hints (("Goal" :in-theory (enable canonical-address-p
+                                     signed-byte-p
+                                     (:e expt)
+                                     ifix
+                                     bvplus
+                                     ea-to-la))))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
   ;; (if (equal (segment-expand-down-bit seg-reg x86) 0)
   ;;     ;;expand-up segment:
   ;;     (< eff-addr (32-bit-segment-size seg-reg x86))
@@ -1591,19 +1642,6 @@
                                segment-max-eff-addr32-bound-when-stack-segment-assumptions32
                                STACK-SEGMENT-ASSUMPTIONS32))))
 
-;slow
-(defthm eip-of-xw-irrel
-  (implies (not (equal fld :rip))
-           (equal (eip (xw fld index value x86))
-                  (eip x86)))
-  :hints (("Goal" :in-theory (enable eip))))
-
-;drop? move?
-(defthm eip-of-xw-of-rip
-  (equal (eip (xw :rip nil value x86))
-         (bvchop 32 value))
-  :hints (("Goal" :in-theory (enable eip))))
-
 (defthm eff-addr-okp-when-code-segment-assumptions32-for-code
   (implies (and (code-segment-assumptions32-for-code code offset x86-2) ;binds the free var
                 (code-segment-assumptions32-for-code code offset x86)
@@ -1705,20 +1743,6 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-;; I wonder if this fact would let us drop some checks from the model
-(defthm canonical-address-p-of-mv-nth-1-of-ea-to-la-of-cs
-  (canonical-address-p (mv-nth 1 (ea-to-la *compatibility-mode* eff-addr *cs* nbytes x86)))
-  :hints (("Goal" :in-theory (enable ea-to-la))))
-
-;; I wonder if this fact would let us drop some checks from the model
-(defthm canonical-address-p-of-mv-nth-1-of-ea-to-la-of-ss
-  (canonical-address-p (mv-nth 1 (ea-to-la *compatibility-mode* eff-addr *ss* nbytes x86)))
-  :hints (("Goal" :in-theory (enable ea-to-la))))
-
-(defthm fix-of-mv-nth-1-of-ea-to-la
-  (equal (fix (mv-nth '1 (ea-to-la proc-mode eff-addr seg-reg nbytes x86)))
-         (mv-nth '1 (ea-to-la proc-mode eff-addr seg-reg nbytes x86)))
-  :hints (("Goal" :in-theory (enable ea-to-la))))
 
 ;; (defthm read-of-ea-to-la-becomes-read-byte-from-segment
 ;;   (implies (and (eff-addrs-okp nbytes eff-addr seg-reg x86)
@@ -1742,21 +1766,9 @@
 ;;                                      segment-min-eff-addr32
 ;;                                      segment-max-eff-addr32))))
 
-(defthm mv-nth-0-of-ea-to-la
-  (implies (and (or (equal seg-reg *cs*)
-                    (equal seg-reg *ss*)
-                    (not (< (xr :seg-visible seg-reg x86) 4)))
-                (x86p x86))
-           (iff (mv-nth 0 (ea-to-la *compatibility-mode* eff-addr seg-reg nbytes x86))
-                (not (eff-addrs-okp nbytes eff-addr seg-reg x86))))
-  :hints (("Goal" :in-theory (enable ea-to-la segment-max-eff-addr32 segment-base-and-bounds segment-min-eff-addr32))))
 
-;; I wonder if this fact would let us drop come checks from the model
-(defthm canonical-address-p-of-+-of-mv-nth-1-of-ea-to-la-of-ss
-  (implies (and (signed-byte-p 33 k) ;gen?
-                )
-           (canonical-address-p (+ k (mv-nth 1 (ea-to-la *compatibility-mode* eff-addr *ss* nbytes x86)))))
-  :hints (("Goal" :in-theory (enable ea-to-la SIGNED-BYTE-P CANONICAL-ADDRESS-P))))
+
+
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -2632,8 +2644,7 @@
                 (app-view x86))
            (equal (mv-nth 0 (x86isa::rme-size$inline proc-mode nbytes eff-addr seg-reg r-x check-alignment? (xw fld index val x86) mem-ptr?))
                   (mv-nth 0 (x86isa::rme-size$inline proc-mode nbytes eff-addr seg-reg r-x check-alignment? x86 mem-ptr?))))
-  :hints (("Goal" :in-theory (e/d (x86isa::rme-size) (ea-to-la
-                                                      x86isa::rml-size$inline
+  :hints (("Goal" :in-theory (e/d (x86isa::rme-size) (x86isa::rml-size$inline
                                                       x86isa::ea-to-la-is-i48p-when-no-error)))))
 
 (defthm not-mv-nth-0-of-rme-size$inline
@@ -2647,7 +2658,8 @@
                      (equal seg-reg *ss*)
                      (not (< (xr :seg-visible seg-reg x86) 4)))
                 (app-view x86)
-                (x86p x86))
+                ;(x86p x86)
+                )
            (not (mv-nth 0 (x86isa::rme-size$inline *compatibility-mode*
                                                    nbytes
                                                    eff-addr
@@ -3684,22 +3696,6 @@
                         ea-to-la
                         acl2::bvchop-identity))))
 
-(defthm canonical-address-p-of-+-of-ea-to-la-last-address
-  (implies (and (eff-addrs-okp nbytes eff-addr seg-reg x86)
-                (natp eff-addr)
-                (<= (+ nbytes eff-addr) (expt 2 32))
-                (natp nbytes)
-                )
-           (canonical-address-p
-            (+ -1 nbytes
-               (mv-nth 1
-                       (ea-to-la 1 eff-addr seg-reg nbytes x86)))))
-  :hints (("Goal" :in-theory (enable canonical-address-p
-                                     signed-byte-p
-                                     (:e expt)
-                                     ifix
-                                     bvplus
-                                     ea-to-la))))
 
 (defthm mv-nth-1-of-wml-size-of-mv-nth-1-of-ea-to-la
   (implies (and (segment-is-32-bitsp seg-reg x86)

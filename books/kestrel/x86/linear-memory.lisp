@@ -25,7 +25,34 @@
 ;(local (include-book "kestrel/lists-light/len" :dir :system))
 (local (include-book "kestrel/arithmetic-light/expt" :dir :system))
 
-(in-theory (disable rb rb-1 rml-size wb wb-1 wml-size))
+(in-theory (disable rvm08 rb rb-1 rml-size wvm08 wb wb-1 wml-size))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+;; Rules about RVM08 and WVM08
+
+(local (include-book "kestrel/arithmetic-light/mod" :dir :system))
+
+;; Distinct canonical addresses are distinct after chopping to 48 bits.
+;move
+(local
+ (defthm equal-of-bvchop-48-and-bvchop-48-when-signed-byte-p-48
+   (implies (and (signed-byte-p 48 a)
+                 (signed-byte-p 48 b))
+            (equal (equal (acl2::bvchop 48 a) (acl2::bvchop 48 b))
+                   (equal a b)))
+   :hints (("Goal" :cases ((and (< a 0) (< b 0))
+                           (and (< a 0) (<= 0 b))
+                           (and (<= 0 a) (< b 0)))
+            :in-theory (enable acl2::bvchop signed-byte-p acl2::mod-sum-cases)))))
+
+(defthm mv-nth-1-of-rvm08-of-mv-nth-1-of-wvm08-diff
+  (implies (not (equal addr addr2))
+           (equal (mv-nth 1 (rvm08 addr (mv-nth 1 (wvm08 addr2 val x86))))
+                  (mv-nth 1 (rvm08 addr x86))))
+  :hints (("Goal" :in-theory (enable rvm08 wvm08))))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 (defthm mv-nth-0-of-rb-1-of-xw
   (implies (not (equal :mem fld))
@@ -47,19 +74,7 @@
                   (mv-nth 0 (rb n addr r-x x86))))
   :hints (("Goal" :in-theory (e/d (rb) (rb-1)))))
 
-(defthm mv-nth-0-of-rml-size-of-xw-when-app-view
-  (implies (and (not (equal fld :mem))
-                (not (equal fld :app-view))
-                (app-view x86))
-           (equal (mv-nth 0 (rml-size nbytes addr r-x (xw fld index val x86)))
-                  (mv-nth 0 (rml-size nbytes addr r-x x86))))
-  :hints (("Goal" :in-theory (enable rml-size
-                                     rml16
-                                     rml32
-                                     rml48
-                                     rml64
-                                     rml80
-                                     rml128))))
+
 
 ;TODO: The r-x param of rb-1 is irrelevant (drop it?)
 ;; This clearly shows that the param is irrelevant, but this would loop as a rewrite rule.
@@ -76,27 +91,9 @@
                   (rb-1 n addr :r x86)))
   :hints (("Goal" :in-theory (enable rb-1))))
 
-;avoids all the special cases in rml-size
-(defthm rml-size-becomes-rb
-  (implies (and (app-view x86)
-                (canonical-address-p addr)
-                (canonical-address-p (+ -1 addr nbytes)))
-           (equal (rml-size nbytes addr r-x x86)
-                  (rb nbytes addr r-x x86)))
-  :hints (("Goal" :in-theory (enable rml-size
-                                     rml08
-                                     rml16
-                                     rml32
-                                     rml48
-                                     rml64
-                                     rml80
-                                     rml128
-                                     rml256))))
 
-(defthm mv-nth-1-of-rml-size-of-0
-  (equal (mv-nth 1 (rml-size 0 addr r-x x86))
-         0)
-  :hints (("Goal" :in-theory (enable rml-size))))
+
+
 
 ;; Take advance of the fact that the r-w-x param is irrelevant to normalize it.
 
@@ -161,11 +158,7 @@
                   x86))
   :hints (("Goal" :in-theory (enable rml128))))
 
-(defthm mv-nth-2-of-rml-size-when-app-view
-  (implies (app-view x86)
-           (equal (mv-nth 2 (rml-size nbytes addr r-x x86))
-                  x86))
-  :hints (("Goal" :in-theory (enable rml-size))))
+
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -404,7 +397,7 @@
                             (byte (mv-nth 1 (rvm08 addr x86)))
                             (rest (mv-nth 1 (rb-1 (+ -1 n) (+ 1 addr) r-x x86)))
                             (size (* 8 (+ -1 n))))
-            :in-theory (disable rvm08 logior-of-ash-8-becomes-bvcat)))))
+            :in-theory (disable logior-of-ash-8-becomes-bvcat)))))
 
 (local
  (defun rb-1-double-induct (n n2 addr)
@@ -420,11 +413,10 @@
                  (natp n2))
             (equal (acl2::bvchop (* 8 n) (mv-nth 1 (rb-1 n2 addr r-x x86)))
                    (mv-nth 1 (rb-1 n addr r-x x86))))
-   :hints (("Goal" :induct (rb-1-double-induct n n2 addr)
-            :in-theory (disable rb-1 rvm08))
+   :hints (("Goal" :induct (rb-1-double-induct n n2 addr))
            ("Subgoal *1/2" :use ((:instance mv-nth-1-of-rb-1-unroll)
                                  (:instance mv-nth-1-of-rb-1-unroll (n n2)))
-            :in-theory (disable rb-1 rvm08 acl2::bvcat-equal-rewrite acl2::bvcat-equal-rewrite-alt)))))
+            :in-theory (disable acl2::bvcat-equal-rewrite acl2::bvcat-equal-rewrite-alt)))))
 
 (local
  (defthm not-signed-byte-p-48-of-+-when-not-signed-byte-p-48-of-+-of-1
@@ -441,12 +433,11 @@
                  (natp k))
             (equal (logtail (* 8 k) (mv-nth 1 (rb-1 n addr r-x x86)))
                    (mv-nth 1 (rb-1 (- n k) (+ k addr) r-x x86))))
-   :hints (("Goal" :induct (rb-1-double-induct k n addr)
-            :in-theory (disable rb-1 rvm08))
+   :hints (("Goal" :induct (rb-1-double-induct k n addr))
            ("Subgoal *1/2" :cases ((canonical-address-p (+ 1 addr)))
             :use ((:instance mv-nth-1-of-rb-1-unroll)
                   (:instance not-signed-byte-p-48-of-+-when-not-signed-byte-p-48-of-+-of-1))
-            :in-theory (disable rb-1 rvm08 acl2::bvcat-equal-rewrite acl2::bvcat-equal-rewrite-alt)))))
+            :in-theory (disable acl2::bvcat-equal-rewrite acl2::bvcat-equal-rewrite-alt)))))
 
 ;; Taking the low bytes of a read gives a shorter read.
 (defthm bvchop-of-mv-nth-1-of-rb-1
@@ -458,7 +449,7 @@
   :hints (("Goal" :use (:instance bvchop-of-mv-nth-1-of-rb-1-helper
                                   (n (/ size 8))
                                   (n2 n))
-           :in-theory (disable bvchop-of-mv-nth-1-of-rb-1-helper rb-1))))
+           :in-theory (disable bvchop-of-mv-nth-1-of-rb-1-helper))))
 
 ;; Dropping the low bytes of a read gives a read at a later address.
 (defthm logtail-of-mv-nth-1-of-rb-1
@@ -469,7 +460,7 @@
                   (mv-nth 1 (rb-1 (- n (/ pos 8)) (+ (/ pos 8) addr) r-x x86))))
   :hints (("Goal" :use (:instance logtail-of-mv-nth-1-of-rb-1-helper
                                   (k (/ pos 8)))
-           :in-theory (disable logtail-of-mv-nth-1-of-rb-1-helper rb-1))))
+           :in-theory (disable logtail-of-mv-nth-1-of-rb-1-helper))))
 
 ;; Taking some of the bytes of a read gives a shorter read, possibly at a later address.
 (local
@@ -486,7 +477,7 @@
                             (n (- high-bytes low-bytes))
                             (n2 (- n low-bytes))
                             (addr (+ low-bytes addr)))
-            :in-theory (e/d (acl2::slice) (rb-1 bvchop-of-mv-nth-1-of-rb-1-helper bvchop-of-mv-nth-1-of-rb-1))))))
+            :in-theory (e/d (acl2::slice) (bvchop-of-mv-nth-1-of-rb-1-helper bvchop-of-mv-nth-1-of-rb-1))))))
 
 (defthm slice-of-mv-nth-1-of-rb-1
   (implies (and (integerp (/ low 8)) ; low is a multiple of 8
@@ -500,7 +491,7 @@
   :hints (("Goal" :use (:instance slice-of-mv-nth-1-of-rb-1-helper
                                   (low-bytes (/ low 8))
                                   (high-bytes (/ (+ 1 high) 8)))
-           :in-theory (disable slice-of-mv-nth-1-of-rb-1-helper rb-1))))
+           :in-theory (disable slice-of-mv-nth-1-of-rb-1-helper))))
 
 ;; Versions of the above for RB, which is RB-1 in the app-view:
 
@@ -538,26 +529,6 @@
 
 ;; Reading memory that was not written by a write.
 
-(local (include-book "kestrel/arithmetic-light/mod" :dir :system))
-
-;; Distinct canonical addresses are distinct after chopping to 48 bits.
-(local
- (defthm equal-of-bvchop-48-and-bvchop-48-when-signed-byte-p-48
-   (implies (and (signed-byte-p 48 a)
-                 (signed-byte-p 48 b))
-            (equal (equal (acl2::bvchop 48 a) (acl2::bvchop 48 b))
-                   (equal a b)))
-   :hints (("Goal" :cases ((and (< a 0) (< b 0))
-                           (and (< a 0) (<= 0 b))
-                           (and (<= 0 a) (< b 0)))
-            :in-theory (enable acl2::bvchop signed-byte-p acl2::mod-sum-cases)))))
-
-(defthm mv-nth-1-of-rvm08-of-mv-nth-1-of-wvm08-diff
-  (implies (not (equal addr addr2))
-           (equal (mv-nth 1 (rvm08 addr (mv-nth 1 (wvm08 addr2 val x86))))
-                  (mv-nth 1 (rvm08 addr x86))))
-  :hints (("Goal" :in-theory (enable rvm08 wvm08))))
-
 (local
  (defun wb-1-induct (n addr value x86)
    (declare (xargs :stobjs x86 :verify-guards nil))
@@ -577,7 +548,7 @@
            (equal (mv-nth 1 (rvm08 addr (mv-nth 1 (wb-1 n addr2 w value x86))))
                   (mv-nth 1 (rvm08 addr x86))))
   :hints (("Goal" :induct (wb-1-induct n addr2 value x86)
-           :in-theory (e/d (wb-1) (rvm08 wvm08)))))
+           :in-theory (e/d (wb-1) ()))))
 
 (defthm mv-nth-1-of-rb-1-of-mv-nth-1-of-wb-1-disjoint
   (implies (or (<= (+ n2 addr2) addr)
@@ -585,7 +556,7 @@
            (equal (mv-nth 1 (rb-1 n addr r-x (mv-nth 1 (wb-1 n2 addr2 w value x86))))
                   (mv-nth 1 (rb-1 n addr r-x x86))))
   :hints (("Goal" :induct (rb-1 n addr r-x x86)
-           :in-theory (e/d (rb-1) (rvm08 wb-1)))))
+           :in-theory (e/d (rb-1) ()))))
 
 (defthm mv-nth-1-of-rb-of-mv-nth-1-of-wb-disjoint
   (implies (and (or (<= (+ n2 addr2) addr)
@@ -593,4 +564,53 @@
                 (app-view x86))
            (equal (mv-nth 1 (rb n addr r-x (mv-nth 1 (wb n2 addr2 w value x86))))
                   (mv-nth 1 (rb n addr r-x x86))))
-  :hints (("Goal" :in-theory (e/d (rb wb) (rb-1 wb-1)))))
+  :hints (("Goal" :in-theory (e/d (rb wb) ()))))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+;; Rules about RML-SIZE
+
+(defthm mv-nth-0-of-rml-size-of-xw-when-app-view
+  (implies (and (not (equal fld :mem))
+                (not (equal fld :app-view))
+                (app-view x86))
+           (equal (mv-nth 0 (rml-size nbytes addr r-x (xw fld index val x86)))
+                  (mv-nth 0 (rml-size nbytes addr r-x x86))))
+  :hints (("Goal" :in-theory (enable rml-size))))
+
+;avoids all the special cases in rml-size
+(defthm rml-size-becomes-rb
+  (implies (and (app-view x86)
+                (canonical-address-p addr)
+                (canonical-address-p (+ -1 addr nbytes)))
+           (equal (rml-size nbytes addr r-x x86)
+                  (rb nbytes addr r-x x86)))
+  :hints (("Goal" :in-theory (enable rml-size
+                                     rml08
+                                     rml16
+                                     rml32
+                                     rml48
+                                     rml64
+                                     rml80
+                                     rml128
+                                     rml256))))
+
+(defthm mv-nth-1-of-rml-size-of-0
+  (equal (mv-nth 1 (rml-size 0 addr r-x x86))
+         0)
+  :hints (("Goal" :in-theory (enable rml-size))))
+
+(defthm mv-nth-1-of-rml-size-of-xw-when-app-view
+  (implies (and (not (equal :mem fld))
+                (not (equal :app-view fld))
+                (app-view x86) ; why?
+                )
+           (equal (mv-nth 1 (rml-size nbytes addr r-x (xw fld index val x86)))
+                  (mv-nth 1 (rml-size nbytes addr r-x x86))))
+  :hints (("Goal" :in-theory (enable rml-size))))
+
+(defthm mv-nth-2-of-rml-size-when-app-view
+  (implies (app-view x86)
+           (equal (mv-nth 2 (rml-size nbytes addr r-x x86))
+                  x86))
+  :hints (("Goal" :in-theory (enable rml-size))))
