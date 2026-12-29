@@ -130,7 +130,7 @@
                                                  #.*ymm-access*)
                                                operand-size
                                                inst-ac?
-                                               nil ; not a memory operand
+                                               nil ; not a memory pointer operand
                                                seg-reg
                                                p4?
                                                temp-rip
@@ -255,7 +255,7 @@
                                                  #.*ymm-access*)
                                                operand-size
                                                inst-ac?
-                                               nil ; not a memory operand
+                                               nil ; not a memory pointer operand
                                                seg-reg
                                                p4?
                                                temp-rip
@@ -385,7 +385,7 @@
                                                  #.*ymm-access*)
                                                operand-size
                                                inst-ac?
-                                               nil ; not a memory operand
+                                               nil ; not a memory pointer operand
                                                seg-reg
                                                p4?
                                                temp-rip
@@ -510,7 +510,7 @@
                                                  #.*ymm-access*)
                                                operand-size
                                                inst-ac?
-                                               nil ; not a memory operand
+                                               nil ; not a memory pointer operand
                                                seg-reg
                                                p4?
                                                temp-rip
@@ -638,7 +638,7 @@
                                                    8 ; 64 bits for xmm2/m64
                                                  32) ; 256 bits for ymm2/m256
                                                inst-ac?
-                                               nil ; not a memory operand
+                                               nil ; not a memory pointer operand
                                                seg-reg
                                                p4?
                                                temp-rip

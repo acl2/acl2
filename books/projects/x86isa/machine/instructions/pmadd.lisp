@@ -147,7 +147,7 @@
                                                #.*mmx-access*
                                                operand-size
                                                inst-ac?
-                                               nil ; not a memory operand
+                                               nil ; not a memory pointer operand
                                                seg-reg
                                                p4?
                                                temp-rip
