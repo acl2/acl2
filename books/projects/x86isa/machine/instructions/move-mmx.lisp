@@ -152,7 +152,7 @@
                                                  #.*gpr-access* ; irrelevant
                                                  8
                                                  inst-ac?
-                                                 nil ;; Not a memory pointer operand
+                                                 nil ;; memory-ptr?
                                                  seg-reg
                                                  p4?
                                                  temp-rip
@@ -231,7 +231,7 @@
                                                #.*gpr-access*
                                                operand-size
                                                inst-ac?
-                                               nil ;; Not a memory pointer operand
+                                               nil ;; memory-ptr?
                                                seg-reg
                                                p4?
                                                temp-rip
@@ -337,7 +337,7 @@
        ((mv flg1 x86) (x86-operand-to-reg/mem proc-mode
                                               operand-size
                                               inst-ac?
-                                              nil ; not a memory pointer
+                                              nil ; memory-ptr?
                                               src
                                               seg-reg
                                               addr

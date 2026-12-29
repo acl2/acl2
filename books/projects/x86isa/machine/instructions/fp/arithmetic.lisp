@@ -109,7 +109,7 @@
                                                 #.*xmm-access*
                                                 operand-size
                                                 inst-ac?
-                                                nil ;; Not a memory pointer operand
+                                                nil ;; memory-ptr?
                                                 seg-reg
                                                 p4?
                                                 temp-rip
@@ -195,7 +195,7 @@
                                                 #.*xmm-access*
                                                 16
                                                 inst-ac?
-                                                nil ;; Not a memory pointer operand
+                                                nil ;; memory-ptr?
                                                 seg-reg
                                                 p4?
                                                 temp-rip
@@ -335,7 +335,7 @@
                                                 #.*xmm-access*
                                                 16
                                                 inst-ac?
-                                                nil ;; Not a memory pointer operand
+                                                nil ;; memory-ptr?
                                                 seg-reg
                                                 p4?
                                                 temp-rip
@@ -451,7 +451,7 @@
                                                 #.*xmm-access*
                                                 operand-size
                                                 inst-ac?
-                                                nil ;; Not a memory pointer operand
+                                                nil ;; memory-ptr?
                                                 seg-reg
                                                 p4?
                                                 temp-rip
@@ -527,7 +527,7 @@
                                                 #.*xmm-access*
                                                 16
                                                 inst-ac?
-                                                nil ;; Not a memory pointer operand
+                                                nil ;; memory-ptr?
                                                 seg-reg
                                                 p4?
                                                 temp-rip
@@ -653,7 +653,7 @@
                                                 #.*xmm-access*
                                                 16
                                                 inst-ac?
-                                                nil ;; Not a memory pointer operand
+                                                nil ;; memory-ptr?
                                                 seg-reg
                                                 p4?
                                                 temp-rip

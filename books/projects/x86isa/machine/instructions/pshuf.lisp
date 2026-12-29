@@ -100,7 +100,7 @@
                                                #.*xmm-access*
                                                operand-size
                                                inst-ac?
-                                               nil ; not a memory pointer operand
+                                               nil ; memory-ptr?
                                                seg-reg
                                                p4?
                                                temp-rip
@@ -179,7 +179,7 @@
                                                #.*xmm-access*
                                                operand-size
                                                inst-ac?
-                                               nil ; not a memory pointer operand
+                                               nil ; memory-ptr?
                                                seg-reg
                                                p4?
                                                temp-rip
@@ -259,7 +259,7 @@
                                                #.*xmm-access*
                                                operand-size
                                                inst-ac?
-                                               nil ; not a memory pointer operand
+                                               nil ; memory-ptr?
                                                seg-reg
                                                p4?
                                                temp-rip

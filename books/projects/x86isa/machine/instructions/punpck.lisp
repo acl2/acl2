@@ -141,7 +141,7 @@
                                                  #.*gpr-access* ; irrelevant
                                                  4 ; operand-size
                                                  inst-ac?
-                                                 nil ; not a memory pointer operand
+                                                 nil ; memory-ptr?
                                                  seg-reg
                                                  p4?
                                                  temp-rip
@@ -233,7 +233,7 @@
                                                #.*mmx-access*
                                                operand-size
                                                inst-ac?
-                                               nil ; not a memory pointer operand
+                                               nil ; memory-ptr?
                                                seg-reg
                                                p4?
                                                temp-rip
@@ -326,7 +326,7 @@
                                                #.*xmm-access*
                                                operand-size
                                                inst-ac?
-                                               nil ; not a memory pointer operand
+                                               nil ; memory-ptr?
                                                seg-reg
                                                p4?
                                                temp-rip
@@ -416,7 +416,7 @@
                                                #.*xmm-access*
                                                operand-size
                                                inst-ac?
-                                               nil ; not a memory pointer operand
+                                               nil ; memory-ptr?
                                                seg-reg
                                                p4?
                                                temp-rip

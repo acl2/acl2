@@ -159,7 +159,7 @@
        ((mv flg0 ?reg/mem (the (unsigned-byte 3) increment-RIP-by) addr x86)
         (x86-operand-from-modr/m-and-sib-bytes
          proc-mode #.*gpr-access* reg/mem-size inst-ac?
-         nil ;; Not a memory pointer operand
+         nil ;; memory-ptr?
          seg-reg p4? temp-rip rex-byte r/m mod sib
          ;; Bytes of immediate data (only relevant when RIP-relative
          ;; addressing is done to get ?reg/mem operand)
@@ -246,7 +246,7 @@
        ((mv flg2 x86)
         (x86-operand-to-reg/mem proc-mode reg/mem-size
                                  inst-ac?
-                                 nil ;; Not a memory pointer operand
+                                 nil ;; memory-ptr?
                                  ;; TO-DO@Shilpi: Remove this trunc.
                                  (trunc reg/mem-size result)
                                  seg-reg
@@ -332,7 +332,7 @@
                                                #.*gpr-access*
                                                operand-size
                                                inst-ac?
-                                               nil ; not memory pointer operand
+                                               nil ; memory-ptr?
                                                seg-reg
                                                p4?
                                                temp-rip
@@ -412,7 +412,7 @@
         (x86-operand-to-reg/mem proc-mode
                                 operand-size
                                 inst-ac?
-                                nil ;; not memory pointer operand
+                                nil ;; memory-ptr?
                                 (trunc operand-size result) ; TODO: remove trunc
                                 seg-reg
                                 dst-addr
@@ -475,7 +475,7 @@
                                                *gpr-access*
                                                operand-size
                                                inst-ac?
-                                               nil ; not memory pointer operand
+                                               nil ; memory-ptr?
                                                seg-reg
                                                p4?
                                                temp-rip
