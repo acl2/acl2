@@ -623,9 +623,8 @@
 
 (defthm eff-addr-okp-of-set-flag
   (equal (eff-addr-okp eff-addr seg-reg (set-flag flg val x86))
-         (eff-addr-okp eff-addr seg-reg x86)))
-
-
+         (eff-addr-okp eff-addr seg-reg x86))
+  :hints (("Goal" :in-theory (enable eff-addr-okp))))
 
 (defthm eff-addr-okp-of-set-undef
   (equal (eff-addr-okp eff-addr seg-reg (set-undef undef x86))
@@ -639,7 +638,8 @@
 
 (defthm eff-addr-okp-of-write-to-segment
   (equal (eff-addr-okp eff-addr seg-reg (write-to-segment n2 eff-addr2 seg-reg2 val2 x86))
-         (eff-addr-okp eff-addr seg-reg x86)))
+         (eff-addr-okp eff-addr seg-reg x86))
+  :hints (("Goal" :in-theory (enable eff-addr-okp))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -943,7 +943,8 @@
                   (read-byte-from-segment eff-addr1 seg-reg1 x86)))
   :hints (("Goal" :in-theory (enable write-to-segment
                                      segment-min-eff-addr32
-                                     segment-max-eff-addr32))))
+                                     segment-max-eff-addr32
+                                     eff-addr-okp))))
 
 (defthm read-byte-list-from-segment-of-write-to-segment-diff-segments
   (implies (and (segments-separate seg-reg1 seg-reg2 x86)
@@ -971,8 +972,9 @@
                            )
            :induct (READ-BYTE-LIST-FROM-SEGMENT N1 EFF-ADDR1 SEG-REG1 X86)
            :in-theory (e/d (read-byte-list-from-segment
-                              write-to-segment
-                              write-to-segment-of-write-byte-to-segment)
+                            write-to-segment
+                            write-to-segment-of-write-byte-to-segment
+                            eff-addr-okp)
                            (READ-BYTE-FROM-SEGMENT)))))
 
 (defthm code-segment-assumptions32-for-code-of-write-to-segment
@@ -1015,8 +1017,8 @@
                   (read-from-segment n1 eff-addr1 seg-reg1 x86)))
   :hints (("Goal" :in-theory (enable write-to-segment
                                      segment-min-eff-addr32
-                                     segment-max-eff-addr32))))
-
+                                     segment-max-eff-addr32
+                                     eff-addr-okp))))
 
 ;move?
 (defthm write-to-segment-of-write-byte-to-segment-included
