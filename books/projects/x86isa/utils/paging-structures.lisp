@@ -35,79 +35,88 @@
 ; OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ; Original Author(s):
-; Shilpi Goel         <shigoel@cs.utexas.edu>
+; Shilpi Goel <shigoel@cs.utexas.edu>
 ; Contributing Author:
-; Alessandro Coglio   <www.alessandrocoglio.info>
+; Alessandro Coglio (www.alessandrocoglio.info)
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 (in-package "X86ISA")
 
 (include-book "basic-structs")
 
-(include-book "xdoc/constructors" :dir :system)
+(include-book "xdoc/defxdoc-plus" :dir :system)
 
 ;; We do these once, here, to avoid each defbitstruct below doing them locally:
 (local (include-book "centaur/bitops/ihsext-basics" :dir :system))
 (local (include-book "centaur/bitops/equal-by-logbitp" :dir :system))
 (local (include-book "arithmetic/top-with-meta" :dir :system))
 
-;; ----------------------------------------------------------------------
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(defsection paging-bitstructs
+(defxdoc+ paging-bitstructs
   :parents (structures)
   :short "Bitstructs related to the paging data structures."
   :long
   (xdoc::topstring
    (xdoc::p
-    "Source:
-     Intel Manual, Mar 2026, Vol. 3A,
-     Tables 5-15 through 5-20,
-     Figure 5-11.")
-   (xdoc::p
     "For now we only model structures for 4-level paging.
-     As mentioned in
-     Intel Manual, Mar 2026, Vol. 3A, Section 5.1.1, footnote 1,
+     As mentioned in [Intel 3, Sep 2026, Section 5.1.1, footnote 1],
      this paging mode was previously called `IA-32e paging':
      this is why the names of the bitstructs below start with @('ia32e').
      We may want to update these names at some point,
-     perhaps when we add structures for the other paging three modes.")))
+     perhaps when we add structures for the other three paging modes."))
+  :default-parent t)
 
-(local (xdoc::set-default-parents paging-bitstructs))
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-;; ----------------------------------------------------------------------
-
-(defbitstruct ia32e-page-tablesBits ; Tables 5-15 through 5-20
-
-  ;; This constant defines the common bit fields for page table
-  ;; structure entries.
-
-  ;; The field reference-addr refers to the 40 bits in a paging
-  ;; structure entry that contain the address of the inferior paging
-  ;; structure. If this paging entry maps a page (PS=1) instead of
-  ;; referencing an inferior structure (PS=0), do not use the
-  ;; reference-addr field to access the address of the page. Use
-  ;; dedicated operations (e.g., those defined from the bitstruct
-  ;; ia32e-pdpte-1GB-page-layout) in that case, because unlike
-  ;; reference-addr, the address of the mapped page is contained in
-  ;; different-sized fields for each paging structure.
-
-  ;; Note that the d, ps, res1, and res2 fields
-  ;; are not common to all the paging structures,
-  ;; as indicated in the comments next to them.
-  ;; It could be appropriate to:
-  ;; - rename d to d/res
-  ;; - rename ps to ps/pat
-  ;; - split res1 into g/res for bit 8 and res1 for bits 10:9
-  ;; - split res2 into res2 for bits 58:52 and pkey/res for bits 62:59
-  ;; We may do that at some point,
-  ;; but the current names,
-  ;; although not fully descriptive,
-  ;; may be adequate for the current uses of this structure.
-
-  ((p bitp)                 ;; Page present
-   (r/w bitp)               ;; Read/Write
+(defbitstruct ia32e-page-tablesBits
+  :short "Common bit fields for paging structures."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "See [Intel 3, Sep 2026, Tables 5-15 through 5-20 and Figure 5-11].")
+   (xdoc::p
+    "The field @('reference-addr') refers to
+     the 40 bits in a paging structure entry
+     that contain the address of the inferior paging structure.
+     If this paging entry maps a page (PS = 1)
+     instead of referencing an inferior structure (PS = 0),
+     do not use the @('reference-addr') field to access the address of the page.
+     Use dedicated operations
+     (e.g. those defined from the bitstruct @(tsee ia32e-pdpte-1GB-pageBits))
+     in that case,
+     because unlike @('reference-addr'),
+     the address of the mapped page is contained in
+     different-sized fields for each paging structure.")
+   (xdoc::p
+    "Note that the
+     @('d'), @('ps'), @('res1'), @('res2'), and @('reference-addr') fields
+     are not common to all the paging structures.
+     It could be appropriate to:")
+   (xdoc::ul
+    (xdoc::li
+     "Rename @('d') to @('d/res').")
+    (xdoc::li
+     "Rename @('ps') to @('ps/pat').")
+    (xdoc::li
+     "Split @('res1') into @('g/res') for bit 8
+      and @('res1') for bits 10:9.")
+    (xdoc::li
+     "Split @('res2') into @('res2') for bits 58:52
+      and @('pkey/res') for bits 62:59.")
+    (xdoc::li
+     "Split @('reference-addr') into multiple fields."))
+   (xdoc::p
+    "We may do that at some point,
+     but the current names,
+     although not fully descriptive,
+     may be adequate for the current uses of this structure."))
+  ((p bitp)                 ;; Present
+   (r/w bitp)               ;; Read/write
    (u/s bitp)               ;; User/supervisor
-   (pwt bitp)               ;; Page-level Write-Through
-   (pcd bitp)               ;; Page-level Cache-Disable
+   (pwt bitp)               ;; Page-level write-through
+   (pcd bitp)               ;; Page-level cache disable
    (a bitp)                 ;; Accessed
    (d bitp)                 ;; Dirty (or ignored)
    (ps bitp)                ;; Page size (or PAT)
@@ -115,10 +124,10 @@
                             ;; or global translation in bit 8
    (r bitp)                 ;; Ignored for ordinary paging;
                             ;; restart for HLAT paging
-   (reference-addr 40bits)  ;; Address of inferior paging table
+   (reference-addr 40bits)  ;; Address of inferior paging structure
    (res2 11bits)            ;; Ignored (bits 62:52),
                             ;; or protection key in bits 62:59
-   (xd bitp))               ;; Execute Disable
+   (xd bitp))               ;; Execute-disable
   :msb-first nil
   :inline t)
 
@@ -127,6 +136,8 @@
    (iff (ia32e-page-tablesBits-p x)
         (unsigned-byte-p 64 x))
    :rule-classes nil))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 (defbitstruct ia32e-pml4eBits ; Table 5-15
   ((p bitp)      ;; Present
@@ -151,6 +162,8 @@
    (iff (ia32e-pml4eBits-p x)
         (unsigned-byte-p 64 x))
    :rule-classes nil))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 (defbitstruct ia32e-pdpte-1GB-pageBits ; Table 5-16
   ((p bitp)      ;; Present
@@ -180,6 +193,8 @@
         (unsigned-byte-p 64 x))
    :rule-classes nil))
 
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
 (defbitstruct ia32e-pdpte-pg-dirBits ; Table 5-17
   ((p bitp)      ;; Present
    (r/w bitp)    ;; Read/write
@@ -203,6 +218,8 @@
    (iff (ia32e-pdpte-pg-dirBits-p x)
         (unsigned-byte-p 64 x))
    :rule-classes nil))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 (defbitstruct ia32e-pde-2MB-pageBits ; Table 5-18
   ((p bitp)      ;; Present
@@ -233,6 +250,8 @@
         (unsigned-byte-p 64 x))
    :rule-classes nil))
 
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
 (defbitstruct ia32e-pde-pg-tableBits ; Table 5-19
   ((p bitp)      ;; Present
    (r/w bitp)    ;; Read/write
@@ -257,6 +276,8 @@
    (iff (ia32e-pde-pg-tableBits-p x)
         (unsigned-byte-p 64 x))
    :rule-classes nil))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 (defbitstruct ia32e-pte-4K-pageBits ; Table 5-20
   ((p bitp)      ;; Present
@@ -284,5 +305,3 @@
    (iff (ia32e-pte-4k-pageBits-p x)
         (unsigned-byte-p 64 x))
    :rule-classes nil))
-
-;; ----------------------------------------------------------------------

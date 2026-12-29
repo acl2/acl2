@@ -63,18 +63,28 @@
                                                 (force (force))))))
 
   :long
-  "<p>Note from the Intel Manual (March 2017, Vol. 1, Section 7.3.17):</p>
+  "<p>RDRAND first checks whether the hardware random number generator
+ (see @(tsee HW_RND_GEN))
+ is ready. If it is ready, RDRAND writes the generated value to the
+ destination operand and sets @('CF') to 1. Otherwise, RDRAND writes
+ zero to the destination operand and sets @('CF') to 0.</p>
+
+ <p>The model follows [Intel 2B, Sep 2026, page 4-554].
+ [AMD 3, Oct 2026, page 309] describes the destination value
+ as invalid when the generator is not ready.</p>
+
+ <p>Note from [Intel 1, Sep 2026, Section 7.3.17.1]:</p>
 
  <p><em>Under heavy load, with multiple cores executing RDRAND in parallel, it
  is possible, though unlikely, for the demand of random numbers by software
- processes or threads to exceed the rate at which the random number generator
+ processes/threads to exceed the rate at which the random number generator
  hardware can supply them. This will lead to the RDRAND instruction returning
  no data transitorily. The RDRAND instruction indicates the occurrence of this
  rare situation by clearing the CF flag.</em></p>
 
  <p>See <a
- href='http://software.intel.com/en-us/articles/intel-digital-random-number-generator-drng-software-implementation-guide/'>Intel's
- Digital Random Number Generator Guide</a> for more details.</p>"
+ href='https://www.intel.com/content/www/us/en/developer/articles/guide/intel-digital-random-number-generator-drng-software-implementation-guide.html'>Intel's
+ Digital Random Number Generator (DRNG) Software Implementation Guide</a> for more details.</p>"
 
   :modr/m t
 
@@ -88,7 +98,7 @@
         (select-operand-size
          proc-mode nil rex-byte nil prefixes nil nil nil x86))
 
-       ((mv cf rand x86)
+       ((mv ready rand x86)
         (HW_RND_GEN operand-size x86))
 
        ;; (- (cw "~%~%HW_RND_GEN: If RDRAND does not return the result you ~
@@ -99,14 +109,14 @@
 
        ((when (ms x86))
         (!!ms-fresh :x86-rdrand (ms x86)))
-       ((when (or (not (unsigned-byte-p 1 cf))
+       ((when (or (not (unsigned-byte-p 1 ready))
                   (not (unsigned-byte-p (ash operand-size 3) rand))))
         (!!ms-fresh :x86-rdrand-ill-formed-outputs (ms x86)))
 
        ;; Update the x86 state:
        (x86 (!rgfi-size operand-size (reg-index r/m rex-byte #.*b*)
-                        rand rex-byte x86))
-       (x86 (let* ((x86 (!flgi :cf cf x86))
+                        (if (equal ready 1) rand 0) rex-byte x86))
+       (x86 (let* ((x86 (!flgi :cf ready x86))
                    (x86 (!flgi :pf 0 x86))
                    (x86 (!flgi :af 0 x86))
                    (x86 (!flgi :zf 0 x86))
