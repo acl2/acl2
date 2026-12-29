@@ -78,6 +78,9 @@
    <p>
    Words, doublewords, quadwords, and double quadwords
    must be aligned at boundaries of 2, 4, 8, or 16 bytes.
+   Operands of 32 or 64 bytes
+   must be aligned at boundaries of 32 or 64 bytes
+   [Intel 1, Sep 2026, Sections 14.9 and 15.7].
    Memory pointers of the form m16:xx must be aligned so that
    their xx portion is aligned as a word, doubleword, or quadword;
    this automatically guarantees that their m16 portion is aligned as a word.
