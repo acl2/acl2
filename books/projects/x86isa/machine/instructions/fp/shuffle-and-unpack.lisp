@@ -403,7 +403,7 @@
 
   :prepwork
   ;; This is one of those cases where without this dumb lemma
-  ;; x86-unpck?pd-Op/En-RM, the guard proof succeeds if :guard-debug t
+  ;; logtail-64-of-usb-128, the guard proof succeeds if :guard-debug t
   ;; is provided.
   ((local
     (defthm-unsigned-byte-p logtail-64-of-usb-128
