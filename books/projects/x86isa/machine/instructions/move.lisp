@@ -125,7 +125,7 @@
        ((mv flg2 x86)
         (x86-operand-to-reg/mem proc-mode operand-size
                                 inst-ac?
-                                nil ;; memory-ptr?
+                                nil ; memory-ptr?
                                 register
                                 seg-reg
                                 addr
@@ -175,7 +175,7 @@
        ((mv flg0 reg/mem (the (unsigned-byte 3) increment-RIP-by) ?addr x86)
         (x86-operand-from-modr/m-and-sib-bytes
          proc-mode #.*gpr-access* operand-size inst-ac?
-         nil ;; memory-ptr?
+         nil ; memory-ptr?
          seg-reg p4? temp-rip rex-byte r/m mod sib
          0 ;; No immediate operand
          x86))
@@ -374,7 +374,7 @@
         (x86-operand-to-reg/mem proc-mode
                                 operand-size
                                 inst-ac?
-                                nil ;; memory-ptr?
+                                nil ; memory-ptr?
                                 data
                                 seg-reg
                                 offset
@@ -513,7 +513,7 @@
        ((mv flg3 x86)
         (x86-operand-to-reg/mem proc-mode reg/mem-size
                                  inst-ac?
-                                 nil ;; memory-ptr?
+                                 nil ; memory-ptr?
                                  imm
                                  seg-reg
                                  addr
@@ -625,7 +625,7 @@
                                                 #.*gpr-access*
                                                 reg/mem-size
                                                 inst-ac?
-                                                nil ;; memory-ptr?
+                                                nil ; memory-ptr?
                                                 seg-reg
                                                 p4?
                                                 temp-rip
@@ -703,7 +703,7 @@
                                                 #.*gpr-access*
                                                 reg/mem-size
                                                 inst-ac?
-                                                nil ;; memory-ptr?
+                                                nil ; memory-ptr?
                                                 seg-reg
                                                 p4?
                                                 temp-rip
@@ -795,7 +795,7 @@
         (x86-operand-from-modr/m-and-sib-bytes proc-mode #.*gpr-access*
                                                 reg/mem-size
                                                 inst-ac?
-                                                nil ;; memory-ptr?
+                                                nil ; memory-ptr?
                                                 seg-reg
                                                 p4?
                                                 temp-rip

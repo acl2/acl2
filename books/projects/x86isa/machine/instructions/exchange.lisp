@@ -117,7 +117,7 @@
             (mv nil (rgfi-size reg/mem-size *rax* rex-byte x86) 0 0 x86)
           (x86-operand-from-modr/m-and-sib-bytes
            proc-mode #.*gpr-access* reg/mem-size inst-ac?
-           nil ;; memory-ptr?
+           nil ; memory-ptr?
            seg-reg p4? temp-rip rex-byte r/m mod sib
            0 ;; No immediate operand
            x86)))
@@ -155,7 +155,7 @@
               (mv nil x86))
           (x86-operand-to-reg/mem proc-mode reg/mem-size
                                    inst-ac?
-                                   nil ;; memory-ptr?
+                                   nil ; memory-ptr?
                                    val2
                                    seg-reg
                                    (the (signed-byte 64) addr)
@@ -223,7 +223,7 @@
             x86)
         (x86-operand-from-modr/m-and-sib-bytes
          proc-mode #.*gpr-access* reg/mem-size inst-ac?
-         nil ;; memory-ptr?
+         nil ; memory-ptr?
          seg-reg p4? temp-rip rex-byte r/m mod sib
          0 ;; No immediate operand
          x86))
@@ -256,7 +256,7 @@
                                        x86)))
               (x86-operand-to-reg/mem proc-mode reg/mem-size
                                        inst-ac?
-                                       nil ;; memory-ptr?
+                                       nil ; memory-ptr?
                                        register
                                        seg-reg
                                        (the (signed-byte 64) addr)
@@ -418,7 +418,7 @@
          #.*xmm-access* ;; actually only accessing memory, this is so the guard is satisfied
          mem-operand-size
          (if rex-w? :mandatory t) ;; inst-ac?
-         nil ;; memory-ptr? (irrelevant since this operand size is not 4)
+         nil ; memory-ptr? (irrelevant since this operand size is not 4)
          seg-reg p4? temp-rip rex-byte r/m mod sib
          0 ;; No immediate operand
          x86))

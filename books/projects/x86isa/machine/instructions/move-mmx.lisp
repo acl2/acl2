@@ -152,7 +152,7 @@
                                                  #.*gpr-access* ; irrelevant
                                                  8
                                                  inst-ac?
-                                                 nil ;; memory-ptr?
+                                                 nil ; memory-ptr?
                                                  seg-reg
                                                  p4?
                                                  temp-rip
@@ -231,7 +231,7 @@
                                                #.*gpr-access*
                                                operand-size
                                                inst-ac?
-                                               nil ;; memory-ptr?
+                                               nil ; memory-ptr?
                                                seg-reg
                                                p4?
                                                temp-rip

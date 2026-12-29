@@ -113,7 +113,7 @@
             x86)
         (x86-operand-from-modr/m-and-sib-bytes
          proc-mode #.*gpr-access* reg/mem-size inst-ac?
-         nil ;; memory-ptr?
+         nil ; memory-ptr?
          seg-reg p4? temp-rip rex-byte r/m mod sib
          0 ;; No immediate operand
          x86))
@@ -235,7 +235,7 @@
             x86)
         (x86-operand-from-modr/m-and-sib-bytes
          proc-mode #.*gpr-access* reg/mem-size inst-ac?
-         nil ;; memory-ptr?
+         nil ; memory-ptr?
          seg-reg p4? temp-rip rex-byte r/m mod sib
          0 ;; No immediate operand
          x86))

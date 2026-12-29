@@ -169,7 +169,7 @@
             x86)
         (x86-operand-from-modr/m-and-sib-bytes
          proc-mode #.*gpr-access* operand-size inst-ac?
-         nil ;; memory-ptr?
+         nil ; memory-ptr?
          seg-reg p4? temp-rip rex-byte r/m mod sib
          0 ;; No immediate operand
          x86))
@@ -477,7 +477,7 @@ indirectly with a memory location \(m16:16 or m16:32 or m16:64\).</p>"
          ;; offset-size is the number of bytes of the
          ;; offset.  We need two more bytes for the selector.
          (the (integer 2 10) (+ 2 offset-size)) inst-ac?
-         t ;; memory-ptr?
+         t ; memory-ptr?
          seg-reg p4? temp-rip rex-byte r/m mod sib
          0 ;; No immediate operand
          x86))

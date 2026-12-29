@@ -214,7 +214,7 @@
         (x86-operand-from-modr/m-and-sib-bytes proc-mode #.*gpr-access*
                                                 operand-size
                                                 inst-ac?
-                                                nil ;; memory-ptr?
+                                                nil ; memory-ptr?
                                                 seg-reg
                                                 p4?
                                                 temp-rip
@@ -259,7 +259,7 @@
             (mv nil x86)
           (x86-operand-to-reg/mem proc-mode operand-size
                                    inst-ac?
-                                   nil ;; memory-ptr?
+                                   nil ; memory-ptr?
                                    result
                                    seg-reg
                                    (the (signed-byte 64) E-addr)
@@ -329,7 +329,7 @@
         (x86-operand-from-modr/m-and-sib-bytes proc-mode #.*gpr-access*
                                                 operand-size
                                                 inst-ac?
-                                                nil ;; memory-ptr?
+                                                nil ; memory-ptr?
                                                 seg-reg
                                                 p4?
                                                 temp-rip
@@ -436,7 +436,7 @@
         (x86-operand-from-modr/m-and-sib-bytes proc-mode #.*gpr-access*
                                                 operand-size
                                                 inst-ac?
-                                                nil ;; memory-ptr?
+                                                nil ; memory-ptr?
                                                 seg-reg
                                                 p4?
                                                 temp-rip
@@ -568,7 +568,7 @@
         (x86-operand-from-modr/m-and-sib-bytes proc-mode #.*gpr-access*
                                                 E-size
                                                 inst-ac?
-                                                nil ;; memory-ptr?
+                                                nil ; memory-ptr?
                                                 seg-reg
                                                 p4?
                                                 temp-rip
@@ -641,7 +641,7 @@
             (mv nil x86)
           (x86-operand-to-reg/mem proc-mode E-size
                                    inst-ac?
-                                   nil ;; memory-ptr?
+                                   nil ; memory-ptr?
                                    result
                                    seg-reg
                                    (the (signed-byte 64) E-addr)
@@ -807,7 +807,7 @@
         (x86-operand-from-modr/m-and-sib-bytes proc-mode #.*gpr-access*
                                                 r/mem-size
                                                 inst-ac?
-                                                nil ;; memory-ptr?
+                                                nil ; memory-ptr?
                                                 seg-reg
                                                 p4?
                                                 temp-rip
@@ -850,7 +850,7 @@
        ((mv flg1 x86)
         (x86-operand-to-reg/mem proc-mode r/mem-size
                                  inst-ac?
-                                 nil ;; memory-ptr?
+                                 nil ; memory-ptr?
                                  result
                                  seg-reg
                                  (the (signed-byte 64) addr)
@@ -953,7 +953,7 @@
         (x86-operand-from-modr/m-and-sib-bytes proc-mode #.*gpr-access*
                                                 r/mem-size
                                                 inst-ac?
-                                                nil ;; memory-ptr?
+                                                nil ; memory-ptr?
                                                 seg-reg
                                                 p4?
                                                 temp-rip
@@ -1002,7 +1002,7 @@
        ((mv flg1 x86)
         (x86-operand-to-reg/mem proc-mode r/mem-size
                                  inst-ac?
-                                 nil ;; memory-ptr?
+                                 nil ; memory-ptr?
                                  result
                                  seg-reg
                                  (the (signed-byte 64) addr)

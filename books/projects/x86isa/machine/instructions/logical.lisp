@@ -301,7 +301,7 @@
                                                 #.*xmm-access*
                                                 16
                                                 inst-ac?
-                                                nil ;; memory-ptr?
+                                                nil ; memory-ptr?
                                                 seg-reg
                                                 p4?
                                                 temp-rip

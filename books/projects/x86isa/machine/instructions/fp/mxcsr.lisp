@@ -87,7 +87,7 @@
                                                 #.*gpr-access*
                                                 4
                                                 inst-ac?
-                                                nil ;; memory-ptr?
+                                                nil ; memory-ptr?
                                                 seg-reg
                                                 p4?
                                                 temp-rip
@@ -125,7 +125,7 @@
                  (x86-operand-to-reg/mem proc-mode
                                           4
                                           inst-ac?
-                                          nil ;; memory-ptr?
+                                          nil ; memory-ptr?
                                           mxcsr
                                           seg-reg
                                           addr
