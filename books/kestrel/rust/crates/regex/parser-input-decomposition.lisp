@@ -10,6 +10,7 @@
 
 (in-package "RUST")
 
+(include-book "library-extensions")
 (include-book "parser")
 
 (local (include-book "std/lists/append" :dir :system))
@@ -72,11 +73,14 @@
     "The terminals are parsed by the functions
      @(tsee abnf::parse-direct), @(tsee abnf::parse-range),
      @(tsee abnf::parse-ichars) and @(tsee abnf::parse-schars)
-     of the ABNF library,
-     which come with theorems on the length of the rest of the input.
-     Their lemmas of this kind are here, under the same names,
-     with the lemmas of the two functions of the parser
-     for the rules whose alternatives are terminals."))
+     of the ABNF library.
+     Their lemmas of this kind say nothing of this parser:
+     they are with the theorems that should move to the ABNF library
+     (see @(see abnf-parsing-primitive-theorems)),
+     and they are stated there with the string of the tree
+     (see @(tsee abnf::tree->string)).
+     Here there is only, for each of the four functions,
+     that the characters of its tree are the string of the tree."))
   :order-subtopics t
   :default-parent t)
 
@@ -94,70 +98,49 @@
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 ; The parsing functions of the ABNF library.
+; Their theorems of input decomposition are in the book library-extensions,
+; with the string of the tree (abnf::tree->string).
+; The lemmas of this book are with the characters of the tree
+; (regex-tree-codes), which are the string if the tree is terminated,
+; as the tree of each of the four functions is.
 
-(defruled input-decomposition-of-parse-direct
-  (b* (((mv tree rest-input) (abnf::parse-direct nats input)))
+(defruled regex-tree-codes-of-parse-direct
+  (b* (((mv tree &) (abnf::parse-direct nats input)))
     (implies (not (fty::reserrp tree))
-             (equal (append (regex-tree-codes tree) rest-input)
-                    (nat-list-fix input))))
-  :enable (abnf::parse-direct
-           input-decomposition-of-parse-direct-aux
-           acl2::nat-listp-when-result-not-error)
-  :prep-lemmas
-  ((defruled input-decomposition-of-parse-direct-aux
-     (b* (((mv nats1 rest-input) (abnf::parse-direct-aux nats input)))
-       (implies (not (fty::reserrp nats1))
-                (equal (append nats1 rest-input)
-                       (nat-list-fix input))))
-     :induct t
-     :enable (abnf::parse-direct-aux
-              abnf::parse-next))))
+             (equal (regex-tree-codes tree)
+                    (abnf::tree->string tree))))
+  :enable (regex-tree-codes-when-tree-terminatedp
+           tree-terminatedp-of-parse-direct))
 
-(defruled input-decomposition-of-parse-range
-  (b* (((mv tree rest-input) (abnf::parse-range min max input)))
+(defruled regex-tree-codes-of-parse-range
+  (b* (((mv tree &) (abnf::parse-range min max input)))
     (implies (not (fty::reserrp tree))
-             (equal (append (regex-tree-codes tree) rest-input)
-                    (nat-list-fix input))))
-  :enable (abnf::parse-range
-           abnf::parse-next))
+             (equal (regex-tree-codes tree)
+                    (abnf::tree->string tree))))
+  :enable (regex-tree-codes-when-tree-terminatedp
+           tree-terminatedp-of-parse-range))
 
-(defruled input-decomposition-of-parse-ichars
-  (b* (((mv tree rest-input) (abnf::parse-ichars chars input)))
+(defruled regex-tree-codes-of-parse-ichars
+  (b* (((mv tree &) (abnf::parse-ichars chars input)))
     (implies (not (fty::reserrp tree))
-             (equal (append (regex-tree-codes tree) rest-input)
-                    (nat-list-fix input))))
-  :enable (abnf::parse-ichars
-           input-decomposition-of-parse-ichars-aux
-           acl2::nat-listp-when-result-not-error)
-  :prep-lemmas
-  ((defruled input-decomposition-of-parse-ichars-aux
-     (b* (((mv nats rest-input) (abnf::parse-ichars-aux chars input)))
-       (implies (not (fty::reserrp nats))
-                (equal (append nats rest-input)
-                       (nat-list-fix input))))
-     :induct t
-     :enable (abnf::parse-ichars-aux
-              abnf::parse-next))))
+             (equal (regex-tree-codes tree)
+                    (abnf::tree->string tree))))
+  :enable (regex-tree-codes-when-tree-terminatedp
+           tree-terminatedp-of-parse-ichars))
 
-(defruled input-decomposition-of-parse-schars
-  (b* (((mv tree rest-input) (abnf::parse-schars chars input)))
+(defruled regex-tree-codes-of-parse-schars
+  (b* (((mv tree &) (abnf::parse-schars chars input)))
     (implies (not (fty::reserrp tree))
-             (equal (append (regex-tree-codes tree) rest-input)
-                    (nat-list-fix input))))
-  :enable (abnf::parse-schars
-           input-decomposition-of-parse-schars-aux
-           acl2::nat-listp-when-result-not-error)
-  :prep-lemmas
-  ((defruled input-decomposition-of-parse-schars-aux
-     (b* (((mv nats rest-input) (abnf::parse-schars-aux chars input)))
-       (implies (not (fty::reserrp nats))
-                (equal (append nats rest-input)
-                       (nat-list-fix input))))
-     :induct t
-     :enable (abnf::parse-schars-aux
-              abnf::parse-next))))
+             (equal (regex-tree-codes tree)
+                    (abnf::tree->string tree))))
+  :enable (regex-tree-codes-when-tree-terminatedp
+           tree-terminatedp-of-parse-schars))
 
-(local (in-theory (enable input-decomposition-of-parse-direct
+(local (in-theory (enable regex-tree-codes-of-parse-direct
+                          regex-tree-codes-of-parse-range
+                          regex-tree-codes-of-parse-ichars
+                          regex-tree-codes-of-parse-schars
+                          input-decomposition-of-parse-direct
                           input-decomposition-of-parse-range
                           input-decomposition-of-parse-ichars
                           input-decomposition-of-parse-schars)))

@@ -80,20 +80,15 @@
    (xdoc::h3 "Trees that match")
    (xdoc::p
     "The proofs build the match of a tree
-     from the matches of the trees inside it.
-     The rules for that are here:
-     that a tree with the name of a rule matches the rule
-     if its branches match the alternatives of the rule,
-     the same for a group and for an option,
-     and that the leaves of a tree are terminals
-     if those of its branches are.
-     They say nothing of this grammar,
-     and neither do the lemmas of the four functions
-     of the ABNF library that parse terminals
-     (see @(see regex-parser-input-decomposition)).
-     The element is a variable in these rules,
-     with hypotheses on it that are computed,
-     since in the proofs the element is a constant of the grammar."))
+     from the matches of the trees inside it,
+     down to the trees of the four functions of the ABNF library
+     that parse terminals.
+     The rules for that say nothing of this grammar or of this parser:
+     they are with the theorems that should move to the ABNF library
+     (see @(see abnf-tree-construction-theorems)
+     and @(see abnf-parsing-primitive-theorems)).
+     The proofs use their @('-elem') variants,
+     since here the element is a constant of the grammar."))
   :order-subtopics t
   :default-parent t)
 
@@ -106,217 +101,29 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-; Trees that match.
-
-(defruled tree-match-of-tree-nonleaf-when-rulename
-  (implies (and (equal (abnf::element-kind element) :rulename)
-                (equal rulename (abnf::element-rulename->get element))
-                (abnf::tree-list-list-match-alternation-p
-                 branches
-                 (abnf::lookup-rulename rulename rules)
-                 rules))
-           (abnf::tree-match-element-p (abnf::tree-nonleaf rulename branches)
-                                       element
-                                       rules))
-  :expand (abnf::tree-match-element-p
-           (abnf::tree-nonleaf (abnf::element-rulename->get element)
-                               branches)
-           element
-           rules))
-
-(defruled tree-match-of-tree-nonleaf-when-group
-  (implies (and (equal (abnf::element-kind element) :group)
-                (abnf::tree-list-list-match-alternation-p
-                 branches
-                 (abnf::element-group->get element)
-                 rules))
-           (abnf::tree-match-element-p (abnf::tree-nonleaf nil branches)
-                                       element
-                                       rules))
-  :expand (abnf::tree-match-element-p (abnf::tree-nonleaf nil branches)
-                                      element
-                                      rules))
-
-(defruled tree-match-of-tree-nonleaf-when-option
-  (implies (and (equal (abnf::element-kind element) :option)
-                (or (abnf::tree-list-list-match-alternation-p
-                     branches
-                     (abnf::element-option->get element)
-                     rules)
-                    (not branches)))
-           (abnf::tree-match-element-p (abnf::tree-nonleaf nil branches)
-                                       element
-                                       rules))
-  :expand ((abnf::tree-match-element-p (abnf::tree-nonleaf nil branches)
-                                       element
-                                       rules)
-           (abnf::tree-match-element-p '(:nonleaf nil nil)
-                                       element
-                                       rules)))
-
-(defruled tree-terminatedp-of-tree-nonleaf
-  (equal (abnf::tree-terminatedp (abnf::tree-nonleaf rulename? branches))
-         (abnf::tree-list-list-terminatedp branches))
-  :expand (abnf::tree-terminatedp (abnf::tree-nonleaf rulename? branches)))
-
-(defruled tree-terminatedp-of-tree-leafterm
-  (abnf::tree-terminatedp (abnf::tree-leafterm nats))
-  :expand (abnf::tree-terminatedp (abnf::tree-leafterm nats)))
-
-(defruled tree-list-terminatedp-of-cons
-  (equal (abnf::tree-list-terminatedp (cons tree trees))
-         (and (abnf::tree-terminatedp tree)
-              (abnf::tree-list-terminatedp trees)))
-  :expand (abnf::tree-list-terminatedp (cons tree trees)))
-
-(defruled tree-list-list-terminatedp-of-cons
-  (equal (abnf::tree-list-list-terminatedp (cons trees treess))
-         (and (abnf::tree-list-terminatedp trees)
-              (abnf::tree-list-list-terminatedp treess)))
-  :expand (abnf::tree-list-list-terminatedp (cons trees treess)))
+; The theorems about the ABNF library alone
+; are in the book library-extensions.
 
 (local
  (in-theory
-  (enable tree-match-of-tree-nonleaf-when-rulename
-          tree-match-of-tree-nonleaf-when-group
-          tree-match-of-tree-nonleaf-when-option
-          tree-terminatedp-of-tree-nonleaf
+  (enable tree-match-of-make-tree-nonleaf-elem
+          tree-match-of-make-tree-nonleaf-group-elem
+          tree-match-of-make-tree-nonleaf-option-elem
           tree-terminatedp-of-tree-leafterm
+          tree-terminatedp-of-tree-nonleaf
           tree-list-terminatedp-of-cons
           tree-list-list-terminatedp-of-cons
+          tree-terminatedp-of-parse-direct
+          tree-terminatedp-of-parse-range
+          tree-terminatedp-of-parse-ichars
+          tree-terminatedp-of-parse-schars
+          tree-match-of-parse-direct-elem
+          tree-match-of-parse-range-elem
+          tree-match-of-parse-ichars-elem
+          tree-match-of-parse-schars-elem
           abnf::tree-list-match-repetition-p-of-1-repetition
           abnf::tree-list-match-repetition-p-of-1+-repetitions
           abnf::tree-list-match-repetition-p-of-0+-reps-when-consp)))
-
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-
-; The parsing functions of the ABNF library.
-
-(defruled tree-terminatedp-of-parse-direct
-  (b* (((mv tree &) (abnf::parse-direct nats input)))
-    (implies (not (fty::reserrp tree))
-             (abnf::tree-terminatedp tree)))
-  :enable abnf::parse-direct)
-
-(defruled tree-terminatedp-of-parse-range
-  (b* (((mv tree &) (abnf::parse-range min max input)))
-    (implies (not (fty::reserrp tree))
-             (abnf::tree-terminatedp tree)))
-  :enable abnf::parse-range)
-
-(defruled tree-terminatedp-of-parse-ichars
-  (b* (((mv tree &) (abnf::parse-ichars chars input)))
-    (implies (not (fty::reserrp tree))
-             (abnf::tree-terminatedp tree)))
-  :enable abnf::parse-ichars)
-
-(defruled tree-terminatedp-of-parse-schars
-  (b* (((mv tree &) (abnf::parse-schars chars input)))
-    (implies (not (fty::reserrp tree))
-             (abnf::tree-terminatedp tree)))
-  :enable abnf::parse-schars)
-
-(defruled tree-match-of-parse-direct
-  (b* (((mv tree &) (abnf::parse-direct nats input)))
-    (implies (and (not (fty::reserrp tree))
-                  (equal (abnf::element-kind element) :num-val)
-                  (equal (abnf::num-val-kind
-                          (abnf::element-num-val->get element))
-                         :direct)
-                  (equal (abnf::num-val-direct->get
-                          (abnf::element-num-val->get element))
-                         (nat-list-fix nats)))
-             (abnf::tree-match-element-p tree element rules)))
-  :enable (abnf::parse-direct
-           abnf::tree-match-element-p
-           abnf::tree-match-num-val-p
-           nats-of-parse-direct-aux
-           acl2::nat-listp-when-result-not-error)
-  :prep-lemmas
-  ((defruled nats-of-parse-direct-aux
-     (b* (((mv nats1 &) (abnf::parse-direct-aux nats input)))
-       (implies (not (fty::reserrp nats1))
-                (equal nats1 (nat-list-fix nats))))
-     :induct t
-     :enable (abnf::parse-direct-aux abnf::parse-next))))
-
-(defruled tree-match-of-parse-range
-  (b* (((mv tree &) (abnf::parse-range min max input)))
-    (implies (and (not (fty::reserrp tree))
-                  (equal (abnf::element-kind element) :num-val)
-                  (not (equal (abnf::num-val-kind
-                               (abnf::element-num-val->get element))
-                              :direct))
-                  (equal (abnf::num-val-range->min
-                          (abnf::element-num-val->get element))
-                         (nfix min))
-                  (equal (abnf::num-val-range->max
-                          (abnf::element-num-val->get element))
-                         (nfix max)))
-             (abnf::tree-match-element-p tree element rules)))
-  :enable (abnf::parse-range
-           abnf::parse-next
-           abnf::tree-match-element-p
-           abnf::tree-match-num-val-p))
-
-(defruled tree-match-of-parse-ichars
-  (b* (((mv tree &) (abnf::parse-ichars chars input)))
-    (implies (and (not (fty::reserrp tree))
-                  (equal (abnf::element-kind element) :char-val)
-                  (equal (abnf::char-val-kind
-                          (abnf::element-char-val->get element))
-                         :insensitive)
-                  (equal (abnf::char-val-insensitive->get
-                          (abnf::element-char-val->get element))
-                         (acl2::str-fix chars)))
-             (abnf::tree-match-element-p tree element rules)))
-  :enable (abnf::parse-ichars
-           abnf::tree-match-element-p
-           abnf::tree-match-char-val-p
-           nats-of-parse-ichars-aux
-           acl2::nat-listp-when-result-not-error)
-  :prep-lemmas
-  ((defruled nats-of-parse-ichars-aux
-     (b* (((mv nats &) (abnf::parse-ichars-aux chars input)))
-       (implies (not (fty::reserrp nats))
-                (abnf::nats-match-insensitive-chars-p nats chars)))
-     :induct t
-     :enable (abnf::parse-ichars-aux
-              abnf::nats-match-insensitive-chars-p))))
-
-(defruled tree-match-of-parse-schars
-  (b* (((mv tree &) (abnf::parse-schars chars input)))
-    (implies (and (not (fty::reserrp tree))
-                  (equal (abnf::element-kind element) :char-val)
-                  (not (equal (abnf::char-val-kind
-                               (abnf::element-char-val->get element))
-                              :insensitive))
-                  (equal (abnf::char-val-sensitive->get
-                          (abnf::element-char-val->get element))
-                         (acl2::str-fix chars)))
-             (abnf::tree-match-element-p tree element rules)))
-  :enable (abnf::parse-schars
-           abnf::tree-match-element-p
-           abnf::tree-match-char-val-p
-           nats-of-parse-schars-aux
-           acl2::nat-listp-when-result-not-error)
-  :prep-lemmas
-  ((defruled nats-of-parse-schars-aux
-     (b* (((mv nats &) (abnf::parse-schars-aux chars input)))
-       (implies (not (fty::reserrp nats))
-                (abnf::nats-match-sensitive-chars-p nats chars)))
-     :induct t
-     :enable (abnf::parse-schars-aux
-              abnf::nats-match-sensitive-chars-p))))
-
-(local (in-theory (enable tree-terminatedp-of-parse-direct
-                          tree-terminatedp-of-parse-range
-                          tree-terminatedp-of-parse-ichars
-                          tree-terminatedp-of-parse-schars
-                          tree-match-of-parse-direct
-                          tree-match-of-parse-range
-                          tree-match-of-parse-ichars
-                          tree-match-of-parse-schars)))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -364,9 +171,8 @@
   (b* (((mv tree &) (regex-parse-terminal-rule name alternation input)))
     (implies (and (not (fty::reserrp tree))
                   (regex-terminal-alternation-p alternation)
-                  (equal (abnf::element-kind element) :rulename)
-                  (equal (abnf::element-rulename->get element)
-                         (abnf::rulename name))
+                  (equal element
+                         (abnf::element-rulename (abnf::rulename name)))
                   (equal (abnf::lookup-rulename (abnf::rulename name) rules)
                          alternation))
              (abnf::tree-match-element-p tree element rules)))
@@ -639,14 +445,14 @@
   :enable (regex-cst-matchp$
            regex-cst-matchp-conclusion-of-regex-parse))
 
-; The characters of a tree whose leaves are terminals are its string.
+; The string of a tree whose leaves are terminals is its characters:
+; the rule regex-tree-codes-when-tree-terminatedp, from right to left.
 
 (defruledl tree->string-when-tree-terminatedp
   (implies (abnf::tree-terminatedp tree)
            (equal (abnf::tree->string tree)
                   (regex-tree-codes tree)))
-  :enable (regex-tree-codes
-           regex-string-codes-when-nat-listp))
+  :enable regex-tree-codes-when-tree-terminatedp)
 
 (defrule tree->string-of-regex-parse
   :short "The string of the tree that the parser returns for a text
