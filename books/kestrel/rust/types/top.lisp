@@ -22,6 +22,7 @@
 (include-book "patterns")
 (include-book "pattern-checker")
 (include-book "pattern-checker-correctness")
+(include-book "adjusted-typing")
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -88,4 +89,9 @@
      which the @(see pattern-checker) decides
      with rustc's usefulness algorithm.
      @(see pattern-checker-correctness) proves the algorithm
-     sound and complete for matrices of patterns.")))
+     sound and complete for matrices of patterns.")
+   (xdoc::p
+    "A simpler judgment gives types to adjusted crates
+     (see @(see typing-of-adjusted-crates)),
+     without expected types and automatic dereferences.
+     It is for proving type soundness.")))

@@ -660,6 +660,17 @@
  "struct E; enum E { A(&u8) } fn main() {}"
  (:invalid "fields with one name, or with references"))
 
+; A struct expression does not end with .. without a base (E0797),
+; also if it has all the fields.
+
+(test-unresolved-typing-error
+ "struct S { a: u8 } fn main() { crate::S { a: 1u8 }; }"
+ nil)
+
+(test-unresolved-typing-error
+ "struct S { a: u8 } fn main() { crate::S { a: 1u8, .. }; }"
+ (:invalid "a struct expression with .. and no base"))
+
 ; The text of a character literal is that of a character.
 
 (test-unresolved-typing-error
