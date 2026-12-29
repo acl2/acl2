@@ -869,10 +869,8 @@
                                    segment-base-and-bounds
                                    ;;segment-is-32-bitsp-intro-2
                                    esp
-                                   acl2::bvchop-identity
-                                   )
-                                  (;
-                                   )))))
+                                   acl2::bvchop-identity)
+                                  ()))))
 
 (defthm mv-nth-1-of-add-to-*sp-gen
   (implies (and (<= (+ delta delta2) 0) ;stack is expanding downward (e.g., delta is -4)
@@ -894,10 +892,8 @@
                                    segment-base-and-bounds
                                    ;;segment-is-32-bitsp-intro-2
                                    ACL2::MOD-BECOMES-BVCHOP-WHEN-POWER-OF-2P
-                                   acl2::bvchop-identity
-                                   )
-                                  (;
-                                   )))))
+                                   acl2::bvchop-identity)
+                                  ()))))
 
 ;ironic name
 (defthm mv-nth-1-of-add-to-*sp-gen-special
@@ -956,6 +952,7 @@
 ;;          (64-bit-modep x86))
 ;;   :hints (("Goal" :in-theory (enable x86isa::write-*sp))))
 
+;mixes levels
 (defthm xr-of-!memi-irrel
   (implies (not (equal fld :mem))
            (equal (XR fld seg-reg (!MEMI i v x86))
@@ -1491,13 +1488,12 @@
   :hints (("Goal" :in-theory (enable acl2::bvchop-identity))))
 
 (defthm mv-nth-1-of-rme08-of-ss-becomes-read-byte-from-segment
-  (implies (and (stack-segment-assumptions32 stack-slots-needed x86) ;code is a free var and usually will be a constant
+  (implies (and (stack-segment-assumptions32 stack-slots-needed x86)
                 (not (64-bit-modep x86))
                 (app-view x86)
-                (< (bvuminus 32 (* 4 stack-slots-needed)) eff-addr)
+                (< (bvuminus 32 (* 4 stack-slots-needed)) eff-addr) ; ok?
 ;                (<= 0 eff-addr)
                 (unsigned-byte-p 32 eff-addr) ;; (integerp eff-addr)
-                (x86p x86) ;drop?
                 (natp stack-slots-needed)
                 (< 0 stack-slots-needed) ;todo think
 ;                (< stack-slots-needed 100) ;gen
@@ -1506,13 +1502,7 @@
            (equal (mv-nth 1 (x86isa::rme08 *compatibility-mode* eff-addr *ss* r-x x86))
                   (read-byte-from-segment eff-addr *ss* x86)))
   :hints (("Goal"
-           :expand ((rb 1
-                        (+ -4294967296
-                           eff-addr (xr :seg-hidden-base 2 x86))
-                        r-x x86)
-                    (rb-1 1
-                          (mv-nth 1 (ea-to-la 1 eff-addr 2 1 x86))
-                          r-x x86))
+           :expand ()
            :in-theory (e/d (x86isa::rme08 segment-base-and-bounds rb rb-1 rvm08 n48 read-byte-from-segment unsigned-byte-p
                                           rml08
                                           bvuminus
@@ -2963,23 +2953,6 @@
 ;;                   (set-eip (bvchop 32 eip) x86)))
 ;;   :hints (("Goal" :in-theory (enable x86isa::write-*ip$inline))))
 
-(defthm x86p-of-set-eip
-  (implies (and (x86p x86)
-                (signed-byte-p 48 eip))
-           (x86p (set-eip eip x86)))
-  :hints (("Goal" :in-theory (enable set-eip))))
-
-;;;
-
-(local (in-theory (disable ea-to-la)))
-
-;move
-(defthm set-flag-of-set-eip-irrel
-  (equal (set-flag flg val (set-eip eip x86))
-         (set-eip eip (set-flag flg val x86)))
-  :hints (("Goal" :in-theory (enable set-flag))))
-
-;todo: commute set-eip with other writers (e.g., write-byte-to-segment)
 
 (defthm not-mv-nth-0-of-rime-size$inline
   (implies (and (eff-addrs-okp n eff-addr seg-reg x86)

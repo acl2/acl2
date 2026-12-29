@@ -259,6 +259,12 @@
 (theory-invariant (incompatible (:rewrite !rip-becomes-set-eip) (:definition set-eip)))
 (theory-invariant (incompatible (:rewrite xw-becomes-set-eip) (:definition set-eip)))
 
+(defthm x86p-of-set-eip
+  (implies (and (x86p x86)
+                (signed-byte-p 48 eip))
+           (x86p (set-eip eip x86)))
+  :hints (("Goal" :in-theory (enable set-eip))))
+
 (defthm eip-of-set-eip
   (equal (eip (set-eip eip x86))
          (bvchop 32 eip))

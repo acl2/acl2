@@ -144,200 +144,6 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(defthm mv-nth-2-of-rml08-when-app-view
-  (implies (app-view x86)
-           (equal (mv-nth 2 (rml08 addr r-x x86))
-                  x86))
-  :hints (("Goal" :in-theory (enable rml08))))
-
-(defthm mv-nth-2-of-rml16-when-app-view
-  (implies (app-view x86)
-           (equal (mv-nth 2 (rml16 addr r-x x86))
-                  x86))
-  :hints (("Goal" :in-theory (enable rml16))))
-
-(defthm mv-nth-2-of-rml32-when-app-view
-  (implies (app-view x86)
-           (equal (mv-nth 2 (rml32 addr r-x x86))
-                  x86))
-  :hints (("Goal" :in-theory (enable rml32))))
-
-(defthm mv-nth-2-of-rml48-when-app-view
-  (implies (app-view x86)
-           (equal (mv-nth 2 (rml48 addr r-x x86))
-                  x86))
-  :hints (("Goal" :in-theory (enable rml48))))
-
-(defthm mv-nth-2-of-rml64-when-app-view
-  (implies (app-view x86)
-           (equal (mv-nth 2 (rml64 addr r-x x86))
-                  x86))
-  :hints (("Goal" :in-theory (enable rml64))))
-
-(defthm mv-nth-2-of-rml80-when-app-view
-  (implies (app-view x86)
-           (equal (mv-nth 2 (rml80 addr r-x x86))
-                  x86))
-  :hints (("Goal" :in-theory (enable rml80))))
-
-(defthm mv-nth-2-of-rml128-when-app-view
-  (implies (app-view x86)
-           (equal (mv-nth 2 (rml128 addr r-x x86))
-                  x86))
-  :hints (("Goal" :in-theory (enable rml128))))
-
-
-
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-
-;; Material on combine-bytes is here because it is defined in projects/x86isa/machine/linear-memory.lisp
-
-;; (defthm byte-listp-becomes-all-unsigned-byte-p
-;;   (equal (byte-listp bytes)
-;;          (and (acl2::all-unsigned-byte-p 8 bytes)
-;;               (true-listp bytes)))
-;;   :hints (("Goal" :in-theory (enable acl2::all-unsigned-byte-p byte-listp))))
-
-(local
-  (defun combine-bytes-n-induct (bytes n)
-    (if (endp bytes)
-        (list bytes n)
-      (combine-bytes-n-induct (cdr bytes) (+ -8 n)))))
-
-(defthm unsigned-byte-p-of-combine-bytes-better
-  (implies (and (acl2::all-unsigned-byte-p 8 bytes)
-                (natp n)
-                (>= n (* 8 (len bytes))))
-           (unsigned-byte-p n (combine-bytes bytes)))
-  :hints (("Goal" :induct (combine-bytes-n-induct bytes n)
-           :in-theory (e/d (combine-bytes)
-                           (x86isa::natp-combine-bytes ;bad (forcing)
-                            )))))
-
-;not true.  gross!
-;; (DEFTHM NATP-COMBINE-BYTES-better
-;;   (NATP (COMBINE-BYTES BYTES))
-;;   :RULE-CLASSES :TYPE-PRESCRIPTION
-;;   :hints (("Goal" :in-theory (e/d (COMBINE-BYTES) ( NATP-COMBINE-BYTES)))))
-
-;also uses better bvops
-(defthmd combine-bytes-unroll-better
-  (implies (and (not (endp bytes))
-                (true-listp bytes) ;todo drop
-                (acl2::all-unsigned-byte-p 8 bytes))
-           (equal (combine-bytes bytes)
-                  (acl2::bvcat (* 8 (- (len bytes) 1))
-                               (combine-bytes (cdr bytes))
-                               8
-                               (car bytes)
-                               )))
-  :hints (("Goal" :induct (COMBINE-BYTES BYTES)
-           :expand (COMBINE-BYTES BYTES)
-           :in-theory (e/d (COMBINE-BYTES
-                            (:induction combine-bytes)
-                            ACL2::SLICE-TOO-HIGH-IS-0-NEW)
-                           (;ACL2::UNSIGNED-BYTE-P-LOGIOR ;caused forcing
-                            )))))
-
-(defthm unsigned-byte-p-of-combine-bytes-lemma
-  (implies (byte-listp bytes)
-           (unsigned-byte-p (* 8 (len bytes))
-                            (combine-bytes bytes)))
-  :hints (("Goal" :in-theory (enable combine-bytes byte-listp))))
-
-(defthm slice-of-combine-bytes
-  (implies (and (natp n)
-                (< n (len bytes))
-                (byte-listp bytes) ;too bad
-                )
-           (equal (acl2::slice (+ 7 (* 8 n)) (* 8 n) (x86isa::combine-bytes bytes))
-                  (acl2::bvchop 8 (nth n bytes))))
-  :hints (("Goal" :in-theory (e/d (x86isa::combine-bytes
-                                   ACL2::BVCAT-RECOMBINE
-                                   ;;logapp
-                                   ;;ACL2::SLICE-OF-SUM-CASES
-                                   (:i nth)
-                                   BYTE-LISTP)
-                                  (;acl2::nth-of-cdr
-                                   )))))
-
-
-
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-
-;; These have much simpler RHSes than the definitions:
-;; TODO: try enabling these.  But see rules like rml512-becomes-read instead!
-
-;; for some reason the 128 and 256 functions are not as nice as the others
-;; we assume app-view here to be able to get a nice, simple RHS
-;; also simplified the MBEs/MBTs and removed the THEs
-(defthmd rml128-when-app-view
-  (implies (app-view x86)
-           (equal (rml128 lin-addr r-x x86)
-                  (if (canonical-address-p lin-addr)
-                      (let* ((15+lin-addr (+ 15 lin-addr)))
-                        (if (canonical-address-p 15+lin-addr)
-                            (rb 16 lin-addr r-x x86)
-                          (mv 'rml128 0 x86)))
-                    (mv 'rml128 0 x86))))
-  :hints (("Goal" :in-theory (enable rml128))))
-
-(defthmd rml256-when-app-view
-  (implies (app-view x86)
-           (equal (rml256 lin-addr r-x x86)
-                  (if (canonical-address-p lin-addr)
-                      (let* ((31+lin-addr (+ 31 lin-addr)))
-                        (if (canonical-address-p 31+lin-addr)
-                            (rb 32 lin-addr r-x x86)
-                          (mv 'rml256 0 x86)))
-                    (mv 'rml256 0 x86))))
-  :hints (("Goal" :in-theory (enable rml256))))
-
-;todo: simplify rhs (of this and others)
-(defthmd rml512-when-app-view
-  (implies (app-view x86)
-           (equal (rml512 lin-addr r-x x86)
-                  (if (canonical-address-p lin-addr)
-                      (let* ((63+lin-addr (+ 63 lin-addr)))
-                        (if (canonical-address-p 63+lin-addr)
-                            (rb 64 lin-addr r-x x86)
-                          (mv 'rml512 0 x86)))
-                    (mv 'rml512 0 x86))))
-  :hints (("Goal" :in-theory (enable rml512))))
-
-;todo: simplify rhs
-(defthmd wml128-when-app-view
-  (implies (app-view x86)
-           (equal (wml128 lin-addr val x86)
-                  (if (canonical-address-p lin-addr)
-                      (let* ((15+lin-addr (+ 15 lin-addr)))
-                        (if (canonical-address-p 15+lin-addr)
-                            (wb 16 lin-addr :w val x86)
-                          (mv 'wml128 x86)))
-                    (mv 'wml128 x86))))
-  :hints (("Goal" :in-theory (enable wml128))))
-
-;todo: simplify rhs
-(defthmd wml256-when-app-view
-  (implies (app-view x86)
-           (equal (wml256 lin-addr val x86)
-                  (if (canonical-address-p lin-addr)
-                      (let* ((31+lin-addr (+ 31 lin-addr)))
-                        (if (canonical-address-p 31+lin-addr)
-                            (wb 32 lin-addr :w val x86)
-                          (mv 'wml256 x86)))
-                    (mv 'wml256 x86))))
-  :hints (("Goal" :in-theory (enable wml256))))
-
-(defthmd wml512-when-app-view
-  (implies (app-view x86)
-           (equal (wml512 lin-addr val x86)
-                  (if (and (canonical-address-p lin-addr)
-                           (canonical-address-p (+ 63 lin-addr)))
-                      (wb 64 lin-addr :w val x86)
-                    (mv 'wml512 x86))))
-  :hints (("Goal" :in-theory (enable wml512))))
-
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 ;; Rules about reading part of the value returned by RB-1 or RB.  Since bytes
@@ -562,6 +368,7 @@
              (mv flg0 x86)
            (wb-1-induct (1- n) (1+ addr) (logtail 8 value) x86)))))))
 
+;mixes layers
 (defthm mv-nth-1-of-rvm08-of-mv-nth-1-of-wb-1-disjoint
   (implies (or (< addr addr2)
                (<= (+ n addr2) addr))
@@ -585,6 +392,131 @@
            (equal (mv-nth 1 (rb n addr r-x (mv-nth 1 (wb n2 addr2 w value x86))))
                   (mv-nth 1 (rb n addr r-x x86))))
   :hints (("Goal" :in-theory (e/d (rb wb) ()))))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+;; Rules about rmlXX
+
+(defthm mv-nth-2-of-rml08-when-app-view
+  (implies (app-view x86)
+           (equal (mv-nth 2 (rml08 addr r-x x86))
+                  x86))
+  :hints (("Goal" :in-theory (enable rml08))))
+
+(defthm mv-nth-2-of-rml16-when-app-view
+  (implies (app-view x86)
+           (equal (mv-nth 2 (rml16 addr r-x x86))
+                  x86))
+  :hints (("Goal" :in-theory (enable rml16))))
+
+(defthm mv-nth-2-of-rml32-when-app-view
+  (implies (app-view x86)
+           (equal (mv-nth 2 (rml32 addr r-x x86))
+                  x86))
+  :hints (("Goal" :in-theory (enable rml32))))
+
+(defthm mv-nth-2-of-rml48-when-app-view
+  (implies (app-view x86)
+           (equal (mv-nth 2 (rml48 addr r-x x86))
+                  x86))
+  :hints (("Goal" :in-theory (enable rml48))))
+
+(defthm mv-nth-2-of-rml64-when-app-view
+  (implies (app-view x86)
+           (equal (mv-nth 2 (rml64 addr r-x x86))
+                  x86))
+  :hints (("Goal" :in-theory (enable rml64))))
+
+(defthm mv-nth-2-of-rml80-when-app-view
+  (implies (app-view x86)
+           (equal (mv-nth 2 (rml80 addr r-x x86))
+                  x86))
+  :hints (("Goal" :in-theory (enable rml80))))
+
+(defthm mv-nth-2-of-rml128-when-app-view
+  (implies (app-view x86)
+           (equal (mv-nth 2 (rml128 addr r-x x86))
+                  x86))
+  :hints (("Goal" :in-theory (enable rml128))))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+;; These have much simpler RHSes than the definitions:
+;; TODO: try enabling these.  But see rules like rml512-becomes-read instead!
+
+;; for some reason the 128 and 256 functions are not as nice as the others
+;; we assume app-view here to be able to get a nice, simple RHS
+;; also simplified the MBEs/MBTs and removed the THEs
+(defthmd rml128-when-app-view
+  (implies (app-view x86)
+           (equal (rml128 lin-addr r-x x86)
+                  (if (canonical-address-p lin-addr)
+                      (let* ((15+lin-addr (+ 15 lin-addr)))
+                        (if (canonical-address-p 15+lin-addr)
+                            (rb 16 lin-addr r-x x86)
+                          (mv 'rml128 0 x86)))
+                    (mv 'rml128 0 x86))))
+  :hints (("Goal" :in-theory (enable rml128))))
+
+(defthmd rml256-when-app-view
+  (implies (app-view x86)
+           (equal (rml256 lin-addr r-x x86)
+                  (if (canonical-address-p lin-addr)
+                      (let* ((31+lin-addr (+ 31 lin-addr)))
+                        (if (canonical-address-p 31+lin-addr)
+                            (rb 32 lin-addr r-x x86)
+                          (mv 'rml256 0 x86)))
+                    (mv 'rml256 0 x86))))
+  :hints (("Goal" :in-theory (enable rml256))))
+
+;todo: simplify rhs (of this and others)
+(defthmd rml512-when-app-view
+  (implies (app-view x86)
+           (equal (rml512 lin-addr r-x x86)
+                  (if (canonical-address-p lin-addr)
+                      (let* ((63+lin-addr (+ 63 lin-addr)))
+                        (if (canonical-address-p 63+lin-addr)
+                            (rb 64 lin-addr r-x x86)
+                          (mv 'rml512 0 x86)))
+                    (mv 'rml512 0 x86))))
+  :hints (("Goal" :in-theory (enable rml512))))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+;; Rules about WMLXX
+
+;todo: simplify rhs
+(defthmd wml128-when-app-view
+  (implies (app-view x86)
+           (equal (wml128 lin-addr val x86)
+                  (if (canonical-address-p lin-addr)
+                      (let* ((15+lin-addr (+ 15 lin-addr)))
+                        (if (canonical-address-p 15+lin-addr)
+                            (wb 16 lin-addr :w val x86)
+                          (mv 'wml128 x86)))
+                    (mv 'wml128 x86))))
+  :hints (("Goal" :in-theory (enable wml128))))
+
+;todo: simplify rhs
+(defthmd wml256-when-app-view
+  (implies (app-view x86)
+           (equal (wml256 lin-addr val x86)
+                  (if (canonical-address-p lin-addr)
+                      (let* ((31+lin-addr (+ 31 lin-addr)))
+                        (if (canonical-address-p 31+lin-addr)
+                            (wb 32 lin-addr :w val x86)
+                          (mv 'wml256 x86)))
+                    (mv 'wml256 x86))))
+  :hints (("Goal" :in-theory (enable wml256))))
+
+(defthmd wml512-when-app-view
+  (implies (app-view x86)
+           (equal (wml512 lin-addr val x86)
+                  (if (and (canonical-address-p lin-addr)
+                           (canonical-address-p (+ 63 lin-addr)))
+                      (wb 64 lin-addr :w val x86)
+                    (mv 'wml512 x86))))
+  :hints (("Goal" :in-theory (enable wml512))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -652,3 +584,77 @@
            (equal (mv-nth 2 (rml-size nbytes addr r-x x86))
                   x86))
   :hints (("Goal" :in-theory (enable rml-size))))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+
+;; Material on combine-bytes is here because it is defined in projects/x86isa/machine/linear-memory.lisp
+
+;; (defthm byte-listp-becomes-all-unsigned-byte-p
+;;   (equal (byte-listp bytes)
+;;          (and (acl2::all-unsigned-byte-p 8 bytes)
+;;               (true-listp bytes)))
+;;   :hints (("Goal" :in-theory (enable acl2::all-unsigned-byte-p byte-listp))))
+
+(local
+  (defun combine-bytes-n-induct (bytes n)
+    (if (endp bytes)
+        (list bytes n)
+      (combine-bytes-n-induct (cdr bytes) (+ -8 n)))))
+
+(defthm unsigned-byte-p-of-combine-bytes-better
+  (implies (and (acl2::all-unsigned-byte-p 8 bytes)
+                (natp n)
+                (>= n (* 8 (len bytes))))
+           (unsigned-byte-p n (combine-bytes bytes)))
+  :hints (("Goal" :induct (combine-bytes-n-induct bytes n)
+           :in-theory (e/d (combine-bytes)
+                           (x86isa::natp-combine-bytes ;bad (forcing)
+                            )))))
+
+;not true.  gross!
+;; (DEFTHM NATP-COMBINE-BYTES-better
+;;   (NATP (COMBINE-BYTES BYTES))
+;;   :RULE-CLASSES :TYPE-PRESCRIPTION
+;;   :hints (("Goal" :in-theory (e/d (COMBINE-BYTES) ( NATP-COMBINE-BYTES)))))
+
+;also uses better bvops
+(defthmd combine-bytes-unroll-better
+  (implies (and (not (endp bytes))
+                (true-listp bytes) ;todo drop
+                (acl2::all-unsigned-byte-p 8 bytes))
+           (equal (combine-bytes bytes)
+                  (acl2::bvcat (* 8 (- (len bytes) 1))
+                               (combine-bytes (cdr bytes))
+                               8
+                               (car bytes)
+                               )))
+  :hints (("Goal" :induct (COMBINE-BYTES BYTES)
+           :expand (COMBINE-BYTES BYTES)
+           :in-theory (e/d (COMBINE-BYTES
+                            (:induction combine-bytes)
+                            ACL2::SLICE-TOO-HIGH-IS-0-NEW)
+                           (;ACL2::UNSIGNED-BYTE-P-LOGIOR ;caused forcing
+                            )))))
+
+(defthm unsigned-byte-p-of-combine-bytes-lemma
+  (implies (byte-listp bytes)
+           (unsigned-byte-p (* 8 (len bytes))
+                            (combine-bytes bytes)))
+  :hints (("Goal" :in-theory (enable combine-bytes byte-listp))))
+
+(defthm slice-of-combine-bytes
+  (implies (and (natp n)
+                (< n (len bytes))
+                (byte-listp bytes) ;too bad
+                )
+           (equal (acl2::slice (+ 7 (* 8 n)) (* 8 n) (x86isa::combine-bytes bytes))
+                  (acl2::bvchop 8 (nth n bytes))))
+  :hints (("Goal" :in-theory (e/d (x86isa::combine-bytes
+                                   ACL2::BVCAT-RECOMBINE
+                                   ;;logapp
+                                   ;;ACL2::SLICE-OF-SUM-CASES
+                                   (:i nth)
+                                   BYTE-LISTP)
+                                  (;acl2::nth-of-cdr
+                                   )))))

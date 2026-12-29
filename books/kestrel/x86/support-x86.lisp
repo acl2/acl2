@@ -32,7 +32,7 @@
 (include-book "kestrel/bv/slice-def" :dir :system)
 ;(include-book "kestrel/bv/defs" :dir :system) ;for sbvdiv
 (include-book "kestrel/bv-lists/all-unsigned-byte-p" :dir :system)
-(include-book "linear-memory") ;drop? but need mv-nth-0-of-rml-size-of-xw-when-app-view
+(include-book "linear-memory") ;drop? but need slice-of-combine-bytes and maybe mv-nth-0-of-rml-size-of-xw-when-app-view
 (include-book "canonical")
 (include-book "state")
 (local (include-book "support-bv"))

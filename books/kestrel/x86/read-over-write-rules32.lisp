@@ -1302,3 +1302,11 @@
 (defthm program-at-of-set-rbp-high (equal (program-at addr bytes (set-rbp-high val x86)) (program-at addr bytes x86)) :hints (("Goal" :in-theory (enable program-at set-rbp-high))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+;rename
+(defthm set-flag-of-set-eip-irrel
+  (equal (set-flag flg val (set-eip eip x86))
+         (set-eip eip (set-flag flg val x86)))
+  :hints (("Goal" :in-theory (enable set-flag))))
+
+;todo: commute set-eip with other writers (e.g., write-byte-to-segment)
