@@ -83,8 +83,8 @@
  rare situation by clearing the CF flag.</em></p>
 
  <p>See <a
- href='http://software.intel.com/en-us/articles/intel-digital-random-number-generator-drng-software-implementation-guide/'>Intel's
- Digital Random Number Generator Guide</a> for more details.</p>"
+ href='https://www.intel.com/content/www/us/en/developer/articles/guide/intel-digital-random-number-generator-drng-software-implementation-guide.html'>Intel's
+ Digital Random Number Generator (DRNG) Software Implementation Guide</a> for more details.</p>"
 
   :modr/m t
 
