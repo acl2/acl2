@@ -139,21 +139,26 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(defbitstruct ia32e-pml4eBits ; Table 5-15
+(defbitstruct ia32e-pml4eBits
+  :short "Format of a PML4 entry (PML4E)
+          that references a page-directory-pointer table."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "See [Intel 3, Sep 2026, Table 5-15 and Figure 5-11]."))
   ((p bitp)      ;; Present
    (r/w bitp)    ;; Read/write
    (u/s bitp)    ;; User/supervisor
-   (pwt bitp)    ;; Page-level Write-Through
-   (pcd bitp)    ;; Page-level Cache-Disable
-   (a bitp)      ;; Accessed (whether entry has been used for LA translation)
+   (pwt bitp)    ;; Page-level write-through
+   (pcd bitp)    ;; Page-level cache disable
+   (a bitp)      ;; Accessed
    (res1 bitp)   ;; Ignored
-   (ps bitp)     ;; Page size (must be 0)
+   (ps bitp)     ;; Reserved
    (res2 3bits)  ;; Ignored (bits 10:8)
    (r bitp)      ;; Ignored for ordinary paging; restart for HLAT paging
-   (pdpt 40bits) ;; Address of page-directory pointer table (bits 51:12, any M)
+   (pdpt 40bits) ;; Address of page-directory-pointer table (bits 51:12, any M)
    (res3 11bits) ;; Ignored (bits 62:52)
-   (xd bitp))    ;; If IA32_EFER.NXE = 1, execute disable;
-                 ;; otherwise reserved (must be 0)
+   (xd bitp))    ;; If IA32_EFER.NXE = 1, execute-disable; otherwise reserved
   :msb-first nil
   :inline t)
 
