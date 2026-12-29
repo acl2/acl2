@@ -53,11 +53,14 @@
      (see @(see interpreter-correctness)).
      That a crate that is well typed does not get stuck
      is still to be proved.
-     Two parts of this are proved:
+     Three parts of this are proved:
      the operations on values and on memory
      are not stuck on operands of the right types,
      and give values of the right types (see @(see value-typing));
-     and matching a pattern against a place of its type is not stuck,
+     matching a pattern against a place of its type is not stuck,
      gives locals of the right types,
      and finds a way if the patterns are exhaustive
-     (see @(see matching-soundness)).")))
+     (see @(see matching-soundness));
+     and the adjusted crate of a well-typed crate is well typed
+     by a judgment without implicit dereferences
+     (see @(see adjustments-correctness)).")))
