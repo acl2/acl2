@@ -913,7 +913,7 @@
    (xdoc::p
     "LDTR has its own selector, which identifies the LDT descriptor in the GDT.
      Loading a null selector with LLDT invalidates LDTR
-     [Intel manual, Sep 2026, Vol. 2A, LLDT].
+     [Intel 2A, Sep 2026, page 3-558].
      In this case the model leaves the cached base and limit intact,
      so we check the selector in the visible part of LDTR.
      This selector is null when its index and its own TI bit are both zero,
