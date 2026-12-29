@@ -114,12 +114,7 @@
 
        (seg-reg (select-segment-register proc-mode p2 p4? mod r/m sib x86))
 
-       ;; Cuong: Although this requirement is not specified in the
-       ;; Intel manual, I got a segmentation fault when trying with
-       ;; non 16-byte aligned addresses on a real machine.
-       (inst-ac? ;; Exceptions Type 4
-        t) ;; This should be nil according to the manual, but... see
-       ;; the comment above.
+       (inst-ac? :mandatory) ; Type 4 [Intel 2A, Sep 2026, Tables 2-15 and 2-21]
        ((mv flg0
             (the (unsigned-byte 128) xmm/mem)
             (the (integer 0 4) increment-RIP-by)
@@ -139,7 +134,8 @@
                                                 1 ;; One-byte immediate operand
                                                 x86))
        ((when flg0)
-        (!!ms-fresh :x86-operand-from-modr/m-and-sib-bytes flg0))
+        (aligned-operand-error ctx :x86-operand-from-modr/m-and-sib-bytes
+                               flg0 x86))
 
        ((mv flg (the (signed-byte #.*max-linear-address-size*) temp-rip))
         (add-to-*ip proc-mode temp-rip increment-RIP-by x86))
@@ -215,12 +211,7 @@
 
        (seg-reg (select-segment-register proc-mode p2 p4? mod r/m sib x86))
 
-       ;; Cuong: Although this requirement is not specified in the
-       ;; Intel manual, I got a segmentation fault when trying with
-       ;; non 16-byte aligned addresses on a real machine.
-       (inst-ac? ;; Exceptions Type 4
-        t) ;; This should be nil according to the Intel manuals, but
-       ;; see comment above.
+       (inst-ac? :mandatory) ; Type 4 [Intel 2A, Sep 2026, Tables 2-15 and 2-21]
        ((mv flg0
             (the (unsigned-byte 128) xmm/mem)
             (the (integer 0 4) increment-RIP-by)
@@ -240,7 +231,8 @@
                                                 1 ;; One-byte immediate operand
                                                 x86))
        ((when flg0)
-        (!!ms-fresh :x86-operand-from-modr/m-and-sib-bytes flg0))
+        (aligned-operand-error ctx :x86-operand-from-modr/m-and-sib-bytes
+                               flg0 x86))
 
        ((mv flg (the (signed-byte #.*max-linear-address-size*) temp-rip))
         (add-to-*ip proc-mode temp-rip increment-RIP-by x86))
@@ -321,12 +313,7 @@
 
        (seg-reg (select-segment-register proc-mode p2 p4? mod r/m sib x86))
 
-       ;; Cuong: Although this requirement is not specified in the
-       ;; Intel manual, I got a segmentation fault when trying with
-       ;; non 16-byte aligned addresses on a real machine.
-       (inst-ac? ;; Exceptions Type 4
-        t) ;; This should be nil according to the Intel manuals, but
-       ;; see comment above.
+       (inst-ac? :mandatory) ; Type 4 [Intel 2A, Sep 2026, Tables 2-15 and 2-21]
        ((mv flg0
             (the (unsigned-byte 128) xmm/mem)
             (the (integer 0 4) increment-RIP-by)
@@ -347,7 +334,8 @@
                                                 0 ;; No immediate operand
                                                 x86))
        ((when flg0)
-        (!!ms-fresh :x86-operand-from-modr/m-and-sib-bytes flg0))
+        (aligned-operand-error ctx :x86-operand-from-modr/m-and-sib-bytes
+                               flg0 x86))
 
        ((mv flg (the (signed-byte #.*max-linear-address-size*) temp-rip))
         (add-to-*ip proc-mode temp-rip increment-RIP-by x86))
@@ -441,12 +429,7 @@
 
        (seg-reg (select-segment-register proc-mode p2 p4? mod r/m sib x86))
 
-       ;; Cuong: Although this requirement is not specified in the
-       ;; Intel manual, I got a segmentation fault when trying with
-       ;; non 16-byte aligned addresses on a real machine.
-       (inst-ac? ;; Exceptions Type 4
-        t) ;; This should be nil according to the Intel manuals, but
-       ;; see comment above.
+       (inst-ac? :mandatory) ; Type 4 [Intel 2A, Sep 2026, Tables 2-15 and 2-21]
        ((mv flg0
             (the (unsigned-byte 128) xmm/mem)
             (the (integer 0 4) increment-RIP-by)
@@ -467,7 +450,8 @@
                                                 0 ;; No immediate operand
                                                 x86))
        ((when flg0)
-        (!!ms-fresh :x86-operand-from-modr/m-and-sib-bytes flg0))
+        (aligned-operand-error ctx :x86-operand-from-modr/m-and-sib-bytes
+                               flg0 x86))
 
        ((mv flg (the (signed-byte #.*max-linear-address-size*) temp-rip))
         (add-to-*ip proc-mode temp-rip increment-RIP-by x86))
