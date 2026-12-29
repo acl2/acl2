@@ -4,7 +4,7 @@
 ; http://opensource.org/licenses/BSD-3-Clause
 
 ; Copyright (C) 2015, May - August 2023, Regents of the University of Texas
-; Copyright (C) 2018, Kestrel Technology, LLC
+; Copyright (C) 2026, Kestrel Technology, LLC
 ; Copyright (C) August 2023 - May 2024, Yahya Sohail
 ; Copyright (C) May 2024 - August 2024, Intel Corporation
 
@@ -40,7 +40,7 @@
 ; Original Author(s):
 ; Shilpi Goel         <shigoel@cs.utexas.edu>
 ; Contributing Author(s):
-; Alessandro Coglio   <coglio@kestrel.edu>
+; Alessandro Coglio   (www.alessandrocoglio.info)
 ; Yahya Sohail        <yahya.sohail@intel.com>
 
 (in-package "X86ISA")
@@ -948,18 +948,22 @@
 
          (b* (((segment-selectorBits selector))
               (offset (ash selector.index 3))
-              (table-descriptor
-               (stri (if (= selector.ti 1) #.*ldtr* #.*gdtr*) x86))
-              ((gdtr/idtrBits table-descriptor))
+              ;; The TI flag of the selector selects the GDT or the current LDT
+              ;; [Intel 3A, Sep 2026, Section 3.4.2].
+              ((mv table-base table-limit)
+               (if (= selector.ti 1)
+                   (mv (ssr-hidden-basei #.*ldtr* x86)
+                       (ssr-hidden-limiti #.*ldtr* x86))
+                 (b* (((gdtr/idtrBits gdtr) (stri #.*gdtr* x86)))
+                   (mv gdtr.base-addr gdtr.limit))))
 
               ((mv gp-selector? descriptor-addr x86)
                (b* (;; GP if the segment descriptor doesn't fit in the table or if
                     ;; the selector's rpl != cpl
                     ((when (> (+ offset ,descriptor-size)
-                              (1+ table-descriptor.limit)))
+                              (1+ table-limit)))
                      (mv :table-limit 0 x86))
-                    (descriptor-addr (+ (i64 table-descriptor.base-addr)
-                                        offset))
+                    (descriptor-addr (+ (i64 table-base) offset))
                     ;; Non-canonical address
                     ((when (or (not (canonical-address-p descriptor-addr))
                                (not (canonical-address-p
