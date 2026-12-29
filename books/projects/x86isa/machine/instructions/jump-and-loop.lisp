@@ -489,10 +489,12 @@ indirectly with a memory location \(m16:16 or m16:32 or m16:64\).</p>"
        ((when badlength?)
         (!!fault-fresh :gp 0 :instruction-length badlength?)) ;; #GP(0)
 
-       (selector (the (unsigned-byte 16) (n16 mem)))
-       (offset (mbe :logic (part-select mem :low 16 :width
-                                        (ash offset-size 3))
-                    :exec (ash mem -16)))
+       ;; In an m16:N far pointer, the N-bit offset comes first in memory,
+       ;; followed by the 16-bit selector [Intel 1, Sep 2026, Figure 4-6].
+       (offset-bits (ash offset-size 3))
+       (offset (part-select mem :low 0 :width offset-bits))
+       ((the (unsigned-byte 16) selector)
+        (part-select mem :low offset-bits :width 16))
 
        ;; Getting the selector's components:
        ((the (unsigned-byte 13) sel-index)
@@ -640,13 +642,8 @@ indirectly with a memory location \(m16:16 or m16:32 or m16:64\).</p>"
                :np (selector-error-code selector) ;; #NP(selector)
                :code-segment-not-present sel-index))
 
-             ;; Trimming the offset based on the operand-size,
-             ;; and changing the sign in 64-bit mode:
-             (jmp-addr
-              (case offset-size
-                (2 (n16 offset))
-                (4 (n32 offset))
-                (t (i64 offset))))
+             ;; Interpret a 64-bit offset as a signed address in 64-bit mode.
+             (jmp-addr (if (= offset-size 8) (i64 offset) offset))
 
              ;; #GP(0) is thrown if the target offset in destination is
              ;; non-canonical (in 64-bit mode) or outside the segment limit (in
