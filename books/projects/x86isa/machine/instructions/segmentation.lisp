@@ -309,7 +309,7 @@
                 (wme-size
                   proc-mode base-size+2 addr seg-reg (logapp 16 limit base)
                   inst-ac? x86))
-               ((when flg) (!!ms-fresh :wme-size-opt flg))
+               ((when flg) (!!ms-fresh :wme-size flg))
                (x86 (write-*ip proc-mode temp-rip x86)))
               x86))
 
