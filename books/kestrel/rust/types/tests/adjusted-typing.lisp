@@ -321,3 +321,42 @@
 (test-other-typings-rejected
  "fn f() -> u8 { match 1u8 { x => x } } fn main() {}"
  "fn f() -> u8 { match 1u8 { x => return x } } fn main() {}")
+
+; A typing of an array with a part that is not one of its elements,
+; which would say that the array diverges, is rejected.
+; Otherwise the blocks { []; } and { [1u8; 2]; } would have any type.
+
+(defun array-with-other-part-rejected-p (string)
+  ; The first function of the crate returns the array.
+  (b* (((mv crate typings) (typed-crate-of-string string))
+       ((unless crate) nil)
+       (env (crate-env crate (crate-signatures crate) nil))
+       (body (rust$::block-expression-option-some->val
+              (rust$::function->body
+               (car (rust$::crate->items (crate-adjust crate typings))))))
+       (array (rust$::expression-option-some->val (block-tail body)))
+       (body-typing (car (crate-adjusted-typings crate typings)))
+       (typing (adjusted-part 0 (adjusted-typing->parts body-typing)))
+       (never (make-adjusted-typing :type (type-never)
+                                    :diverges t
+                                    :parts nil))
+       (other (change-adjusted-typing
+               typing
+               :diverges t
+               :parts (append (adjusted-typing->parts typing)
+                              (list never)))))
+    (and (rust$::expression-case array :array-expression)
+         (adjusted-expression-typing-p array typing env)
+         (not (adjusted-expression-typing-p array other env)))))
+
+(assert-event
+ (array-with-other-part-rejected-p
+  "fn f() -> [u8; 1] { [1u8] } fn main() {}"))
+
+(assert-event
+ (array-with-other-part-rejected-p
+  "fn f() -> [u8; 2] { [1u8; 2] } fn main() {}"))
+
+(assert-event
+ (array-with-other-part-rejected-p
+  "fn f() -> [u8; 0] { [] } fn main() {}"))

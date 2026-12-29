@@ -87,7 +87,7 @@
      (proved in @(see adjustments-correctness)).
      The second is about the dynamic semantics:
      a run of a crate with adjusted typings does not get stuck
-     (still to be proved).")
+     (proved in @(see type-soundness)).")
    (xdoc::p
     "What a typing is to mean for a run is as follows.
      If the evaluation of an expression ends with a value,
@@ -395,7 +395,8 @@
         :array
         (rust$::array-elements-option-case
          expr.elements
-         :none (equal typing.type.length 0)
+         :none (and (equal typing.type.length 0)
+                    (endp typing.parts))
          :some
          (b* ((elements expr.elements.val))
            (rust$::array-elements-case
@@ -413,6 +414,7 @@
               (and length?
                    (not (literal-value-too-large-p length?))
                    (equal typing.type.length (array-length-of-value length?))
+                   (equal (len typing.parts) 1)
                    (adjusted-expression-typing-p elements.repeat-operand
                                                  p0
                                                  env)
