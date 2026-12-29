@@ -255,6 +255,44 @@
     *'l: { if true { break 'l &a; } &**if false { &&a } else { &&a } };
   }")
 
+; The values of breaks that do not fit the hint of the first value,
+; and are adjusted without it: through the borrows of a block,
+; and in the branch of an if whose type does not coerce to the hint.
+; The judgment of typing accepts these crates; rustc rejects them,
+; since it checks these values with the type of the first (E0308).
+
+(test-adjusts-to
+ "fn main() {
+    let a: u8 = 1u8;
+    ***loop { if true { break &&&a; } break & &mut { &&&a }; };
+    ***loop { if true { break &&&a; } break { & &mut { &&&a } }; };
+  }"
+ "fn main() {
+    let a: u8 = 1u8;
+    ***loop { if true { break &&&a; } break &***& &mut { &&&a }; };
+    ***loop { if true { break &&&a; } break { &***& &mut { &&&a } }; };
+  }")
+
+(test-adjusts-to
+ "fn main() {
+    let mut a: u8 = 1u8;
+    let b: u8 = 2u8;
+    *loop {
+      if true { break &mut a; }
+      if true { break &b; }
+      break if true { &mut &mut 3u8 } else { & &mut 4u8 };
+    };
+  }"
+ "fn main() {
+    let mut a: u8 = 1u8;
+    let b: u8 = 2u8;
+    *loop {
+      if true { break &mut a; }
+      if true { break &b; }
+      break &**if true { &mut &mut 3u8 } else { & &mut 4u8 };
+    };
+  }")
+
 ; Struct expressions, with a shorthand, a tuple index, and a base,
 ; and constructors that are called.
 ; R0 has no lifetimes, so no struct or variant has a field

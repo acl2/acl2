@@ -111117,6 +111117,18 @@ it."
  Boolean values.  See @(see community-book)
  @('system/tests/stobj-recognizer-boolean.lisp') for an example.</p>
 
+ <p>Fixed several soundness bugs exploiting the fact that when certain guard
+ violations occur, the actual values of the offending function's arguments are
+ stashed in a wormhole for future reference.  But some of those arguments might
+ be in the internal representation (like floating point numbers or Lisp arrays)
+ rather than ACL2 objects.  AI's suggested fix was to cause a hard error when
+ this occurred.  We rejected this solution because (a) we like being able to
+ inspect the offending call, and (b) detecting that it has occurred can be
+ prohibitively expensive.  We fixed it by ``sanitizing'' the offending call in
+ a manner akin to evisceration (see @(see evisc-tuple)).  To see how the
+ stashing of non-ACL2 objects could lead to unsoundness see @(see
+ community-book) @('system/tests/wormhole-status-bad-object.lisp').</p>
+
  <p>It was possible to modify a user-defined @(see stobj) inside a @(see
  wormhole) by using @(tsee with-global-stobj).  This bug has been fixed; see
  @(see community-book) @('system/tests/wormhole-global-stobj.lisp').</p>
