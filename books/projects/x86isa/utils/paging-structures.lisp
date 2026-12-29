@@ -252,26 +252,29 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(defbitstruct ia32e-pde-2MB-pageBits ; Table 5-18
+(defbitstruct ia32e-pde-2MB-pageBits
+  :short "Format of a page-directory entry that maps a 2MB page."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "See [Intel 3, Sep 2026, Table 5-18 and Figure 5-11]."))
   ((p bitp)      ;; Present
    (r/w bitp)    ;; Read/write
    (u/s bitp)    ;; User/supervisor
-   (pwt bitp)    ;; Page-level Write-Through
-   (pcd bitp)    ;; Page-level Cache-Disable
+   (pwt bitp)    ;; Page-level write-through
+   (pcd bitp)    ;; Page-level cache disable
    (a bitp)      ;; Accessed
-   (d bitp)      ;; Dirty (whether referenced page was written)
-   (ps bitp)     ;; Page size (Must be 1 for 2MB pages)
+   (d bitp)      ;; Dirty
+   (ps bitp)     ;; Page size
    (g bitp)      ;; Global translation
    (res1 2bits)  ;; Ignored (bits 10:9)
    (r bitp)      ;; Ignored for ordinary paging; restart for HLAT paging
    (pat bitp)    ;; PAT
    (res2 8bits)  ;; Reserved (bits 20:13)
-   (page 31bits) ;; Address of the 2MB page (bits 51-21)
+   (page 31bits) ;; Address of 2MB page (bits 51:21)
    (res3 7bits)  ;; Ignored (bits 58:52)
-   (pkey 4bits)  ;; Protection key
-   (xd bitp)     ;; If IA32_EFER.NXE = 1, execute disable;
-                 ;; otherwise reserved (must be 0)
-   )
+   (pkey 4bits)  ;; Protection key (bits 62:59)
+   (xd bitp))    ;; If IA32_EFER.NXE = 1, execute-disable; otherwise reserved
   :msb-first nil
   :inline t)
 
