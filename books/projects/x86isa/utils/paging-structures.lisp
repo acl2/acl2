@@ -316,24 +316,27 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(defbitstruct ia32e-pte-4K-pageBits ; Table 5-20
+(defbitstruct ia32e-pte-4K-pageBits
+  :short "Format of a page-table entry that maps a 4KB page."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "See [Intel 3, Sep 2026, Table 5-20 and Figure 5-11]."))
   ((p bitp)      ;; Present
    (r/w bitp)    ;; Read/write
    (u/s bitp)    ;; User/supervisor
-   (pwt bitp)    ;; Page-level Write-Through
-   (pcd bitp)    ;; Page-level Cache-Disable
+   (pwt bitp)    ;; Page-level write-through
+   (pcd bitp)    ;; Page-level cache disable
    (a bitp)      ;; Accessed
-   (d bitp)      ;; Dirty (whether referenced page was written)
+   (d bitp)      ;; Dirty
    (pat bitp)    ;; PAT
    (g bitp)      ;; Global translation
    (res1 2bits)  ;; Ignored (bits 10:9)
    (r bitp)      ;; Ignored for ordinary paging; restart for HLAT paging
-   (page 40bits) ;; Address of the 4K page (bits 51:12)
+   (page 40bits) ;; Address of 4K page (bits 51:12)
    (res3 7bits)  ;; Ignored (bits 58:52)
-   (pkey 4bits)  ;; Protection key
-   (xd bitp)     ;; If IA32_EFER.NXE = 1, execute disable;
-                 ;; otherwise reserved (must be 0)
-   )
+   (pkey 4bits)  ;; Protection key (bits 62:59)
+   (xd bitp))    ;; If IA32_EFER.NXE = 1, execute-disable; otherwise reserved
   :msb-first nil
   :inline t)
 
