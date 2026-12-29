@@ -371,17 +371,13 @@
                (!!fault-fresh :gp 0 :instruction-length badlength?)) ;; #GP(0)
 
               ;; Calculate the result.
-              ;; Intel's SDM states that if we're reading from memory,
-              ;; while we read the whole 128 bits, we ignore the upper 64
-              ;; bits
-              (src2 (if (not (equal mod #b11))
-                        (loghead 64 src2) ;; Memory operand
-                      src2)) ;; Register operand
+              ;; Both XMM and memory operands use COUNT_SRC[63:0] as the count
+              ;; [Intel 2B, Sep 2026, pages 4-447, 4-459, and 4-471 to 4-472].
+              (src2 (loghead 64 src2))
 
               (el-width (car (rassoc opcode ',width-opcode-alist)))
-              ;; Clamp to el-width because src2 may be huge; it comes from an xmm
-              ;; reg, so it may be up to 128-bits long. This may cause the host
-              ;; lisp to throw an error
+              ;; Counts above el-width give the same result as el-width
+              ;; but may exceed the host Lisp's limits for ASH.
               (src2 (if (> src2 el-width)
                         el-width
                       src2))
