@@ -184,7 +184,15 @@
 (fty::defset form-set
   :short "Fixtype of sets of formulas."
   :elt-type form
-  :pred form-setp)
+  :pred form-setp
+
+  ///
+
+  (defruled form-setp-of-mergesort
+    (implies (form-listp forms)
+             (form-setp (set::mergesort forms)))
+    :induct t
+    :enable set::mergesort))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
