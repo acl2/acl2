@@ -68,8 +68,8 @@
  destination operand and sets @('CF') to 1. Otherwise, RDRAND writes
  zero to the destination operand and sets @('CF') to 0.</p>
 
- <p>The model follows the Intel manual (Vol. 2, RDRAND).
- The AMD manual (Vol. 3, RDRAND) describes the destination value
+ <p>The model follows [Intel 2B, Sep 2026, page 4-554].
+ [AMD 3, Oct 2026, page 309] describes the destination value
  as invalid when the generator is not ready.</p>
 
  <p>Note from the Intel Manual (March 2017, Vol. 1, Section 7.3.17):</p>
