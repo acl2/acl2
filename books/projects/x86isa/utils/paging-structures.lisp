@@ -35,9 +35,11 @@
 ; OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ; Original Author(s):
-; Shilpi Goel         <shigoel@cs.utexas.edu>
+; Shilpi Goel <shigoel@cs.utexas.edu>
 ; Contributing Author:
-; Alessandro Coglio   <www.alessandrocoglio.info>
+; Alessandro Coglio (www.alessandrocoglio.info)
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 (in-package "X86ISA")
 
@@ -50,7 +52,7 @@
 (local (include-book "centaur/bitops/equal-by-logbitp" :dir :system))
 (local (include-book "arithmetic/top-with-meta" :dir :system))
 
-;; ----------------------------------------------------------------------
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 (defsection paging-bitstructs
   :parents (structures)
@@ -73,7 +75,7 @@
 
 (local (xdoc::set-default-parents paging-bitstructs))
 
-;; ----------------------------------------------------------------------
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 (defbitstruct ia32e-page-tablesBits ; Tables 5-15 through 5-20
 
@@ -128,6 +130,8 @@
         (unsigned-byte-p 64 x))
    :rule-classes nil))
 
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
 (defbitstruct ia32e-pml4eBits ; Table 5-15
   ((p bitp)      ;; Present
    (r/w bitp)    ;; Read/write
@@ -151,6 +155,8 @@
    (iff (ia32e-pml4eBits-p x)
         (unsigned-byte-p 64 x))
    :rule-classes nil))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 (defbitstruct ia32e-pdpte-1GB-pageBits ; Table 5-16
   ((p bitp)      ;; Present
@@ -180,6 +186,8 @@
         (unsigned-byte-p 64 x))
    :rule-classes nil))
 
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
 (defbitstruct ia32e-pdpte-pg-dirBits ; Table 5-17
   ((p bitp)      ;; Present
    (r/w bitp)    ;; Read/write
@@ -203,6 +211,8 @@
    (iff (ia32e-pdpte-pg-dirBits-p x)
         (unsigned-byte-p 64 x))
    :rule-classes nil))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 (defbitstruct ia32e-pde-2MB-pageBits ; Table 5-18
   ((p bitp)      ;; Present
@@ -233,6 +243,8 @@
         (unsigned-byte-p 64 x))
    :rule-classes nil))
 
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
 (defbitstruct ia32e-pde-pg-tableBits ; Table 5-19
   ((p bitp)      ;; Present
    (r/w bitp)    ;; Read/write
@@ -257,6 +269,8 @@
    (iff (ia32e-pde-pg-tableBits-p x)
         (unsigned-byte-p 64 x))
    :rule-classes nil))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 (defbitstruct ia32e-pte-4K-pageBits ; Table 5-20
   ((p bitp)      ;; Present
@@ -284,5 +298,3 @@
    (iff (ia32e-pte-4k-pageBits-p x)
         (unsigned-byte-p 64 x))
    :rule-classes nil))
-
-;; ----------------------------------------------------------------------
