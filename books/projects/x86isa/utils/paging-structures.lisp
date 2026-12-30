@@ -363,7 +363,11 @@
   (xdoc::topstring
    (xdoc::p
     "See [Intel 3, Sep 2026, Table 5-19 and Figure 5-11]
-     and [AMD 2, Oct 2026, Figure 5-22]."))
+     and [AMD 2, Oct 2026, Figure 5-22].")
+   (xdoc::p
+    "The AMD figure shows bit 7 as 0,
+     while the Intel table retains the name PS, which we use here.
+     The Intel table says that it must be 0, so there is consistency."))
   ((p bitp)      ;; Present
    (r/w bitp)    ;; Read/write
    (u/s bitp)    ;; User/supervisor
@@ -371,7 +375,7 @@
    (pcd bitp)    ;; Page-level cache disable
    (a bitp)      ;; Accessed
    (res1 bitp)   ;; Ignored
-   (ps bitp)     ;; Page size
+   (ps bitp)     ;; Page size (must be 0)
    (res2 3bits)  ;; Ignored (bits 10:8)
    (r bitp)      ;; Ignored for ordinary paging; restart for HLAT paging
    (pt 40bits)   ;; Address of 4KB page table (bits 51:12)
