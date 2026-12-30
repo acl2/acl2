@@ -108009,6 +108009,20 @@ Fixes for Bugs That Were Passed Along from AI by Eric Smith
   return Boolean values.  See [community-book]
   [30m[47msystem/tests/stobj-recognizer-boolean.lisp[0m[0m for an example.
 
+  Fixed several soundness bugs exploiting the fact that when certain
+  guard violations occur, the actual values of the offending
+  function's arguments are stashed in a wormhole for future
+  reference.  But some of those arguments might be in the internal
+  representation (like floating point numbers or Lisp arrays) rather
+  than ACL2 objects.  AI's suggested fix was to cause a hard error
+  when this occurred.  We rejected this solution because (a) we like
+  being able to inspect the offending call, and (b) detecting that it
+  has occurred can be prohibitively expensive.  We fixed it by
+  ``sanitizing'' the offending call in a manner akin to evisceration
+  (see [evisc-tuple]).  To see how the stashing of non-ACL2 objects
+  could lead to unsoundness see [community-book]
+  [30m[47msystem/tests/wormhole-status-bad-object.lisp[0m[0m.
+
   It was possible to modify a user-defined [stobj] inside a [wormhole]
   by using [30m[47m[with-global-stobj][0m[0m.  This bug has been fixed; see
   [community-book] [30m[47msystem/tests/wormhole-global-stobj.lisp[0m[0m.
