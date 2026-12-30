@@ -2703,29 +2703,33 @@ reference made from privilege level 3.</blockquote>"
 
   (if byte-operand?
       1
-    (if (equal proc-mode #.*64-bit-mode*)
-        (if (and (logbitp #.*w* rex-byte)
-                 (not ignore-rex?))
-            (if imm?
-                ;; Fetch 4 bytes (sign-extended to 64 bits) if operand is
-                ;; immediate.
-                4
-              8)
-          (if (and (eql #.*operand-size-override*
-                        (the (unsigned-byte 8) (prefixes->opr prefixes)))
-                   (not ignore-p3-64?))
-              2
-            (if default64?
-                8
-              4)))
-      ;; 32-bit mode or Compatibility Mode:
-      (b* (((the (unsigned-byte 16) cs-attr) (seg-hidden-attri #.*cs* x86))
-           (cs.d (code-segment-descriptor-attributesBits->d cs-attr))
-           (p3? (eql #.*operand-size-override*
-                     (the (unsigned-byte 8) (prefixes->opr prefixes)))))
-        (if (= cs.d 1)
-            (if p3? 2 4)
-          (if p3? 4 2)))))
+    (case proc-mode
+      (#.*64-bit-mode*
+       (if (and (logbitp #.*w* rex-byte)
+                (not ignore-rex?))
+           (if imm?
+               ;; Fetch 4 bytes (sign-extended to 64 bits) if operand is
+               ;; immediate.
+               4
+             8)
+         (if (and (eql #.*operand-size-override*
+                       (the (unsigned-byte 8) (prefixes->opr prefixes)))
+                  (not ignore-p3-64?))
+             2
+           (if default64?
+               8
+             4))))
+      ((#.*compatibility-mode* #.*protected-mode*)
+       (b* (((the (unsigned-byte 16) cs-attr) (seg-hidden-attri #.*cs* x86))
+            (cs.d (code-segment-descriptor-attributesBits->d cs-attr))
+            (p3? (eql #.*operand-size-override*
+                      (the (unsigned-byte 8) (prefixes->opr prefixes)))))
+         (if (= cs.d 1)
+             (if p3? 2 4)
+           (if p3? 4 2))))
+      (otherwise
+       ;; Use a dummy size of 2 bytes for unimplemented modes.
+       2)))
   ///
   (defthm select-operand-size-range
           (and (<= 1 (select-operand-size proc-mode byte-operand? rex-byte imm?
