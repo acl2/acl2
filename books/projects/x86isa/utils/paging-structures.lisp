@@ -74,6 +74,16 @@
      Both terms apply to entries that map a 1GB page
      and to entries that reference a page directory.")
    (xdoc::p
+    "In all the paging structure entries modeled here,
+     bit 0 is the present bit (P).
+     A page walk that encounters a non-present entry (P = 0)
+     causes a page fault.
+     In such an entry, bits 63:1 are shown as ignored
+     in [Intel 3, Sep 2026, Section 5.5.4 and Figure 5-11]
+     and described as available to software
+     in [AMD 2, Oct 2026, Section 5.4.1].
+     The descriptions of these bits below apply to present entries (P = 1).")
+   (xdoc::p
     "In [Intel 3, Sep 2026, Tables 5-15 through 5-20 and Figure 5-11],
      the address in an entry ends at bit M-1,
      and bits 51:M are reserved (must be 0),
