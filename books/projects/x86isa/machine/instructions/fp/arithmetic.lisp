@@ -35,9 +35,9 @@
 ; OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ; Original Author(s):
-; Cuong Chau          <ckcuong@cs.utexas.edu>
+; Cuong Chau <ckcuong@cs.utexas.edu>
 ; Contributing Author(s):
-; Alessandro Coglio   <coglio@kestrel.edu>
+; Alessandro Coglio (www.alessandrocoglio.info)
 
 (in-package "X86ISA")
 
@@ -183,9 +183,7 @@
 
        (seg-reg (select-segment-register proc-mode p2 p4? mod r/m sib x86))
 
-       (inst-ac?
-        ;; Exceptions Type 2
-        nil)
+       (inst-ac? :mandatory) ; Type 2 [Intel 2A, Sep 2026, Tables 2-15 and 2-19]
        ((mv flg0
             (the (unsigned-byte 128) xmm/mem)
             (the (integer 0 4) increment-RIP-by)
@@ -206,7 +204,8 @@
                                                 0 ;; No immediate operand
                                                 x86))
        ((when flg0)
-        (!!ms-fresh :x86-operand-from-modr/m-and-sib-bytes flg0))
+        (aligned-operand-error ctx :x86-operand-from-modr/m-and-sib-bytes
+                               flg0 x86))
 
        ((mv flg (the (signed-byte #.*max-linear-address-size+1*) temp-rip))
         (add-to-*ip proc-mode temp-rip increment-RIP-by x86))
@@ -215,11 +214,6 @@
        (badlength? (check-instruction-length start-rip temp-rip 0))
        ((when badlength?)
         (!!fault-fresh :gp 0 :instruction-length badlength?)) ;; #GP(0)
-
-       ;; Raise an error if addr is not 16-byte aligned.
-       ;; In case the second operand is an XMM register, addr = 0.
-       ((when (not (eql (mod addr 16) 0)))
-        (!!ms-fresh :memory-address-is-not-16-byte-aligned addr))
 
        (xmm0 (mbe :logic (part-select xmm :low 0 :high 31)
                   :exec  (the (unsigned-byte 32) (logand #uxFFFF_FFFF xmm))))
@@ -323,9 +317,7 @@
 
        (seg-reg (select-segment-register proc-mode p2 p4? mod r/m sib x86))
 
-       (inst-ac?
-        ;; Exceptions Type 2
-        nil)
+       (inst-ac? :mandatory) ; Type 2 [Intel 2A, Sep 2026, Tables 2-15 and 2-19]
        ((mv flg0
             (the (unsigned-byte 128) xmm/mem)
             (the (integer 0 4) increment-RIP-by)
@@ -346,7 +338,8 @@
                                                 0 ;; No immediate operand
                                                 x86))
        ((when flg0)
-        (!!ms-fresh :x86-operand-from-modr/m-and-sib-bytes flg0))
+        (aligned-operand-error ctx :x86-operand-from-modr/m-and-sib-bytes
+                               flg0 x86))
 
        ((mv flg (the (signed-byte #.*max-linear-address-size*) temp-rip))
         (add-to-*ip proc-mode temp-rip increment-RIP-by x86))
@@ -355,11 +348,6 @@
        (badlength? (check-instruction-length start-rip temp-rip 0))
        ((when badlength?)
         (!!fault-fresh :gp 0 :instruction-length badlength?)) ;; #GP(0)
-
-       ;; Raise an error if addr is not 16-byte aligned.
-       ;; In case the second operand is an XMM register, addr = 0.
-       ((when (not (eql (mod addr 16) 0)))
-        (!!ms-fresh :memory-address-is-not-16-byte-aligned addr))
 
        (xmm0 (mbe :logic (part-select xmm :low 0 :high 63)
                   :exec  (the (unsigned-byte 64)
@@ -515,9 +503,7 @@
 
        (seg-reg (select-segment-register proc-mode p2 p4? mod r/m sib x86))
 
-       (inst-ac?
-        ;; Exceptions Type 2
-        nil)
+       (inst-ac? :mandatory) ; Type 2 [Intel 2A, Sep 2026, Tables 2-15 and 2-19]
        ((mv flg0
             (the (unsigned-byte 128) xmm/mem)
             (the (integer 0 4) increment-RIP-by)
@@ -538,7 +524,8 @@
                                                 0 ;; No immediate operand
                                                 x86))
        ((when flg0)
-        (!!ms-fresh :x86-operand-from-modr/m-and-sib-bytes flg0))
+        (aligned-operand-error ctx :x86-operand-from-modr/m-and-sib-bytes
+                               flg0 x86))
 
        ((mv flg (the (signed-byte #.*max-linear-address-size*) temp-rip))
         (add-to-*ip proc-mode temp-rip increment-RIP-by x86))
@@ -547,11 +534,6 @@
        (badlength? (check-instruction-length start-rip temp-rip 0))
        ((when badlength?)
         (!!fault-fresh :gp 0 :instruction-length badlength?)) ;; #GP(0)
-
-       ;; Raise an error if addr is not 16-byte aligned.
-       ;; In case the second operand is an XMM register, addr = 0.
-       ((when (not (eql (mod addr 16) 0)))
-        (!!ms-fresh :memory-address-is-not-16-byte-aligned addr))
 
        (xmm/mem0 (mbe :logic (part-select xmm/mem :low 0 :high 31)
                       :exec  (the (unsigned-byte 32)
@@ -641,9 +623,7 @@
 
        (seg-reg (select-segment-register proc-mode p2 p4? mod r/m sib x86))
 
-       (inst-ac?
-        ;; Exceptions Type 2
-        nil)
+       (inst-ac? :mandatory) ; Type 2 [Intel 2A, Sep 2026, Tables 2-15 and 2-19]
        ((mv flg0
             (the (unsigned-byte 128) xmm/mem)
             (the (integer 0 4) increment-RIP-by)
@@ -664,7 +644,8 @@
                                                 0 ;; No immediate operand
                                                 x86))
        ((when flg0)
-        (!!ms-fresh :x86-operand-from-modr/m-and-sib-bytes flg0))
+        (aligned-operand-error ctx :x86-operand-from-modr/m-and-sib-bytes
+                               flg0 x86))
 
        ((mv flg (the (signed-byte #.*max-linear-address-size*) temp-rip))
         (add-to-*ip proc-mode temp-rip increment-RIP-by x86))
@@ -673,11 +654,6 @@
        (badlength? (check-instruction-length start-rip temp-rip 0))
        ((when badlength?)
         (!!fault-fresh :gp 0 :instruction-length badlength?)) ;; #GP(0)
-
-       ;; Raise an error if addr is not 16-byte aligned.
-       ;; In case the second operand is an XMM register, addr = 0.
-       ((when (not (eql (mod addr 16) 0)))
-        (!!ms-fresh :memory-address-is-not-16-byte-aligned addr))
 
        (xmm/mem0 (mbe :logic (part-select xmm/mem :low 0 :high 63)
                       :exec  (the (unsigned-byte 64)
