@@ -8077,6 +8077,14 @@
   (and (symbolp name)
        (getpropc name 'const nil w)))
 
+#-acl2-loop-only
+(defun symbol-value-safe (ctx sym)
+  (let* ((val (symbol-value sym))
+         (msg (bad-lisp-objectp val)))
+    (if msg
+        (er hard! ctx "~@0" msg) ; value nil
+      val)))
+
 (defun fix-stobj-array-type (type wrld)
 
 ; Keep in sync with fix-stobj-hash-table-type and fix-stobj-table-type.
@@ -8097,9 +8105,10 @@
                      (and qc (unquote qc))))
                   (t
                    #-acl2-loop-only
-                   (assert$ (eq wrld nil)
-                            (and (symbolp max)
-                                 (symbol-value max)))
+                   (assert$
+                    (eq wrld nil)
+                    (and (symbolp max)
+                         (symbol-value-safe 'fix-stobj-array-type max)))
                    #+acl2-loop-only
                    (er hard 'fix-stobj-array-type
                        "Implementation error: Attempted to get logical result ~
@@ -8124,10 +8133,12 @@
                           (and qc (unquote qc))))
                        (t
                         #-acl2-loop-only
-                        (assert$ (eq wrld nil)
-                                 (and size0
-                                      (symbolp size0)
-                                      (symbol-value size0)))
+                        (assert$
+                         (eq wrld nil)
+                         (and size0
+                              (symbolp size0)
+                              (symbol-value-safe 'fix-stobj-hash-table-type
+                                                 size0)))
                         #+acl2-loop-only
                         (er hard 'fix-stobj-hash-table-type
                             "Implementation error: Attempted to get logical ~
@@ -8154,10 +8165,11 @@
                           (and qc (unquote qc))))
                        (t
                         #-acl2-loop-only
-                        (assert$ (eq wrld nil)
-                                 (and size0
-                                      (symbolp size0)
-                                      (symbol-value size0)))
+                        (assert$
+                         (eq wrld nil)
+                         (and size0
+                              (symbolp size0)
+                              (symbol-value-safe 'fix-stobj-table-type size0)))
                         #+acl2-loop-only
                         (er hard 'fix-stobj-table-type
                             "Implementation error: Attempted to get logical ~

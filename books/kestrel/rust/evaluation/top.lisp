@@ -19,6 +19,7 @@
 (include-book "interpreter-correctness")
 (include-book "value-typing")
 (include-book "matching-soundness")
+(include-book "type-soundness")
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -50,14 +51,20 @@
      The relation gives an outcome for a crate
      if and only if the interpreter, with some fuel, gives it
      and it is one of Rust, not that the run is stuck or out of fuel
-     (see @(see interpreter-correctness)).
-     That a crate that is well typed does not get stuck
-     is still to be proved.
-     Two parts of this are proved:
+     (see @(see interpreter-correctness)).")
+   (xdoc::p
+    "A run of a well-typed crate does not get stuck
+     (see @(see type-soundness)).
+     The proof has these parts:
      the operations on values and on memory
      are not stuck on operands of the right types,
      and give values of the right types (see @(see value-typing));
-     and matching a pattern against a place of its type is not stuck,
+     matching a pattern against a place of its type is not stuck,
      gives locals of the right types,
      and finds a way if the patterns are exhaustive
-     (see @(see matching-soundness)).")))
+     (see @(see matching-soundness));
+     the adjusted crate of a well-typed crate is well typed
+     by a judgment without implicit dereferences
+     (see @(see adjustments-correctness));
+     and a run of a crate that is well typed by that judgment
+     does not get stuck.")))

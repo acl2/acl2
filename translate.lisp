@@ -7625,6 +7625,185 @@
         (cons (cons key new-val)
               (eviscerate-do$-alist (cdr alist) all-stobj-names))))))
 
+; We are about to define sanitize-args-for-ev-fncall-guard-er.
+; Ev-fncall-guard-er-msg stashes all the arguments of a fn call when the fn's
+; guard is violated.  The site of this stash is the status of the wormhole
+; 'ev-fncall-guard-er-wormhole.  So a function that expects, say, a natural, a
+; :df, and a world, might be called on 1/2, #d3.1415, and (w state).  Note that
+; the first argument violates the guard.  But all three objects are stashed for
+; the user to inspect later with get-persistent-whs for the above-mentioned
+; wormhole.  (Prior to the introduction of ; sanitize-args-for-ev-fncall-
+; guard-er, live stobjs and double-floats could be found in the wormhole status
+; of the 'ev-fncall-guard-er-wormhole after a guard violation.  AI was able to
+; prove nil by accessing these objects and making them available to the
+; prover.)  But if the user fetches the stashed data the system goes out to
+; lunch because it's unable to print CLTL floating point numbers and vectors or
+; else it's silently trying prettyprint a world, which is basically impossible.
+; Thus, the naive attempt to fetch (and coincidentally print) the data in the
+; read-eval-print loop effectively fails.  So we recognize probable worlds and
+; more seriously bad objects like dfs, live stobjs and state and replace them
+; with meaningful symbols, like <world>, <3.1415>, <st>, and <state>.  This is
+; akin to evisceration, but evisceration is ONLY concerned with printing legal
+; ACL2 objects and doesn't address the problem storing the object, retrieving
+; it later, and inspecting it.
+
+(defun enabled-structurep (x)
+
+; This function is basically a hack.  We return t if x is probably an
+; enable-structure.  This is just part of the test of recognizing
+; something we don't want to print out when tracing.  See below.
+; Without something like this, it is just too uncomfortable to trace
+; many ACL2 functions because too much output is printed since
+; enabled-structures typically take hundreds of lines to print.
+
+; WARNING:  Keep this in sync with enabled-structure.
+
+  (case-match x
+              (((index-of-last-enabling . theory-array)
+                (array-name . array-length)
+                array-name-root . array-name-suffix)
+               (and (integerp index-of-last-enabling)
+                    (symbolp array-name)
+                    (array1p array-name theory-array)
+                    (integerp array-length)
+                    (character-listp array-name-root)
+                    (integerp array-name-suffix)))
+              (& nil)))
+
+(defun world-like-score (x max cnt)
+
+; This function is the workhorse for quickly recognizing lists that are
+; ``probably'' ACL2 logical worlds.
+
+; We check that x is a list of length at least max and that each of the first
+; max elements of x is a (symbol symbol . *) triple.  If one of those elements
+; is not such a triple, we return 0.  Otherwise, we count the number of times
+; the property named in the triple (i.e., the second symbol in the triple) is
+; among the top-10 most common properties in ``typical'' worlds.  We believe
+; that if (world-like-score w 1000 0) > 300, w is probably a world: it has at
+; least 1000 elements, all of those 1000 are (symbol symbol . *) triples, and
+; more than 300 of them mention the most commonly used properties in our
+; worlds.  For what it's worth, every tail of the current boot-strap world
+; (which is of length 139054) has a world-like-score greater than 300 until we
+; get to the tail of length 462.
+
+; Note: If you change the 300 in this function, do so in probable-worldp below.
+
+  (cond ((zp max) cnt)
+        ((< 300 cnt) cnt)
+        ((atom x) 0)
+        ((and (consp (car x))
+              (symbolp (caar x))
+              (consp (cdar x))
+              (symbolp (cadar x)))
+         (if (member-eq (cadar x)
+                        '(GLOBAL-VALUE
+                          ABSOLUTE-EVENT-NUMBER
+                          SYMBOL-CLASS
+                          PREDEFINED
+                          STOBJS-OUT
+                          FORMALS
+                          STOBJS-IN
+                          TYPE-PRESCRIPTIONS
+                          GUARD
+                          RUNIC-MAPPING-PAIRS))
+             (world-like-score (cdr x) (- max 1) (+ 1 cnt))
+             (world-like-score (cdr x) (- max 1) cnt)))
+        (t 0)))
+
+(defun probable-worldp (x)
+  (< 300 (world-like-score x 1000 0)))
+
+(defun sanitize-args-for-ev-fncall-guard-er (stobjs-in actuals w user-stobj-alist)
+
+; We sanitize the actuals of a fn whose stobjes-in are as given.  Certain
+; objects that are either unprintable or impractically printable are replaced
+; by suggestive symbols.  The suggestive symbols introduced here are
+
+; |<x.xxx...>|, where x.xxx... is a floating point nummber
+; |some-enabled-structure|
+; |current-acl2-world|
+; |<some-probable-world>|
+; |<some-non-dfp-in-df-slot>|
+; |*the-live-state*|
+; |<some-bad-atom-in-state-slot>|
+; |<st>|, where st is a live stobj
+; |<some-bad-atom-in-stobj-slot>|
+
+; Note: There is a style conflict between symbols used in evisceration and the
+; symbols above.  We may reconcile this later.
+
+  (cond
+   ((endp actuals) nil)
+   (t (let ((flg (car stobjs-in))
+            (arg (car actuals)))
+        (cons
+         (cond
+          ((null flg) ; ordinary object
+           (cond ((or (characterp arg)
+                      (stringp arg)
+                      (and (symbolp arg)
+                           (not (live-state-symbolp arg)))
+                      (complex-rationalp arg)
+                      (rationalp arg))
+                  arg)
+                 ((dfp arg)
+                  (intern-in-package-of-symbol
+                   (string-append
+                    "<"
+                    (string-append
+                     (df-string (to-df arg))
+                     ">"))
+                   'dfp))
+                 ((enabled-structurep arg)
+                  '|some-enabled-structure|)
+                 ((equal arg w)
+                  '|current-acl2-world|)
+                 ((probable-worldp arg)
+                  '|<some-probable-world>|)
+                 (t arg)))
+          ((eq flg :DF)
+           (if (dfp arg)
+               (intern-in-package-of-symbol
+                (string-append
+                 "<"
+                 (string-append
+                  (df-string (to-df arg))
+                  ">"))
+                'dfp)
+               '|<some-non-dfp-in-df-slot>|))
+          ((eq flg 'STATE)
+; A slot with stobjs-out entry STATE is almost certainly either the live state
+; or some logical representation of a state in list form.  We will leave the
+; arg in place unless its live or a bad-atom (like a live stobj).
+           (let ((arg (car actuals)))
+             (cond ((live-state-symbolp arg)
+                    '|*the-live-state*|)
+                   ((bad-atom arg) '|<some-bad-atom-in-state-slot>|)
+                   (t arg))))
+          (t ; arg is a stobj named by flg
+           (cond ((bad-atom arg)
+                  (let ((pair (rassoc-eq arg user-stobj-alist)))
+                    (cond (pair
+                           (intern-in-package-of-symbol
+                            (string-append
+                             "<"
+                             (string-append
+                              (string-downcase
+                               (symbol-name (car pair)))
+                              ">"))
+                            (car pair)))
+                          (t
+
+; We are looking at a local stobj or a stobj bound by stobj-let.
+
+                           '|<some-bad-atom-in-stobj-slot>|))))
+                 (t arg))))
+         (sanitize-args-for-ev-fncall-guard-er
+          (cdr stobjs-in)
+          (cdr actuals)
+          w user-stobj-alist))))))
+
 (mutual-recursion
 
 ; These functions assume that the input world is "close to" the installed
@@ -8923,7 +9102,14 @@
 ; may be called in the presence of local stobjs.
 
   (prog2$
-   (save-ev-fncall-guard-er fn guard stobjs-in args w)
+   (save-ev-fncall-guard-er
+    fn guard stobjs-in
+    (sanitize-args-for-ev-fncall-guard-er
+     stobjs-in
+     args
+     w
+     user-stobj-alist)
+    w)
    (let ((form (if (symbolp fn)
                    (cdr (assoc-eq fn (table-alist 'guard-msg-table w)))
                    (do-body-guard-form fn args w))))
