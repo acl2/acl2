@@ -1046,10 +1046,13 @@ the @('fault') field instead.</li>
    </p>"
   (case proc-mode
     (#.*64-bit-mode* (if p4? 4 8))
-    (otherwise ;; #.*compatibility-mode* or #.*protected-mode*
+    ((#.*compatibility-mode* #.*protected-mode*)
      (b* (((the (unsigned-byte 16) cs-attr) (seg-hidden-attri #.*cs* x86))
           (cs.d (code-segment-descriptor-attributesBits->d cs-attr)))
-       (if (= cs.d 1) (if p4? 2 4) (if p4? 4 2)))))
+       (if (= cs.d 1) (if p4? 2 4) (if p4? 4 2))))
+    (otherwise
+     ;; Use a dummy size of 2 bytes for unimplemented modes.
+     2))
   ///
 
   (defrule select-address-size-not-2-when-64-bit-modep
