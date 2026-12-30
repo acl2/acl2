@@ -151,8 +151,11 @@
      In these entries, bits 62:59 form the protection key field @('pkey').
      Intel ignores these bits when CR4.PKE = 0 and CR4.PKS = 0
      [Intel 3, Sep 2026, Section 5.6.2].
-     AMD makes them available to software when CR4.PKE = 0
-     [AMD 2, Oct 2026, Section 5.4.1].")
+     When CR4.PKE = 0,
+     AMD describes these bits as ignored
+     [AMD 2, Oct 2026, Section 5.4.1]
+     and shows them as available to software
+     [AMD 2, Oct 2026, Figures 5-23, 5-29, and 5-34].")
    (xdoc::p
     "In all the paging structure entries modeled here,
      Intel calls bit 63 XD (execute-disable)
