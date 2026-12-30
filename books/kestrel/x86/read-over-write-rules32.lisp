@@ -255,15 +255,6 @@
 (defthm segment-base-and-bounds-of-set-rsp-high (equal (segment-base-and-bounds proc-mode seg-reg (set-rsp-high esp x86)) (segment-base-and-bounds proc-mode seg-reg x86)) :hints (("Goal" :in-theory (enable set-rsp-high))))
 (defthm segment-base-and-bounds-of-set-rbp-high (equal (segment-base-and-bounds proc-mode seg-reg (set-rbp-high ebp x86)) (segment-base-and-bounds proc-mode seg-reg x86)) :hints (("Goal" :in-theory (enable set-rbp-high))))
 
-(defthm segment-base-and-bounds-of-write-byte-to-segment
-  (equal (segment-base-and-bounds proc-mode seg-reg (write-byte-to-segment eff-addr seg-reg2 val x86))
-         (segment-base-and-bounds proc-mode seg-reg x86))
-  :hints (("Goal" :in-theory (enable write-byte-to-segment))))
-
-(defthm segment-base-and-bounds-of-write-to-segment
-  (equal (segment-base-and-bounds proc-mode seg-reg (write-to-segment n eff-addr seg-reg2 val x86))
-         (segment-base-and-bounds proc-mode seg-reg x86))
-  :hints (("Goal" :in-theory (enable write-to-segment))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 

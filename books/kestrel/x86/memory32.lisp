@@ -1,7 +1,7 @@
 ; 32-bit memory operations (segmented)
 ;
 ; Copyright (C) 2016-2019 Kestrel Technology, LLC
-; Copyright (C) 2020-2025 Kestrel Institute
+; Copyright (C) 2020-2026 Kestrel Institute
 ;
 ; License: A 3-clause BSD license. See the file books/3BSD-mod.txt.
 ;
@@ -61,6 +61,8 @@
         (segment-base-and-bounds *compatibility-mode* seg-reg x86)))
      base))
 
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
 ;; Read the byte at effective address EFF-ADDR in the segment indicated by
 ;; SEG-REG.  Just read the byte, don't do any checking.
 ;todo: should this take the eff-addr mod the size of the segment?
@@ -109,22 +111,10 @@
                   (xr fld index x86)))
   :hints (("Goal" :in-theory (enable write-byte-to-segment))))
 
-(defthm mv-nth-1-of-segment-base-and-bounds-of-write-byte-to-segment
-  (equal (mv-nth 1 (segment-base-and-bounds 1 seg-reg (write-byte-to-segment eff-addr2 seg-reg2 val x86)))
-         (mv-nth 1 (segment-base-and-bounds 1 seg-reg x86)))
-  :hints (("Goal" :in-theory (e/d (segment-base-and-bounds) (;; x86isa::seg-hidden-basei-is-n64p
-                                                             ;; x86isa::seg-hidden-limiti-is-n32p
-                                                             ;; x86isa::seg-hidden-attri-is-n16p
-                                                             )))))
-
-(defthm mv-nth-2-of-segment-base-and-bounds-of-write-byte-to-segment
-  (equal (mv-nth 2 (segment-base-and-bounds 1 seg-reg (write-byte-to-segment eff-addr2 seg-reg2 val x86)))
-         (mv-nth 2 (segment-base-and-bounds 1 seg-reg x86)))
-  :hints (("Goal" :in-theory (e/d (segment-base-and-bounds) (;; x86isa::seg-hidden-basei-is-n64p
-                                                             ;; x86isa::seg-hidden-limiti-is-n32p
-                                                             ;; x86isa::seg-hidden-attri-is-n16p
-                                                             )))))
-
+(defthm segment-base-and-bounds-of-write-byte-to-segment
+  (equal (segment-base-and-bounds proc-mode seg-reg (write-byte-to-segment eff-addr seg-reg2 val x86))
+         (segment-base-and-bounds proc-mode seg-reg x86))
+  :hints (("Goal" :in-theory (enable segment-base-and-bounds))))
 
 (defthm x86p-of-write-byte-to-segment
   (implies (x86p x86)
@@ -184,6 +174,12 @@
                   (read-from-segment n eff-addr seg-reg x86)))
   :hints (("Goal" :in-theory (enable read-from-segment))))
 
+(defthm read-from-segment-of-1
+  (implies (x86p x86)
+           (equal (read-from-segment 1 eff-addr seg-reg x86)
+                  (read-byte-from-segment eff-addr seg-reg x86)))
+  :hints (("Goal" :in-theory (enable read-from-segment))))
+
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 ;write a chunk of data (little-endian)
@@ -213,6 +209,11 @@
   (implies (not (equal fld :mem))
            (equal (xr fld index (write-to-segment n eff-addr seg-reg val x86))
                   (xr fld index x86)))
+  :hints (("Goal" :in-theory (enable write-to-segment))))
+
+(defthm segment-base-and-bounds-of-write-to-segment
+  (equal (segment-base-and-bounds proc-mode seg-reg (write-to-segment n eff-addr seg-reg2 val x86))
+         (segment-base-and-bounds proc-mode seg-reg x86))
   :hints (("Goal" :in-theory (enable write-to-segment))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
