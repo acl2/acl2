@@ -101,6 +101,29 @@
      it has 52-bit physical addresses,
      and it does not check that bits 51:M are 0.")
    (xdoc::p
+    "The page attribute table (PAT) bit is bit 7 in PTEs mapping 4KB pages
+     and bit 12 in PDEs mapping 2MB pages and PDPTEs mapping 1GB pages
+     (see [Intel 3, Sep 2026, Tables 5-16, 5-18, and 5-20]
+     and [AMD 2, Oct 2026, Section 5.4.1]).
+     Both [Intel 3, Sep 2026, Section 14.12.1]
+     and [AMD 2, Oct 2026, Section 7.8.3]
+     specify that CPUID function @('0000_0001h') reports PAT support
+     in bit 16 of EDX and that PAT is always enabled when supported.
+     AMD also specifies that CPUID function @('8000_0001h')
+     reports PAT support in the same bit.")
+   (xdoc::p
+    "Intel states that all processors that support 4-level paging
+     also support PAT
+     [Intel 3, Sep 2026, Table 5-16, note 1, and Section 5.9.1].
+     AMD states that some processors lack PAT support
+     [AMD 2, Oct 2026, Section 5.4.1]
+     and that on those processors the PAT bit is reserved (must be 0)
+     [AMD 2, Oct 2026, Section 7.8.2].
+     We have found no equivalent guarantee in the AMD manual,
+     but this does not imply that AMD permits 4-level paging without PAT.
+     Our model currently accepts either value of the @('pat') field
+     without checking for PAT support.")
+   (xdoc::p
     "The figures in [AMD 2, Oct 2026, Sections 5.3.3 through 5.3.5]
      show bits 11:9 as AVL (available to software)
      in all the paging structure entries modeled here.
