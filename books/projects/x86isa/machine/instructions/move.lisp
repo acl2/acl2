@@ -218,6 +218,12 @@
 
   :parents (one-byte-opcodes)
 
+  :guard-hints
+  (("Goal"
+    :in-theory
+    (enable select-address-size
+            fty::signed-byte-p-one-bigger-when-unsigned-byte-p)))
+
   :returns (x86 x86p :hyp (x86p x86))
 
   :body
@@ -265,10 +271,21 @@
        ((the (integer 1 8) offset-size)
         (select-address-size proc-mode p4? x86))
 
-       ;; Get the offset:
+       ;; Get the offset.
+       ;; A 16-bit or 32-bit offset is read as unsigned:
+       ;; segment offsets range up to FFFFH or FFFFFFFFH
+       ;; [Intel 1, Sep 2026, Section 3.3.5],
+       ;; and 16-bit and 32-bit addresses are zero-extended in IA-32e mode
+       ;; [Intel 1, Sep 2026, Section 3.3.7].
+       ;; A 64-bit offset is read as signed,
+       ;; because the model represents 64-bit addresses as signed integers:
+       ;; the canonical ones [Intel 1, Sep 2026, Section 3.3.7.1]
+       ;; are the signed 48-bit integers.
        ((mv flg offset x86)
-        (rime-size-opt proc-mode offset-size temp-rip #.*cs* :x nil x86))
-       ((when flg) (!!ms-fresh :rime-size-error flg))
+        (if (eql offset-size 8)
+            (rime-size-opt proc-mode offset-size temp-rip #.*cs* :x nil x86)
+          (rme-size-opt proc-mode offset-size temp-rip #.*cs* :x nil x86)))
+       ((when flg) (!!ms-fresh :offset-read-error flg))
 
        ;; Check if the above memory read caused any problems:
        ((mv flg (the (signed-byte #.*max-linear-address-size*) temp-rip))
@@ -301,6 +318,12 @@
   ;; A3: MOV moffs16/moffs32/moffs64, AX/EAX/RAX
 
   :parents (one-byte-opcodes)
+
+  :guard-hints
+  (("Goal"
+    :in-theory
+    (enable select-address-size
+            fty::signed-byte-p-one-bigger-when-unsigned-byte-p)))
 
   :returns (x86 x86p :hyp (x86p x86))
 
@@ -349,10 +372,12 @@
        ((the (integer 1 8) offset-size)
         (select-address-size proc-mode p4? x86))
 
-       ;; Get the offset:
+       ;; Get the offset (see the comment in X86-MOV-OP/EN-FD):
        ((mv flg offset x86)
-        (rime-size-opt proc-mode offset-size temp-rip #.*cs* :x nil x86))
-       ((when flg) (!!ms-fresh :rime-size-error flg))
+        (if (eql offset-size 8)
+            (rime-size-opt proc-mode offset-size temp-rip #.*cs* :x nil x86)
+          (rme-size-opt proc-mode offset-size temp-rip #.*cs* :x nil x86)))
+       ((when flg) (!!ms-fresh :offset-read-error flg))
 
        ;; Check if the above memory read caused any problems:
        ((mv flg (the (signed-byte #.*max-linear-address-size*) temp-rip))

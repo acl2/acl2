@@ -135,13 +135,7 @@
   maps.</p>")
 
 (def-sdm-instruction-section "5.1.15 Random Number Generator Instructions"
-  :mnemonics '(RDRAND RDSEED)
-  :doc "<p>This group consists of only RDRAND and RDSEED. RDRAND is implemented
-  -- logically, it returns an undefined value (see @(see undef-read)),
-  and in execution it produces a random number using Common Lisp's @('random').
-  RDSEED is not implemented. From the manual it seems like it could be
-  logically described similarly to RDRAND, but should produce \"better\" random
-  numbers.</p>")
+  :mnemonics '(RDRAND RDSEED))
 
 (def-sdm-instruction-section "5.1.16 BMI1 and BMI2 Instructions"
   :mnemonics '(ANDN BEXTR BLSI BLSMSK BLSR BZHI LZCNT MULX PDEP PEXT RORX SARX

@@ -2335,7 +2335,11 @@
                   (save-ev-fncall-guard-er ',fn
                                            ',guard
                                            (stobjs-in ',fn (w *the-live-state*))
-                                           (list ,@formals)
+                                           (sanitize-args-for-ev-fncall-guard-er
+                                            (stobjs-in ',fn (w *the-live-state*))
+                                            (list ,@formals)
+                                            (w *the-live-state*)
+                                            (user-stobj-alist *the-live-state))
                                            (w *the-live-state*))
                   (er hard! 'program-only
                     "~@0"
@@ -11834,29 +11838,6 @@ such that feature :acl2-loop-only is true."))
 
 
 ;                            MISCELLANEOUS
-
-(defun-one-output enabled-structurep (x)
-
-; This function is basically a hack.  We return t if x is probably an
-; enable-structure.  This is just part of the test of recognizing
-; something we don't want to print out when tracing.  See below.
-; Without something like this, it is just too uncomfortable to trace
-; many ACL2 functions because too much output is printed since
-; enabled-structures typically take hundreds of lines to print.
-
-; WARNING:  Keep this in sync with enabled-structure.
-
-  (case-match x
-              (((index-of-last-enabling . theory-array)
-                (array-name . array-length)
-                array-name-root . array-name-suffix)
-               (and (integerp index-of-last-enabling)
-                    (symbolp array-name)
-                    (array1p array-name theory-array)
-                    (integerp array-length)
-                    (character-listp array-name-root)
-                    (integerp array-name-suffix)))
-              (& nil)))
 
 (defun-one-output rcnstp (x)
 

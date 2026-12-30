@@ -63,17 +63,17 @@
                    t))
     (return-from HW_RND_GEN$notinline
       (HW_RND_GEN-logic size x86)))
-  (let ((cf
-         (multiple-value-bind (cf random-state)
+  (let ((ready
+         (multiple-value-bind (ready random-state)
              (random 2)
            (declare (ignorable random-state))
-           cf))
+           ready))
         (rand
          (multiple-value-bind (rand random-state)
              (random (expt 2 (ash size 3)))
            (declare (ignorable random-state))
            rand)))
-    (mv cf rand x86)))
+    (mv ready rand x86)))
 
 ;; This old function below called C libraries that invoked RDRAND via
 ;; inline assembly.  The downside of this function was that the

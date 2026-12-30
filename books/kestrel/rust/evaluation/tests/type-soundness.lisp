@@ -10,9 +10,7 @@
 
 (in-package "RUST")
 
-(include-book "../type-soundness")
-(include-book "../../resolve/resolver")
-(include-book "../../syntax/parser-entry-points")
+(include-book "../program-runs")
 
 (include-book "std/testing/assert-bang" :dir :system)
 
@@ -20,7 +18,8 @@
 ; crates whose runs end in each of the ways that it allows,
 ; and for each of its hypotheses a crate that has only the others,
 ; whose run gets stuck.
-; The crates are elaborated ones.
+; Those crates are elaborated ones.
+; Then tests of the runs of programs from their source texts.
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -100,3 +99,53 @@
                  "#![crate_type = \"lib\"] fn f() {}"
                  100)
                 '(t t nil nil :stuck)))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+; Runs from source texts: the way in which the run ends,
+; or the keyword of the error of the step that rejects the program.
+
+(defun run-of-string (string fuel)
+  (b* (((mv erp outcome) (run-program (acl2::string=>nats string)
+                                      (version-1.87.0)
+                                      (edition-2021)
+                                      t
+                                      fuel))
+       ((when erp) (car erp)))
+    (expression-outcome-case outcome
+                             :value outcome.value
+                             :stop (stop-kind outcome.stop))))
+
+(defmacro test-run (string result &key (fuel '100))
+  `(assert! (equal (run-of-string ,string ,fuel) ,result)))
+
+; Here the elaborator writes the types of the literals and of the lets.
+
+(test-run
+ "fn f(r: &mut u8) { *r += 1; }
+  fn main() { let mut a = 254; f(&mut a); let b: &u8 = &&a; }"
+ (val-unit))
+
+(test-run "fn main() { let a: u8 = 255; a + 1; }" :panic)
+
+(test-run "fn main() { loop {} }" :out-of-fuel)
+
+(test-run
+ "fn main() { let mut r = &1; { let a = 2; r = &a; } let b: u8 = *r; }"
+ :undefined)
+
+; The parser, the predicate of R0, name resolution,
+; the elaborator, and the checker of patterns reject these, in this order,
+; and the last one is a library.
+
+(test-run "fn main() { let a = ; }" :syntax)
+
+(test-run "fn f<T>(x: T) {} fn main() {}" :outside-r0)
+
+(test-run "fn main() { a; }" :invalid)
+
+(test-run "fn main() { let a: u8 = true; }" :invalid)
+
+(test-run "fn main() { match 1 { 2 => {} } }" :invalid)
+
+(test-run "#![crate_type = \"lib\"] fn f() {}" :no-main)

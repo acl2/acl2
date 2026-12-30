@@ -4,7 +4,7 @@
 ; http://opensource.org/licenses/BSD-3-Clause
 
 ; Copyright (C) 2015, May - August 2023, Regents of the University of Texas
-; Copyright (C) 2018, Kestrel Technology, LLC
+; Copyright (C) 2026, Kestrel Technology, LLC
 ; Copyright (C) August 2023 - May 2024, Yahya Sohail
 ; Copyright (C) May 2024 - August 2024, Intel Corporation
 
@@ -40,7 +40,7 @@
 ; Original Author(s):
 ; Shilpi Goel         <shigoel@cs.utexas.edu>
 ; Contributing Author(s):
-; Alessandro Coglio   <coglio@kestrel.edu>
+; Alessandro Coglio   (www.alessandrocoglio.info)
 ; Yahya Sohail        <yahya.sohail@intel.com>
 
 (in-package "X86ISA")
@@ -895,6 +895,52 @@
     :gen-linear t))
 
 ;; ======================================================================
+(define invalid-ldt-reference-p ((ti :type (unsigned-byte 1)) x86)
+  :parents (segmentation)
+  :short "Check whether a descriptor lookup would use an invalid LDTR."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "The caller supplies the table indicator bit @('ti')
+     of the segment selector used to look up a descriptor
+     (see @(tsee segment-selectorBits)).
+     This bit alone determines which table to use.
+     If @('ti') is 0, the lookup uses the global descriptor table (GDT)
+     and this predicate returns @('nil').
+     If @('ti') is 1, the lookup requires the local descriptor table (LDT)
+     and this predicate returns @('t') exactly when
+     the LDT register (LDTR) is invalid.")
+   (xdoc::p
+    "LDTR has its own selector, which identifies the LDT descriptor in the GDT.
+     Loading a null selector with LLDT invalidates LDTR
+     [Intel 2A, Sep 2026, page 3-558].
+     In this case the model leaves the cached base and limit intact,
+     so we check the selector in the visible part of LDTR.
+     This selector is null when its index and its own TI bit are both zero,
+     regardless of its RPL (selector values 0 through 3)."))
+  (and (= ti 1)
+       (b* (((segment-selectorBits ldtr) (ssr-visiblei #.*ldtr* x86)))
+         (and (= ldtr.index 0)
+              (= ldtr.ti 0)))))
+
+;; ======================================================================
+(define selector-error-code ((selector :type (unsigned-byte 16)))
+  :parents (segmentation)
+  :short "Error code of an exception that refers to a segment selector."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "The error code has the index and the TI flag of the selector
+     (see @(tsee segment-selectorBits)),
+     and the EXT and IDT flags in place of the RPL
+     [Intel 3A, Sep 2026, Section 7.13].
+     This function returns the error code with both flags clear,
+     i.e. for a selector that refers to the GDT or to the LDT,
+     and for an exception that does not occur
+     during the delivery of an event external to the program."))
+  (logand #xFFFC selector))
+
+;; ======================================================================
 ;; The model state has two seperate sets of fields for system segment registers
 ;; and regular segment registers. The code to load these is basically identical
 ;; except for using different updaters and different sized reads. We use the
@@ -947,19 +993,27 @@
                       (x86 x86p :hyp (x86p x86)))
 
          (b* (((segment-selectorBits selector))
+              ((when (invalid-ldt-reference-p selector.ti x86))
+               (mv (list :gp (selector-error-code selector) :invalid-ldtr)
+                   0
+                   x86))
               (offset (ash selector.index 3))
-              (table-descriptor
-               (stri (if (= selector.ti 1) #.*ldtr* #.*gdtr*) x86))
-              ((gdtr/idtrBits table-descriptor))
+              ;; The TI flag of the selector selects the GDT or the current LDT
+              ;; [Intel 3A, Sep 2026, Section 3.4.2].
+              ((mv table-base table-limit)
+               (if (= selector.ti 1)
+                   (mv (ssr-hidden-basei #.*ldtr* x86)
+                       (ssr-hidden-limiti #.*ldtr* x86))
+                 (b* (((gdtr/idtrBits gdtr) (stri #.*gdtr* x86)))
+                   (mv gdtr.base-addr gdtr.limit))))
 
               ((mv gp-selector? descriptor-addr x86)
                (b* (;; GP if the segment descriptor doesn't fit in the table or if
                     ;; the selector's rpl != cpl
                     ((when (> (+ offset ,descriptor-size)
-                              (1+ table-descriptor.limit)))
+                              (1+ table-limit)))
                      (mv :table-limit 0 x86))
-                    (descriptor-addr (+ (i64 table-descriptor.base-addr)
-                                        offset))
+                    (descriptor-addr (+ (i64 table-base) offset))
                     ;; Non-canonical address
                     ((when (or (not (canonical-address-p descriptor-addr))
                                (not (canonical-address-p
@@ -967,7 +1021,9 @@
                      (mv :non-canonical-descriptor-addr 0 x86)))
                  (mv nil descriptor-addr x86)))
               ((when gp-selector?)
-               (mv (list :gp selector gp-selector?) 0 x86))
+               (mv (list :gp (selector-error-code selector) gp-selector?)
+                   0
+                   x86))
 
               (prev-implicit-supervisor-access (implicit-supervisor-access x86))
               (x86 (!implicit-supervisor-access t x86))

@@ -35,79 +35,148 @@
 ; OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ; Original Author(s):
-; Shilpi Goel         <shigoel@cs.utexas.edu>
+; Shilpi Goel <shigoel@cs.utexas.edu>
 ; Contributing Author:
-; Alessandro Coglio   <www.alessandrocoglio.info>
+; Alessandro Coglio (www.alessandrocoglio.info)
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 (in-package "X86ISA")
 
 (include-book "basic-structs")
 
-(include-book "xdoc/constructors" :dir :system)
+(include-book "xdoc/defxdoc-plus" :dir :system)
 
 ;; We do these once, here, to avoid each defbitstruct below doing them locally:
 (local (include-book "centaur/bitops/ihsext-basics" :dir :system))
 (local (include-book "centaur/bitops/equal-by-logbitp" :dir :system))
 (local (include-book "arithmetic/top-with-meta" :dir :system))
 
-;; ----------------------------------------------------------------------
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(defsection paging-bitstructs
+(defxdoc+ paging-bitstructs
   :parents (structures)
   :short "Bitstructs related to the paging data structures."
   :long
   (xdoc::topstring
    (xdoc::p
-    "Source:
-     Intel Manual, Mar 2026, Vol. 3A,
-     Tables 5-15 through 5-20,
-     Figure 5-11.")
-   (xdoc::p
     "For now we only model structures for 4-level paging.
-     As mentioned in
-     Intel Manual, Mar 2026, Vol. 3A, Section 5.1.1, footnote 1,
+     As mentioned in [Intel 3, Sep 2026, Section 5.1.1, footnote 1],
      this paging mode was previously called `IA-32e paging':
      this is why the names of the bitstructs below start with @('ia32e').
      We may want to update these names at some point,
-     perhaps when we add structures for the other paging three modes.")))
+     perhaps when we add structures for the other three paging modes.")
+   (xdoc::p
+    "In [Intel 3, Sep 2026, Tables 5-15 through 5-20 and Figure 5-11],
+     the address in an entry ends at bit M-1,
+     and bits 51:M are reserved (must be 0),
+     where M is MAXPHYADDR [Intel 3, Sep 2026, Section 5.1.4],
+     which is at most 52 and varies across processors.
+     Our bitstructs instead have a single field that ends at bit 51,
+     consisting of the address and the reserved bits,
+     as in [AMD 2, Oct 2026, Section 5.4.1].
+     This works for any M:
+     the reserved bits are 0 in every entry used for translation,
+     so the field contains the address;
+     [Intel 3, Sep 2026, Section 5.5.4] also takes
+     bits 51:12, 51:21, or 51:30 from the entries.
+     However, our model currently assumes M = 52:
+     it has 52-bit physical addresses,
+     and it does not check that bits 51:M are 0.")
+   (xdoc::p
+    "The figures in [AMD 2, Oct 2026, Sections 5.3.3 through 5.3.5]
+     show bits 11:9 as AVL (available to software)
+     in all the paging structure entries modeled here.
+     [Intel 3, Sep 2026, Figure 5-11] shows bits 10:9 as ignored
+     and bit 11 as R (restart).
+     Both architectures ignore all three bits for ordinary paging.
+     During HLAT paging [Intel 3, Sep 2026, Section 5.5.5]
+     or GAAT paging [AMD 2, Oct 2026, Sections 5.4.1 and 15.40.1],
+     the processor restarts translation with ordinary paging if bit 11 is set.
+     Thus our bitstructs have a separate @('r') field for bit 11.")
+   (xdoc::p
+    "In entries that reference an inferior paging structure
+     (PML4Es, PDPTEs with PS = 0, and PDEs with PS = 0),
+     bits 62:52 are shown as ignored
+     in [Intel 3, Sep 2026, Figure 5-11 and Tables 5-15, 5-17, and 5-19]
+     and as available to software
+     in [AMD 2, Oct 2026, Figures 5-20 through 5-22, 5-27, 5-28, and 5-33].
+     In entries that map a page
+     (PDPTEs mapping 1GB pages,
+     PDEs mapping 2MB pages,
+     and PTEs mapping 4KB pages),
+     the same applies to bits 58:52
+     (see [Intel 3, Sep 2026, Figure 5-11 and Tables 5-16, 5-18, and 5-20]
+     and [AMD 2, Oct 2026, Figures 5-23, 5-29, and 5-34]).
+     In these entries, bits 62:59 form the protection key field @('pkey').
+     Intel ignores these bits when CR4.PKE = 0 and CR4.PKS = 0
+     [Intel 3, Sep 2026, Section 5.6.2].
+     AMD makes them available to software when CR4.PKE = 0
+     [AMD 2, Oct 2026, Section 5.4.1].")
+   (xdoc::p
+    "In all the paging structure entries modeled here,
+     Intel calls bit 63 XD (execute-disable)
+     [Intel 3, Sep 2026, Sections 5.5.4 and 5.6.1]
+     and AMD calls it NX (no execute)
+     [AMD 2, Oct 2026, Sections 5.4.1 and 5.6.3].
+     Our bitstructs use the name @('xd') for this bit.
+     Both manuals specify that when EFER.NXE = 1,
+     an instruction fetch causes a page fault if bit 63 is set
+     in any entry controlling the translation.
+     When EFER.NXE = 0, bit 63 is reserved (must be 0)
+     in every present entry."))
+  :default-parent t)
 
-(local (xdoc::set-default-parents paging-bitstructs))
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-;; ----------------------------------------------------------------------
-
-(defbitstruct ia32e-page-tablesBits ; Tables 5-15 through 5-20
-
-  ;; This constant defines the common bit fields for page table
-  ;; structure entries.
-
-  ;; The field reference-addr refers to the 40 bits in a paging
-  ;; structure entry that contain the address of the inferior paging
-  ;; structure. If this paging entry maps a page (PS=1) instead of
-  ;; referencing an inferior structure (PS=0), do not use the
-  ;; reference-addr field to access the address of the page. Use
-  ;; dedicated operations (e.g., those defined from the bitstruct
-  ;; ia32e-pdpte-1GB-page-layout) in that case, because unlike
-  ;; reference-addr, the address of the mapped page is contained in
-  ;; different-sized fields for each paging structure.
-
-  ;; Note that the d, ps, res1, and res2 fields
-  ;; are not common to all the paging structures,
-  ;; as indicated in the comments next to them.
-  ;; It could be appropriate to:
-  ;; - rename d to d/res
-  ;; - rename ps to ps/pat
-  ;; - split res1 into g/res for bit 8 and res1 for bits 10:9
-  ;; - split res2 into res2 for bits 58:52 and pkey/res for bits 62:59
-  ;; We may do that at some point,
-  ;; but the current names,
-  ;; although not fully descriptive,
-  ;; may be adequate for the current uses of this structure.
-
-  ((p bitp)                 ;; Page present
-   (r/w bitp)               ;; Read/Write
+(defbitstruct ia32e-page-tablesBits
+  :short "Common bit fields for paging structures."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "See [Intel 3, Sep 2026, Tables 5-15 through 5-20 and Figure 5-11]
+     and [AMD 2, Oct 2026, Sections 5.3.3 through 5.3.5 and 5.4.1].")
+   (xdoc::p
+    "The field @('reference-addr') refers to
+     the 40 bits in a paging structure entry
+     that contain the address of the inferior paging structure.
+     If this paging entry maps a page (PS = 1)
+     instead of referencing an inferior structure (PS = 0),
+     do not use the @('reference-addr') field to access the address of the page.
+     Use dedicated operations
+     (e.g. those defined from the bitstruct @(tsee ia32e-pdpte-1GB-pageBits))
+     in that case,
+     because unlike @('reference-addr'),
+     the address of the mapped page is contained in
+     different-sized fields for each paging structure.")
+   (xdoc::p
+    "Note that the
+     @('d'), @('ps'), @('res1'), @('res2'), and @('reference-addr') fields
+     are not common to all the paging structures.
+     It could be appropriate to:")
+   (xdoc::ul
+    (xdoc::li
+     "Rename @('d') to @('d/res').")
+    (xdoc::li
+     "Rename @('ps') to @('ps/pat').")
+    (xdoc::li
+     "Split @('res1') into @('g/res') for bit 8
+      and @('res1') for bits 10:9.")
+    (xdoc::li
+     "Split @('res2') into @('res2') for bits 58:52
+      and @('pkey/res') for bits 62:59.")
+    (xdoc::li
+     "Split @('reference-addr') into multiple fields."))
+   (xdoc::p
+    "We may do that at some point,
+     but the current names,
+     although not fully descriptive,
+     may be adequate for the current uses of this structure."))
+  ((p bitp)                 ;; Present
+   (r/w bitp)               ;; Read/write
    (u/s bitp)               ;; User/supervisor
-   (pwt bitp)               ;; Page-level Write-Through
-   (pcd bitp)               ;; Page-level Cache-Disable
+   (pwt bitp)               ;; Page-level write-through
+   (pcd bitp)               ;; Page-level cache disable
    (a bitp)                 ;; Accessed
    (d bitp)                 ;; Dirty (or ignored)
    (ps bitp)                ;; Page size (or PAT)
@@ -115,10 +184,10 @@
                             ;; or global translation in bit 8
    (r bitp)                 ;; Ignored for ordinary paging;
                             ;; restart for HLAT paging
-   (reference-addr 40bits)  ;; Address of inferior paging table
+   (reference-addr 40bits)  ;; Address of inferior paging structure
    (res2 11bits)            ;; Ignored (bits 62:52),
                             ;; or protection key in bits 62:59
-   (xd bitp))               ;; Execute Disable
+   (xd bitp))               ;; Execute-disable
   :msb-first nil
   :inline t)
 
@@ -128,21 +197,38 @@
         (unsigned-byte-p 64 x))
    :rule-classes nil))
 
-(defbitstruct ia32e-pml4eBits ; Table 5-15
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(defbitstruct ia32e-pml4eBits
+  :short "Format of a PML4 entry (PML4E)
+          that references a page-directory-pointer table."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "See [Intel 3, Sep 2026, Table 5-15 and Figure 5-11]
+     and [AMD 2, Oct 2026, Figures 5-20, 5-27, and 5-33].
+     These AMD figures show the same format,
+     repeated for clarity [AMD 2, Oct 2026, Sections 5.3.4 and 5.3.5].")
+   (xdoc::p
+    "The AMD figures show bit 7 as MBZ (must be zero),
+     while the Intel table retains the name PS, which we use here.
+     The Intel table says that it must be 0, so there is consistency.")
+   (xdoc::p
+    "The AMD figures show bit 8 as MBZ (must be zero).
+     We follow Intel in treating this bit as ignored."))
   ((p bitp)      ;; Present
    (r/w bitp)    ;; Read/write
    (u/s bitp)    ;; User/supervisor
-   (pwt bitp)    ;; Page-level Write-Through
-   (pcd bitp)    ;; Page-level Cache-Disable
-   (a bitp)      ;; Accessed (whether entry has been used for LA translation)
+   (pwt bitp)    ;; Page-level write-through
+   (pcd bitp)    ;; Page-level cache disable
+   (a bitp)      ;; Accessed
    (res1 bitp)   ;; Ignored
-   (ps bitp)     ;; Page size (must be 0)
+   (ps bitp)     ;; Reserved (must be 0)
    (res2 3bits)  ;; Ignored (bits 10:8)
    (r bitp)      ;; Ignored for ordinary paging; restart for HLAT paging
-   (pdpt 40bits) ;; Address of page-directory pointer table (bits 51:12, any M)
+   (pdpt 40bits) ;; Address of page-directory-pointer table (bits 51:12)
    (res3 11bits) ;; Ignored (bits 62:52)
-   (xd bitp))    ;; If IA32_EFER.NXE = 1, execute disable;
-                 ;; otherwise reserved (must be 0)
+   (xd bitp))    ;; If IA32_EFER.NXE = 1, execute-disable; otherwise reserved
   :msb-first nil
   :inline t)
 
@@ -152,25 +238,37 @@
         (unsigned-byte-p 64 x))
    :rule-classes nil))
 
-(defbitstruct ia32e-pdpte-1GB-pageBits ; Table 5-16
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(defbitstruct ia32e-pdpte-1GB-pageBits
+  :short "Format of a page-directory-pointer-table entry (PDPTE)
+          that maps a 1GB page."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "See [Intel 3, Sep 2026, Table 5-16 and Figure 5-11]
+     and [AMD 2, Oct 2026, Figure 5-34].")
+   (xdoc::p
+    "The AMD figure shows bit 7 as 1,
+     while the Intel table retains the name PS, which we use here.
+     The Intel table says that it must be 1, so there is consistency."))
   ((p bitp)      ;; Present
    (r/w bitp)    ;; Read/write
    (u/s bitp)    ;; User/supervisor
-   (pwt bitp)    ;; Page-level Write-Through
-   (pcd bitp)    ;; Page-level Cache-Disable
-   (a bitp)      ;; Accessed (whether entry has been used for LA translation)
-   (d bitp)      ;; Dirty (whether referenced page was written)
-   (ps bitp)     ;; Page size (Must be 1 for 1GB pages)
+   (pwt bitp)    ;; Page-level write-through
+   (pcd bitp)    ;; Page-level cache disable
+   (a bitp)      ;; Accessed
+   (d bitp)      ;; Dirty
+   (ps bitp)     ;; Page size (must be 1)
    (g bitp)      ;; Global translation
    (res1 2bits)  ;; Ignored (bits 10:9)
    (r bitp)      ;; Ignored for ordinary paging; restart for HLAT paging
    (pat bitp)    ;; PAT
    (res2 17bits) ;; Reserved (bits 29:13)
-   (page 22bits) ;; Address of 1GB page (bits 51:30, any M)
+   (page 22bits) ;; Address of 1GB page (bits 51:30)
    (res3 7bits)  ;; Ignored (bits 58:52)
-   (pkey 4bits)  ;; Protection key
-   (xd bitp))    ;; If IA32_EFER.NXE = 1, execute disable;
-                 ;; otherwise reserved (must be 0)
+   (pkey 4bits)  ;; Protection key (bits 62:59)
+   (xd bitp))    ;; If IA32_EFER.NXE = 1, execute-disable; otherwise reserved
   :msb-first nil
   :inline t)
 
@@ -180,21 +278,35 @@
         (unsigned-byte-p 64 x))
    :rule-classes nil))
 
-(defbitstruct ia32e-pdpte-pg-dirBits ; Table 5-17
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(defbitstruct ia32e-pdpte-pg-dirBits
+  :short "Format of a page-directory-pointer-table entry (PDPTE)
+          that references a page directory."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "See [Intel 3, Sep 2026, Table 5-17 and Figure 5-11]
+     and [AMD 2, Oct 2026, Figures 5-21 and 5-28].
+     These AMD figures show the same format,
+     repeated for clarity [AMD 2, Oct 2026, Sections 5.3.4 and 5.3.5].")
+   (xdoc::p
+    "The AMD figures show bit 7 as 0,
+     while the Intel table retains the name PS, which we use here.
+     The Intel table says that it must be 0, so there is consistency."))
   ((p bitp)      ;; Present
    (r/w bitp)    ;; Read/write
    (u/s bitp)    ;; User/supervisor
-   (pwt bitp)    ;; Page-level Write-Through
-   (pcd bitp)    ;; Page-level Cache-Disable
-   (a bitp)      ;; Accessed (whether this entry has been used for LA translation)
+   (pwt bitp)    ;; Page-level write-through
+   (pcd bitp)    ;; Page-level cache disable
+   (a bitp)      ;; Accessed
    (res1 bitp)   ;; Ignored
    (ps bitp)     ;; Page size (must be 0)
    (res2 3bits)  ;; Ignored (bits 10:8)
    (r bitp)      ;; Ignored for ordinary paging; restart for HLAT paging
-   (pd 40bits)   ;; Address of 4K-aligned page directory (bits 51:12, any M)
+   (pd 40bits)   ;; Address of 4KB page directory (bits 51:12)
    (res3 11bits) ;; Ignored (bits 62:52)
-   (xd bitp))    ;; If IA32_EFER.NXE = 1, execute disable;
-                 ;; otherwise reserved (must be 0)
+   (xd bitp))    ;; If IA32_EFER.NXE = 1, execute-disable; otherwise reserved
   :msb-first nil
   :inline t)
 
@@ -204,26 +316,36 @@
         (unsigned-byte-p 64 x))
    :rule-classes nil))
 
-(defbitstruct ia32e-pde-2MB-pageBits ; Table 5-18
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(defbitstruct ia32e-pde-2MB-pageBits
+  :short "Format of a page-directory entry that maps a 2MB page."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "See [Intel 3, Sep 2026, Table 5-18 and Figure 5-11]
+     and [AMD 2, Oct 2026, Figure 5-29].")
+   (xdoc::p
+    "The AMD figure shows bit 7 as 1,
+     while the Intel table retains the name PS, which we use here.
+     The Intel table says that it must be 1, so there is consistency."))
   ((p bitp)      ;; Present
    (r/w bitp)    ;; Read/write
    (u/s bitp)    ;; User/supervisor
-   (pwt bitp)    ;; Page-level Write-Through
-   (pcd bitp)    ;; Page-level Cache-Disable
+   (pwt bitp)    ;; Page-level write-through
+   (pcd bitp)    ;; Page-level cache disable
    (a bitp)      ;; Accessed
-   (d bitp)      ;; Dirty (whether referenced page was written)
-   (ps bitp)     ;; Page size (Must be 1 for 2MB pages)
+   (d bitp)      ;; Dirty
+   (ps bitp)     ;; Page size (must be 1)
    (g bitp)      ;; Global translation
    (res1 2bits)  ;; Ignored (bits 10:9)
    (r bitp)      ;; Ignored for ordinary paging; restart for HLAT paging
    (pat bitp)    ;; PAT
    (res2 8bits)  ;; Reserved (bits 20:13)
-   (page 31bits) ;; Address of the 2MB page (bits 51-21, any M)
+   (page 31bits) ;; Address of 2MB page (bits 51:21)
    (res3 7bits)  ;; Ignored (bits 58:52)
-   (pkey 4bits)  ;; Protection key
-   (xd bitp)     ;; If IA32_EFER.NXE = 1, execute disable;
-                 ;; otherwise reserved (must be 0)
-   )
+   (pkey 4bits)  ;; Protection key (bits 62:59)
+   (xd bitp))    ;; If IA32_EFER.NXE = 1, execute-disable; otherwise reserved
   :msb-first nil
   :inline t)
 
@@ -233,22 +355,32 @@
         (unsigned-byte-p 64 x))
    :rule-classes nil))
 
-(defbitstruct ia32e-pde-pg-tableBits ; Table 5-19
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(defbitstruct ia32e-pde-pg-tableBits
+  :short "Format of a page-directory entry that references a page table."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "See [Intel 3, Sep 2026, Table 5-19 and Figure 5-11]
+     and [AMD 2, Oct 2026, Figure 5-22].")
+   (xdoc::p
+    "The AMD figure shows bit 7 as 0,
+     while the Intel table retains the name PS, which we use here.
+     The Intel table says that it must be 0, so there is consistency."))
   ((p bitp)      ;; Present
    (r/w bitp)    ;; Read/write
    (u/s bitp)    ;; User/supervisor
-   (pwt bitp)    ;; Page-level Write-Through
-   (pcd bitp)    ;; Page-level Cache-Disable
+   (pwt bitp)    ;; Page-level write-through
+   (pcd bitp)    ;; Page-level cache disable
    (a bitp)      ;; Accessed
    (res1 bitp)   ;; Ignored
    (ps bitp)     ;; Page size (must be 0)
    (res2 3bits)  ;; Ignored (bits 10:8)
    (r bitp)      ;; Ignored for ordinary paging; restart for HLAT paging
-   (pt 40bits)   ;; Address of the 4K-aligned page table (bits 51:12, any M)
+   (pt 40bits)   ;; Address of 4KB page table (bits 51:12)
    (res3 11bits) ;; Ignored (bits 62:52)
-   (xd bitp)     ;; If IA32_EFER.NXE = 1, execute disable;
-                 ;; otherwise reserved (must be 0)
-   )
+   (xd bitp))    ;; If IA32_EFER.NXE = 1, execute-disable; otherwise reserved
   :msb-first nil
   :inline t)
 
@@ -258,24 +390,30 @@
         (unsigned-byte-p 64 x))
    :rule-classes nil))
 
-(defbitstruct ia32e-pte-4K-pageBits ; Table 5-20
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(defbitstruct ia32e-pte-4K-pageBits
+  :short "Format of a page-table entry that maps a 4KB page."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "See [Intel 3, Sep 2026, Table 5-20 and Figure 5-11]
+     and [AMD 2, Oct 2026, Figure 5-23]."))
   ((p bitp)      ;; Present
    (r/w bitp)    ;; Read/write
    (u/s bitp)    ;; User/supervisor
-   (pwt bitp)    ;; Page-level Write-Through
-   (pcd bitp)    ;; Page-level Cache-Disable
+   (pwt bitp)    ;; Page-level write-through
+   (pcd bitp)    ;; Page-level cache disable
    (a bitp)      ;; Accessed
-   (d bitp)      ;; Dirty (whether referenced page was written)
+   (d bitp)      ;; Dirty
    (pat bitp)    ;; PAT
    (g bitp)      ;; Global translation
    (res1 2bits)  ;; Ignored (bits 10:9)
    (r bitp)      ;; Ignored for ordinary paging; restart for HLAT paging
-   (page 40bits) ;; Address of the 4K page (bits 51:12, any M)
+   (page 40bits) ;; Address of 4K page (bits 51:12)
    (res3 7bits)  ;; Ignored (bits 58:52)
-   (pkey 4bits)  ;; Protection key
-   (xd bitp)     ;; If IA32_EFER.NXE = 1, execute disable;
-                 ;; otherwise reserved (must be 0)
-   )
+   (pkey 4bits)  ;; Protection key (bits 62:59)
+   (xd bitp))    ;; If IA32_EFER.NXE = 1, execute-disable; otherwise reserved
   :msb-first nil
   :inline t)
 
@@ -284,5 +422,3 @@
    (iff (ia32e-pte-4k-pageBits-p x)
         (unsigned-byte-p 64 x))
    :rule-classes nil))
-
-;; ----------------------------------------------------------------------
