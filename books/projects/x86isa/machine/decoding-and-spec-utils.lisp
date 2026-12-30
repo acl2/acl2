@@ -166,7 +166,7 @@ the @('fault') field instead.</li>
     (b* ((*ip (the (signed-byte #.*max-linear-address-size*) (rip x86))))
       (case proc-mode
         (#.*64-bit-mode* *ip)
-        (#.*compatibility-mode*
+        ((#.*compatibility-mode* #.*protected-mode*)
          (b* (((the (unsigned-byte 16) cs-attr)
                (seg-hidden-attri #.*cs* x86))
               (cs.d (code-segment-descriptor-attributesBits->d cs-attr)))
@@ -251,7 +251,7 @@ the @('fault') field instead.</li>
              (mv nil *ip+delta)
            (mv (list :non-canonical-instruction-pointer *ip+delta) 0)))
 
-        (#.*compatibility-mode*
+        ((#.*compatibility-mode* #.*protected-mode*)
          (b* (((the (unsigned-byte 32) cs.limit)
                (mbe :logic (loghead 32 (seg-hidden-limiti #.*cs* x86))
                     :exec (seg-hidden-limiti #.*cs* x86))))
@@ -469,7 +469,7 @@ the @('fault') field instead.</li>
       (#.*64-bit-mode*
        (!rip *ip x86))
 
-      (#.*compatibility-mode* ;; Maybe *protected-mode* too?
+      ((#.*compatibility-mode* #.*protected-mode*)
        (b* ((cs-attr (the (unsigned-byte 16) (seg-hidden-attri #.*cs* x86)))
             (cs.d (code-segment-descriptor-attributesBits->d cs-attr)))
          (if (= cs.d 1)
@@ -525,7 +525,7 @@ the @('fault') field instead.</li>
      </p>"
     (case proc-mode
       (#.*64-bit-mode* 8)
-      (#.*compatibility-mode*
+      ((#.*compatibility-mode* #.*protected-mode*)
        (b* (((the (unsigned-byte 16) ss-attr) (seg-hidden-attri #.*ss* x86))
             (ss.b (data-segment-descriptor-attributesBits->d/b ss-attr)))
          (if (= ss.b 1) 4 2)))
@@ -591,7 +591,7 @@ the @('fault') field instead.</li>
       (case proc-mode
         (#.*64-bit-mode*
          *sp)
-        (#.*compatibility-mode*
+        ((#.*compatibility-mode* #.*protected-mode*)
          (b* (((the (unsigned-byte 16) ss-attr) (seg-hidden-attri #.*ss* x86))
               (ss.b (data-segment-descriptor-attributesBits->d/b ss-attr)))
            (if (= ss.b 1)
@@ -653,7 +653,7 @@ the @('fault') field instead.</li>
                            (< *sp #.*2^47*)))
            nil
          (list :non-canonical-stack-address *sp)))
-      (#.*compatibility-mode*
+      ((#.*compatibility-mode* #.*protected-mode*)
        (b* (((the (unsigned-byte 32) ss.limit)
              (seg-hidden-limiti #.*ss* x86))
             ((the (unsigned-byte 16) ss-attr)
@@ -741,7 +741,7 @@ the @('fault') field instead.</li>
       (case proc-mode
         (#.*64-bit-mode*
          (mv nil (i64 *sp+delta)))
-        (#.*compatibility-mode*
+        ((#.*compatibility-mode* #.*protected-mode*)
          (b* (((the (unsigned-byte 16) ss-attr)
                (seg-hidden-attri #.*ss* x86))
               (ss.b (data-segment-descriptor-attributesBits->d/b ss-attr))
@@ -871,7 +871,7 @@ the @('fault') field instead.</li>
     (case proc-mode
       (#.*64-bit-mode*
        (!rgfi #.*rsp* *sp x86))
-      (#.*compatibility-mode*
+      ((#.*compatibility-mode* #.*protected-mode*)
        (b* (((the (unsigned-byte 16) ss-attr) (seg-hidden-attri #.*ss* x86))
             (ss.b (data-segment-descriptor-attributesBits->d/b ss-attr)))
          (if (= ss.b 1)
