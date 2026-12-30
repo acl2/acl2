@@ -6105,14 +6105,14 @@
                :OP2 '(H PS)
                :OP3 '(W PS))
           '(X86-ADDPS/SUBPS/MULPS/DIVPS/MAXPS/MINPS-OP/EN-RM (OPERATION . #x0))
-          '((:EX (CHK-EXC :TYPE-4 (:SSE)))))
+          '((:EX (CHK-EXC :TYPE-2 (:SSE)))))
     (INST "ADDPD"
           (OP :OP #xF58 :PFX :66 :FEAT '(:SSE2))
           (ARG :OP1 '(V PD)
                :OP2 '(H PD)
                :OP3 '(W PD))
           '(X86-ADDPD/SUBPD/MULPD/DIVPD/MAXPD/MINPD-OP/EN-RM (OPERATION . #x0))
-          '((:EX (CHK-EXC :TYPE-4 (:SSE2)))))
+          '((:EX (CHK-EXC :TYPE-2 (:SSE2)))))
     (INST "ADDSS"
           (OP :OP #xF58 :PFX :F3 :FEAT '(:SSE))
           (ARG :OP1 '(V SS)
@@ -6136,7 +6136,7 @@
           (ARG :OP1 '(V PD)
                :OP2 '(H PD)
                :OP3 '(W PD))
-          NIL '((:EX (CHK-EXC :TYPE-4 (:AVX)))))
+          NIL '((:EX (CHK-EXC :TYPE-2 (:AVX)))))
     (INST "VADDPD"
           (OP :OP #xF58
               :VEX '(:0F :NDS :256 :66 :WIG)
@@ -6144,7 +6144,7 @@
           (ARG :OP1 '(V PD)
                :OP2 '(H PD)
                :OP3 '(W PD))
-          NIL '((:EX (CHK-EXC :TYPE-4 (:AVX)))))
+          NIL '((:EX (CHK-EXC :TYPE-2 (:AVX)))))
     (INST "VADDPS"
           (OP :OP #xF58
               :VEX '(:0F :NDS :128 :WIG)
@@ -6152,7 +6152,7 @@
           (ARG :OP1 '(V PS)
                :OP2 '(H PS)
                :OP3 '(W PS))
-          NIL '((:EX (CHK-EXC :TYPE-4 (:AVX)))))
+          NIL '((:EX (CHK-EXC :TYPE-2 (:AVX)))))
     (INST "VADDPS"
           (OP :OP #xF58
               :VEX '(:0F :NDS :256 :WIG)
@@ -6160,7 +6160,7 @@
           (ARG :OP1 '(V PS)
                :OP2 '(H PS)
                :OP3 '(W PS))
-          NIL '((:EX (CHK-EXC :TYPE-4 (:AVX)))))
+          NIL '((:EX (CHK-EXC :TYPE-2 (:AVX)))))
     (INST "VADDSD"
           (OP :OP #xF58
               :VEX '(:0F :NDS :LIG :F2 :WIG)
