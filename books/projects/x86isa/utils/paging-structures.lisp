@@ -67,6 +67,13 @@
      We may want to update these names at some point,
      perhaps when we add structures for the other three paging modes.")
    (xdoc::p
+    "We use Intel's term `page-directory-pointer-table entry (PDPTE)'
+     [Intel 3, Sep 2026, Tables 5-16 and 5-17].
+     AMD calls it `page-directory-pointer entry (PDPE)'
+     [AMD 2, Oct 2026, Sections 5.3.3 through 5.3.5].
+     Both terms apply to entries that map a 1GB page
+     and to entries that reference a page directory.")
+   (xdoc::p
     "In [Intel 3, Sep 2026, Tables 5-15 through 5-20 and Figure 5-11],
      the address in an entry ends at bit M-1,
      and bits 51:M are reserved (must be 0),
