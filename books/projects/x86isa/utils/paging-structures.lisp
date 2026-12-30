@@ -73,7 +73,8 @@
      where M is MAXPHYADDR [Intel 3, Sep 2026, Section 5.1.4],
      which is at most 52 and varies across processors.
      Our bitstructs instead have a single field that ends at bit 51,
-     consisting of the address and the reserved bits.
+     consisting of the address and the reserved bits,
+     as in [AMD 2, Oct 2026, Section 5.4.1].
      This works for any M:
      the reserved bits are 0 in every entry used for translation,
      so the field contains the address;
@@ -81,7 +82,49 @@
      bits 51:12, 51:21, or 51:30 from the entries.
      However, our model currently assumes M = 52:
      it has 52-bit physical addresses,
-     and it does not check that bits 51:M are 0."))
+     and it does not check that bits 51:M are 0.")
+   (xdoc::p
+    "The figures in [AMD 2, Oct 2026, Sections 5.3.3 through 5.3.5]
+     show bits 11:9 as AVL (available to software)
+     in all the paging structure entries modeled here.
+     [Intel 3, Sep 2026, Figure 5-11] shows bits 10:9 as ignored
+     and bit 11 as R (restart).
+     Both architectures ignore all three bits for ordinary paging.
+     During HLAT paging [Intel 3, Sep 2026, Section 5.5.5]
+     or GAAT paging [AMD 2, Oct 2026, Sections 5.4.1 and 15.40.1],
+     the processor restarts translation with ordinary paging if bit 11 is set.
+     Thus our bitstructs have a separate @('r') field for bit 11.")
+   (xdoc::p
+    "In entries that reference an inferior paging structure
+     (PML4Es, PDPTEs with PS = 0, and PDEs with PS = 0),
+     bits 62:52 are shown as ignored
+     in [Intel 3, Sep 2026, Figure 5-11 and Tables 5-15, 5-17, and 5-19]
+     and as available to software
+     in [AMD 2, Oct 2026, Figures 5-20 through 5-22, 5-27, 5-28, and 5-33].
+     In entries that map a page
+     (PDPTEs mapping 1GB pages,
+     PDEs mapping 2MB pages,
+     and PTEs mapping 4KB pages),
+     the same applies to bits 58:52
+     (see [Intel 3, Sep 2026, Figure 5-11 and Tables 5-16, 5-18, and 5-20]
+     and [AMD 2, Oct 2026, Figures 5-23, 5-29, and 5-34]).
+     In these entries, bits 62:59 form the protection key field @('pkey').
+     Intel ignores these bits when CR4.PKE = 0 and CR4.PKS = 0
+     [Intel 3, Sep 2026, Section 5.6.2].
+     AMD makes them available to software when CR4.PKE = 0
+     [AMD 2, Oct 2026, Section 5.4.1].")
+   (xdoc::p
+    "In all the paging structure entries modeled here,
+     Intel calls bit 63 XD (execute-disable)
+     [Intel 3, Sep 2026, Sections 5.5.4 and 5.6.1]
+     and AMD calls it NX (no execute)
+     [AMD 2, Oct 2026, Sections 5.4.1 and 5.6.3].
+     Our bitstructs use the name @('xd') for this bit.
+     Both manuals specify that when EFER.NXE = 1,
+     an instruction fetch causes a page fault if bit 63 is set
+     in any entry controlling the translation.
+     When EFER.NXE = 0, bit 63 is reserved (must be 0)
+     in every present entry."))
   :default-parent t)
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -91,7 +134,8 @@
   :long
   (xdoc::topstring
    (xdoc::p
-    "See [Intel 3, Sep 2026, Tables 5-15 through 5-20 and Figure 5-11].")
+    "See [Intel 3, Sep 2026, Tables 5-15 through 5-20 and Figure 5-11]
+     and [AMD 2, Oct 2026, Sections 5.3.3 through 5.3.5 and 5.4.1].")
    (xdoc::p
     "The field @('reference-addr') refers to
      the 40 bits in a paging structure entry
@@ -161,7 +205,17 @@
   :long
   (xdoc::topstring
    (xdoc::p
-    "See [Intel 3, Sep 2026, Table 5-15 and Figure 5-11]."))
+    "See [Intel 3, Sep 2026, Table 5-15 and Figure 5-11]
+     and [AMD 2, Oct 2026, Figures 5-20, 5-27, and 5-33].
+     These AMD figures show the same format,
+     repeated for clarity [AMD 2, Oct 2026, Sections 5.3.4 and 5.3.5].")
+   (xdoc::p
+    "The AMD figures show bit 7 as MBZ (must be zero),
+     while the Intel table retains the name PS, which we use here.
+     The Intel table says that it must be 0, so there is consistency.")
+   (xdoc::p
+    "The AMD figures show bit 8 as MBZ (must be zero).
+     We follow Intel in treating this bit as ignored."))
   ((p bitp)      ;; Present
    (r/w bitp)    ;; Read/write
    (u/s bitp)    ;; User/supervisor
@@ -169,7 +223,7 @@
    (pcd bitp)    ;; Page-level cache disable
    (a bitp)      ;; Accessed
    (res1 bitp)   ;; Ignored
-   (ps bitp)     ;; Reserved
+   (ps bitp)     ;; Reserved (must be 0)
    (res2 3bits)  ;; Ignored (bits 10:8)
    (r bitp)      ;; Ignored for ordinary paging; restart for HLAT paging
    (pdpt 40bits) ;; Address of page-directory-pointer table (bits 51:12)
@@ -192,7 +246,12 @@
   :long
   (xdoc::topstring
    (xdoc::p
-    "See [Intel 3, Sep 2026, Table 5-16 and Figure 5-11]."))
+    "See [Intel 3, Sep 2026, Table 5-16 and Figure 5-11]
+     and [AMD 2, Oct 2026, Figure 5-34].")
+   (xdoc::p
+    "The AMD figure shows bit 7 as 1,
+     while the Intel table retains the name PS, which we use here.
+     The Intel table says that it must be 1, so there is consistency."))
   ((p bitp)      ;; Present
    (r/w bitp)    ;; Read/write
    (u/s bitp)    ;; User/supervisor
@@ -200,7 +259,7 @@
    (pcd bitp)    ;; Page-level cache disable
    (a bitp)      ;; Accessed
    (d bitp)      ;; Dirty
-   (ps bitp)     ;; Page size
+   (ps bitp)     ;; Page size (must be 1)
    (g bitp)      ;; Global translation
    (res1 2bits)  ;; Ignored (bits 10:9)
    (r bitp)      ;; Ignored for ordinary paging; restart for HLAT paging
@@ -227,7 +286,14 @@
   :long
   (xdoc::topstring
    (xdoc::p
-    "See [Intel 3, Sep 2026, Table 5-17 and Figure 5-11]."))
+    "See [Intel 3, Sep 2026, Table 5-17 and Figure 5-11]
+     and [AMD 2, Oct 2026, Figures 5-21 and 5-28].
+     These AMD figures show the same format,
+     repeated for clarity [AMD 2, Oct 2026, Sections 5.3.4 and 5.3.5].")
+   (xdoc::p
+    "The AMD figures show bit 7 as 0,
+     while the Intel table retains the name PS, which we use here.
+     The Intel table says that it must be 0, so there is consistency."))
   ((p bitp)      ;; Present
    (r/w bitp)    ;; Read/write
    (u/s bitp)    ;; User/supervisor
@@ -235,7 +301,7 @@
    (pcd bitp)    ;; Page-level cache disable
    (a bitp)      ;; Accessed
    (res1 bitp)   ;; Ignored
-   (ps bitp)     ;; Page size
+   (ps bitp)     ;; Page size (must be 0)
    (res2 3bits)  ;; Ignored (bits 10:8)
    (r bitp)      ;; Ignored for ordinary paging; restart for HLAT paging
    (pd 40bits)   ;; Address of 4KB page directory (bits 51:12)
@@ -257,7 +323,12 @@
   :long
   (xdoc::topstring
    (xdoc::p
-    "See [Intel 3, Sep 2026, Table 5-18 and Figure 5-11]."))
+    "See [Intel 3, Sep 2026, Table 5-18 and Figure 5-11]
+     and [AMD 2, Oct 2026, Figure 5-29].")
+   (xdoc::p
+    "The AMD figure shows bit 7 as 1,
+     while the Intel table retains the name PS, which we use here.
+     The Intel table says that it must be 1, so there is consistency."))
   ((p bitp)      ;; Present
    (r/w bitp)    ;; Read/write
    (u/s bitp)    ;; User/supervisor
@@ -265,7 +336,7 @@
    (pcd bitp)    ;; Page-level cache disable
    (a bitp)      ;; Accessed
    (d bitp)      ;; Dirty
-   (ps bitp)     ;; Page size
+   (ps bitp)     ;; Page size (must be 1)
    (g bitp)      ;; Global translation
    (res1 2bits)  ;; Ignored (bits 10:9)
    (r bitp)      ;; Ignored for ordinary paging; restart for HLAT paging
@@ -291,7 +362,12 @@
   :long
   (xdoc::topstring
    (xdoc::p
-    "See [Intel 3, Sep 2026, Table 5-19 and Figure 5-11]."))
+    "See [Intel 3, Sep 2026, Table 5-19 and Figure 5-11]
+     and [AMD 2, Oct 2026, Figure 5-22].")
+   (xdoc::p
+    "The AMD figure shows bit 7 as 0,
+     while the Intel table retains the name PS, which we use here.
+     The Intel table says that it must be 0, so there is consistency."))
   ((p bitp)      ;; Present
    (r/w bitp)    ;; Read/write
    (u/s bitp)    ;; User/supervisor
@@ -299,7 +375,7 @@
    (pcd bitp)    ;; Page-level cache disable
    (a bitp)      ;; Accessed
    (res1 bitp)   ;; Ignored
-   (ps bitp)     ;; Page size
+   (ps bitp)     ;; Page size (must be 0)
    (res2 3bits)  ;; Ignored (bits 10:8)
    (r bitp)      ;; Ignored for ordinary paging; restart for HLAT paging
    (pt 40bits)   ;; Address of 4KB page table (bits 51:12)
@@ -321,7 +397,8 @@
   :long
   (xdoc::topstring
    (xdoc::p
-    "See [Intel 3, Sep 2026, Table 5-20 and Figure 5-11]."))
+    "See [Intel 3, Sep 2026, Table 5-20 and Figure 5-11]
+     and [AMD 2, Oct 2026, Figure 5-23]."))
   ((p bitp)      ;; Present
    (r/w bitp)    ;; Read/write
    (u/s bitp)    ;; User/supervisor

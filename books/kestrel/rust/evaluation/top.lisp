@@ -20,6 +20,7 @@
 (include-book "value-typing")
 (include-book "matching-soundness")
 (include-book "type-soundness")
+(include-book "program-runs")
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -67,4 +68,9 @@
      by a judgment without implicit dereferences
      (see @(see adjustments-correctness));
      and a run of a crate that is well typed by that judgment
-     does not get stuck.")))
+     does not get stuck.")
+   (xdoc::p
+    "All the steps from the source text of a program to the end of its run
+     are in one function, @(tsee run-program),
+     with type soundness as a theorem about it
+     (see @(see program-runs)).")))
