@@ -193,8 +193,10 @@
    (xdoc::p
     "See [Intel 3, Sep 2026, Table 5-15 and Figure 5-11]
      and [AMD 2, Oct 2026, Figures 5-20, 5-27, and 5-33].
-     The AMD figures (which are all the same, repeated for clarity)
-     show bit 8 as MBZ (must be zero).
+     These AMD figures show the same format,
+     repeated for clarity [AMD 2, Oct 2026, Sections 5.3.4 and 5.3.5].")
+   (xdoc::p
+    "The AMD figures show bit 8 as MBZ (must be zero).
      We follow Intel in treating this bit as ignored."))
   ((p bitp)      ;; Present
    (r/w bitp)    ;; Read/write
