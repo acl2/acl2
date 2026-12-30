@@ -73,7 +73,8 @@
      where M is MAXPHYADDR [Intel 3, Sep 2026, Section 5.1.4],
      which is at most 52 and varies across processors.
      Our bitstructs instead have a single field that ends at bit 51,
-     consisting of the address and the reserved bits.
+     consisting of the address and the reserved bits,
+     as in [AMD 2, Oct 2026, Section 5.4.1].
      This works for any M:
      the reserved bits are 0 in every entry used for translation,
      so the field contains the address;
@@ -81,7 +82,35 @@
      bits 51:12, 51:21, or 51:30 from the entries.
      However, our model currently assumes M = 52:
      it has 52-bit physical addresses,
-     and it does not check that bits 51:M are 0."))
+     and it does not check that bits 51:M are 0.")
+   (xdoc::p
+    "The figures in [AMD 2, Oct 2026, Sections 5.3.3 through 5.3.5]
+     show bits 11:9 as AVL (available to software)
+     in all the paging structure entries modeled here.
+     [Intel 3, Sep 2026, Figure 5-11] shows bits 10:9 as ignored
+     and bit 11 as R (restart).
+     Both architectures ignore all three bits for ordinary paging.
+     During HLAT paging [Intel 3, Sep 2026, Section 5.5.5]
+     or GAAT paging [AMD 2, Oct 2026, Sections 5.4.1 and 15.40.1],
+     the processor restarts translation with ordinary paging if bit 11 is set.
+     Thus our bitstructs have a separate @('r') field for bit 11.")
+   (xdoc::p
+    "Bits 62:52 of a PML4E are shown as ignored
+     in [Intel 3, Sep 2026, Table 5-15 and Figure 5-11]
+     and as available to software
+     in [AMD 2, Oct 2026, Figures 5-20, 5-27, and 5-33].")
+   (xdoc::p
+    "In all the paging structure entries modeled here,
+     Intel calls bit 63 XD (execute-disable)
+     [Intel 3, Sep 2026, Sections 5.5.4 and 5.6.1]
+     and AMD calls it NX (no execute)
+     [AMD 2, Oct 2026, Sections 5.4.1 and 5.6.3].
+     Our bitstructs use the name @('xd') for this bit.
+     Both manuals specify that when EFER.NXE = 1,
+     an instruction fetch causes a page fault if bit 63 is set
+     in any entry controlling the translation.
+     When EFER.NXE = 0, bit 63 is reserved (must be 0)
+     in every present entry."))
   :default-parent t)
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -91,7 +120,8 @@
   :long
   (xdoc::topstring
    (xdoc::p
-    "See [Intel 3, Sep 2026, Tables 5-15 through 5-20 and Figure 5-11].")
+    "See [Intel 3, Sep 2026, Tables 5-15 through 5-20 and Figure 5-11]
+     and [AMD 2, Oct 2026, Sections 5.3.3 through 5.3.5 and 5.4.1].")
    (xdoc::p
     "The field @('reference-addr') refers to
      the 40 bits in a paging structure entry
@@ -161,7 +191,11 @@
   :long
   (xdoc::topstring
    (xdoc::p
-    "See [Intel 3, Sep 2026, Table 5-15 and Figure 5-11]."))
+    "See [Intel 3, Sep 2026, Table 5-15 and Figure 5-11]
+     and [AMD 2, Oct 2026, Figures 5-20, 5-27, and 5-33].
+     The AMD figures (which are all the same, repeated for clarity)
+     show bit 8 as MBZ (must be zero).
+     We follow Intel in treating this bit as ignored."))
   ((p bitp)      ;; Present
    (r/w bitp)    ;; Read/write
    (u/s bitp)    ;; User/supervisor
@@ -192,7 +226,8 @@
   :long
   (xdoc::topstring
    (xdoc::p
-    "See [Intel 3, Sep 2026, Table 5-16 and Figure 5-11]."))
+    "See [Intel 3, Sep 2026, Table 5-16 and Figure 5-11]
+     and [AMD 2, Oct 2026, Figure 5-34]."))
   ((p bitp)      ;; Present
    (r/w bitp)    ;; Read/write
    (u/s bitp)    ;; User/supervisor
@@ -227,7 +262,8 @@
   :long
   (xdoc::topstring
    (xdoc::p
-    "See [Intel 3, Sep 2026, Table 5-17 and Figure 5-11]."))
+    "See [Intel 3, Sep 2026, Table 5-17 and Figure 5-11]
+     and [AMD 2, Oct 2026, Figures 5-21 and 5-28]."))
   ((p bitp)      ;; Present
    (r/w bitp)    ;; Read/write
    (u/s bitp)    ;; User/supervisor
@@ -257,7 +293,8 @@
   :long
   (xdoc::topstring
    (xdoc::p
-    "See [Intel 3, Sep 2026, Table 5-18 and Figure 5-11]."))
+    "See [Intel 3, Sep 2026, Table 5-18 and Figure 5-11]
+     and [AMD 2, Oct 2026, Figure 5-29]."))
   ((p bitp)      ;; Present
    (r/w bitp)    ;; Read/write
    (u/s bitp)    ;; User/supervisor
@@ -291,7 +328,8 @@
   :long
   (xdoc::topstring
    (xdoc::p
-    "See [Intel 3, Sep 2026, Table 5-19 and Figure 5-11]."))
+    "See [Intel 3, Sep 2026, Table 5-19 and Figure 5-11]
+     and [AMD 2, Oct 2026, Figure 5-22]."))
   ((p bitp)      ;; Present
    (r/w bitp)    ;; Read/write
    (u/s bitp)    ;; User/supervisor
@@ -321,7 +359,8 @@
   :long
   (xdoc::topstring
    (xdoc::p
-    "See [Intel 3, Sep 2026, Table 5-20 and Figure 5-11]."))
+    "See [Intel 3, Sep 2026, Table 5-20 and Figure 5-11]
+     and [AMD 2, Oct 2026, Figure 5-23]."))
   ((p bitp)      ;; Present
    (r/w bitp)    ;; Read/write
    (u/s bitp)    ;; User/supervisor
