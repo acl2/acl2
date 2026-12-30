@@ -329,7 +329,7 @@
     "See [Intel 3, Sep 2026, Table 5-17 and Figure 5-11]
      and [AMD 2, Oct 2026, Figures 5-21 and 5-28].
      These AMD figures show the same format,
-     repeated for clarity [AMD 2, Oct 2026, Sections 5.3.4 and 5.3.5].")
+     repeated for clarity [AMD 2, Oct 2026, Section 5.3.4].")
    (xdoc::p
     "The AMD figures show bit 7 as 0,
      while the Intel table retains the name PS, which we use here.
