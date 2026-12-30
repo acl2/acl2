@@ -196,6 +196,10 @@
      These AMD figures show the same format,
      repeated for clarity [AMD 2, Oct 2026, Sections 5.3.4 and 5.3.5].")
    (xdoc::p
+    "The AMD figures show bit 7 as MBZ (must be zero),
+     while the Intel table retains the name PS, which we use here.
+     The Intel table says that it must be 0, so there is consistency.")
+   (xdoc::p
     "The AMD figures show bit 8 as MBZ (must be zero).
      We follow Intel in treating this bit as ignored."))
   ((p bitp)      ;; Present
