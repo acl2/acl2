@@ -25,7 +25,7 @@
 ;(local (include-book "kestrel/lists-light/len" :dir :system))
 (local (include-book "kestrel/arithmetic-light/expt" :dir :system))
 
-(in-theory (disable rvm08 rb rb-1 rml-size wvm08 wb wb-1 wml-size))
+(in-theory (disable rvm08 rb rb-1 rml-size riml-size wvm08 wb wb-1 wml-size wiml-size))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -52,15 +52,27 @@
                   (mv-nth 1 (rvm08 addr x86))))
   :hints (("Goal" :in-theory (enable rvm08 wvm08))))
 
+;; usually we get rid of rvm08 anyway.
+(defthm unsigned-byte-p-of-mv-nth-1-of-rvm08
+  (implies (<= 8 size)
+           (equal (unsigned-byte-p size (mv-nth 1 (rvm08 x86isa::addr x86)))
+                  (natp size)))
+  :hints (("Goal" :use (:instance x86isa::n08p-mv-nth-1-rvm08)
+           :in-theory (disable x86isa::n08p-mv-nth-1-rvm08))))
+
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 ;; Rules about rb-1
 
+(local (include-book "kestrel/arithmetic-light/plus" :dir :system))
+
 (defthm rb-1-returns-no-error-strong
-  (implies (posp n)
+  (implies (natp n)
            (iff (mv-nth 0 (rb-1 n addr r-x x86))
-                (not (and (canonical-address-p addr)
-                          (canonical-address-p (+ -1 n addr))))))
+                (if (equal 0 n)
+                    nil
+                  (not (and (canonical-address-p addr)
+                            (canonical-address-p (+ -1 n addr)))))))
   :hints (("Goal" :in-theory (e/d (rb-1) nil))))
 
 ;; The XW is irrelevant.
@@ -107,14 +119,30 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
+;; Rules about wb-1
+
+(defthm mv-nth-0-of-wb-1-when-app-view
+  (implies (app-view x86)
+           (equal (mv-nth 0 (wb-1 n addr w value x86))
+                  (if (or (zp n)
+                          (and (canonical-address-p addr)
+                               (canonical-address-p (+ -1 n addr))))
+                      nil
+                    t)))
+  :hints (("Goal" :in-theory (enable wb-1))))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
 ;; Rules about rb
 
 (defthm rb-returns-no-error-app-view-strong
   (implies (and (app-view x86)
-                (posp n))
+                (natp n))
            (iff (mv-nth 0 (rb n addr r-x x86))
-                (not (and (canonical-address-p addr)
-                          (canonical-address-p (+ -1 n addr))))))
+                (if (equal 0 n)
+                    nil
+                  (not (and (canonical-address-p addr)
+                            (canonical-address-p (+ -1 n addr)))))))
   :hints (("Goal" :in-theory (enable rb))))
 
 ;; Special case for n=1
@@ -143,6 +171,18 @@
   :hints (("Goal" :in-theory (enable rb))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+;; Rules about wb
+
+(defthm mv-nth-0-of-wb-when-app-view
+  (implies (app-view x86)
+           (equal (mv-nth 0 (wb n addr w value x86))
+                  (if (or (zp n)
+                          (and (canonical-address-p addr)
+                               (canonical-address-p (+ -1 n addr))))
+                      nil
+                    t)))
+  :hints (("Goal" :in-theory (enable wb wb-1))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -397,6 +437,61 @@
 
 ;; Rules about rmlXX
 
+(defthm mv-nth-0-of-rml08
+  (implies (app-view x86)
+           (iff (mv-nth 0 (rml08 lin-addr r-x x86))
+                (not (canonical-address-p lin-addr))))
+  :hints (("Goal" :in-theory (enable rml08))))
+
+(defthm mv-nth-0-of-rml16
+  (implies (app-view x86)
+           (iff (mv-nth 0 (rml16 lin-addr r-x x86))
+                (not (and (canonical-address-p lin-addr)
+                          (canonical-address-p (+ 1 lin-addr))))))
+  :hints (("Goal" :in-theory (enable rml16))))
+
+(defthm mv-nth-0-of-rml32
+  (implies (app-view x86)
+           (iff (mv-nth 0 (rml32 lin-addr r-x x86))
+                (not (and (canonical-address-p lin-addr)
+                          (canonical-address-p (+ 3 lin-addr))))))
+  :hints (("Goal" :in-theory (enable rml32))))
+
+(defthm mv-nth-0-of-rml48
+  (implies (app-view x86)
+           (iff (mv-nth 0 (rml48 lin-addr r-x x86))
+                (not (and (canonical-address-p lin-addr)
+                          (canonical-address-p (+ 5 lin-addr))))))
+  :hints (("Goal" :in-theory (enable rml48))))
+
+(defthm mv-nth-0-of-rml64
+  (implies (app-view x86)
+           (iff (mv-nth 0 (rml64 lin-addr r-x x86))
+                (not (and (canonical-address-p lin-addr)
+                          (canonical-address-p (+ 7 lin-addr))))))
+  :hints (("Goal" :in-theory (enable rml64))))
+
+(defthm mv-nth-0-of-rml80
+  (implies (app-view x86)
+           (iff (mv-nth 0 (rml80 lin-addr r-x x86))
+                (not (and (canonical-address-p lin-addr)
+                          (canonical-address-p (+ 9 lin-addr))))))
+  :hints (("Goal" :in-theory (enable rml80))))
+
+(defthm mv-nth-0-of-rml128
+  (implies (app-view x86)
+           (iff (mv-nth 0 (rml128 lin-addr r-x x86))
+                (not (and (canonical-address-p lin-addr)
+                          (canonical-address-p (+ 15 lin-addr))))))
+  :hints (("Goal" :in-theory (enable rml128))))
+
+(defthm mv-nth-0-of-rml256
+  (implies (app-view x86)
+           (iff (mv-nth 0 (rml256 lin-addr r-x x86))
+                (not (and (canonical-address-p lin-addr)
+                          (canonical-address-p (+ 31 lin-addr))))))
+  :hints (("Goal" :in-theory (enable rml256))))
+
 (defthm mv-nth-2-of-rml08-when-app-view
   (implies (app-view x86)
            (equal (mv-nth 2 (rml08 addr r-x x86))
@@ -524,17 +619,12 @@
 
 ;; We get an error iff some address is non-canonical.
 (defthm mv-nth-0-of-rml-size-iff
-  (implies (and (posp nbytes)
+  (implies (and (posp nbytes) ; the guard excludes nbytes=0
                 (app-view x86))
            (iff (mv-nth 0 (rml-size nbytes addr r-x x86))
                 (not (and (canonical-address-p addr)
                           (canonical-address-p (+ -1 nbytes addr))))))
   :hints (("Goal" :in-theory (enable rml-size
-                                     rml08
-                                     rml16
-                                     rml32
-                                     rml48
-                                     rml64
                                      rml80
                                      rml128
                                      rml256))))
@@ -587,6 +677,106 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
+;; Rules about wml-size
+
+;; We get an error iff some address is non-canonical.
+(defthm mv-nth-0-of-wml-size-iff
+  (implies (and (posp nbytes) ; the guard excludes nbytes=0
+                (app-view x86))
+           (iff (mv-nth 0 (wml-size nbytes addr val x86))
+                (not (and (canonical-address-p addr)
+                          (canonical-address-p (+ -1 nbytes addr))))))
+  :hints (("Goal" :in-theory (enable wml-size
+                                     wml08
+                                     wml16
+                                     wml32
+                                     wml48
+                                     wml64
+                                     wml80
+                                     wml128
+                                     wml256))))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+;; Rules about rimlXX
+
+(defthm mv-nth-0-of-riml08
+  (implies (app-view x86)
+           (iff (mv-nth 0 (riml08 lin-addr r-x x86))
+                (not (canonical-address-p lin-addr))))
+  :hints (("Goal" :in-theory (enable riml08))))
+
+(defthm mv-nth-0-of-riml16
+  (implies (app-view x86)
+           (iff (mv-nth 0 (riml16 lin-addr r-x x86))
+                (not (and (canonical-address-p lin-addr)
+                          (canonical-address-p (+ 1 lin-addr))))))
+  :hints (("Goal" :in-theory (enable riml16))))
+
+(defthm mv-nth-0-of-riml32
+  (implies (app-view x86)
+           (iff (mv-nth 0 (riml32 lin-addr r-x x86))
+                (not (and (canonical-address-p lin-addr)
+                          (canonical-address-p (+ 3 lin-addr))))))
+  :hints (("Goal" :in-theory (enable riml32))))
+
+;; there is no riml48
+
+(defthm mv-nth-0-of-riml64
+  (implies (app-view x86)
+           (iff (mv-nth 0 (riml64 lin-addr r-x x86))
+                (not (and (canonical-address-p lin-addr)
+                          (canonical-address-p (+ 7 lin-addr))))))
+  :hints (("Goal" :in-theory (enable riml64))))
+
+;; there is no riml80
+;; there is no riml128
+;; there is no riml256
+
+(defthm mv-nth-2-of-riml08-when-app-view
+  (implies (app-view x86)
+           (equal (mv-nth 2 (riml08 addr r-x x86))
+                  x86))
+  :hints (("Goal" :in-theory (enable riml08))))
+
+(defthm mv-nth-2-of-riml16-when-app-view
+  (implies (app-view x86)
+           (equal (mv-nth 2 (riml16 addr r-x x86))
+                  x86))
+  :hints (("Goal" :in-theory (enable riml16))))
+
+(defthm mv-nth-2-of-riml32-when-app-view
+  (implies (app-view x86)
+           (equal (mv-nth 2 (riml32 addr r-x x86))
+                  x86))
+  :hints (("Goal" :in-theory (enable riml32))))
+
+(defthm mv-nth-2-of-riml64-when-app-view
+  (implies (app-view x86)
+           (equal (mv-nth 2 (riml64 addr r-x x86))
+                  x86))
+  :hints (("Goal" :in-theory (enable riml64))))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+;; Rules about RIML-SIZE
+
+;; We get an error iff some address is non-canonical.
+(defthm mv-nth-0-of-riml-size-iff
+  (implies (and (app-view x86)
+                (member-equal nbytes '(1 2 4 8)))
+           (iff (mv-nth 0 (riml-size nbytes addr r-x x86))
+                (not (and (canonical-address-p addr)
+                          (canonical-address-p (+ -1 nbytes addr))))))
+  :hints (("Goal" :in-theory (enable riml-size))))
+
+(defthm mv-nth-2-of-riml-size-when-app-view
+  (implies (app-view x86)
+           (equal (mv-nth 2 (riml-size nbytes addr r-x x86))
+                  x86))
+  :hints (("Goal" :in-theory (enable riml-size))))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 ;; Material on combine-bytes is here because it is defined in projects/x86isa/machine/linear-memory.lisp
 

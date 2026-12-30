@@ -838,16 +838,6 @@
 ;;                   (mv-nth '1 (wb n addr w value (!flgi flg val x86)))))
 ;;   :hints (("Goal" :in-theory (enable !flgi wb))))
 
-(defthm unsigned-byte-p-of-mv-nth-1-of-rvm08
-  (implies (and (<= 8 size)
-                (app-view x86)
-                (canonical-address-p base-addr)
-                (x86p x86))
-           (equal (unsigned-byte-p size
-                                   (mv-nth 1 (rvm08 base-addr x86)))
-                  (natp size)))
-  :hints (("Goal" :in-theory (enable rvm08 MEMI))))
-
 (defthm address-aligned-p-of-8-and-nil
   (equal (x86isa::address-aligned-p addr 8 nil)
          (equal (acl2::bvchop 3 addr) 0))

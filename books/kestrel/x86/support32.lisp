@@ -63,7 +63,7 @@
                            ACL2::LOGEXT-WHEN-SIGNED-BYTE-P
                            ACL2::ASH-0
                            acl2::bvchop-identity
-                           )))
+                           canonical-address-p)))
 
 (defthm data-segment-descriptor-attributesbits->w-of-bvchop
   (equal (x86isa::data-segment-descriptor-attributesbits->w (bvchop 16 attr))
@@ -1294,6 +1294,14 @@
                 (not (eff-addrs-okp nbytes eff-addr seg-reg x86))))
   :hints (("Goal" :in-theory (enable ea-to-la segment-max-eff-addr32 segment-base-and-bounds segment-min-eff-addr32))))
 
+; no check on bytes beyond the first (nbytes is ignored in this mode)
+(defthm mv-nth-0-of-ea-to-la-in-64-bit-mode-not-fs/gs
+  (implies (and (not (equal seg-reg *fs*))
+                (not (equal seg-reg *gs*)))
+           (iff (mv-nth 0 (ea-to-la *64-bit-mode* eff-addr seg-reg nbytes x86))
+                (not (canonical-address-p eff-addr))))
+  :hints (("Goal" :in-theory (enable ea-to-la segment-max-eff-addr32 segment-base-and-bounds segment-min-eff-addr32))))
+
 ;; Converting a valid effective address in the code segment to a linear address returns no error:
 (defthm not-mv-nth-0-of-ea-to-la-of-cs
   (implies (and (not (64-bit-modep x86))
@@ -1308,26 +1316,23 @@
                                      acl2::bvchop-identity))))
 
 ;; I wonder if this fact would let us drop some checks from the model
-(defthm canonical-address-p-of-mv-nth-1-of-ea-to-la-of-cs
-  (canonical-address-p (mv-nth 1 (ea-to-la *compatibility-mode* eff-addr *cs* nbytes x86)))
-  :hints (("Goal" :in-theory (enable ea-to-la))))
-
-;; I wonder if this fact would let us drop some checks from the model
-(defthm canonical-address-p-of-mv-nth-1-of-ea-to-la-of-ss
-  (canonical-address-p (mv-nth 1 (ea-to-la *compatibility-mode* eff-addr *ss* nbytes x86)))
+;rename
+(defthm canonical-address-p-of-mv-nth-1-of-ea-to-la
+  (canonical-address-p (mv-nth 1 (ea-to-la *compatibility-mode* eff-addr seg-reg nbytes x86)))
   :hints (("Goal" :in-theory (enable ea-to-la))))
 
 (defthm fix-of-mv-nth-1-of-ea-to-la
   (equal (fix (mv-nth 1 (ea-to-la proc-mode eff-addr seg-reg nbytes x86)))
          (mv-nth 1 (ea-to-la proc-mode eff-addr seg-reg nbytes x86)))
-  :hints (("Goal" :in-theory (enable ea-to-la))))
+  :hints (("Goal" :in-theory (enable ea-to-la canonical-address-p))))
 
 ;; I wonder if this fact would let us drop come checks from the model
 ;rename
-(defthm canonical-address-p-of-+-of-mv-nth-1-of-ea-to-la-of-ss
-  (implies (and (signed-byte-p 33 k) ;gen?
+(defthm canonical-address-p-of-+-of-mv-nth-1-of-ea-to-la
+  (implies (and (signed-byte-p 47 k) ;gen?
+                ;; (equal seg-reg *ss*)
                 )
-           (canonical-address-p (+ k (mv-nth 1 (ea-to-la *compatibility-mode* eff-addr *ss* nbytes x86)))))
+           (canonical-address-p (+ k (mv-nth 1 (ea-to-la *compatibility-mode* eff-addr seg-reg nbytes x86)))))
   :hints (("Goal" :in-theory (enable ea-to-la SIGNED-BYTE-P CANONICAL-ADDRESS-P))))
 
 (defthm canonical-address-p-of-+-of-ea-to-la-last-address
@@ -1828,7 +1833,7 @@
                                    )))))
 
 ;slow
-;mixed normal forms
+;mixes normal forms
 (defthmd esp-of-xw-irrel
   (implies (not (and (equal :rgf fld)
                      (equal *rsp* index)))
@@ -1837,7 +1842,8 @@
   :hints (("Goal" :in-theory (enable esp))))
 
 ;move?
-;mixed normal forms
+;mixes normal forms
+;combine with the above?
 (defthmd esp-of-xw-of-rgf-and-rsp
   (equal (esp (xw :rgf *rsp* val x86))
          (bvchop 32 val))
@@ -2636,55 +2642,102 @@
                   (mv-nth 0 (x86isa::rme-size$inline proc-mode nbytes eff-addr seg-reg r-x check-alignment? x86 mem-ptr?))))
   :hints (("Goal" :in-theory (e/d (x86isa::rme-size) (x86isa::ea-to-la-is-i48p-when-no-error)))))
 
+(defthm address-aligned-p-of-0-arg1
+  (address-aligned-p 0 nbytes memory-ptr)
+  :hints (("Goal" :in-theory (enable address-aligned-p))))
+
+;(local (include-book "kestrel/bv/bvchop" :dir :system))
+
+(defthm address-aligned-p-of-bvchop
+  (implies (and (<= 6 size)
+                (integerp size)
+                (integerp addr)
+                (member-equal operand-size '(1 2 4 6 8 10 16 32 64)))
+           (equal (address-aligned-p (bvchop size addr) operand-size memory-ptr?)
+                  (address-aligned-p addr operand-size memory-ptr?)))
+  :hints (("Goal" :in-theory (enable address-aligned-p))))
+
+(defthm address-aligned-p-of-logext
+  (implies (and (<= 6 size)
+                (integerp size)
+                (integerp addr)
+                (member-equal operand-size '(1 2 4 6 8 10 16 32 64)))
+           (equal (address-aligned-p (logext size addr) operand-size memory-ptr?)
+                  (address-aligned-p addr operand-size memory-ptr?)))
+  :hints (("Goal" :in-theory (enable address-aligned-p))))
+
+(defthm address-aligned-p-of-+
+  (implies (and (address-aligned-p addr1 operand-size memory-ptr?)
+                (address-aligned-p addr2 operand-size memory-ptr?)
+                (member-equal operand-size '(1 2 4 6 8 10 16 32 64))
+                (integerp addr1)
+                (integerp addr2))
+           (address-aligned-p (+ addr1 addr2) operand-size memory-ptr?))
+  :hints (("Goal" :in-theory (enable address-aligned-p))))
+
+(defthm address-aligned-p-of-mv-nth-1-of-ea-to-la
+  (implies (and (address-aligned-p eff-addr nbytes mem-ptr?)
+                (address-aligned-p (mv-nth 0 (segment-base-and-bounds proc-mode seg-reg x86)) ; (32-bit-segment-start 2 x86)
+                                   nbytes mem-ptr?)
+                (integerp eff-addr)
+;                (signed-byte-p '64 eff-addr)
+                (member-equal nbytes '(1 2 4 6 8 10 16 32 64))
+                (equal proc-mode *compatibility-mode*))
+           (address-aligned-p (mv-nth 1 (ea-to-la proc-mode eff-addr seg-reg nbytes x86)) nbytes mem-ptr?))
+  :hints (("Goal" :in-theory (enable ea-to-la))))
+
 (defthm not-mv-nth-0-of-rme-size$inline
   (implies (and (eff-addrs-okp nbytes eff-addr seg-reg x86)
-                (<= nbytes (expt 2 32))
-                (natp nbytes)
+                (integerp eff-addr)
+                (member-equal nbytes '(1 2 4 6 8 10 16 32 64)) ; more generous than the guard (allows 64)
+                ;(<= nbytes (expt 2 32))
+                ;(posp nbytes)
                 (implies (and (equal seg-reg *cs*)
                               (equal r-x :r))
                          (equal 1 (code-segment-readable-bit x86)))
-                 (or (equal seg-reg *cs*)
-                     (equal seg-reg *ss*)
-                     (not (< (xr :seg-visible seg-reg x86) 4)))
+                (or (equal seg-reg *cs*)
+                    (equal seg-reg *ss*)
+                    (not (< (xr :seg-visible seg-reg x86) 4)))
                 (app-view x86)
                 ;(x86p x86)
-                )
+                (or (not check-alignment?)
+                    (and (address-aligned-p eff-addr nbytes mem-ptr?)
+                         (address-aligned-p (mv-nth 0 (segment-base-and-bounds *compatibility-mode* seg-reg x86)) ;(32-bit-segment-start seg-reg x86)
+                                            nbytes mem-ptr?))))
            (not (mv-nth 0 (x86isa::rme-size$inline *compatibility-mode*
                                                    nbytes
                                                    eff-addr
                                                    seg-reg
                                                    r-x
-                                                   nil ;check-alignment?
+                                                   check-alignment?
                                                    x86
-                                                   nil ;gross keyword param
-                                                   ))))
-  :hints (("Goal" :in-theory (enable ;code-segment-readable-bit
-                                     x86isa::rme-size$inline segment-base-and-bounds
-                                     segment-min-eff-addr32
-                                     segment-max-eff-addr32
-                                     x86isa::rml-size-becomes-rb ;x86isa::rml-size
-                                     ea-to-la
-                                     (:e expt)
-                                     canonical-address-p
-                                     SIGNED-BYTE-P))))
+                                                   mem-ptr?))))
+  :hints (("Goal"
+           :use (:instance canonical-address-p-of-+-of-mv-nth-1-of-ea-to-la (k (+ -1 nbytes)))
+           :in-theory (e/d (x86isa::rme-size$inline
+                            x86isa::rml-size-becomes-rb ;x86isa::rml-size
+                            eff-addr-okp)
+                           (canonical-address-p-of-+-of-mv-nth-1-of-ea-to-la
+                            acl2::member-of-cons)))))
 
-(defthm mv-nth-2-of-rme-size$inline
+;; See also x86isa::rme-size-when-64-bit-modep-and-not-fs/gs-strong
+(defthm mv-nth-0-of-rme-size-in-64-bit-mode-not-fs/gs
+  (implies (and (and (not (equal seg-reg *fs*))
+                     (not (equal seg-reg *gs*)))
+                (member-equal nbytes '(1 2 4 6 8 10 16 32)) ; from the guard ; allow 64?
+                (or (not check-alignment?)
+                    (and (address-aligned-p eff-addr nbytes mem-ptr?)))
+                (app-view x86))
+           (iff (mv-nth 0 (rme-size$inline *64-bit-mode* nbytes eff-addr seg-reg r-x check-alignment? x86 mem-ptr?))
+                (not (and (canonical-address-p eff-addr)
+                          (canonical-address-p (+ -1 nbytes eff-addr))))))
+  :hints (("Goal" :in-theory (enable x86isa::rme-size$inline))))
+
+(defthm mv-nth-2-of-rme-size$inline-when-app-view
   (implies (app-view x86)
-           (equal (mv-nth 2 (x86isa::rme-size$inline proc-mode ;*compatibility-mode*
-                                                     nbytes
-                                                     eff-addr
-                                                     seg-reg
-                                                     r-x
-                                                     CHECK-ALIGNMENT? ;nil ;check-alignment?
-                                                     x86
-                                                     mem-ptr? ;nil ;gross keyword param
-                                                     ))
+           (equal (mv-nth 2 (rme-size$inline proc-mode nbytes eff-addr seg-reg r-x CHECK-ALIGNMENT? x86 mem-ptr?))
                   x86))
-  :hints (("Goal" :in-theory (e/d (x86isa::rme-size$inline segment-base-and-bounds
-                                                           segment-min-eff-addr32
-                                                           segment-max-eff-addr32
-                                                           rb)
-                                  (x86isa::segment-base-and-bounds)))))
+  :hints (("Goal" :in-theory (enable x86isa::rme-size$inline))))
 
 (defthm eff-addr-okp-of-xw-irrel
   (implies (and (not (equal :seg-hidden-attr fld))
@@ -2953,7 +3006,6 @@
 ;;                   (set-eip (bvchop 32 eip) x86)))
 ;;   :hints (("Goal" :in-theory (enable x86isa::write-*ip$inline))))
 
-
 (defthm not-mv-nth-0-of-rime-size$inline
   (implies (and (eff-addrs-okp n eff-addr seg-reg x86)
                 (member-equal n '(1 2 4 8))
@@ -2976,15 +3028,6 @@
                                                     nil ;gross keyword param
                                                     ))))
   :hints (("Goal" :in-theory (enable x86isa::rime-size$inline
-                                     x86isa::riml-size
-                                     x86isa::riml08
-                                     x86isa::riml16
-                                     x86isa::riml32
-                                     x86isa::riml64
-                                     x86isa::rml08
-                                     x86isa::rml16
-                                     x86isa::rml32
-                                     x86isa::rml64
                                      segment-base-and-bounds
                                      segment-min-eff-addr32
                                      segment-max-eff-addr32
@@ -3004,14 +3047,8 @@
                                                       mem-ptr? ;nil ;gross keyword param
                                                       ))
                   x86))
-  :hints (("Goal" :in-theory (e/d (x86isa::rime-size$inline
-                                   x86isa::riml-size
-                                   x86isa::riml08
-                                   x86isa::riml16
-                                   x86isa::riml32
-                                   x86isa::riml64
-                                   rb)
-                                  (x86isa::segment-base-and-bounds)))))
+  :hints (("Goal" :in-theory (e/d (x86isa::rime-size$inline)
+                                  ()))))
 
 
 
@@ -3311,41 +3348,34 @@
 
 (defthm not-mv-nth-0-of-wme-size
   (implies (and (eff-addrs-okp nbytes eff-addr seg-reg x86)
-                (<= nbytes (expt 2 32))
-                (natp nbytes)
+                (integerp eff-addr)
+                (member-equal nbytes '(1 2 4 6 8 10 16 32)) ; from the guard ; allow 64?
                 (app-view x86)
-                (equal seg-reg *ss*)
-                ;; (or (equal seg-reg *cs*)
-                ;;     (equal seg-reg *ss*)
-                ;;     (not (< (xr :seg-visible seg-reg x86) 4)))
-                (x86p x86)
-                ;; (not (equal seg-reg *cs*))
-                (equal 1 (data-segment-writeable-bit seg-reg x86)))
-           (not (mv-nth 0 (x86isa::wme-size$inline *compatibility-mode*
-                                                   nbytes
-                                                   eff-addr
-                                                   seg-reg
-                                                   val
-                                                   nil
-                                                   x86
-                                                   nil))))
-  :hints (("Goal" :in-theory (enable x86isa::wme-size$inline
-                                     segment-base-and-bounds
-                                     segment-min-eff-addr32
-                                     segment-max-eff-addr32
-                                     wml-size
-                                     x86isa::wml08
-                                     x86isa::wml16
-                                     x86isa::wml32
-                                     x86isa::wml64
-                                     x86isa::wml48
-                                     x86isa::wml80
-                                     x86isa::wml128
-                                     x86isa::wml256
-                                     (:e expt)
-                                     canonical-address-p
-                                     signed-byte-p
-                                     ea-to-la))))
+                (not (= seg-reg *cs*))
+                (= (data-segment-writeable-bit seg-reg x86) 1)
+                ;; for ea-to-la:
+                (or ; (equal seg-reg *cs*) ; not ok for wme-size
+                  (equal seg-reg *ss*)
+                  (<= 4 (xr :seg-visible seg-reg x86)))
+                (or (not check-alignment?)
+                    (and (address-aligned-p eff-addr nbytes mem-ptr?)
+                         (address-aligned-p (mv-nth 0 (segment-base-and-bounds *compatibility-mode* seg-reg x86)) ;(32-bit-segment-start seg-reg x86)
+                                            nbytes mem-ptr?))))
+           (not (mv-nth 0 (x86isa::wme-size$inline *compatibility-mode* nbytes eff-addr seg-reg val check-alignment? x86 mem-ptr?))))
+  :hints (("Goal" :in-theory (enable x86isa::wme-size$inline eff-addr-okp))))
+
+;; See also x86isa::wme-size-when-64-bit-modep-and-not-fs/gs-strong
+(defthm mv-nth-0-of-wme-size-in-64-bit-mode-not-fs/gs
+  (implies (and (and (not (equal seg-reg *fs*))
+                     (not (equal seg-reg *gs*)))
+                (member-equal nbytes '(1 2 4 6 8 10 16 32)) ; from the guard ; allow 64?
+                (or (not check-alignment?)
+                    (and (address-aligned-p eff-addr nbytes mem-ptr?)))
+                (app-view x86))
+           (iff (mv-nth 0 (wme-size$inline *64-bit-mode* nbytes eff-addr seg-reg val check-alignment? x86 mem-ptr?))
+                (not (and (canonical-address-p eff-addr)
+                          (canonical-address-p (+ -1 nbytes eff-addr))))))
+  :hints (("Goal" :in-theory (enable x86isa::wme-size$inline))))
 
 (acl2::defopeners write-to-segment)
 (in-theory (disable write-to-segment-unroll))
@@ -3818,19 +3848,17 @@
                 (<= n (- off))
                 (x86p x86))
            (eff-addrs-okp n (+ off (esp x86)) *ss* x86-2))
-  :hints (("Goal" :in-theory (e/d (esp segment-max-eff-addr32 segment-min-eff-addr32 segment-base-and-bounds
-                                       bvuminus
-                                       32-bit-segment-size
-                                       32-bit-segment-start
-                                       32-bit-segment-start-and-size
-                                     )
-                                  ()))))
+  :hints (("Goal" :in-theory (enable esp segment-max-eff-addr32 segment-min-eff-addr32 segment-base-and-bounds
+                                     bvuminus
+                                     32-bit-segment-size
+                                     32-bit-segment-start
+                                     32-bit-segment-start-and-size))))
 
-
-;move, localize!
-(defthm nthcdr-of-1
-  (equal (nthcdr 1 code)
-         (cdr code)))
+;move
+(local
+  (defthm nthcdr-of-1
+    (equal (nthcdr 1 code)
+           (cdr code))))
 
 (defthm read-from-segment-when-code-segment-assumptions32-for-code
   (implies (and (code-segment-assumptions32-for-code code offset x86)
@@ -4175,10 +4203,3 @@
                   (+ (- (- (expt 2 32) k)) ;gets computed
                      (esp x86))))
   :hints (("Goal" :use (:instance acl2::bvplus-of-constant-when-overflow (x (esp x86))))))
-
-;; where should this go?
-(defthm x86isa::mv-nth-2-of-rme-size-when-app-view
-  (implies (app-view x86)
-           (equal (mv-nth 2 (rme-size p n e s r c x86))
-                  x86))
-  :hints (("Goal" :in-theory (enable rme-size))))

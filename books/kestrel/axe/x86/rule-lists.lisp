@@ -3317,7 +3317,7 @@
 
     ;; Rules about reading:
     not-mv-nth-0-of-rme-size$inline ;; gets rid of error branch
-    mv-nth-2-of-rme-size$inline ;; shows that reading does not change the state
+    mv-nth-2-of-rme-size$inline-when-app-view ;; shows that reading does not change the state
     not-mv-nth-0-of-rime-size$inline ;; gets rid of error branch
     mv-nth-2-of-rime-size$inline ;; shows that reading does not change the state
 
