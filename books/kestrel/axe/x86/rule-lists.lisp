@@ -2694,8 +2694,9 @@
             equal-of-1-and-sub-zf-spec32
 
             x86isa::memory-byte-accesses-are-always-aligned
-            x86isa::address-aligned-p-of-8-and-nil
-            x86isa::address-aligned-p-of-4-and-nil
+            address-aligned-p-of-4-and-nil
+            address-aligned-p-of-8-and-nil
+            address-aligned-p-of-16-and-nil
 
             ;acl2::bvplus-trim-leading-constant
             ;acl2::bvplus-of-0-arg2
@@ -2728,6 +2729,22 @@
             x86isa::seg-hidden-basei$a
             seg-hidden-limiti
             x86isa::seg-hidden-limiti$a
+            seg-hidden-limiti-of-set-eip
+            seg-hidden-limiti-of-set-eax
+            seg-hidden-limiti-of-set-ebx
+            seg-hidden-limiti-of-set-ecx
+            seg-hidden-limiti-of-set-edx
+            seg-hidden-limiti-of-set-esp
+            seg-hidden-limiti-of-set-ebp
+            seg-hidden-limiti-of-write-to-segment
+            seg-hidden-limiti-of-set-flag
+            seg-hidden-limiti-of-set-rax-high
+            seg-hidden-limiti-of-set-rbx-high
+            seg-hidden-limiti-of-set-rcx-high
+            seg-hidden-limiti-of-set-rdx-high
+            seg-hidden-limiti-of-set-rsp-high
+            seg-hidden-limiti-of-set-rbp-high
+            seg-hidden-limiti-of-set-undef
             x86isa::!ms ; todo: use set-ms?
             x86isa::!ms$a
 
@@ -3317,7 +3334,7 @@
 
     ;; Rules about reading:
     not-mv-nth-0-of-rme-size$inline ;; gets rid of error branch
-    mv-nth-2-of-rme-size$inline ;; shows that reading does not change the state
+    mv-nth-2-of-rme-size$inline-when-app-view ;; shows that reading does not change the state
     not-mv-nth-0-of-rime-size$inline ;; gets rid of error branch
     mv-nth-2-of-rime-size$inline ;; shows that reading does not change the state
 

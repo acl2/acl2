@@ -63,10 +63,10 @@
   (booleanp (return-address-okp x86)))
 
 (defthm return-address-okp-intro
-  (equal (< (xr :seg-hidden-limit *cs* x86)
+  (equal (< (xr :seg-hidden-limit *cs* x86) ; use seg-hidden-limiti ?
             (read-from-segment 4 (esp x86) *ss* x86))
          (not (return-address-okp x86)))
-  :hints (("Goal" :in-theory (enable return-address-okp))))
+  :hints (("Goal" :in-theory (enable return-address-okp seg-hidden-limiti))))
 
 ;;todo: add more checking
 (defun gen-section-assumptions-pe-32 (entry base-of-code)

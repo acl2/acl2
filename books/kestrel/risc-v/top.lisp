@@ -69,3 +69,7 @@
                     executable
                     optimized
                     specialized))
+
+(xdoc::defpointer risc-v riscv)
+(xdoc::defpointer rv32im riscv)
+(xdoc::defpointer rv64im riscv)

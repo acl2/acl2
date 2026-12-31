@@ -177,6 +177,36 @@
          (32-bit-segment-start-and-size seg-reg x86))
   :hints (("Goal" :in-theory (enable 32-bit-segment-start-and-size))))
 
+(defthm seg-hidden-basei-of-set-flag
+  (equal (seg-hidden-basei seg-reg (set-flag flg val x86))
+         (seg-hidden-basei seg-reg x86))
+  :hints (("Goal" :in-theory (enable seg-hidden-basei))))
+
+(defthm seg-hidden-limiti-of-set-flag
+  (equal (seg-hidden-limiti seg-reg (set-flag flg val x86))
+         (seg-hidden-limiti seg-reg x86))
+  :hints (("Goal" :in-theory (enable seg-hidden-limiti))))
+
+(defthm seg-hidden-basei-of-set-undef
+  (equal (seg-hidden-basei seg-reg (set-undef undef x86))
+         (seg-hidden-basei seg-reg x86))
+  :hints (("Goal" :in-theory (enable seg-hidden-basei))))
+
+(defthm seg-hidden-limiti-of-set-undef
+  (equal (seg-hidden-limiti seg-reg (set-undef undef x86))
+         (seg-hidden-limiti seg-reg x86))
+  :hints (("Goal" :in-theory (enable seg-hidden-limiti))))
+
+(defthm seg-hidden-basei-of-set-mxcsr
+  (equal (seg-hidden-basei seg-reg (set-mxcsr mxcsr x86))
+         (seg-hidden-basei seg-reg x86))
+  :hints (("Goal" :in-theory (enable seg-hidden-basei))))
+
+(defthm seg-hidden-limiti-of-set-mxcsr
+  (equal (seg-hidden-limiti seg-reg (set-mxcsr mxcsr x86))
+         (seg-hidden-limiti seg-reg x86))
+  :hints (("Goal" :in-theory (enable seg-hidden-limiti))))
+
 (defthm 32-bit-segment-start-and-size-of-set-flag
   (equal (32-bit-segment-start-and-size seg-reg (set-flag flg val x86))
          (32-bit-segment-start-and-size seg-reg x86))
@@ -191,6 +221,31 @@
   (equal (32-bit-segment-start-and-size seg-reg (set-mxcsr mxcsr x86))
          (32-bit-segment-start-and-size seg-reg x86))
   :hints (("Goal" :in-theory (enable 32-bit-segment-start-and-size))))
+
+(defthm seg-hidden-limiti-of-set-eip
+  (equal (seg-hidden-limiti seg-reg (set-eip eip x86))
+         (seg-hidden-limiti seg-reg x86))
+  :hints (("Goal" :in-theory (enable seg-hidden-limiti))))
+
+(defthm seg-hidden-limiti-of-xw-irrel
+  (implies (not (equal fld :seg-hidden-limit))
+           (equal (seg-hidden-limiti seg-reg (xw fld index val x86))
+                  (seg-hidden-limiti seg-reg x86)))
+  :hints (("Goal" :in-theory (enable seg-hidden-limiti))))
+
+(defthm seg-hidden-limiti-of-set-eax (equal (seg-hidden-limiti seg-reg (set-eax eax x86)) (seg-hidden-limiti seg-reg x86)) :hints (("Goal" :in-theory (enable set-eax))))
+(defthm seg-hidden-limiti-of-set-ebx (equal (seg-hidden-limiti seg-reg (set-ebx ebx x86)) (seg-hidden-limiti seg-reg x86)) :hints (("Goal" :in-theory (enable set-ebx))))
+(defthm seg-hidden-limiti-of-set-ecx (equal (seg-hidden-limiti seg-reg (set-ecx ecx x86)) (seg-hidden-limiti seg-reg x86)) :hints (("Goal" :in-theory (enable set-ecx))))
+(defthm seg-hidden-limiti-of-set-edx (equal (seg-hidden-limiti seg-reg (set-edx edx x86)) (seg-hidden-limiti seg-reg x86)) :hints (("Goal" :in-theory (enable set-edx))))
+(defthm seg-hidden-limiti-of-set-esp (equal (seg-hidden-limiti seg-reg (set-esp esp x86)) (seg-hidden-limiti seg-reg x86)) :hints (("Goal" :in-theory (enable set-esp))))
+(defthm seg-hidden-limiti-of-set-ebp (equal (seg-hidden-limiti seg-reg (set-ebp ebp x86)) (seg-hidden-limiti seg-reg x86)) :hints (("Goal" :in-theory (enable set-ebp))))
+
+(defthm seg-hidden-limiti-of-set-rax-high (equal (seg-hidden-limiti seg-reg (set-rax-high val x86)) (seg-hidden-limiti seg-reg x86)) :hints (("Goal" :in-theory (enable set-rax-high))))
+(defthm seg-hidden-limiti-of-set-rbx-high (equal (seg-hidden-limiti seg-reg (set-rbx-high val x86)) (seg-hidden-limiti seg-reg x86)) :hints (("Goal" :in-theory (enable set-rbx-high))))
+(defthm seg-hidden-limiti-of-set-rcx-high (equal (seg-hidden-limiti seg-reg (set-rcx-high val x86)) (seg-hidden-limiti seg-reg x86)) :hints (("Goal" :in-theory (enable set-rcx-high))))
+(defthm seg-hidden-limiti-of-set-rdx-high (equal (seg-hidden-limiti seg-reg (set-rdx-high val x86)) (seg-hidden-limiti seg-reg x86)) :hints (("Goal" :in-theory (enable set-rdx-high))))
+(defthm seg-hidden-limiti-of-set-rsp-high (equal (seg-hidden-limiti seg-reg (set-rsp-high val x86)) (seg-hidden-limiti seg-reg x86)) :hints (("Goal" :in-theory (enable set-rsp-high))))
+(defthm seg-hidden-limiti-of-set-rbp-high (equal (seg-hidden-limiti seg-reg (set-rbp-high val x86)) (seg-hidden-limiti seg-reg x86)) :hints (("Goal" :in-theory (enable set-rbp-high))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -255,15 +310,6 @@
 (defthm segment-base-and-bounds-of-set-rsp-high (equal (segment-base-and-bounds proc-mode seg-reg (set-rsp-high esp x86)) (segment-base-and-bounds proc-mode seg-reg x86)) :hints (("Goal" :in-theory (enable set-rsp-high))))
 (defthm segment-base-and-bounds-of-set-rbp-high (equal (segment-base-and-bounds proc-mode seg-reg (set-rbp-high ebp x86)) (segment-base-and-bounds proc-mode seg-reg x86)) :hints (("Goal" :in-theory (enable set-rbp-high))))
 
-(defthm segment-base-and-bounds-of-write-byte-to-segment
-  (equal (segment-base-and-bounds proc-mode seg-reg (write-byte-to-segment eff-addr seg-reg2 val x86))
-         (segment-base-and-bounds proc-mode seg-reg x86))
-  :hints (("Goal" :in-theory (enable write-byte-to-segment))))
-
-(defthm segment-base-and-bounds-of-write-to-segment
-  (equal (segment-base-and-bounds proc-mode seg-reg (write-to-segment n eff-addr seg-reg2 val x86))
-         (segment-base-and-bounds proc-mode seg-reg x86))
-  :hints (("Goal" :in-theory (enable write-to-segment))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -432,7 +478,7 @@
 (defthm well-formed-32-bit-segmentp-of-set-flag
   (equal (well-formed-32-bit-segmentp seg-reg (set-flag flg val x86))
          (well-formed-32-bit-segmentp seg-reg x86))
-  :hints (("Goal" :in-theory (enable well-formed-32-bit-segmentp))))
+  :hints (("Goal" :in-theory (enable well-formed-32-bit-segmentp seg-visiblei))))
 
 (defthm well-formed-32-bit-segmentp-of-set-undef
   (equal (well-formed-32-bit-segmentp seg-reg (set-undef undef x86))
@@ -623,9 +669,8 @@
 
 (defthm eff-addr-okp-of-set-flag
   (equal (eff-addr-okp eff-addr seg-reg (set-flag flg val x86))
-         (eff-addr-okp eff-addr seg-reg x86)))
-
-
+         (eff-addr-okp eff-addr seg-reg x86))
+  :hints (("Goal" :in-theory (enable eff-addr-okp))))
 
 (defthm eff-addr-okp-of-set-undef
   (equal (eff-addr-okp eff-addr seg-reg (set-undef undef x86))
@@ -639,7 +684,8 @@
 
 (defthm eff-addr-okp-of-write-to-segment
   (equal (eff-addr-okp eff-addr seg-reg (write-to-segment n2 eff-addr2 seg-reg2 val2 x86))
-         (eff-addr-okp eff-addr seg-reg x86)))
+         (eff-addr-okp eff-addr seg-reg x86))
+  :hints (("Goal" :in-theory (enable eff-addr-okp))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -943,7 +989,9 @@
                   (read-byte-from-segment eff-addr1 seg-reg1 x86)))
   :hints (("Goal" :in-theory (enable write-to-segment
                                      segment-min-eff-addr32
-                                     segment-max-eff-addr32))))
+                                     segment-max-eff-addr32
+                                     eff-addr-okp
+                                     seg-visiblei))))
 
 (defthm read-byte-list-from-segment-of-write-to-segment-diff-segments
   (implies (and (segments-separate seg-reg1 seg-reg2 x86)
@@ -971,8 +1019,9 @@
                            )
            :induct (READ-BYTE-LIST-FROM-SEGMENT N1 EFF-ADDR1 SEG-REG1 X86)
            :in-theory (e/d (read-byte-list-from-segment
-                              write-to-segment
-                              write-to-segment-of-write-byte-to-segment)
+                            write-to-segment
+                            write-to-segment-of-write-byte-to-segment
+                            eff-addr-okp)
                            (READ-BYTE-FROM-SEGMENT)))))
 
 (defthm code-segment-assumptions32-for-code-of-write-to-segment
@@ -995,7 +1044,11 @@
            (equal (code-segment-assumptions32-for-code code offset (write-to-segment n eff-addr seg-reg val x86))
                   (code-segment-assumptions32-for-code code offset x86)))
   :hints (("Goal" :in-theory (enable code-segment-assumptions32-for-code
-                                     code-and-stack-segments-separate 32-bit-segment-size))))
+                                     code-and-stack-segments-separate
+                                     32-bit-segment-size
+                                     seg-visiblei
+                                     seg-hidden-basei
+                                     seg-hidden-limiti))))
 
 (defthm read-from-segment-of-write-to-segment-diff-segments
   (implies (and (segments-separate seg-reg1 seg-reg2 x86)
@@ -1015,8 +1068,8 @@
                   (read-from-segment n1 eff-addr1 seg-reg1 x86)))
   :hints (("Goal" :in-theory (enable write-to-segment
                                      segment-min-eff-addr32
-                                     segment-max-eff-addr32))))
-
+                                     segment-max-eff-addr32
+                                     eff-addr-okp))))
 
 ;move?
 (defthm write-to-segment-of-write-byte-to-segment-included
@@ -1300,3 +1353,11 @@
 (defthm program-at-of-set-rbp-high (equal (program-at addr bytes (set-rbp-high val x86)) (program-at addr bytes x86)) :hints (("Goal" :in-theory (enable program-at set-rbp-high))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+;rename
+(defthm set-flag-of-set-eip-irrel
+  (equal (set-flag flg val (set-eip eip x86))
+         (set-eip eip (set-flag flg val x86)))
+  :hints (("Goal" :in-theory (enable set-flag))))
+
+;todo: commute set-eip with other writers (e.g., write-byte-to-segment)

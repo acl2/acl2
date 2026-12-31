@@ -32,7 +32,7 @@
 (include-book "kestrel/bv/slice-def" :dir :system)
 ;(include-book "kestrel/bv/defs" :dir :system) ;for sbvdiv
 (include-book "kestrel/bv-lists/all-unsigned-byte-p" :dir :system)
-(include-book "linear-memory") ;drop? but need mv-nth-0-of-rml-size-of-xw-when-app-view
+(include-book "linear-memory") ;drop? but need slice-of-combine-bytes and maybe mv-nth-0-of-rml-size-of-xw-when-app-view
 (include-book "canonical")
 (include-book "state")
 (local (include-book "support-bv"))
@@ -368,30 +368,6 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-;; Most uses of rme-XXX are for 32-bit mode, but this is for 64-bit mode.
-;; This version has (canonical-address-p eff-addr) in the conclusion
-(defthm x86isa::rme-size-when-64-bit-modep-and-not-fs/gs-strong
-  (implies (and (not (equal seg-reg 4))
-                (not (equal seg-reg 5))
-                (or (not x86isa::check-alignment?)
-                    (x86isa::address-aligned-p eff-addr nbytes x86isa::mem-ptr?)))
-           (equal (rme-size 0 nbytes eff-addr seg-reg x86isa::r-x x86isa::check-alignment? x86 :mem-ptr? x86isa::mem-ptr?)
-                  (if (canonical-address-p eff-addr)
-                      (rml-size nbytes eff-addr x86isa::r-x x86)
-                    (list (list :non-canonical-address eff-addr) 0 x86)))))
-
-;; Most uses of rme-XXX are for 32-bit mode, but this is for 64-bit mode.
-;; This version has (canonical-address-p eff-addr) in the conclusion
-(defthm x86isa::wme-size-when-64-bit-modep-and-not-fs/gs-strong
-  (implies (and (not (equal seg-reg 4))
-                (not (equal seg-reg 5))
-                (or (not x86isa::check-alignment?)
-                    (x86isa::address-aligned-p
-                      eff-addr nbytes x86isa::mem-ptr?)))
-           (equal (x86isa::wme-size 0 nbytes eff-addr seg-reg x86isa::val x86isa::check-alignment? x86 :mem-ptr? x86isa::mem-ptr?)
-                  (if (canonical-address-p eff-addr)
-                      (x86isa::wml-size nbytes eff-addr x86isa::val x86)
-                    (list (list :non-canonical-address eff-addr) x86)))))
 
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -837,28 +813,6 @@
 ;;            (equal (!flgi flg val (mv-nth '1 (wb n addr w value x86)))
 ;;                   (mv-nth '1 (wb n addr w value (!flgi flg val x86)))))
 ;;   :hints (("Goal" :in-theory (enable !flgi wb))))
-
-(defthm unsigned-byte-p-of-mv-nth-1-of-rvm08
-  (implies (and (<= 8 size)
-                (app-view x86)
-                (canonical-address-p base-addr)
-                (x86p x86))
-           (equal (unsigned-byte-p size
-                                   (mv-nth 1 (rvm08 base-addr x86)))
-                  (natp size)))
-  :hints (("Goal" :in-theory (enable rvm08 MEMI))))
-
-(defthm address-aligned-p-of-8-and-nil
-  (equal (x86isa::address-aligned-p addr 8 nil)
-         (equal (acl2::bvchop 3 addr) 0))
-  :hints (("Goal" :cases ((integerp addr)) ;because of the force in acl2::logand-with-mask
-           :in-theory (enable x86isa::address-aligned-p))))
-
-(defthm address-aligned-p-of-4-and-nil
-  (equal (x86isa::address-aligned-p addr 4 nil)
-         (equal (acl2::bvchop 2 addr) 0))
-  :hints (("Goal" :cases ((integerp addr)) ;because of the force in acl2::logand-with-mask
-           :in-theory (enable x86isa::address-aligned-p))))
 
 
 (defthm x86isa::rflagsbits->of$inline-of-if-safe

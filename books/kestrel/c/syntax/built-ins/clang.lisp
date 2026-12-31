@@ -34,7 +34,8 @@
 
 (make-event
  `(defconst *clang-built-in-functions*
-    ',(list$
+   ',(append
+      (list$
        (built-in-fun "__arithmetic_fence"
                      (type-unknown)
                      (type-params-unspecified))
@@ -1425,7 +1426,8 @@
                       :params (list (type-sllong)
                                     (type-sllong)
                                     (type-sint))
-                      :ellipsis nil))
+                      :ellipsis nil)))
+      (list$
        (built-in-fun "__builtin_HEXAGON_A4_vrminw"
                      (type-sllong)
                      (make-type-params-prototype
@@ -2995,7 +2997,8 @@
                      (make-type-params-prototype
                       :params (list (type-sint)
                                     (type-sint))
-                      :ellipsis nil))
+                      :ellipsis nil)))
+      (list$
        (built-in-fun "__builtin_HEXAGON_M2_mpy_rnd_ll_s1"
                      (type-sint)
                      (make-type-params-prototype
@@ -4620,7 +4623,8 @@
                      (make-type-params-prototype
                       :params (list (type-sllong)
                                     (type-uint))
-                      :ellipsis nil))
+                      :ellipsis nil)))
+      (list$
        (built-in-fun "__builtin_HEXAGON_S2_asr_i_p_acc"
                      (type-sllong)
                      (make-type-params-prototype
@@ -6199,7 +6203,8 @@
                                     (type-unknown-builtin)
                                     (type-unknown-builtin)
                                     (type-uint))
-                      :ellipsis nil))
+                      :ellipsis nil)))
+      (list$
        (built-in-fun "__builtin_HEXAGON_V6_vS32b_nqpred_ai"
                      (type-void)
                      (make-type-params-prototype
@@ -7747,7 +7752,8 @@
                      (make-type-params-prototype
                       :params (list (type-unknown-builtin)
                                     (type-unknown-builtin))
-                      :ellipsis nil))
+                      :ellipsis nil)))
+      (list$
        (built-in-fun "__builtin_HEXAGON_V6_vcl0h"
                      (type-unknown-builtin)
                      (make-type-params-prototype
@@ -9293,7 +9299,8 @@
                       :params (list (type-unknown-builtin)
                                     (type-unknown-builtin)
                                     (type-unknown-builtin))
-                      :ellipsis nil))
+                      :ellipsis nil)))
+      (list$
        (built-in-fun "__builtin_HEXAGON_V6_vgtuh_or"
                      (type-unknown-builtin)
                      (make-type-params-prototype
@@ -10897,7 +10904,8 @@
                       :params (list (type-unknown-builtin)
                                     (type-unknown-builtin)
                                     (type-unknown-builtin))
-                      :ellipsis nil))
+                      :ellipsis nil)))
+      (list$
        (built-in-fun "__builtin_HEXAGON_V6_vmpyub"
                      (type-unknown-builtin)
                      (make-type-params-prototype
@@ -12467,7 +12475,8 @@
                      (make-type-params-prototype
                       :params (list (type-unknown-builtin)
                                     (type-unknown-builtin))
-                      :ellipsis nil))
+                      :ellipsis nil)))
+      (list$
        (built-in-fun "__builtin_HEXAGON_V6_vsubuwsat_dv"
                      (type-unknown-builtin)
                      (make-type-params-prototype
@@ -13936,7 +13945,8 @@
                      (make-type-params-prototype
                       :params (list (type-unknown-builtin)
                                     (type-unknown-builtin))
-                      :ellipsis nil))
+                      :ellipsis nil)))
+      (list$
        (built-in-fun "__builtin_altivec_vcmpnezw"
                      (type-unknown-builtin)
                      (make-type-params-prototype
@@ -15437,7 +15447,8 @@
                      (make-type-params-prototype :params nil :ellipsis nil))
        (built-in-fun "__builtin_amdgcn_cluster_workgroup_id_x"
                      (type-uint)
-                     (make-type-params-prototype :params nil :ellipsis nil))
+                     (make-type-params-prototype :params nil :ellipsis nil)))
+      (list$
        (built-in-fun "__builtin_amdgcn_cluster_workgroup_id_y"
                      (type-uint)
                      (make-type-params-prototype :params nil :ellipsis nil))
@@ -16985,7 +16996,8 @@
                      (type-unknown-builtin)
                      (make-type-params-prototype
                       :params (list (type-pointer (type-unknown-builtin)))
-                      :ellipsis nil))
+                      :ellipsis nil)))
+      (list$
        (built-in-fun "__builtin_amdgcn_global_load_tr_b128_v8f16"
                      (type-unknown-builtin)
                      (make-type-params-prototype
@@ -19457,7 +19469,8 @@
                                     (type-sint)
                                     (type-sint)
                                     (type-sint))
-                      :ellipsis nil))
+                      :ellipsis nil)))
+      (list$
        (built-in-fun "__builtin_amdgcn_raw_buffer_store_b96"
                      (type-void)
                      (make-type-params-prototype
@@ -21059,7 +21072,8 @@
                                     (type-unknown-builtin)
                                     (type-bool)
                                     (type-bool))
-                      :ellipsis nil))
+                      :ellipsis nil)))
+      (list$
        (built-in-fun "__builtin_amdgcn_wmma_f16_16x16x64_bf8_bf8"
                      (type-unknown-builtin)
                      (make-type-params-prototype
@@ -22662,7 +22676,8 @@
                      (make-type-params-prototype
                       :params (list (type-float)
                                     (type-sint))
-                      :ellipsis nil))
+                      :ellipsis nil)))
+      (list$
        (built-in-fun "__builtin_arm_wfe"
                      (type-void)
                      (make-type-params-prototype :params nil :ellipsis nil))
@@ -23882,7 +23897,8 @@
                      (type-params-unspecified))
        (built-in-fun "__builtin_elementwise_clzg"
                      (type-unknown)
-                     (type-params-unspecified))
+                     (type-params-unspecified)))
+      (list$
        (built-in-fun "__builtin_elementwise_copysign"
                      (type-unknown)
                      (type-params-unspecified))
@@ -25218,7 +25234,8 @@
                      (make-type-params-prototype
                       :params (list (type-unknown-builtin)
                                     (type-unknown-builtin))
-                      :ellipsis nil))
+                      :ellipsis nil)))
+      (list$
        (built-in-fun "__builtin_ia32_cmpnless"
                      (type-unknown-builtin)
                      (make-type-params-prototype
@@ -26889,7 +26906,8 @@
                       :params (list (type-pointer (type-unknown-builtin))
                                     (type-unknown-builtin)
                                     (type-uint))
-                      :ellipsis nil))
+                      :ellipsis nil)))
+      (list$
        (built-in-fun "__builtin_ia32_expandloadqi512_mask"
                      (type-unknown-builtin)
                      (make-type-params-prototype
@@ -28704,7 +28722,8 @@
                       :params (list (type-pointer (type-unknown-builtin))
                                     (type-unknown-builtin)
                                     (type-uchar))
-                      :ellipsis nil))
+                      :ellipsis nil)))
+      (list$
        (built-in-fun "__builtin_ia32_loadups256_mask"
                      (type-unknown-builtin)
                      (make-type-params-prototype
@@ -30289,7 +30308,8 @@
                      (make-type-params-prototype
                       :params (list (type-unknown-builtin)
                                     (type-unknown-builtin))
-                      :ellipsis nil))
+                      :ellipsis nil)))
+      (list$
        (built-in-fun "__builtin_ia32_pmaxub"
                      (type-unknown-builtin)
                      (make-type-params-prototype
@@ -31891,7 +31911,8 @@
                      (make-type-params-prototype
                       :params (list (type-unknown-builtin)
                                     (type-unknown-builtin))
-                      :ellipsis nil))
+                      :ellipsis nil)))
+      (list$
        (built-in-fun "__builtin_ia32_psrawi"
                      (type-unknown-builtin)
                      (make-type-params-prototype
@@ -33618,7 +33639,8 @@
                                     (type-unknown-builtin)
                                     (type-unknown-builtin)
                                     (type-sint))
-                      :ellipsis nil))
+                      :ellipsis nil)))
+      (list$
        (built-in-fun "__builtin_ia32_scattersiv8si"
                      (type-void)
                      (make-type-params-prototype
@@ -35377,7 +35399,8 @@
                                     (type-sint)
                                     (type-ushort)
                                     (type-sint))
-                      :ellipsis nil))
+                      :ellipsis nil)))
+      (list$
        (built-in-fun "__builtin_ia32_vcmpps256_round_mask"
                      (type-uchar)
                      (make-type-params-prototype
@@ -37123,7 +37146,8 @@
                                     (type-unknown-builtin)
                                     (type-uchar)
                                     (type-sint))
-                      :ellipsis nil))
+                      :ellipsis nil)))
+      (list$
        (built-in-fun "__builtin_ia32_vcvttps2uqqs512_round_mask"
                      (type-unknown-builtin)
                      (make-type-params-prototype
@@ -39043,7 +39067,8 @@
                                     (type-unknown-builtin)
                                     (type-uchar)
                                     (type-sint))
-                      :ellipsis nil))
+                      :ellipsis nil)))
+      (list$
        (built-in-fun "__builtin_ia32_vminmaxph128_mask"
                      (type-unknown-builtin)
                      (make-type-params-prototype
@@ -40702,7 +40727,8 @@
                       :params (list (type-unknown-builtin)
                                     (type-unknown-builtin)
                                     (type-uchar))
-                      :ellipsis nil))
+                      :ellipsis nil)))
+      (list$
        (built-in-fun "__builtin_ia32_vrcpbf16256_mask"
                      (type-unknown-builtin)
                      (make-type-params-prototype
@@ -42117,7 +42143,8 @@
                      (make-type-params-prototype
                       :params (list (type-unknown-builtin)
                                     (type-unknown-builtin))
-                      :ellipsis nil))
+                      :ellipsis nil)))
+      (list$
        (built-in-fun "__builtin_lasx_xvbitseti_b"
                      (type-unknown-builtin)
                      (make-type-params-prototype
@@ -43588,7 +43615,8 @@
                      (make-type-params-prototype
                       :params (list (type-unknown-builtin)
                                     (type-sint))
-                      :ellipsis nil))
+                      :ellipsis nil)))
+      (list$
        (built-in-fun "__builtin_lasx_xvmaxi_hu"
                      (type-unknown-builtin)
                      (make-type-params-prototype
@@ -45076,7 +45104,8 @@
                      (make-type-params-prototype
                       :params (list (type-unknown-builtin)
                                     (type-unknown-builtin))
-                      :ellipsis nil))
+                      :ellipsis nil)))
+      (list$
        (built-in-fun "__builtin_lasx_xvsrarn_w_d"
                      (type-unknown-builtin)
                      (make-type-params-prototype
@@ -46525,7 +46554,8 @@
                      (make-type-params-prototype
                       :params (list (type-unknown-builtin)
                                     (type-uint))
-                      :ellipsis nil))
+                      :ellipsis nil)))
+      (list$
        (built-in-fun "__builtin_lsx_vaddi_du"
                      (type-unknown-builtin)
                      (make-type-params-prototype
@@ -47967,7 +47997,8 @@
                      (make-type-params-prototype
                       :params (list (type-unknown-builtin)
                                     (type-unknown-builtin))
-                      :ellipsis nil))
+                      :ellipsis nil)))
+      (list$
        (built-in-fun "__builtin_lsx_vhsubw_d_w"
                      (type-unknown-builtin)
                      (make-type-params-prototype
@@ -49486,7 +49517,8 @@
                      (make-type-params-prototype
                       :params (list (type-unknown-builtin)
                                     (type-sint))
-                      :ellipsis nil))
+                      :ellipsis nil)))
+      (list$
        (built-in-fun "__builtin_lsx_vslei_du"
                      (type-unknown-builtin)
                      (make-type-params-prototype
@@ -51021,7 +51053,8 @@
                       :params (list (type-sllong)
                                     (type-unknown-builtin)
                                     (type-unknown-builtin))
-                      :ellipsis nil))
+                      :ellipsis nil)))
+      (list$
        (built-in-fun "__builtin_mips_dpau_h_qbr"
                      (type-sllong)
                      (make-type-params-prototype
@@ -52220,7 +52253,8 @@
                      (make-type-params-prototype
                       :params (list (type-unknown-builtin)
                                     (type-unknown-builtin))
-                      :ellipsis nil))
+                      :ellipsis nil)))
+      (list$
        (built-in-fun "__builtin_msa_aver_u_b"
                      (type-unknown-builtin)
                      (make-type-params-prototype
@@ -53711,7 +53745,8 @@
                      (make-type-params-prototype
                       :params (list (type-unknown-builtin)
                                     (type-unknown-builtin))
-                      :ellipsis nil))
+                      :ellipsis nil)))
+      (list$
        (built-in-fun "__builtin_msa_hsub_s_w"
                      (type-unknown-builtin)
                      (make-type-params-prototype
@@ -55223,7 +55258,8 @@
                      (type-ldouble)
                      (make-type-params-prototype
                       :params (list (type-pointer (type-char)))
-                      :ellipsis nil))
+                      :ellipsis nil)))
+      (list$
        (built-in-fun "__builtin_nearbyint"
                      (type-double)
                      (make-type-params-prototype
@@ -56505,7 +56541,8 @@
                      (make-type-params-prototype
                       :params (list (type-double)
                                     (type-double))
-                      :ellipsis nil))
+                      :ellipsis nil)))
+      (list$
        (built-in-fun "__builtin_remainderf"
                      (type-float)
                      (make-type-params-prototype
@@ -57933,7 +57970,8 @@
                      (type-unknown-arithmetic)
                      (make-type-params-prototype
                       :params (list (type-unknown-arithmetic))
-                      :ellipsis nil))
+                      :ellipsis nil)))
+      (list$
        (built-in-fun "__builtin_roundf16"
                      (type-unknown-arithmetic)
                      (make-type-params-prototype
@@ -59478,7 +59516,8 @@
                                     (type-unknown-builtin)
                                     (type-sint)
                                     (type-pointer (type-sint)))
-                      :ellipsis nil))
+                      :ellipsis nil)))
+      (list$
        (built-in-fun "__builtin_s390_vstrcf"
                      (type-unknown-builtin)
                      (make-type-params-prototype
@@ -60790,7 +60829,8 @@
                       :params (list (type-ulong)
                                     (type-ulong)
                                     (type-pointer (type-ulong)))
-                      :ellipsis nil))
+                      :ellipsis nil)))
+      (list$
        (built-in-fun "__builtin_uaddll_overflow"
                      (type-bool)
                      (make-type-params-prototype
@@ -62501,7 +62541,8 @@
                      (make-type-params-prototype
                       :params (list (type-unknown-builtin)
                                     (type-uint))
-                      :ellipsis nil))
+                      :ellipsis nil)))
+      (list$
        (built-in-fun "__builtin_ve_vl_pvfmkwlole_mvml"
                      (type-unknown-builtin)
                      (make-type-params-prototype
@@ -64376,7 +64417,8 @@
                                     (type-unknown-builtin)
                                     (type-unknown-builtin)
                                     (type-uint))
-                      :ellipsis nil))
+                      :ellipsis nil)))
+      (list$
        (built-in-fun "__builtin_ve_vl_vcmpswsx_vvvl"
                      (type-unknown-builtin)
                      (make-type-params-prototype
@@ -66259,7 +66301,8 @@
                       :params (list (type-unknown-builtin)
                                     (type-unknown-builtin)
                                     (type-uint))
-                      :ellipsis nil))
+                      :ellipsis nil)))
+      (list$
        (built-in-fun "__builtin_ve_vl_vfmkseq_mvl"
                      (type-unknown-builtin)
                      (make-type-params-prototype
@@ -68205,7 +68248,8 @@
                       :params (list (type-sint)
                                     (type-unknown-builtin)
                                     (type-uint))
-                      :ellipsis nil))
+                      :ellipsis nil)))
+      (list$
        (built-in-fun "__builtin_ve_vl_vminswsx_vsvmvl"
                      (type-unknown-builtin)
                      (make-type-params-prototype
@@ -70200,7 +70244,8 @@
                       :params (list (type-unknown-builtin)
                                     (type-unknown-builtin)
                                     (type-uint))
-                      :ellipsis nil))
+                      :ellipsis nil)))
+      (list$
        (built-in-fun "__builtin_ve_vl_vsubswzx_vvvmvl"
                      (type-unknown-builtin)
                      (make-type-params-prototype
@@ -71696,7 +71741,8 @@
                       :params (list (type-unknown-builtin)
                                     (type-unknown-builtin)
                                     (type-unknown-builtin))
-                      :ellipsis nil))
+                      :ellipsis nil)))
+      (list$
        (built-in-fun "__builtin_wasm_relaxed_madd_f64x2"
                      (type-unknown-builtin)
                      (make-type-params-prototype
@@ -73211,7 +73257,8 @@
                      (make-type-params-prototype
                       :params (list (type-pointer (type-sllong))
                                     (type-sllong))
-                      :ellipsis nil))
+                      :ellipsis nil)))
+      (list$
        (built-in-fun "__nvvm_atom_cas_gen_i"
                      (type-sint)
                      (make-type-params-prototype
@@ -74560,7 +74607,8 @@
                      (type-ullong)
                      (make-type-params-prototype
                       :params (list (type-float))
-                      :ellipsis nil))
+                      :ellipsis nil)))
+      (list$
        (built-in-fun "__nvvm_f2ull_rn"
                      (type-ullong)
                      (make-type-params-prototype
@@ -75950,7 +75998,8 @@
                      (type-slong)
                      (make-type-params-prototype
                       :params (list (type-pointer (type-slong)))
-                      :ellipsis nil))
+                      :ellipsis nil)))
+      (list$
        (built-in-fun "__nvvm_ldu_l2"
                      (type-unknown-builtin)
                      (make-type-params-prototype
@@ -77172,7 +77221,8 @@
                      (type-params-unspecified))
        (built-in-fun "__opencl_atomic_fetch_or"
                      (type-unknown)
-                     (type-params-unspecified))
+                     (type-params-unspecified)))
+      (list$
        (built-in-fun "__opencl_atomic_fetch_sub"
                      (type-unknown)
                      (type-params-unspecified))
@@ -77654,7 +77704,7 @@
                      (make-type-params-prototype
                       :params (list (type-pointer (type-char))
                                     (type-sint))
-                      :ellipsis nil)))))
+                      :ellipsis nil))))))
 
 (assert-event (built-in-fun-listp *clang-built-in-functions*))
 

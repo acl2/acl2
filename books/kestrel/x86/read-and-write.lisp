@@ -129,22 +129,12 @@
 ;;                       (sz addr val rec)
 ;;                     (sz addr2 val2 (sz addr val rec))))))
 
-
 (defthm canonical-address-p-hack
   (implies (and (< (bvchop 48 addr2) addr2)
                 (integerp addr2)
                 (natp n))
            (not (canonical-address-p (+ -1 addr2 n))))
   :hints (("Goal" :in-theory (enable canonical-address-p unsigned-byte-p signed-byte-p))))
-
-;move
-;; usually we get rid of rvm08 anyway.
-(defthm unsigned-byte-p-of-mv-nth-1-of-rvm08
-  (implies (<= 8 size)
-           (equal (unsigned-byte-p size (mv-nth 1 (rvm08 x86isa::addr x86)))
-                  (natp size)))
-  :hints (("Goal" :use (:instance x86isa::n08p-mv-nth-1-rvm08)
-           :in-theory (disable x86isa::n08p-mv-nth-1-rvm08))))
 
 ;; End of Library stuff
 
@@ -1618,17 +1608,6 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(defthm mv-nth-0-of-wb-1
-  (implies (and (posp n)
-                (app-view x86)
-                )
-           (equal (mv-nth 0 (wb-1 n addr w value x86))
-                  (if (and (canonical-address-p addr)
-                           (canonical-address-p (+ -1 n addr)))
-                      nil
-                    t)))
-  :hints (("Goal" :in-theory (enable wb-1))))
-
 ;; Introduces WRITE.
 (defthm mv-nth-1-of-wb-1-becomes-write
   (implies (and (app-view x86)
@@ -1663,16 +1642,6 @@
                   (write n addr value x86)))
   :hints (("Goal" :in-theory (e/d (wb app-view)
                                   (wb-1 write)))))
-
-(defthm mv-nth-0-of-wb-when-app-view
-  (implies (app-view x86)
-           (equal (mv-nth 0 (wb n addr w value x86))
-                  (if (or (zp n)
-                          (and (canonical-address-p addr)
-                               (canonical-address-p (+ -1 n addr))))
-                      nil
-                    t)))
-  :hints (("Goal" :in-theory (enable wb wb-1))))
 
 ;; This alias supports our strategy to move hyps to the RHSes of rules, even
 ;; when there is no clear simplification available in the cases where the
@@ -1722,10 +1691,10 @@
                     ;; this case should not happen:
                     (wb-alias n addr w value x86))))
   :hints (("Goal" :use (mv-nth-1-of-wb-becomes-write-when-app-view
-                        mv-nth-0-of-wb-when-app-view)
+                        x86isa::mv-nth-0-of-wb-when-app-view)
            :expand (mv-nth 1 (wb n addr w value x86))
            :in-theory (e/d (wb-alias mv-nth)
-                           (mv-nth-0-of-wb-when-app-view ;acl2::equal-of-cons
+                           (x86isa::mv-nth-0-of-wb-when-app-view ;acl2::equal-of-cons
                             mv-nth-1-of-wb-becomes-write-when-app-view
                             x86isa::wb-by-wb-1-for-app-view-induction-rule)))))
 
@@ -3125,28 +3094,32 @@
   (implies (and (canonical-address-p addr)
                 (app-view x86))
            (equal (x86isa::riml-size 1 addr r-x x86)
-                  (mv nil (logext 8 (read 1 addr x86)) x86))))
+                  (mv nil (logext 8 (read 1 addr x86)) x86)))
+  :hints (("Goal" :in-theory (enable riml-size))))
 
 (defthm riml-size-of-2-becomes-read
   (implies (and (canonical-address-p addr) ; drop?
                 (canonical-address-p (+ 1 addr))
                 (app-view x86))
            (equal (x86isa::riml-size 2 addr r-x x86)
-                  (mv nil (logext 16 (read 2 addr x86)) x86))))
+                  (mv nil (logext 16 (read 2 addr x86)) x86)))
+  :hints (("Goal" :in-theory (enable riml-size))))
 
 (defthm riml-size-of-4-becomes-read
   (implies (and (canonical-address-p addr)
                 (canonical-address-p (+ 3 addr))
                 (app-view x86))
            (equal (x86isa::riml-size 4 addr r-x x86)
-                  (mv nil (logext 32 (read 4 addr x86)) x86))))
+                  (mv nil (logext 32 (read 4 addr x86)) x86)))
+  :hints (("Goal" :in-theory (enable riml-size))))
 
 (defthm riml-size-of-8-becomes-read
   (implies (and (canonical-address-p addr)
                 (canonical-address-p (+ 7 addr))
                 (app-view x86))
            (equal (x86isa::riml-size 8 addr r-x x86)
-                  (mv nil (logext 64 (read 8 addr x86)) x86))))
+                  (mv nil (logext 64 (read 8 addr x86)) x86)))
+  :hints (("Goal" :in-theory (enable riml-size))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 

@@ -1,7 +1,7 @@
 ; 32-bit memory operations (segmented)
 ;
 ; Copyright (C) 2016-2019 Kestrel Technology, LLC
-; Copyright (C) 2020-2025 Kestrel Institute
+; Copyright (C) 2020-2026 Kestrel Institute
 ;
 ; License: A 3-clause BSD license. See the file books/3BSD-mod.txt.
 ;
@@ -14,6 +14,11 @@
 (include-book "portcullis")
 (include-book "linear-memory")
 (include-book "projects/x86isa/machine/segmentation" :dir :system)
+(include-book "kestrel/bv/bvchop-def" :dir :system)
+(include-book "kestrel/bv/bvcat-def" :dir :system)
+(include-book "kestrel/bv/bvlt-def" :dir :system) ; for bvle
+(include-book "kestrel/bv/bvminus-def" :dir :system)
+(include-book "kestrel/utilities/smaller-termp" :dir :system)
 (local (include-book "kestrel/bv/logapp" :dir :system)) ; todo
 (local (include-book "kestrel/bv/rules" :dir :system)) ; for acl2::bvchop-+-cancel-seconds
 
@@ -60,6 +65,8 @@
   (b* (((mv base & &)
         (segment-base-and-bounds *compatibility-mode* seg-reg x86)))
      base))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 ;; Read the byte at effective address EFF-ADDR in the segment indicated by
 ;; SEG-REG.  Just read the byte, don't do any checking.
@@ -109,22 +116,20 @@
                   (xr fld index x86)))
   :hints (("Goal" :in-theory (enable write-byte-to-segment))))
 
-(defthm mv-nth-1-of-segment-base-and-bounds-of-write-byte-to-segment
-  (equal (mv-nth 1 (segment-base-and-bounds 1 seg-reg (write-byte-to-segment eff-addr2 seg-reg2 val x86)))
-         (mv-nth 1 (segment-base-and-bounds 1 seg-reg x86)))
-  :hints (("Goal" :in-theory (e/d (segment-base-and-bounds) (;; x86isa::seg-hidden-basei-is-n64p
-                                                             ;; x86isa::seg-hidden-limiti-is-n32p
-                                                             ;; x86isa::seg-hidden-attri-is-n16p
-                                                             )))))
+(defthm segment-base-and-bounds-of-write-byte-to-segment
+  (equal (segment-base-and-bounds proc-mode seg-reg (write-byte-to-segment eff-addr seg-reg2 val x86))
+         (segment-base-and-bounds proc-mode seg-reg x86))
+  :hints (("Goal" :in-theory (enable segment-base-and-bounds))))
 
-(defthm mv-nth-2-of-segment-base-and-bounds-of-write-byte-to-segment
-  (equal (mv-nth 2 (segment-base-and-bounds 1 seg-reg (write-byte-to-segment eff-addr2 seg-reg2 val x86)))
-         (mv-nth 2 (segment-base-and-bounds 1 seg-reg x86)))
-  :hints (("Goal" :in-theory (e/d (segment-base-and-bounds) (;; x86isa::seg-hidden-basei-is-n64p
-                                                             ;; x86isa::seg-hidden-limiti-is-n32p
-                                                             ;; x86isa::seg-hidden-attri-is-n16p
-                                                             )))))
+(defthm seg-hidden-basei-of-write-byte-to-segment
+  (equal (seg-hidden-basei seg-reg (write-byte-to-segment eff-addr seg-reg2 val x86))
+         (seg-hidden-basei seg-reg x86))
+  :hints (("Goal" :in-theory (enable seg-hidden-basei))))
 
+(defthm seg-hidden-limiti-of-write-byte-to-segment
+  (equal (seg-hidden-limiti seg-reg (write-byte-to-segment eff-addr seg-reg2 val x86))
+         (seg-hidden-limiti seg-reg x86))
+  :hints (("Goal" :in-theory (enable seg-hidden-limiti))))
 
 (defthm x86p-of-write-byte-to-segment
   (implies (x86p x86)
@@ -184,6 +189,12 @@
                   (read-from-segment n eff-addr seg-reg x86)))
   :hints (("Goal" :in-theory (enable read-from-segment))))
 
+(defthm read-from-segment-of-1
+  (implies (x86p x86)
+           (equal (read-from-segment 1 eff-addr seg-reg x86)
+                  (read-byte-from-segment eff-addr seg-reg x86)))
+  :hints (("Goal" :in-theory (enable read-from-segment))))
+
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 ;write a chunk of data (little-endian)
@@ -209,10 +220,30 @@
          x86)
   :hints (("Goal" :in-theory (enable write-to-segment))))
 
+(defthm x86p-of-write-to-segment
+  (implies (x86p x86)
+           (x86p (write-to-segment n eff-addr seg-reg val x86)))
+  :hints (("Goal" :in-theory (enable write-to-segment))))
+
 (defthm xr-of-write-to-segment
   (implies (not (equal fld :mem))
            (equal (xr fld index (write-to-segment n eff-addr seg-reg val x86))
                   (xr fld index x86)))
+  :hints (("Goal" :in-theory (enable write-to-segment))))
+
+(defthm segment-base-and-bounds-of-write-to-segment
+  (equal (segment-base-and-bounds proc-mode seg-reg (write-to-segment n eff-addr seg-reg2 val x86))
+         (segment-base-and-bounds proc-mode seg-reg x86))
+  :hints (("Goal" :in-theory (enable write-to-segment))))
+
+(defthm seg-hidden-basei-of-write-to-segment
+  (equal (seg-hidden-basei seg-reg (write-to-segment n eff-addr seg-reg2 val x86))
+         (seg-hidden-basei seg-reg x86))
+  :hints (("Goal" :in-theory (enable write-to-segment))))
+
+(defthm seg-hidden-limiti-of-write-to-segment
+  (equal (seg-hidden-limiti seg-reg (write-to-segment n eff-addr seg-reg2 val x86))
+         (seg-hidden-limiti seg-reg x86))
   :hints (("Goal" :in-theory (enable write-to-segment))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -328,3 +359,138 @@
   :hints (("Goal" :in-theory (e/d (read-byte-from-segment write-byte-to-segment memi)
                                   ( ;acl2::bvchop-+-cancel-seconds
                                    )))))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+;or have this chop
+;; (defun sep-eff-addr-ranges (eff-addr1 n1 eff-addr2 n2)
+;;   (or (<= (+ n1 eff-addr1) eff-addr2)
+;;       (<= (+ n2 eff-addr2) eff-addr1)))
+
+;(local (in-theory (disable acl2::bvminus-becomes-bvplus-of-bvuminus)))
+
+;; Check whether the ranges of effective addresses (which may wrap around mod 2^32) are disjoint.
+;uses cyclic ranges
+(defun sep-eff-addr-ranges (eff-addr1 n1 eff-addr2 n2)
+  (declare (xargs :guard (and (unsigned-byte-p 32 eff-addr1)
+                              (unsigned-byte-p 32 eff-addr2)
+                              (unsigned-byte-p 32 n2)
+                              (unsigned-byte-p 32 n1))))
+  (or (zp n1)
+      (zp n2)
+      (and (bvle 32 n1 (bvminus 32 eff-addr2 eff-addr1))
+           (bvle 32 n2 (bvminus 32 eff-addr1 eff-addr2)))))
+
+(defthm sep-eff-addr-ranges-of-0-arg2
+  (sep-eff-addr-ranges eff-addr1 0 eff-addr2 n2))
+
+(defthm sep-eff-addr-ranges-of-0-arg4
+  (sep-eff-addr-ranges eff-addr1 n1 eff-addr2 0))
+
+(defthm sep-eff-addr-ranges-of-all-but-first
+  (implies (and (sep-eff-addr-ranges eff-addr1 n1 eff-addr2 n2)
+                (integerp eff-addr1)
+                (integerp eff-addr2)
+                (unsigned-byte-p 32 n2) ;gen?
+                (unsigned-byte-p 32 n1) ;gen?
+                )
+           (sep-eff-addr-ranges (+ 1 eff-addr1) (+ -1 n1) eff-addr2 n2))
+  :hints (("Goal" :in-theory (enable bvlt
+                                     bvplus
+                                     bvuminus
+                                     bvminus
+                                     acl2::bvchop-of-sum-cases))))
+
+(defthm sep-eff-addr-ranges-of-all-but-first-alt
+  (implies (and (sep-eff-addr-ranges eff-addr1 n1 eff-addr2 n2)
+                (integerp eff-addr1)
+                (integerp eff-addr2)
+                (unsigned-byte-p 32 n2)
+                (unsigned-byte-p 32 n1))
+           (sep-eff-addr-ranges eff-addr1 n1 (+ 1 eff-addr2) (+ -1 n2)))
+  :hints (("Goal"
+           :in-theory (enable bvlt
+                              bvplus
+                              bvuminus
+                              bvminus
+                              acl2::bvchop-of-sum-cases))))
+
+(defthm sep-eff-addr-ranges-of-all-but-first-alt-alt
+  (implies (and (sep-eff-addr-ranges eff-addr2 n2 eff-addr1 n1)
+                (integerp eff-addr1)
+                (integerp eff-addr2)
+                (unsigned-byte-p 32 n2)
+                (unsigned-byte-p 32 n1))
+           (sep-eff-addr-ranges (+ 1 eff-addr1) (+ -1 n1) eff-addr2 n2))
+  :hints (("Goal" :in-theory (enable bvlt
+                                     bvplus
+                                     bvuminus
+                                     bvminus
+                                     acl2::bvchop-of-sum-cases))))
+
+;; potentially could mess things up
+(defthmd sep-eff-addr-ranges-swap
+  (implies (syntaxp (acl2::smaller-termp eff-addr2 eff-addr1))
+           (equal (sep-eff-addr-ranges eff-addr1 n1 eff-addr2 n2)
+                  (sep-eff-addr-ranges eff-addr2 n2 eff-addr1 n1)))
+  :hints (("Goal" :in-theory (enable sep-eff-addr-ranges))))
+
+(defthm sep-eff-addr-ranges-monotone-arg2
+  (implies (and (sep-eff-addr-ranges eff-addr1 n1+ eff-addr2 n2)
+                (<= n1 n1+)
+                (unsigned-byte-p 32 n1)
+                (unsigned-byte-p 32 n1+))
+           (sep-eff-addr-ranges eff-addr1 n1 eff-addr2 n2))
+  :hints (("Goal"
+           :in-theory (enable sep-eff-addr-ranges
+                              bvlt
+                              bvplus
+                              bvuminus
+                              bvminus
+                              acl2::bvchop-of-sum-cases))))
+
+(defthm sep-eff-addr-ranges-of-1-arg2-adjacent
+  (implies (and (integerp eff-addr)
+                (unsigned-byte-p 32 n))
+           (sep-eff-addr-ranges eff-addr 1 (+ 1 eff-addr) n))
+  :hints (("Goal" :in-theory (enable bvlt
+                                     bvplus
+                                     bvuminus
+                                     bvminus
+                                     acl2::bvchop-of-sum-cases))))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(defthm write-byte-to-segment-of-write-byte-to-segment-both
+  (implies (and (syntaxp (acl2::smaller-termp eff-addr2 eff-addr1))
+                (integerp eff-addr1)
+                (integerp eff-addr2)
+                (x86p x86))
+           (equal (write-byte-to-segment eff-addr1 seg-reg val1 (write-byte-to-segment eff-addr2 seg-reg val2 x86))
+                  (if (equal (bvchop 32 eff-addr1)
+                             (bvchop 32 eff-addr2))
+                      (write-byte-to-segment eff-addr1 seg-reg val1 x86)
+                    (write-byte-to-segment eff-addr2 seg-reg val2 (write-byte-to-segment eff-addr1 seg-reg val1 x86)))))
+  :hints (("Goal" :in-theory (enable write-byte-to-segment acl2::bvchop-of-+-becomes-bvplus))))
+
+(defthm write-byte-to-segment-of-write-byte-to-segment-same
+  (implies (and (integerp eff-addr)
+                (x86p x86))
+           (equal (write-byte-to-segment eff-addr seg-reg val1 (write-byte-to-segment eff-addr seg-reg val2 x86))
+                  (write-byte-to-segment eff-addr seg-reg val1 x86)))
+  :hints (("Goal" :in-theory (enable write-byte-to-segment acl2::bvchop-of-+-becomes-bvplus))))
+
+(defthmd write-to-segment-of-write-byte-to-segment
+  (implies (and (integerp eff-addr1)
+                (integerp eff-addr2)
+                (<= n (bvchop 32 (- eff-addr2 eff-addr1)))
+                (x86p x86))
+           (equal (write-to-segment n eff-addr1 seg-reg val1 (write-byte-to-segment eff-addr2 seg-reg val2 x86))
+                  (write-byte-to-segment eff-addr2 seg-reg val2 (write-to-segment n eff-addr1 seg-reg val1 x86))))
+  :hints (("subgoal *1/2" :cases ((equal (bvchop 32 eff-addr1)
+                                         (bvchop 32 eff-addr2))))
+          ("Goal" :induct (write-to-segment n eff-addr1 seg-reg val1 x86)
+           :expand (write-to-segment n eff-addr1 seg-reg val1
+                                     (write-byte-to-segment eff-addr2 seg-reg val2 x86))
+           :in-theory (e/d (write-to-segment bvplus acl2::bvchop-of-sum-cases)
+                           ()))))
