@@ -60,7 +60,9 @@
   :long
   (xdoc::topstring
    (xdoc::p
-    "For now we only model structures for 4-level paging.
+    "For now we only model structures for 4-level paging,
+     which AMD calls long-mode 4-level paging
+     [AMD 2, Oct 2026, Section 5.3].
      As mentioned in [Intel 3, Sep 2026, Section 5.1.1, footnote 1],
      this paging mode was previously called `IA-32e paging':
      this is why the names of the bitstructs below start with @('ia32e').
@@ -171,7 +173,8 @@
      in all the paging structure entries modeled here.
      [Intel 3, Sep 2026, Figure 5-11] shows bits 10:9 as ignored
      and bit 11 as R (restart).
-     Both architectures ignore all three bits for ordinary paging.
+     Both architectures ignore all three bits for ordinary paging,
+     which AMD calls normal paging.
      During HLAT paging [Intel 3, Sep 2026, Section 5.5.5]
      or GAAT paging [AMD 2, Oct 2026, Sections 5.4.1 and 15.40.1],
      the processor restarts translation with ordinary paging if bit 11 is set.
