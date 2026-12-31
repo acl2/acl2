@@ -360,11 +360,11 @@
                         (equal (mxcsrBits->om mxcsr) 0)))
              (mv 'overflow-exception-is-not-masked result mxcsr))
             ;; Check underflow
-            ((when (and (equal (mxcsrBits->ue mxcsr) 1)
+            ((when (and (logbitp #.*mxcsr-ue* (ifix flags))
                         (equal (mxcsrBits->um mxcsr) 0)))
              (mv 'underflow-exception-is-not-masked result mxcsr))
             ;; Check precision
-            ((when (and (equal (mxcsrBits->pe mxcsr) 1)
+            ((when (and (logbitp #.*mxcsr-pe* (ifix flags))
                         (equal (mxcsrBits->pm mxcsr) 0)))
              (mv 'precision-exception-is-not-masked result mxcsr))
 
