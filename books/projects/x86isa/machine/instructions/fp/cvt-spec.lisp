@@ -34,7 +34,9 @@
 ; OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ; Original Author(s):
-; Cuong Chau          <ckcuong@cs.utexas.edu>
+; Cuong Chau <ckcuong@cs.utexas.edu>
+; Contributing Author(s):
+; Alessandro Coglio (www.alessandrocoglio.info)
 
 ;; Specifications of FP Converts
 
@@ -350,8 +352,10 @@
             (mxcsr (loghead 32 (logior (ifix flags) mxcsr)))
 
             ;; Post-computation Exceptions
-            ;; Check overflow
-            (overflowp (equal (mxcsrBits->oe mxcsr) 1))
+            ;; Check overflow.
+            ;; This is read from the flags of this conversion, not from MXCSR,
+            ;; whose flags are sticky [Intel 1, Sep 2026, Section 10.2.3.1].
+            (overflowp (logbitp #.*mxcsr-oe* (ifix flags)))
             ((when (and overflowp
                         (equal (mxcsrBits->om mxcsr) 0)))
              (mv 'overflow-exception-is-not-masked result mxcsr))
