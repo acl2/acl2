@@ -84,6 +84,18 @@
      in [AMD 2, Oct 2026, Section 5.4.1].
      The descriptions of these bits below apply to present entries (P = 1).")
    (xdoc::p
+    "In PDPTEs and PDEs, bit 7 is the page size bit (PS):
+     an entry with PS = 1 maps a page,
+     and an entry with PS = 0 references an inferior paging structure.
+     Both manuals use the name PS
+     (see [Intel 3, Sep 2026, Tables 5-16 through 5-19]
+     and [AMD 2, Oct 2026, Sections 5.1.5 and 5.4.1]),
+     and the figures in both show the value of the bit, 1 or 0,
+     instead of its name
+     (see [Intel 3, Sep 2026, Figure 5-11]
+     and [AMD 2, Oct 2026, Figures 5-21, 5-22, 5-28, 5-29, and 5-34]).
+     The corresponding bitstructs have a @('ps') field for this bit.")
+   (xdoc::p
     "In [Intel 3, Sep 2026, Tables 5-15 through 5-20 and Figure 5-11],
      the address in an entry ends at bit M-1,
      and bits 51:M are reserved (must be 0),
