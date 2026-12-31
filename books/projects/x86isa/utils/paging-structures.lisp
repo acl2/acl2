@@ -98,7 +98,10 @@
      instead of its name
      (see [Intel 3, Sep 2026, Figure 5-11]
      and [AMD 2, Oct 2026, Figures 5-21, 5-22, 5-28, 5-29, and 5-34]).
-     The corresponding bitstructs have a @('ps') field for this bit.")
+     The corresponding bitstructs have a @('ps') field for this bit.
+     Bit 7 is reserved (must be 0) in PML4Es
+     (see @(tsee ia32e-pml4eBits))
+     and is the PAT bit in PTEs.")
    (xdoc::p
     "Intel specifies that on processors without 1GB page support,
      PS is reserved (must be 0) in present PDPTEs
