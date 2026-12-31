@@ -191,9 +191,16 @@
                 :exec  (logand #b11 (ash mxcsr (- #.*mxcsr-rc*)))))
        (bias (nfix (ec-call (RTL::bias (list nil (1+ frac-width) exp-width)))))
        (int-to-rat (rat-round op rc bias exp-width frac-width))
-       (sign (cond ((> int-to-rat 0) 0)
-                   ((< int-to-rat 0) 1)
-                   (t (if (int= rc #.*rc-rd*) 1 0))))
+       ;; The integer 0 is converted to +0.0, whatever the rounding mode.
+       ;; The rounding mode applies only when the conversion is inexact
+       ;; [Intel 2A, Sep 2026, pages 3-236 and 3-238]
+       ;; [AMD 4, Oct 2026, pages 127 and 131],
+       ;; and the conversion of 0 is exact.
+       ;; The sign is the one prescribed by IEEE Standard 754-2008,
+       ;; Section 5.4.1 (integer zeros without signs are converted to +0),
+       ;; with which SSE and SSE2 are compatible
+       ;; [Intel 1, Sep 2026, Section D.4].
+       (sign (if (< int-to-rat 0) 1 0))
 
        ;; Check precision
        (pe (not (= op int-to-rat)))
