@@ -100,7 +100,7 @@
    (xdoc::p
     "Intel specifies that on processors without 1GB page support,
      PS is reserved (must be 0) in present PDPTEs
-     [Intel 3, Sep 2026, Section 5.5.4, footnote 1].
+     [Intel 3, Sep 2026, Section 5.5.4, page 5-24, footnote 1].
      CPUID function @('8000_0001h') reports 1GB page support in bit 26 of EDX
      (see [Intel 3, Sep 2026, Section 5.1.4]
      and [AMD 2, Oct 2026, Section 5.3.5]).
