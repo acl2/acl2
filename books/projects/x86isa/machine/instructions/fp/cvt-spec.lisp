@@ -351,10 +351,11 @@
             (result (loghead (+ 1 frac-width2 exp-width2) (ifix result)))
             (mxcsr (loghead 32 (logior (ifix flags) mxcsr)))
 
-            ;; Post-computation Exceptions
-            ;; Check overflow.
-            ;; This is read from the flags of this conversion, not from MXCSR,
-            ;; whose flags are sticky [Intel 1, Sep 2026, Section 10.2.3.1].
+            ;; Post-computation Exceptions.
+            ;; These are read from the flags of this conversion,
+            ;; not from MXCSR, whose flags are sticky
+            ;; [Intel 1, Sep 2026, Section 10.2.3.1].
+            ;; Check overflow
             (overflowp (logbitp #.*mxcsr-oe* (ifix flags)))
             ((when (and overflowp
                         (equal (mxcsrBits->om mxcsr) 0)))
