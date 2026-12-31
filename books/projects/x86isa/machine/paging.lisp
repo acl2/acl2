@@ -1204,7 +1204,8 @@
        ;; disallows the access.  The page-fault error code has (P, RSVD)
        ;; = (0, 0) for a non-present entry, (1, 1) for a reserved-bit
        ;; violation, and (1, 0) for an ordinary access-rights violation
-       ;; [Intel 3, Sep 2026, Figure 5-12].  AMD calls RSVD "RSV"
+       ;; [Intel 3, Sep 2026, Section 5.7, Figure 5-12 and the description
+       ;; of the RSVD flag on page 5-38].  AMD calls RSVD "RSV"
        ;; [AMD 2, Oct 2026, Section 8.4.2].
        ;;
        ;; Also, SMEP and SMAP depend on the final U/S value.  A lower
