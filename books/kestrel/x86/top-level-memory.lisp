@@ -694,7 +694,6 @@
            (equal (mv-nth 1 (x86isa::rme08 *compatibility-mode* eff-addr *ss* r-x x86))
                   (read-byte-from-segment eff-addr *ss* x86)))
   :hints (("Goal"
-           :expand ()
            :in-theory (e/d (x86isa::rme08 segment-base-and-bounds rb rb-1 rvm08 n48 read-byte-from-segment unsigned-byte-p
                                           rml08
                                           bvuminus
@@ -717,7 +716,7 @@
                 (not (equal seg-reg *gs*))
                 (or (not check-alignment?)
                     (address-aligned-p eff-addr nbytes mem-ptr?)))
-           (equal (rme-size 0 nbytes eff-addr seg-reg r-x check-alignment? x86 :mem-ptr? mem-ptr?)
+           (equal (rme-size *64-bit-mode* nbytes eff-addr seg-reg r-x check-alignment? x86 :mem-ptr? mem-ptr?)
                   (if (canonical-address-p eff-addr)
                       (rml-size nbytes eff-addr r-x x86)
                     (list (list :non-canonical-address eff-addr) 0 x86)))))
@@ -729,7 +728,7 @@
                 (not (equal seg-reg *gs*))
                 (or (not check-alignment?)
                     (address-aligned-p eff-addr nbytes mem-ptr?)))
-           (equal (wme-size 0 nbytes eff-addr seg-reg val check-alignment? x86 :mem-ptr? mem-ptr?)
+           (equal (wme-size *64-bit-mode* nbytes eff-addr seg-reg val check-alignment? x86 :mem-ptr? mem-ptr?)
                   (if (canonical-address-p eff-addr)
                       (wml-size nbytes eff-addr val x86)
                     (list (list :non-canonical-address eff-addr) x86)))))
