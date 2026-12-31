@@ -2694,8 +2694,9 @@
             equal-of-1-and-sub-zf-spec32
 
             x86isa::memory-byte-accesses-are-always-aligned
-            x86isa::address-aligned-p-of-8-and-nil
-            x86isa::address-aligned-p-of-4-and-nil
+            address-aligned-p-of-4-and-nil
+            address-aligned-p-of-8-and-nil
+            address-aligned-p-of-16-and-nil
 
             ;acl2::bvplus-trim-leading-constant
             ;acl2::bvplus-of-0-arg2

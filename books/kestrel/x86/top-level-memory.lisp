@@ -586,15 +586,21 @@
   (address-aligned-p 0 nbytes memory-ptr)
   :hints (("Goal" :in-theory (enable address-aligned-p))))
 
+(defthm address-aligned-p-of-4-and-nil
+  (equal (x86isa::address-aligned-p addr 4 nil)
+         (equal (acl2::bvchop 2 addr) 0))
+  :hints (("Goal" :cases ((integerp addr)) ;because of the force in acl2::logand-with-mask
+           :in-theory (enable x86isa::address-aligned-p))))
+
 (defthm address-aligned-p-of-8-and-nil
   (equal (x86isa::address-aligned-p addr 8 nil)
          (equal (acl2::bvchop 3 addr) 0))
   :hints (("Goal" :cases ((integerp addr)) ;because of the force in acl2::logand-with-mask
            :in-theory (enable x86isa::address-aligned-p))))
 
-(defthm address-aligned-p-of-4-and-nil
-  (equal (x86isa::address-aligned-p addr 4 nil)
-         (equal (acl2::bvchop 2 addr) 0))
+(defthm address-aligned-p-of-16-and-nil
+  (equal (x86isa::address-aligned-p addr 16 nil)
+         (equal (acl2::bvchop 4 addr) 0))
   :hints (("Goal" :cases ((integerp addr)) ;because of the force in acl2::logand-with-mask
            :in-theory (enable x86isa::address-aligned-p))))
 
