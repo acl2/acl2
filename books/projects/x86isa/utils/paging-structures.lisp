@@ -111,9 +111,16 @@
      and bits 51:M are reserved (must be 0),
      where M is MAXPHYADDR [Intel 3, Sep 2026, Section 5.1.4],
      which is at most 52 and varies across processors.
-     Our bitstructs instead have a single field that ends at bit 51,
-     consisting of the address and the reserved bits,
-     as in [AMD 2, Oct 2026, Section 5.4.1].
+     The figures in [AMD 2, Oct 2026, Sections 5.3.3 through 5.3.5]
+     instead show an address field that ends at bit 51,
+     noting that an implementation may support fewer bits.
+     [AMD 2, Oct 2026, Section 5.4.1] says that
+     software must clear the unimplemented high-order bits to 0
+     in the address of an inferior paging structure,
+     without calling these bits reserved.
+     Like the AMD figures,
+     our bitstructs have a single field that ends at bit 51;
+     in Intel's terms, it consists of the address and the reserved bits.
      This works for any M:
      the reserved bits are 0 in every entry used for translation,
      so the field contains the address;
