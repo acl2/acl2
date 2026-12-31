@@ -169,15 +169,28 @@
      and PTEs mapping 4KB pages),
      the same applies to bits 58:52
      (see [Intel 3, Sep 2026, Figure 5-11 and Tables 5-16, 5-18, and 5-20]
-     and [AMD 2, Oct 2026, Figures 5-23, 5-29, and 5-34]).
-     In these entries, bits 62:59 form the protection key field @('pkey').
-     Intel ignores these bits when CR4.PKE = 0 and CR4.PKS = 0
+     and [AMD 2, Oct 2026, Figures 5-23, 5-29, and 5-34]).")
+   (xdoc::p
+    "In entries that map a page,
+     bits 62:59 form the protection key field @('pkey'),
+     which AMD calls memory protection key (MPK)
+     [AMD 2, Oct 2026, Section 5.4.1].
+     Intel uses it to control data accesses
+     to user-mode addresses when CR4.PKE = 1
+     and to supervisor-mode addresses when CR4.PKS = 1,
+     and ignores these bits when CR4.PKE = 0 and CR4.PKS = 0
      [Intel 3, Sep 2026, Section 5.6.2].
+     AMD has no supervisor protection keys:
+     it uses the field to control data accesses
+     to user-mode addresses when CR4.PKE = 1,
+     and ignores it for supervisor-mode addresses
+     [AMD 2, Oct 2026, Section 5.6.7].
      When CR4.PKE = 0,
      AMD describes these bits as ignored
      [AMD 2, Oct 2026, Section 5.4.1]
      and shows them as available to software
-     [AMD 2, Oct 2026, Figures 5-23, 5-29, and 5-34].")
+     [AMD 2, Oct 2026, Figures 5-23, 5-29, and 5-34].
+     Our model currently performs no protection key checks.")
    (xdoc::p
     "In all the paging structure entries modeled here,
      Intel calls bit 63 XD (execute-disable)
