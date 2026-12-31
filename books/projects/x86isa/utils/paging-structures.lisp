@@ -285,7 +285,7 @@
    (res1 3bits)             ;; Ignored (bits 10:8),
                             ;; or global translation in bit 8
    (r bitp)                 ;; Ignored for ordinary paging;
-                            ;; restart for HLAT paging
+                            ;; restart for HLAT/GAAT paging
    (reference-addr 40bits)  ;; Address of inferior paging structure
    (res2 11bits)            ;; Ignored (bits 62:52),
                             ;; or protection key in bits 62:59
@@ -327,7 +327,7 @@
    (res1 bitp)   ;; Ignored
    (ps bitp)     ;; Reserved (must be 0)
    (res2 3bits)  ;; Ignored (bits 10:8)
-   (r bitp)      ;; Ignored for ordinary paging; restart for HLAT paging
+   (r bitp)      ;; Ignored for ordinary paging; restart for HLAT/GAAT paging
    (pdpt 40bits) ;; Address of page-directory-pointer table (bits 51:12)
    (res3 11bits) ;; Ignored (bits 62:52)
    (xd bitp))    ;; If IA32_EFER.NXE = 1, execute-disable; otherwise reserved
@@ -360,7 +360,7 @@
    (ps bitp)     ;; Page size (must be 1)
    (g bitp)      ;; Global translation
    (res1 2bits)  ;; Ignored (bits 10:9)
-   (r bitp)      ;; Ignored for ordinary paging; restart for HLAT paging
+   (r bitp)      ;; Ignored for ordinary paging; restart for HLAT/GAAT paging
    (pat bitp)    ;; PAT
    (res2 17bits) ;; Reserved (bits 29:13)
    (page 22bits) ;; Address of 1GB page (bits 51:30)
@@ -397,7 +397,7 @@
    (res1 bitp)   ;; Ignored
    (ps bitp)     ;; Page size (must be 0)
    (res2 3bits)  ;; Ignored (bits 10:8)
-   (r bitp)      ;; Ignored for ordinary paging; restart for HLAT paging
+   (r bitp)      ;; Ignored for ordinary paging; restart for HLAT/GAAT paging
    (pd 40bits)   ;; Address of 4KB page directory (bits 51:12)
    (res3 11bits) ;; Ignored (bits 62:52)
    (xd bitp))    ;; If IA32_EFER.NXE = 1, execute-disable; otherwise reserved
@@ -429,7 +429,7 @@
    (ps bitp)     ;; Page size (must be 1)
    (g bitp)      ;; Global translation
    (res1 2bits)  ;; Ignored (bits 10:9)
-   (r bitp)      ;; Ignored for ordinary paging; restart for HLAT paging
+   (r bitp)      ;; Ignored for ordinary paging; restart for HLAT/GAAT paging
    (pat bitp)    ;; PAT
    (res2 8bits)  ;; Reserved (bits 20:13)
    (page 31bits) ;; Address of 2MB page (bits 51:21)
@@ -463,7 +463,7 @@
    (res1 bitp)   ;; Ignored
    (ps bitp)     ;; Page size (must be 0)
    (res2 3bits)  ;; Ignored (bits 10:8)
-   (r bitp)      ;; Ignored for ordinary paging; restart for HLAT paging
+   (r bitp)      ;; Ignored for ordinary paging; restart for HLAT/GAAT paging
    (pt 40bits)   ;; Address of 4KB page table (bits 51:12)
    (res3 11bits) ;; Ignored (bits 62:52)
    (xd bitp))    ;; If IA32_EFER.NXE = 1, execute-disable; otherwise reserved
@@ -495,7 +495,7 @@
    (pat bitp)    ;; PAT
    (g bitp)      ;; Global translation
    (res1 2bits)  ;; Ignored (bits 10:9)
-   (r bitp)      ;; Ignored for ordinary paging; restart for HLAT paging
+   (r bitp)      ;; Ignored for ordinary paging; restart for HLAT/GAAT paging
    (page 40bits) ;; Address of 4KB page (bits 51:12)
    (res3 7bits)  ;; Ignored (bits 58:52)
    (pkey 4bits)  ;; Protection key (bits 62:59)
