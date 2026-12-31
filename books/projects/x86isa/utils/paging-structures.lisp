@@ -153,6 +153,19 @@
      Our model currently accepts either value of the @('pat') field
      without checking for PAT support.")
    (xdoc::p
+    "In entries that map a page, bit 8 is the global bit (G):
+     when CR4.PGE = 1, it determines whether the translation is global
+     (see [Intel 3, Sep 2026, Tables 5-16, 5-18, and 5-20]
+     and [AMD 2, Oct 2026, Sections 5.4.1 and 5.5.2]).
+     When CR4.PGE = 0, the Intel tables say that G is ignored.
+     AMD does not say so explicitly:
+     it says that use of G requires CR4.PGE = 1
+     [AMD 2, Oct 2026, Section 5.4.1]
+     and that global-page extensions are disabled when CR4.PGE = 0
+     [AMD 2, Oct 2026, Section 5.5.2].
+     Our model currently ignores the @('g') field:
+     it invalidates its whole TLB whenever CR3 is loaded.")
+   (xdoc::p
     "The figures in [AMD 2, Oct 2026, Sections 5.3.3 through 5.3.5]
      show bits 11:9 as AVL (available to software)
      in all the paging structure entries modeled here.
