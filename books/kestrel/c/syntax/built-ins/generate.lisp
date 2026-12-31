@@ -15,6 +15,7 @@
 
 (include-book "kestrel/file-io-light/read-file-into-line-list" :dir :system)
 (include-book "kestrel/file-io-light/write-strings-to-file" :dir :system)
+(include-book "kestrel/lists-light/group-def" :dir :system)
 (include-book "std/strings/cat" :dir :system)
 (include-book "std/strings/strprefixp" :dir :system)
 
@@ -921,6 +922,17 @@
       (append (append (butlast lines 1) (list last))
               (built-ins-lines (rest built-ins))))))
 
+(define built-ins-sublists-lines ((sublists true-list-listp))
+  :returns (lines string-listp)
+  :short "The lines of the calls of @(tsee list$)
+          that build the given lists of built-in functions."
+  (b* (((when (endp sublists)) nil)
+       (elements (indent-lines (built-ins-lines (first sublists)) " ")))
+    (append (list "(list$")
+            (butlast elements 1)
+            (list (concatenate 'string (car (last elements)) ")"))
+            (built-ins-sublists-lines (rest sublists)))))
+
 (define write-built-ins-book ((path stringp)
                               (header string-listp)
                               (const stringp)
@@ -942,17 +954,27 @@
      Compiling code that builds a list of thousands of built-ins
      takes very much time and memory.")
    (xdoc::p
-    "The list is built with @(tsee list$), not @(tsee list),
+    "The list is built by appending lists of at most 250 built-ins,
+     each built by a call of @(tsee list$).
+     A call expands to a term nested as deeply as its number of arguments,
+     so a single call with thousands of arguments
+     may overflow the stack when it is translated.")
+   (xdoc::p
+    "We use @(tsee list$), not @(tsee list),
      since @('list') may not take that many arguments in GCL."))
-  (b* ((elements (indent-lines (built-ins-lines built-ins) "       "))
+  (b* ((sublists-lines
+        (indent-lines (built-ins-sublists-lines (acl2::group 250 built-ins))
+                      "      "))
        (definition
-         (if (endp elements)
+         (if (endp sublists-lines)
              (list (concatenate 'string "(defconst " const " nil)"))
            (append (list "(make-event"
                          (concatenate 'string " `(defconst " const)
-                         "    ',(list$")
-                   (butlast elements 1)
-                   (list (concatenate 'string (car (last elements)) ")))")))))
+                         "   ',(append")
+                   (butlast sublists-lines 1)
+                   (list (concatenate 'string
+                                      (car (last sublists-lines))
+                                      ")))")))))
        (lines (append
                header
                (list ""
