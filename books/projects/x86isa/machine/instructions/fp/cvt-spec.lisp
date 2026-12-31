@@ -196,10 +196,12 @@
        ;; [Intel 2A, Sep 2026, pages 3-236 and 3-238]
        ;; [AMD 4, Oct 2026, pages 127 and 131],
        ;; and the conversion of 0 is exact.
-       ;; The sign is the one prescribed by IEEE Standard 754-2008,
-       ;; Section 5.4.1 (integer zeros without signs are converted to +0),
-       ;; with which SSE and SSE2 are compatible
-       ;; [Intel 1, Sep 2026, Section D.4].
+       ;; IEEE Standard 754-2008, Section 5.4.1, specifies that
+       ;; an integer zero without a sign is converted to +0.
+       ;; [Intel 1, Sep 2026, Section D.4] states that SSE and SSE2 meet
+       ;; the mandatory requirements of IEEE 754 (edition unspecified)
+       ;; when both FTZ and DAZ are disabled. Neither mode affects
+       ;; the conversion of integer 0.
        (sign (if (< int-to-rat 0) 1 0))
 
        ;; Check precision
