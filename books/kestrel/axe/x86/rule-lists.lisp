@@ -2728,6 +2728,22 @@
             x86isa::seg-hidden-basei$a
             seg-hidden-limiti
             x86isa::seg-hidden-limiti$a
+            seg-hidden-limiti-of-set-eip
+            seg-hidden-limiti-of-set-eax
+            seg-hidden-limiti-of-set-ebx
+            seg-hidden-limiti-of-set-ecx
+            seg-hidden-limiti-of-set-edx
+            seg-hidden-limiti-of-set-esp
+            seg-hidden-limiti-of-set-ebp
+            seg-hidden-limiti-of-write-to-segment
+            seg-hidden-limiti-of-set-flag
+            seg-hidden-limiti-of-set-rax-high
+            seg-hidden-limiti-of-set-rbx-high
+            seg-hidden-limiti-of-set-rcx-high
+            seg-hidden-limiti-of-set-rdx-high
+            seg-hidden-limiti-of-set-rsp-high
+            seg-hidden-limiti-of-set-rbp-high
+            seg-hidden-limiti-of-set-undef
             x86isa::!ms ; todo: use set-ms?
             x86isa::!ms$a
 

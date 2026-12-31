@@ -14,6 +14,8 @@
 (include-book "portcullis")
 (include-book "linear-memory")
 (include-book "projects/x86isa/machine/segmentation" :dir :system)
+(include-book "kestrel/bv/bvchop-def" :dir :system)
+(include-book "kestrel/bv/bvcat-def" :dir :system)
 (local (include-book "kestrel/bv/logapp" :dir :system)) ; todo
 (local (include-book "kestrel/bv/rules" :dir :system)) ; for acl2::bvchop-+-cancel-seconds
 
@@ -116,6 +118,16 @@
          (segment-base-and-bounds proc-mode seg-reg x86))
   :hints (("Goal" :in-theory (enable segment-base-and-bounds))))
 
+(defthm seg-hidden-basei-of-write-byte-to-segment
+  (equal (seg-hidden-basei seg-reg (write-byte-to-segment eff-addr seg-reg2 val x86))
+         (seg-hidden-basei seg-reg x86))
+  :hints (("Goal" :in-theory (enable seg-hidden-basei))))
+
+(defthm seg-hidden-limiti-of-write-byte-to-segment
+  (equal (seg-hidden-limiti seg-reg (write-byte-to-segment eff-addr seg-reg2 val x86))
+         (seg-hidden-limiti seg-reg x86))
+  :hints (("Goal" :in-theory (enable seg-hidden-limiti))))
+
 (defthm x86p-of-write-byte-to-segment
   (implies (x86p x86)
            (x86p (write-byte-to-segment eff-addr seg-reg val x86)))
@@ -214,6 +226,16 @@
 (defthm segment-base-and-bounds-of-write-to-segment
   (equal (segment-base-and-bounds proc-mode seg-reg (write-to-segment n eff-addr seg-reg2 val x86))
          (segment-base-and-bounds proc-mode seg-reg x86))
+  :hints (("Goal" :in-theory (enable write-to-segment))))
+
+(defthm seg-hidden-basei-of-write-to-segment
+  (equal (seg-hidden-basei seg-reg (write-to-segment n eff-addr seg-reg2 val x86))
+         (seg-hidden-basei seg-reg x86))
+  :hints (("Goal" :in-theory (enable write-to-segment))))
+
+(defthm seg-hidden-limiti-of-write-to-segment
+  (equal (seg-hidden-limiti seg-reg (write-to-segment n eff-addr seg-reg2 val x86))
+         (seg-hidden-limiti seg-reg x86))
   :hints (("Goal" :in-theory (enable write-to-segment))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -329,3 +351,5 @@
   :hints (("Goal" :in-theory (e/d (read-byte-from-segment write-byte-to-segment memi)
                                   ( ;acl2::bvchop-+-cancel-seconds
                                    )))))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
