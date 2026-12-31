@@ -586,6 +586,18 @@
   (address-aligned-p 0 nbytes memory-ptr)
   :hints (("Goal" :in-theory (enable address-aligned-p))))
 
+(defthm address-aligned-p-of-8-and-nil
+  (equal (x86isa::address-aligned-p addr 8 nil)
+         (equal (acl2::bvchop 3 addr) 0))
+  :hints (("Goal" :cases ((integerp addr)) ;because of the force in acl2::logand-with-mask
+           :in-theory (enable x86isa::address-aligned-p))))
+
+(defthm address-aligned-p-of-4-and-nil
+  (equal (x86isa::address-aligned-p addr 4 nil)
+         (equal (acl2::bvchop 2 addr) 0))
+  :hints (("Goal" :cases ((integerp addr)) ;because of the force in acl2::logand-with-mask
+           :in-theory (enable x86isa::address-aligned-p))))
+
 (defthm address-aligned-p-of-bvchop
   (implies (and (<= 6 size)
                 (integerp size)
@@ -706,6 +718,20 @@
                                           )
                            (;ACL2::BVMINUS-BECOMES-BVPLUS-OF-BVUMINUS
                             )))))
+
+; not strictly necessary since not-mv-nth-0-of-rme-size$inline should fire, but this can get rid of irrelevant stuff
+(defthm x86isa::mv-nth-0-of-rme-size-of-xw-when-app-view
+  (implies (and (not (equal fld :mem))
+                (not (equal fld :app-view))
+                (not (equal fld :seg-hidden-attr))
+                (not (equal fld :seg-hidden-base))
+                (not (equal fld :seg-hidden-limit))
+                (not (equal fld :seg-visible))
+                (not (equal fld :msr))
+                (app-view x86))
+           (equal (mv-nth 0 (x86isa::rme-size$inline proc-mode nbytes eff-addr seg-reg r-x check-alignment? (xw fld index val x86) mem-ptr?))
+                  (mv-nth 0 (x86isa::rme-size$inline proc-mode nbytes eff-addr seg-reg r-x check-alignment? x86 mem-ptr?))))
+  :hints (("Goal" :in-theory (e/d (x86isa::rme-size) (x86isa::ea-to-la-is-i48p-when-no-error)))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 

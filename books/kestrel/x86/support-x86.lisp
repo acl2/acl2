@@ -814,18 +814,6 @@
 ;;                   (mv-nth '1 (wb n addr w value (!flgi flg val x86)))))
 ;;   :hints (("Goal" :in-theory (enable !flgi wb))))
 
-(defthm address-aligned-p-of-8-and-nil
-  (equal (x86isa::address-aligned-p addr 8 nil)
-         (equal (acl2::bvchop 3 addr) 0))
-  :hints (("Goal" :cases ((integerp addr)) ;because of the force in acl2::logand-with-mask
-           :in-theory (enable x86isa::address-aligned-p))))
-
-(defthm address-aligned-p-of-4-and-nil
-  (equal (x86isa::address-aligned-p addr 4 nil)
-         (equal (acl2::bvchop 2 addr) 0))
-  :hints (("Goal" :cases ((integerp addr)) ;because of the force in acl2::logand-with-mask
-           :in-theory (enable x86isa::address-aligned-p))))
-
 
 (defthm x86isa::rflagsbits->of$inline-of-if-safe
   (implies (syntaxp (if (quotep tp)
