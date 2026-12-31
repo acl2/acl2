@@ -84,9 +84,11 @@
      in [AMD 2, Oct 2026, Section 5.4.1].
      The descriptions of these bits below apply to present entries (P = 1).")
    (xdoc::p
-    "In PDPTEs and PDEs, bit 7 is the page size bit (PS):
-     an entry with PS = 1 maps a page,
-     and an entry with PS = 0 references an inferior paging structure.
+    "In PDPTEs and PDEs, bit 7 is the page size bit (PS).
+     With PS = 0, the entry references an inferior paging structure.
+     A PDE with PS = 1 maps a 2MB page.
+     On processors that support 1GB pages,
+     a PDPTE with PS = 1 maps a 1GB page [AMD 2, Oct 2026, Section 5.3].
      Both manuals use the name PS
      (see [Intel 3, Sep 2026, Tables 5-16 through 5-19]
      and [AMD 2, Oct 2026, Sections 5.1.5 and 5.4.1]),
@@ -95,6 +97,14 @@
      (see [Intel 3, Sep 2026, Figure 5-11]
      and [AMD 2, Oct 2026, Figures 5-21, 5-22, 5-28, 5-29, and 5-34]).
      The corresponding bitstructs have a @('ps') field for this bit.")
+   (xdoc::p
+    "Intel specifies that on processors without 1GB page support,
+     PS is reserved (must be 0) in present PDPTEs
+     [Intel 3, Sep 2026, Section 5.5.4, footnote 1].
+     CPUID function @('8000_0001h') reports 1GB page support in bit 26 of EDX
+     (see [Intel 3, Sep 2026, Section 5.1.4]
+     and [AMD 2, Oct 2026, Section 5.3.5]).
+     Our model currently assumes support for 1GB pages.")
    (xdoc::p
     "In [Intel 3, Sep 2026, Tables 5-15 through 5-20 and Figure 5-11],
      the address in an entry ends at bit M-1,
