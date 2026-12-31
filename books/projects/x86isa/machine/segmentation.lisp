@@ -173,7 +173,7 @@
             (mv (msri #.*ia32_gs_base-idx* x86) 0 0))
            (t (mv 0 0 0))))
 
-    (#.*compatibility-mode*
+    ((#.*compatibility-mode* #.*protected-mode*)
      (mbe
       :logic
       (b* ((base (loghead 64 (seg-hidden-basei seg-reg x86)))
@@ -408,8 +408,7 @@
            (mv (list :non-canonical-address lin-addr) 0)))
        (mv nil lin-addr)))
 
-    ((#.*compatibility-mode*
-      #.*protected-mode*)
+    ((#.*compatibility-mode* #.*protected-mode*)
      (b* (((when (and (not (= seg-reg *cs*))
                       (not (= seg-reg *ss*))
                       (< (seg-visiblei seg-reg x86) 4)))

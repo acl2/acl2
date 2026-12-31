@@ -239,7 +239,7 @@
        ;; which may be subject to address size overrides.
        (rip-size (case proc-mode
                    (#.*64-bit-mode* 8)
-                   (#.*compatibility-mode*
+                   ((#.*compatibility-mode* #.*protected-mode*)
                     (b* (((the (unsigned-byte 16) cs-attr)
                           (seg-hidden-attri #.*cs* x86))
                          (cs.d (code-segment-descriptor-attributesbits->d
