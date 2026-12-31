@@ -896,7 +896,7 @@
                    (r/w-acc        :type (unsigned-byte  1)
                                    "@('logand') of @('read-write') field of all superior paging entries")
                    (x/d-acc        :type (unsigned-byte  1)
-                                   "@('logand') of @('execute-disable') field of all superior paging entries")
+                                   "@('logior') of @('execute-disable') field of all superior paging entries")
                    (wp             :type (unsigned-byte  1))
                    (smep           :type (unsigned-byte  1)
                                    "Supervisor Mode Execution Prevention")
@@ -1150,9 +1150,12 @@
        (user-supervisor (mbe :logic (page-user-supervisor entry)
                              :exec (ia32e-page-tablesBits->u/s entry)))
        (u/s-all         (the (unsigned-byte 1) (logand user-supervisor u/s-acc)))
+       ;; Unlike R/W and U/S, XD is combined with LOGIOR: instruction
+       ;; fetches are not allowed if XD is 1 in any paging-structure
+       ;; entry controlling the translation.
        (execute-disable (mbe :logic (page-execute-disable entry)
                              :exec (ia32e-page-tablesBits->xd  entry)))
-       (x/d-all         (the (unsigned-byte 1) (logand execute-disable x/d-acc)))
+       (x/d-all         (the (unsigned-byte 1) (logior execute-disable x/d-acc)))
 
        (page-size       (mbe :logic (page-size entry)
                              :exec (ia32e-page-tablesBits->ps  entry)))
@@ -1910,9 +1913,9 @@
                 :exec (the (unsigned-byte 1)
                            (logand r/w-acc (ia32e-page-tablesBits->r/w entry)))))
          (x/d-all
-           (mbe :logic (logand x/d-acc (page-execute-disable entry))
+           (mbe :logic (logior x/d-acc (page-execute-disable entry))
                 :exec (the (unsigned-byte 1)
-                           (logand x/d-acc (ia32e-page-tablesBits->xd entry)))))
+                           (logior x/d-acc (ia32e-page-tablesBits->xd entry)))))
 
          ((mv fault-flg val x86)
           (paging-entry-no-page-fault-p
@@ -2284,9 +2287,9 @@
                 :exec (the (unsigned-byte 1)
                            (logand r/w-acc (ia32e-page-tablesBits->r/w entry)))))
          (x/d-all
-           (mbe :logic (logand x/d-acc (page-execute-disable entry))
+           (mbe :logic (logior x/d-acc (page-execute-disable entry))
                 :exec (the (unsigned-byte 1)
-                           (logand x/d-acc (ia32e-page-tablesBits->xd entry)))))
+                           (logior x/d-acc (ia32e-page-tablesBits->xd entry)))))
 
          ((mv fault-flg val x86)
           (paging-entry-no-page-fault-p

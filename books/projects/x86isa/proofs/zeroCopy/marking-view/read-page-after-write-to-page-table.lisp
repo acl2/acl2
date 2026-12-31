@@ -1460,7 +1460,7 @@
                            (entry-2 value)
                            (u/s-acc (logand u/s-acc (page-user-supervisor value)))
                            (r/w-acc (logand r/w-acc (page-read-write value)))
-                           (x/d-acc (logand x/d-acc (page-execute-disable value)))))))
+                           (x/d-acc (logior x/d-acc (page-execute-disable value)))))))
 
 (defthmd ia32e-la-to-pa-pml4-table-values-1G-pages-and-write-to-page-dir-ptr-table-entry-addr
   ;; Given a 1G page, ia32e-la-to-pa-pml4-table returns the physical
