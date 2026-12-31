@@ -259,6 +259,12 @@
 (theory-invariant (incompatible (:rewrite !rip-becomes-set-eip) (:definition set-eip)))
 (theory-invariant (incompatible (:rewrite xw-becomes-set-eip) (:definition set-eip)))
 
+(defthm x86p-of-set-eip
+  (implies (and (x86p x86)
+                (signed-byte-p 48 eip))
+           (x86p (set-eip eip x86)))
+  :hints (("Goal" :in-theory (enable set-eip))))
+
 (defthm eip-of-set-eip
   (equal (eip (set-eip eip x86))
          (bvchop 32 eip))
@@ -820,6 +826,18 @@
 (defthm eip-of-set-rdx-high (equal (eip (set-rdx-high val x86)) (eip x86)) :hints (("Goal" :in-theory (enable set-rdx-high))))
 (defthm eip-of-set-rsp-high (equal (eip (set-rsp-high val x86)) (eip x86)) :hints (("Goal" :in-theory (enable set-rsp-high))))
 (defthm eip-of-set-rbp-high (equal (eip (set-rbp-high val x86)) (eip x86)) :hints (("Goal" :in-theory (enable set-rbp-high))))
+
+(defthm eip-of-xw-irrel
+  (implies (not (equal fld :rip))
+           (equal (eip (xw fld index value x86))
+                  (eip x86)))
+  :hints (("Goal" :in-theory (enable eip))))
+
+;drop?
+(defthm eip-of-xw-of-rip
+  (equal (eip (xw :rip nil value x86))
+         (bvchop 32 value))
+  :hints (("Goal" :in-theory (enable eip))))
 
 ;;;
 

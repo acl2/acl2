@@ -18,6 +18,7 @@
 (include-book "memory32")
 (include-book "flags")
 (include-book "readers-and-writers")
+(include-book "top-level-memory")
 (include-book "register-readers-and-writers32")
 (include-book "kestrel/bv-lists/packbv" :dir :system)
 (include-book "kestrel/lists-light/reverse-list-def" :dir :system)
@@ -63,7 +64,7 @@
                            ACL2::LOGEXT-WHEN-SIGNED-BYTE-P
                            ACL2::ASH-0
                            acl2::bvchop-identity
-                           )))
+                           canonical-address-p)))
 
 (defthm data-segment-descriptor-attributesbits->w-of-bvchop
   (equal (x86isa::data-segment-descriptor-attributesbits->w (bvchop 16 attr))
@@ -106,446 +107,6 @@
 
 ;(local (in-theory (disable X86ISA::MEMI-IS-N08P))) ;does forcing
 
-;;;
-;;; the expand-down-bit
-;;;
-
-(defund segment-expand-down-bit (seg-reg x86)
-  (declare (xargs :stobjs x86
-                  :guard (seg-regp seg-reg)))
-  (if (equal *cs* seg-reg)
-      0 ;code segment is always expand-up
-    ;; anything other than a code segment (including a stack segment) is treated like a data segment:
-    (x86isa::data-segment-descriptor-attributesbits->e (seg-hidden-attri seg-reg x86))))
-
-(defthm segment-expand-down-bit-intro
-  (implies (not (equal *cs* seg-reg))
-           (equal (x86isa::data-segment-descriptor-attributesbits->e (xr :seg-hidden-attr seg-reg x86))
-                  (segment-expand-down-bit seg-reg x86)))
-  :hints (("Goal" :in-theory (enable segment-expand-down-bit))))
-
-(theory-invariant (incompatible (:definition segment-expand-down-bit) (:rewrite segment-expand-down-bit-intro)))
-
-(defthm segment-expand-down-bit-of-xw-irrel
-  (implies (not (equal fld :seg-hidden-attr))
-           (equal (segment-expand-down-bit seg-reg1 (xw fld index val x86))
-                  (segment-expand-down-bit seg-reg1 x86)))
-  :hints (("Goal" :in-theory (e/d (segment-expand-down-bit)
-                                  (segment-expand-down-bit-intro)))))
-
-
-
-;;;
-;;; segment-min-eff-addr32
-;;;
-
-;; The minimum valid effective address in the segment. This assumes we are in
-;; *compatibility-mode* (see comment above).
-(defund segment-min-eff-addr32 (seg-reg x86)
-  (declare (xargs :stobjs x86
-                  :guard (seg-regp seg-reg)))
-  (b* (((mv & lower &)
-        (segment-base-and-bounds *compatibility-mode* seg-reg x86)))
-    lower))
-
-;; The minimum effective address of an expand-up segment is 0.
-(defthm segment-min-eff-addr32-when-expand-up
-  (implies (equal (segment-expand-down-bit seg-reg x86) 0)
-           (equal (segment-min-eff-addr32 seg-reg x86)
-                  0))
-  :hints (("Goal" :in-theory (e/d (segment-min-eff-addr32
-                                   segment-base-and-bounds
-                                   ACL2::MOD-BECOMES-BVCHOP-WHEN-POWER-OF-2P)
-                                  (;; x86isa::seg-hidden-basei-is-n64p
-                                   ;; x86isa::seg-hidden-limiti-is-n32p
-                                   ;; x86isa::seg-hidden-attri-is-n16p
-                                   )))))
-
-;; The minimum effective address of an expand-down segment
-(defthm segment-min-eff-addr32-when-expand-down
-  (implies (equal (segment-expand-down-bit seg-reg x86) 1)
-           (equal (segment-min-eff-addr32 seg-reg x86)
-                  (if (equal seg-reg *cs*)
-                      0
-                    ;; what if this overflows?:
-                    (+ 1
-                       (bvchop 32 (xr :seg-hidden-limit seg-reg x86))))))
-  :hints (("Goal" :in-theory (e/d (segment-min-eff-addr32
-                                   segment-base-and-bounds
-                                   acl2::mod-becomes-bvchop-when-power-of-2p)
-                                  (;; x86isa::seg-hidden-basei-is-n64p
-                                   ;; x86isa::seg-hidden-limiti-is-n32p
-                                   ;; x86isa::seg-hidden-attri-is-n16p
-                                   )))))
-
-
-(defthm segment-min-eff-addr32-of-xw
-  (implies (and (not (equal :seg-hidden-attr fld))
-                (not (equal :seg-hidden-base fld))
-                (not (equal :seg-hidden-limit fld))
-                (not (equal fld :msr)))
-           (equal (segment-min-eff-addr32 seg-reg (xw fld index val x86))
-                  (segment-min-eff-addr32 seg-reg x86)))
-  :hints (("Goal" :in-theory (enable SEGMENT-MIN-EFF-ADDR32))))
-
-(defthm natp-of-segment-min-eff-addr32
-  (implies (and (seg-regp seg-reg)
-                (x86p x86))
-           (natp (segment-min-eff-addr32 seg-reg x86)))
-  :rule-classes (:rewrite :type-prescription)
-  :hints (("Goal" :in-theory (enable segment-min-eff-addr32))))
-
-;;;
-;;; segment-max-eff-addr32
-;;;
-
-;; The maximum valid effective address in the segment. This assumes we are in
-;; *compatibility-mode* (see comment above).
-(defund segment-max-eff-addr32 (seg-reg x86)
-  (declare (xargs :stobjs x86
-                  :guard (seg-regp seg-reg)))
-  (b* (((mv & & upper)
-        (segment-base-and-bounds *compatibility-mode* seg-reg x86)))
-    upper))
-
-(defthm segment-max-eff-addr32-of-xw
-  (implies (and (not (equal :seg-hidden-attr fld))
-                (not (equal :seg-hidden-base fld))
-                (not (equal :seg-hidden-limit fld))
-                (not (equal fld :msr)))
-           (equal (segment-max-eff-addr32 seg-reg (xw fld index val x86))
-                  (segment-max-eff-addr32 seg-reg x86)))
-  :hints (("Goal" :in-theory (enable SEGMENT-MAX-EFF-ADDR32))))
-
-(defthm natp-of-segment-max-eff-addr32
-  (implies (and (seg-regp seg-reg)
-                (x86p x86))
-           (natp (segment-max-eff-addr32 seg-reg x86)))
-  :rule-classes (:rewrite :type-prescription)
-  :hints (("Goal" :in-theory (enable segment-max-eff-addr32))))
-
-;;;
-;;; segment-is-32-bitsp
-;;;
-
-;; Check whether the segment is a 32-bit segment, not a 16-bit segment.
-(defund segment-is-32-bitsp (seg-reg x86)
-  (declare (xargs :stobjs x86
-                  :guard (seg-regp seg-reg)))
-  (if (equal *cs* seg-reg)
-      (equal 1 (x86isa::code-segment-descriptor-attributesbits->d (seg-hidden-attri seg-reg x86)))
-    (equal 1 (x86isa::data-segment-descriptor-attributesbits->d/b (seg-hidden-attri seg-reg x86)))))
-
-(defthm segment-is-32-bitsp-intro-code
-  (equal (x86isa::code-segment-descriptor-attributesbits->d (xr :seg-hidden-attr *cs* x86))
-         (if (segment-is-32-bitsp *cs* x86)
-             1
-           0))
-  :hints (("Goal" :in-theory (enable segment-is-32-bitsp
-                                     x86isa::code-segment-descriptor-attributesbits->d))))
-
-;; For any seg-reg other than *cs*.
-(defthm segment-is-32-bitsp-intro-data
-  (implies (not (equal *cs* seg-reg))
-           (equal (x86isa::data-segment-descriptor-attributesbits->d/b (xr :seg-hidden-attr seg-reg x86))
-                  (if (segment-is-32-bitsp seg-reg x86)
-                      1
-                    0)))
-  :hints (("Goal" :in-theory (enable segment-is-32-bitsp
-                                     x86isa::data-segment-descriptor-attributesbits->d/b))))
-
-(defthm segment-is-32-bitsp-of-xw-irrel
-  (implies (not (equal :seg-hidden-attr fld))
-           (equal (segment-is-32-bitsp seg-reg (xw fld index val x86))
-                  (segment-is-32-bitsp seg-reg x86)))
-  :hints (("Goal" :in-theory (e/d (segment-is-32-bitsp)
-                                  (;segment-is-32-bitsp-intro-1
-                                   ;segment-is-32-bitsp-intro-2
-                                   )))))
-
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-
-;todo: rename?
-;; Returns the lowest address in the given segment (a linear address) and the
-;; size of the segment in bytes.  See also SEGMENT-BASE-AND-BOUNDS.
-(defund 32-bit-segment-start-and-size (seg-reg x86)
-  (declare (xargs :stobjs x86
-                  :guard (seg-regp seg-reg)))
-  (b* (;(hidden (xr :seg-hidden seg-reg x86))
-       (base (seg-hidden-basei seg-reg x86) ;(bvchop 32 (x86isa::hidden-seg-reg-layout-slice :base-addr hidden))
-             ) ;base should only be 32-bits, right?
-       (limit (seg-hidden-limiti seg-reg x86) ;(x86isa::hidden-seg-reg-layout-slice :limit hidden)
-              )
-       (attr (seg-hidden-attri seg-reg x86) ;(x86isa::hidden-seg-reg-layout-slice :attr hidden)
-             )
-       (d/b (if (equal *cs* seg-reg)
-                (x86isa::code-segment-descriptor-attributesbits->d attr)
-              (x86isa::data-segment-descriptor-attributesbits->d/b attr)))
-       (e (if (equal *cs* seg-reg)
-              0 ;code segment is always expand-up ;(x86isa::code-segment-descriptor-attributesbits->e attr)
-            (x86isa::data-segment-descriptor-attributesbits->e attr)))
-       ;; the smallest legal effective address:
-       (lower (if (= e 1) (1+ limit) 0))
-       ;; the largest legal effective address:
-       (upper (if (= e 1)
-                  (if (= d/b 1) 4294967295 65535)
-                limit))
-       (size (+ 1 (- upper lower)))
-       (start (if (= e 1)
-                  (bvplus 32 base lower)
-                (+ base lower))))
-    (mv start size)))
-
-(defthm natp-of-mv-nth-1-of-32-bit-segment-start-and-size
-  (implies (and (segment-is-32-bitsp seg-reg x86)
-                (x86p x86))
-           (natp (mv-nth 1 (32-bit-segment-start-and-size seg-reg x86))))
-  :hints (("Goal" :in-theory (enable 32-bit-segment-start-and-size))))
-
-(defthm integerp-of-mv-nth-0-of-32-bit-segment-start-and-size
-  (implies (and (segment-is-32-bitsp seg-reg x86)
-                (x86p x86))
-           (integerp (mv-nth 0 (32-bit-segment-start-and-size seg-reg x86))))
-  :hints (("Goal" :in-theory (enable 32-bit-segment-start-and-size))))
-
-;; An expand down segment can't have size 2^32.
-(defthmd stack-segment-max-size-2
-  (implies (and (equal (segment-expand-down-bit seg-reg x86) 1)
-                (not (equal *cs* seg-reg)) ;*cs* is always expand up
-                )
-           (not (equal (cadr (32-bit-segment-start-and-size seg-reg x86))
-                       4294967296)))
-  :hints (("Goal" :in-theory (enable 32-bit-segment-start-and-size))))
-
-;; An expand down segment can have size 2^32-1, and that's the best we can do.
-(defthmd stack-segment-max-size
-  (implies (and (segment-is-32-bitsp *ss* x86)
-                (equal (segment-expand-down-bit *ss* x86) 1)
-                (equal (xr :seg-hidden-limit 2 x86) 0) ;to max the size
-                )
-           (equal (cadr (32-bit-segment-start-and-size *ss* x86))
-                  4294967295))
-  :hints (("Goal" :in-theory (enable 32-bit-segment-start-and-size))))
-
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-
-(defund 32-bit-segment-size (seg-reg x86)
-  (declare (xargs :stobjs x86
-                  :guard (seg-regp seg-reg)))
-  (+ 1 (- (segment-max-eff-addr32 seg-reg x86)
-          (segment-min-eff-addr32 seg-reg x86))))
-
-;just as a cross check
-(defthmd 32-bit-segment-size-matches-cadr-of-32-bit-segment-start-and-size
-  (equal (32-bit-segment-size seg-reg x86)
-         (cadr (32-bit-segment-start-and-size seg-reg x86)))
-  :hints (("Goal" :in-theory (enable 32-bit-segment-size
-                                     32-bit-segment-start-and-size
-                                     segment-max-eff-addr32
-                                     segment-min-eff-addr32
-                                     segment-base-and-bounds))))
-
-(defthm 32-bit-segment-size-of-xw
-  (implies (and (not (equal :seg-hidden-attr fld))
-                (not (equal :seg-hidden-base fld))
-                (not (equal :seg-hidden-limit fld))
-                (not (equal :msr fld)))
-           (equal (32-bit-segment-size code (xw fld index val x86))
-                  (32-bit-segment-size code x86)))
-  :hints (("Goal" :in-theory (enable 32-bit-segment-size))))
-
-(defthm unsigned-byte-p-of-xr-of-seg-hidden-limit
-  (implies (and ;(equal (segment-expand-down-bit seg-reg x86) 1)
-                (segment-is-32-bitsp seg-reg x86)
-                (x86p x86))
-           (unsigned-byte-p 32 (xr :seg-hidden-limit seg-reg x86))))
-
-(defthm xr-of-seg-hidden-limit-type
-  (implies (and ;(equal (segment-expand-down-bit seg-reg x86) 1)
-            (segment-is-32-bitsp seg-reg x86)
-            (x86p x86))
-           (natp (xr :seg-hidden-limit seg-reg x86)))
-  :rule-classes :type-prescription)
-
-(defthm eff-addr-bounds
-  (implies (and (segment-is-32-bitsp seg-reg x86)
-                (< 0 (32-bit-segment-size seg-reg x86)) ;give us: (not (equal (xr :seg-hidden-limit seg-reg x86) 4294967295)) ;why?
-                (x86p x86))
-           (<= (segment-min-eff-addr32 seg-reg x86) (segment-max-eff-addr32 seg-reg x86)))
-  :hints (("Goal" :in-theory (enable segment-min-eff-addr32 segment-max-eff-addr32 segment-base-and-bounds 32-BIT-SEGMENT-SIZE))))
-
-(defthm eff-addr-bounds2
-  (implies (and (segment-is-32-bitsp seg-reg x86)
-;                (< 0 (32-bit-segment-size seg-reg x86)) ;give us: (not (equal (xr :seg-hidden-limit seg-reg x86) 4294967295)) ;why?
-                (x86p x86))
-           (<= (+ -1 (segment-min-eff-addr32 seg-reg x86)) (segment-max-eff-addr32 seg-reg x86)))
-  :hints (("Goal" :in-theory (enable segment-min-eff-addr32 segment-max-eff-addr32 segment-base-and-bounds 32-BIT-SEGMENT-SIZE
-                                     ))))
-
-(defthm natp-of-32-bit-segment-size
-  (implies (and (seg-regp seg-reg)
-                (segment-is-32-bitsp seg-reg x86)
-                (x86p x86))
-           (natp (32-bit-segment-size seg-reg x86)))
-  :rule-classes (:rewrite :type-prescription)
-  :hints (("Goal" :use (:instance eff-addr-bounds2)
-           :in-theory (e/d (32-bit-segment-size) (eff-addr-bounds2)))))
-
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-
-;; A linear address
-(defund 32-bit-segment-start (seg-reg x86)
-  (declare (xargs :stobjs x86
-                  :guard (seg-regp seg-reg)))
-  (mv-let (start size)
-    (32-bit-segment-start-and-size seg-reg x86)
-    (declare (ignore size))
-    start))
-
-(defthm natp-of-32-bit-segment-start
-  (implies (and (seg-regp seg-reg)
-                (x86p x86))
-           (natp (32-bit-segment-start seg-reg x86)))
-  :rule-classes (:rewrite :type-prescription)
-  :hints (("Goal" :in-theory (enable 32-bit-segment-start 32-bit-segment-start-and-size))))
-
-(defthm 32-bit-segment-start-of-xw
-  (implies (and (not (equal :seg-hidden-attr fld))
-                (not (equal :seg-hidden-base fld))
-                (not (equal :seg-hidden-limit fld))
-                (not (equal :msr fld)))
-           (equal (32-bit-segment-start code (xw fld index val x86))
-                  (32-bit-segment-start code x86)))
-  :hints (("Goal" :in-theory (enable 32-bit-segment-start
-                                     32-bit-segment-start-and-size))))
-
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-
-;prove that this follows from the code and stack segment preds
-;todo: what about expand down segments?  maybe those are covered here too
-(defun well-formed-32-bit-segmentp (seg-reg x86)
-  (declare (xargs :stobjs x86
-                  :guard (and (seg-regp seg-reg)
-                              (segment-is-32-bitsp seg-reg x86))))
-  (and (unsigned-byte-p 32 (seg-hidden-basei seg-reg x86))
-       (not (< (seg-visiblei seg-reg x86) 4))
-       (<= (+ (32-bit-segment-start seg-reg x86)
-              (32-bit-segment-size seg-reg x86))
-           (expt 2 32))))
-
-;todo: rename
-(defthm seg-visible-not-equal-0-when-well-formed-32-bit-segmentp
-  (implies (well-formed-32-bit-segmentp seg-reg x86)
-           (not (< (xr :seg-visible seg-reg x86) 4))))
-
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-
-;; Check whether a code segment is readable.
-(defund code-segment-readable-bit (x86)
-  (declare (xargs :stobjs x86))
-  (x86isa::code-segment-descriptor-attributesbits->r (seg-hidden-attri *cs* x86)))
-
-(defthm code-segment-readable-bit-intro
-  (equal (x86isa::code-segment-descriptor-attributesbits->r (xr :seg-hidden-attr *cs* x86))
-         (code-segment-readable-bit x86))
-  :hints (("Goal" :in-theory (enable code-segment-readable-bit))))
-
-(theory-invariant (incompatible (:definition code-segment-readable-bit) (:rewrite code-segment-readable-bit-intro)))
-
-(defthm code-segment-readable-bit-of-xw-irrel
-  (implies (not (equal :seg-hidden-attr fld))
-           (equal (code-segment-readable-bit (xw fld index val x86))
-                  (code-segment-readable-bit x86)))
-  :hints (("Goal" :in-theory (e/d (code-segment-readable-bit)
-                                  (code-segment-readable-bit-intro)))))
-
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-
-;; These do not depend on the code itself:
-;; TODO: Maybe add 32 to the name.
-(defund code-segment-well-formedp (x86)
-  (declare (xargs :stobjs x86))
-  (and (segment-is-32-bitsp *cs* x86) ;; The code segment is a 32-bit segment, not 16-bit:
-       (well-formed-32-bit-segmentp *cs* x86)
-       ;; The code segment is expand-up: the expand-down (e) bit is 0:
-       (equal (segment-expand-down-bit *cs* x86) 0)
-
-       ;; The code segment is readable:
-       (equal (code-segment-readable-bit x86) 1)
-       (let ;; The code segment begins at some unknown (linear) address:
-           ((code-segment-base (seg-hidden-basei *cs* x86)))
-         (unsigned-byte-p 32 code-segment-base) ;needed?
-         )))
-
-(defthm segment-is-32-bitsp-when-code-segment-well-formedp
-  (implies (code-segment-well-formedp x86)
-           (segment-is-32-bitsp *cs* x86))
-  :hints (("Goal" :in-theory (enable code-segment-well-formedp))))
-
-(defthm well-formed-32-bit-segmentp-when-code-segment-well-formedp
-  (implies (code-segment-well-formedp x86)
-           (well-formed-32-bit-segmentp *cs* x86))
-  :hints (("Goal" :in-theory (enable code-segment-well-formedp))))
-
-(defthm code-segment-readable-bit-when-code-segment-well-formedp
-  (implies (code-segment-well-formedp x86)
-           (equal (code-segment-readable-bit x86)
-                  1))
-  :hints (("Goal" :in-theory (enable code-segment-well-formedp))))
-
-(defthm segment-expand-down-bit-of-cs-when-code-segment-well-formedp
-  (implies (code-segment-well-formedp x86)
-           (equal (segment-expand-down-bit *cs* x86)
-                  0))
-  :hints (("Goal" :in-theory (enable code-segment-well-formedp))))
-
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-
-;todo: Do we need to say something about the base+limit not overflowing?
-;; Says that CODE is present in the code segment, starting at OFFSET.
-(defund code-segment-assumptions32-for-code (code
-                                             offset ; offset to the code from the base of the code segment
-                                             x86)
-  (declare (xargs :stobjs x86
-                  :guard (and (natp offset)
-                              (true-listp code)
-                              (acl2::all-unsigned-byte-p 8 code))))
-  (let ( ;; The code segment limit (an offset from the base of the code
-        ;; segment) is some unknown amount large enough for the code
-        ;; to fit:
-        (code-segment-limit (seg-hidden-limiti *cs* x86))
-        (last-byte (+ offset (+ -1 (len code)))))
-    (and
-     ;;(unsigned-byte-p 32 code-segment-limit) ;implied by the above
-
-     ;; The code-segment-limit is large enough for the code to fit in the code segment:
-     (<= last-byte code-segment-limit)
-
-     ;; The program is loaded, starting at the base of the code segment:
-     ;; todo: gen this to indicate some offset from the code-segment-base and constrain the PC to start there.
-     (equal (read-byte-list-from-segment (len code)
-                                         offset
-                                         *cs* x86)
-            code))))
-
-(defthm read-byte-from-segment-when-code-segment-assumptions32-for-code
-  (implies (and (code-segment-assumptions32-for-code code offset x86)
-                ;(syntaxp (quotep code))
-                (<= offset eff-addr)
-                (< eff-addr (+ offset (len code)))
-                (natp offset)
-                (natp eff-addr))
-           (equal (read-byte-from-segment eff-addr *cs* x86)
-                  (nth (- eff-addr offset) code)))
-  :hints (("Goal" :use (:instance read-byte-from-segment-when-equal-of-read-byte-list-from-segment
-                                  (eff-addr2 offset)
-                                  (seg-reg *cs*)
-                                  (n (len code))
-                                  )
-           :in-theory (e/d (code-segment-assumptions32-for-code)
-                           (read-byte-from-segment-when-equal-of-read-byte-list-from-segment)))))
 
 ;; Turn a call of read-*ip into a call of EIP, which is a much simpler function
 ;; Do we need the bvchop?
@@ -555,58 +116,14 @@
                   (bvchop 32 (eip x86))))
   :hints (("Goal" :in-theory (enable x86isa::read-*ip bvchop))))
 
-;; Converting a valid effective address in the code segment to a linear address returns no error:
-(defthm not-mv-nth-0-of-ea-to-la-of-cs
-  (implies (and (not (64-bit-modep x86))
-                (code-segment-assumptions32-for-code code offset x86) ;code is a free var and usually will be a constant
-                (< eff-addr (+ offset (len code)))
-                (<= offset eff-addr)
-                (integerp eff-addr)
-                (natp offset)
-                (x86p x86) ;drop?
-                )
-           (not (mv-nth 0 (ea-to-la *compatibility-mode* eff-addr *cs* 1 x86))))
-  :hints (("Goal" :in-theory (enable ea-to-la code-segment-assumptions32-for-code
-                                     segment-base-and-bounds
-                                     acl2::bvchop-identity))))
+;; Turn a call of read-*sp into a call of ESP, which is a much simpler function.
+(defthm read-*sp-becomes-esp
+  (implies (and (segment-is-32-bitsp *ss* x86)
+                (not (64-bit-modep x86)))
+           (equal (x86isa::read-*sp *compatibility-mode* x86)
+                  (bvchop 32 (esp x86))))
+  :hints (("Goal" :in-theory (enable x86isa::read-*sp esp bvchop))))
 
-;; ;; Under suitable assumptions, we turn rme08 into a call of read-byte-from-segment, which is a much simpler function
-;; (defthm mv-nth-1-of-rme08-of-cs-becomes-read-byte-from-segment
-;;   (implies (and (not (64-bit-modep x86))
-;;                 (app-view x86)
-;;                 (code-segment-assumptions32 code x86) ;code is a free var and usually will be a constant
-;;                 (< eff-addr (len code))
-;;                 (<= 0 eff-addr)
-;;                 (integerp eff-addr)
-;;                 (X86P X86) ;drop?
-;;                 )
-;;            (equal (mv-nth 1 (x86isa::rme08 *compatibility-mode* eff-addr *cs* r-x x86))
-;;                   (read-byte-from-segment eff-addr *cs* x86)))
-;;   :hints (("Goal" :expand (RB-1 1
-;;                                 (BVCHOP 32
-;;                                          (+ EFF-ADDR (XR :SEG-HIDDEN-BASE 1 X86)))
-;;                                 R-X X86)
-;;            :in-theory (enable x86isa::rme08 segment-base-and-bounds rb rb-1 rvm08 n48 read-byte-from-segment))))
-
-;; (defthm mv-nth-1-of-rme08-of-cs-becomes-read-byte-from-segment-gen
-;;   (implies (and (not (64-bit-modep x86))
-;;                 (app-view x86)
-;;                 (code-segment-assumptions32 code x86-2) ;code is a free var and usually will be a constant
-;;                 (code-segment-assumptions32 code x86) ;code is a free var and usually will be a constant
-;;                 (< eff-addr (len code))
-;;                 (<= 0 eff-addr)
-;;                 (integerp eff-addr)
-;;                 (X86P X86) ;drop?
-;;                 )
-;;            (equal (mv-nth 1 (x86isa::rme08 *compatibility-mode* eff-addr *cs* r-x x86))
-;;                   (read-byte-from-segment eff-addr *cs* x86)))
-;;   :hints (("Goal" :expand (RB-1 1
-;;                                 (BVPLUS 32 EFF-ADDR (XR :SEG-HIDDEN-base *cs* X86))
-;;                                 R-X X86)
-;;            :in-theory (e/d (x86isa::rme08 segment-base-and-bounds rb rb-1 rvm08 n48 read-byte-from-segment)
-;;                            (X86ISA::SEG-HIDDEN-LIMITI-IS-N32P
-;;                             X86ISA::SEG-HIDDEN-BASEI-IS-N64P
-;;                             X86ISA::SEG-HIDDEN-ATTRI-IS-N16P)))))
 
 ;; incrementing the eip returns no error:
 (defthm not-mv-nth-0-of-add-to-*ip
@@ -617,9 +134,7 @@
                 (<= offset (+ *IP DELTA))
                 (integerp *ip)
                 (integerp delta)
-                (natp offset)
-                (x86p x86) ;drop?
-                )
+                (natp offset))
            (not (mv-nth 0 (x86isa::add-to-*ip *compatibility-mode* *ip delta x86))))
   :hints (("Goal" :in-theory (enable X86ISA::ADD-TO-*IP
                                      code-segment-assumptions32-for-code
@@ -634,9 +149,7 @@
                 (<= offset (+ *ip delta))
                 (integerp *ip)
                 (integerp delta)
-                (natp offset)
-                (x86p x86) ;drop?
-                )
+                (natp offset))
            (equal (mv-nth 1 (x86isa::add-to-*ip *compatibility-mode* *ip delta x86))
                   (+ *ip delta)))
   :hints (("Goal" :in-theory (enable x86isa::add-to-*ip
@@ -644,79 +157,8 @@
                                      segment-base-and-bounds
                                      acl2::bvchop-identity))))
 
-;;;
-;;; data-segment-writeable-bit
-;;;
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-;; Check whether a data segment is writeable.
-(defund data-segment-writeable-bit (seg-reg x86)
-  (declare (xargs :stobjs x86
-                  :guard (seg-regp seg-reg)))
-  (x86isa::data-segment-descriptor-attributesbits->w (seg-hidden-attri seg-reg x86)))
-
-(defthm data-segment-writeable-bit-intro
-  (equal (x86isa::data-segment-descriptor-attributesbits->w (xr :seg-hidden-attr seg-reg x86))
-         (data-segment-writeable-bit seg-reg x86))
-  :hints (("Goal" :in-theory (enable data-segment-writeable-bit))))
-
-(theory-invariant (incompatible (:definition data-segment-writeable-bit) (:rewrite data-segment-writeable-bit-intro)))
-
-(defthm data-segment-writeable-bit-of-xw-irrel
-  (implies (not (equal :seg-hidden-attr fld))
-           (equal (data-segment-writeable-bit seg-reg (xw fld index val x86))
-                  (data-segment-writeable-bit seg-reg x86)))
-  :hints (("Goal" :in-theory (e/d (data-segment-writeable-bit)
-                                  (data-segment-writeable-bit-intro)))))
-
-(defun stack-segment-assumptions32-helper (stack-segment-base stack-segment-limit esp stack-slots-needed)
-  (declare (xargs :guard (and (unsigned-byte-p 32 stack-segment-base)
-                              (unsigned-byte-p 32 stack-segment-limit)
-                              (unsigned-byte-p 32 esp)
-                              (natp stack-slots-needed))))
-  (let* ( ;; lower limit seems exclusive: see (ss-lower (if (= ss.e 1) (1+ ss.limit) 0)) in add-to-*sp:
-         (relative-lower-bound (+ 1 stack-segment-limit)) ;;  (todo: check this, the limit is exclusive?)
-;          (relative-upper-bound (+ -1 (expt 2 32))) ; a linear address (todo: check this)
-         (available-space (+ 1 (-
-                                (+ -1 esp) ;esp is the lowest occupied address, so ESP-1 is available
-                                  relative-lower-bound))))
-    (and (not (equal 0 stack-segment-limit)) ;todo: think about this
-
-         (<= (bvuminus 32 stack-segment-limit) stack-segment-base)
-
-;(< (+ 3 esp) (+ -1 (expt 2 32))) ;need enough space to store an item on the stack at ESP...
-         (<= (* 4 stack-slots-needed) available-space)
-
-         ;; the stack has enough space to expand downward the given number of slots:
-
-         (natp stack-slots-needed)
-         ;; (<= (+ relative-lower-bound (* 4 (- stack-slots-needed 1)))
-         ;;     esp)
-
-         ;;need to know that the stack frame itself is ok (TODO: how big might it be?  pass in the number of args?)
-         ;; for now, assuming it's at least 12 bytes (RSP, RBP, return address)
-         (<= (+ esp 11) (+ -1 (expt 2 32)))
-         )))
-
-; test: (stack-segment-assumptions32-helper #x7000000 #xffff0000 #xffff7000 10)
-
-;; in a flat model, the stack segment would take up 2^32 bytes, but you can only write above the limit
-(defun stack-segment-assumptions32 (stack-slots-needed x86)
-  (declare (xargs :stobjs x86
-                  :guard (natp stack-slots-needed)))
-  (and ;; the stack segment is a 32-bit segment, not 16-bit:
-   (segment-is-32-bitsp *ss* x86)
-   (well-formed-32-bit-segmentp *ss* x86)
-   (equal (data-segment-writeable-bit *ss* x86) 1)
-   ;; the segment is expand-down (the expand-down (e) bit is 1):
-   (equal (segment-expand-down-bit *ss* x86) 1)
-   (let* ((stack-segment-base (seg-hidden-basei *ss* x86)) ;example: 0, which is essentially #x10000000?
-          ;; limit (effective, offset from base, essentially negative), leaves usable space above the limit:
-          (stack-segment-limit (seg-hidden-limiti *ss* x86)) ;example:  ;#xffff0000
-          (esp (rgfi *rsp* x86)) ;relative to the base? essentially negative? ;example: #xffff7000 (but note that this is an effective address)
-          )
-     (and (unsigned-byte-p 32 stack-segment-base)
-          (unsigned-byte-p 32 esp)
-          (stack-segment-assumptions32-helper stack-segment-base stack-segment-limit esp stack-slots-needed)))))
 
 ;; todo: avoid introducing this by making the addition wrap when introduced
 (defthm slice-63-32-of-+-of-esp-when-stack-segment-assumptions32
@@ -750,6 +192,11 @@
                               unsigned-byte-p
                               bvplus))))
 
+(defthm segment-expand-down-bit-of-ss-when-stack-segment-assumptions32
+  (implies (stack-segment-assumptions32 stack-slots-needed x86)
+           (equal (segment-expand-down-bit *ss* x86)
+                  1)))
+
 (defthm data-segment-writeable-bit-when-stack-segment-assumptions32
   (implies (stack-segment-assumptions32 stack-slots-needed x86)
            (equal (data-segment-writeable-bit *ss* x86)
@@ -769,7 +216,8 @@
   :hints (("Goal" :in-theory (enable esp well-formed-32-bit-segmentp 32-bit-segment-start 32-bit-segment-start-and-size 32-bit-segment-size
                                      segment-min-eff-addr32
                                      segment-max-eff-addr32
-                                     segment-base-and-bounds))))
+                                     segment-base-and-bounds
+                                     seg-hidden-limiti))))
 
 ;; in case we are going to bvlt instead of <
 (defthm not-bvlt-of-esp-when-stack-segment-assumptions32
@@ -779,7 +227,7 @@
                 (<= k (* 4 stack-slots-needed)) ;think about this
                 (x86p x86))
            (not (bvlt 32 (esp x86) k)))
-  :hints (("Goal" :in-theory (enable bvlt esp))))
+  :hints (("Goal" :in-theory (enable bvlt esp seg-hidden-limiti))))
 
 (defthm not-equal-of-esp-when-stack-segment-assumptions32
   (implies (and (stack-segment-assumptions32 stack-slots-needed x86)
@@ -799,14 +247,6 @@
            (not (equal k (esp x86))))
   :hints (("Goal" :in-theory (e/d (bvlt) (stack-segment-assumptions32)))))
 
-;; Turn a call of read-*sp into a call of ESP, which is a much simpler function.
-(defthm read-*sp-becomes-esp
-  (implies (and (segment-is-32-bitsp *ss* x86)
-                (not (64-bit-modep x86)))
-           (equal (x86isa::read-*sp *compatibility-mode* x86)
-                  (bvchop 32 (esp x86))))
-  :hints (("Goal" :in-theory (enable x86isa::read-*sp esp bvchop))))
-
 ;; incrementing the esp returns no error:
 (defthm not-mv-nth-0-of-add-to-*sp
   (implies (and (< delta 0) ;stack is expanding downward (e.g., delta is -4)
@@ -816,20 +256,18 @@
                 (integerp delta)
                 (x86p x86))
            (not (mv-nth 0 (x86isa::add-to-*sp *compatibility-mode* (esp x86) delta x86))))
-  :hints (("Goal" :in-theory (e/d (x86isa::add-to-*sp
-                                   x86isa::check-*sp
-                                   segment-base-and-bounds
-                                   ;;segment-is-32-bitsp-intro-2
-                                   esp
-                                   acl2::bvchop-identity
-                                   )
-                                  (;
-                                   )))))
+  :hints (("Goal" :in-theory (enable x86isa::add-to-*sp
+                                     x86isa::check-*sp
+                                     segment-base-and-bounds
+                                     ;;segment-is-32-bitsp-intro-2
+                                     esp
+                                     acl2::bvchop-identity
+                                     seg-hidden-limiti))))
 
 (defthm not-mv-nth-0-of-add-to-*sp-gen
   (implies (and (<= (+ delta delta2) 0) ;stack is expanding downward (e.g., delta is -4)
                 (stack-segment-assumptions32 stack-slots-needed x86) ;stack-slots-needed is a free var and usually will be a constant
-;(stack-segment-assumptions32 stack-slots-needed x86-2)
+                ;;(stack-segment-assumptions32 stack-slots-needed x86-2)
                 (equal (segment-base-and-bounds *compatibility-mode* *ss* x86)
                        (segment-base-and-bounds *compatibility-mode* *ss* x86-2))
                 (not (64-bit-modep x86-2))
@@ -840,16 +278,14 @@
                 (x86p x86-2)
                 (x86p x86))
            (not (mv-nth 0 (x86isa::add-to-*sp *compatibility-mode* (+ delta2 (esp x86)) delta x86-2))))
-  :hints (("Goal" :in-theory (e/d (x86isa::add-to-*sp
-                                   x86isa::check-*sp
-                                   esp
-                                   segment-base-and-bounds
-                                   ;;segment-is-32-bitsp-intro-2
-                                   ACL2::MOD-BECOMES-BVCHOP-WHEN-POWER-OF-2P
-                                   acl2::bvchop-identity
-                                   )
-                                  (;
-                                   )))))
+  :hints (("Goal" :in-theory (enable x86isa::add-to-*sp
+                                     x86isa::check-*sp
+                                     esp
+                                     segment-base-and-bounds
+                                     ;;segment-is-32-bitsp-intro-2
+                                     ACL2::MOD-BECOMES-BVCHOP-WHEN-POWER-OF-2P
+                                     acl2::bvchop-identity
+                                     seg-hidden-limiti))))
 
 ;ironic name
 (defthm not-mv-nth-0-of-add-to-*sp-gen-special
@@ -878,15 +314,13 @@
                 )
            (equal (mv-nth 1 (x86isa::add-to-*sp *compatibility-mode* (esp x86) delta x86))
                   (+ delta (esp x86))))
-  :hints (("Goal" :in-theory (e/d (x86isa::add-to-*sp
-                                   x86isa::check-*sp
-                                   segment-base-and-bounds
-                                   ;;segment-is-32-bitsp-intro-2
-                                   esp
-                                   acl2::bvchop-identity
-                                   )
-                                  (;
-                                   )))))
+  :hints (("Goal" :in-theory (enable x86isa::add-to-*sp
+                                     x86isa::check-*sp
+                                     segment-base-and-bounds
+                                     ;;segment-is-32-bitsp-intro-2
+                                     esp
+                                     acl2::bvchop-identity
+                                     seg-hidden-limiti))))
 
 (defthm mv-nth-1-of-add-to-*sp-gen
   (implies (and (<= (+ delta delta2) 0) ;stack is expanding downward (e.g., delta is -4)
@@ -902,16 +336,14 @@
                 )
            (equal (mv-nth 1 (x86isa::add-to-*sp *compatibility-mode* (+ delta2 (esp x86)) delta x86-2))
                   (+ delta delta2 (esp x86))))
-  :hints (("Goal" :in-theory (e/d (x86isa::add-to-*sp
-                                   x86isa::check-*sp
-                                   esp
-                                   segment-base-and-bounds
-                                   ;;segment-is-32-bitsp-intro-2
-                                   ACL2::MOD-BECOMES-BVCHOP-WHEN-POWER-OF-2P
-                                   acl2::bvchop-identity
-                                   )
-                                  (;
-                                   )))))
+  :hints (("Goal" :in-theory (enable x86isa::add-to-*sp
+                                     x86isa::check-*sp
+                                     esp
+                                     segment-base-and-bounds
+                                     ;;segment-is-32-bitsp-intro-2
+                                     ACL2::MOD-BECOMES-BVCHOP-WHEN-POWER-OF-2P
+                                     acl2::bvchop-identity
+                                     seg-hidden-limiti))))
 
 ;ironic name
 (defthm mv-nth-1-of-add-to-*sp-gen-special
@@ -944,7 +376,7 @@
            (equal (mv-nth 1 (x86isa::add-to-*sp *compatibility-mode* (esp x86) delta x86-2))
                   (bvplus 32 delta (esp x86))))
   :hints (("Goal" :use (:instance mv-nth-1-of-add-to-*sp-gen (delta2 0))
-           :in-theory (e/d (esp) (mv-nth-1-of-add-to-*sp-gen)))))
+           :in-theory (e/d (esp seg-hidden-limiti) (mv-nth-1-of-add-to-*sp-gen)))))
 
 ;; (defthm not-mv-nth-0-of-WME-SIZE$inline
 ;;   (implies (and (< delta 0) ;stack is expanding downward (e.g., delta is -4)
@@ -970,6 +402,7 @@
 ;;          (64-bit-modep x86))
 ;;   :hints (("Goal" :in-theory (enable x86isa::write-*sp))))
 
+;mixes levels
 (defthm xr-of-!memi-irrel
   (implies (not (equal fld :mem))
            (equal (XR fld seg-reg (!MEMI i v x86))
@@ -987,17 +420,9 @@
                 (<= (- delta) (* 4 (+ -1 stack-slots-needed))) ;gen?
                 (integerp delta)
                 (< delta 0)
-                (natp stack-slots-needed)
-                (x86p x86) ;;drop?
-                )
-           (<= 0
-               (+ delta (xr :rgf *rsp* x86))))
-  :hints (("Goal" :in-theory (enable stack-segment-assumptions32))))
-
-(defthm segment-expand-down-bit-of-ss-when-stack-segment-assumptions32
-  (implies (stack-segment-assumptions32 stack-slots-needed x86)
-           (equal (segment-expand-down-bit *ss* x86)
-                  1)))
+                (natp stack-slots-needed))
+           (<= 0 (+ delta (xr :rgf *rsp* x86))))
+  :hints (("Goal" :in-theory (enable stack-segment-assumptions32 seg-hidden-limiti))))
 
 ;the access must be above the limit to be legal
 (defthm stack-access-in-bounds-lemma-2
@@ -1008,7 +433,7 @@
                 (natp stack-slots-needed))
            (< (xr :seg-hidden-limit 2 x86)
               (+ delta (bvchop 32 (xr :rgf *rsp* x86)))))
-  :hints (("Goal" :in-theory (enable stack-segment-assumptions32))))
+  :hints (("Goal" :in-theory (enable stack-segment-assumptions32 seg-hidden-limiti))))
 
 ;the access must be above the limit to be legal
 (defthm stack-access-in-bounds-lemma-3
@@ -1131,49 +556,18 @@
   (implies (and (not (64-bit-modep x86))
                 (segment-is-32-bitsp *ss* x86))
            (equal (x86isa::write-*sp *compatibility-mode* x86isa::*sp x86)
-                  (xw :rgf *rsp* (bvchop 32 x86isa::*sp)
-                      x86)))
+                  (xw :rgf *rsp* (bvchop 32 x86isa::*sp) x86)))
   :hints (("Goal" :in-theory (enable x86isa::write-*sp))))
 
 (defthm bvchop-of-decrement-esp-hack
-  (implies (and (stack-segment-assumptions32 10 x86)
-                (x86p x86) ;;drop?
+  (implies (and (stack-segment-assumptions32 10 x86) ;gen?
+                ;; (x86p x86) ;;drop?
                 )
            (equal (BVCHOP 32 (+ -4 (ESP X86)))
                   (+ -4 (ESP X86))))
-  :hints (("Goal" :in-theory (enable esp acl2::bvchop-of-sum-cases))))
+  :hints (("Goal" :in-theory (enable esp acl2::bvchop-of-sum-cases seg-hidden-limiti))))
 
-(defthm code-segment-well-formedp-of-xw
-  (implies (and (not (equal :mem fld))
-                (not (equal :seg-hidden-attr fld))
-                (not (equal :seg-hidden-base fld))
-                (not (equal :seg-hidden-limit fld))
-                (not (equal :seg-visible fld))
-                (not (equal :msr fld)))
-           (equal (code-segment-well-formedp (xw fld index val x86))
-                  (code-segment-well-formedp x86)))
-  :hints (("Goal" :in-theory (e/d (code-segment-well-formedp)
-                                  (;; x86isa::seg-hidden-basei-is-n64p
-                                   ;; x86isa::seg-hidden-limiti-is-n32p
-                                   ;; x86isa::seg-hidden-attri-is-n16p
-                                   )))))
-
-(defthm code-segment-assumptions32-for-code-of-xw
-  (implies (and (not (equal :mem fld))
-                (not (equal :seg-hidden-attr fld))
-                (not (equal :seg-hidden-base fld))
-                (not (equal :seg-hidden-limit fld))
-                (not (equal :seg-visible fld))
-                (not (equal :msr fld)))
-           (equal (code-segment-assumptions32-for-code code offset (xw fld index val x86))
-                  (code-segment-assumptions32-for-code code offset x86)))
-  :hints (("Goal" :in-theory (e/d (code-segment-assumptions32-for-code)
-                                  (;; x86isa::seg-hidden-basei-is-n64p
-                                   ;; x86isa::seg-hidden-limiti-is-n32p
-                                   ;; x86isa::seg-hidden-attri-is-n16p
-                                   )))))
-
-
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 ;; lower1 and lower2 are linear addresses
 (defund segments-separate-helper (lower1 size1 lower2 size2)
@@ -1227,52 +621,9 @@
   (segments-separate *cs* *ss* x86))
 
 
-
-
-
-(defthm write-byte-to-segment-of-write-byte-to-segment-both
-  (implies (and (syntaxp (acl2::smaller-termp eff-addr2 eff-addr1))
-                (integerp eff-addr1)
-                (integerp eff-addr2)
-                (x86p x86))
-           (equal (write-byte-to-segment eff-addr1 seg-reg val1 (write-byte-to-segment eff-addr2 seg-reg val2 x86))
-                  (if (equal (bvchop 32 eff-addr1)
-                             (bvchop 32 eff-addr2))
-                      (write-byte-to-segment eff-addr1 seg-reg val1 x86)
-                    (write-byte-to-segment eff-addr2 seg-reg val2 (write-byte-to-segment eff-addr1 seg-reg val1 x86)))))
-  :hints (("Goal" :in-theory (enable write-byte-to-segment acl2::bvchop-of-+-becomes-bvplus))))
-
-(defthm write-byte-to-segment-of-write-byte-to-segment-same
-  (implies (and (integerp eff-addr)
-                (x86p x86))
-           (equal (write-byte-to-segment eff-addr seg-reg val1 (write-byte-to-segment eff-addr seg-reg val2 x86))
-                  (write-byte-to-segment eff-addr seg-reg val1 x86)))
-  :hints (("Goal" :in-theory (enable write-byte-to-segment acl2::bvchop-of-+-becomes-bvplus))))
-
-(defthmd write-to-segment-of-write-byte-to-segment
-  (implies (and (integerp eff-addr1)
-                (integerp eff-addr2)
-                (<= n (bvchop 32 (- eff-addr2 eff-addr1)))
-                (x86p x86))
-           (equal (write-to-segment n eff-addr1 seg-reg val1 (write-byte-to-segment eff-addr2 seg-reg val2 x86))
-                  (write-byte-to-segment eff-addr2 seg-reg val2 (write-to-segment n eff-addr1 seg-reg val1 x86))))
-  :hints (("subgoal *1/2" :cases ((equal (bvchop 32 eff-addr1)
-                                         (bvchop 32 eff-addr2))))
-          ("Goal" :induct (write-to-segment n eff-addr1 seg-reg val1 x86)
-           :expand (write-to-segment n eff-addr1 seg-reg val1
-                                     (write-byte-to-segment eff-addr2 seg-reg val2 x86))
-           :in-theory (e/d (write-to-segment bvplus acl2::bvchop-of-sum-cases)
-                           (;
-                            )))))
-
-(defthm x86p-of-write-to-segment
-  (implies (x86p x86)
-           (x86p (write-to-segment n eff-addr seg-reg val x86)))
-  :hints (("Goal" :in-theory (enable write-to-segment))))
-
 ;; Check whether the effective address EFF-ADDR is a valid effective address
 ;; in the segment indicated by SEG-REG.
-(defun eff-addr-okp (eff-addr seg-reg x86)
+(defund eff-addr-okp (eff-addr seg-reg x86)
   (declare (xargs :guard (and (seg-regp seg-reg)
                               (segment-is-32-bitsp seg-reg x86)
                               (integerp eff-addr))
@@ -1296,7 +647,78 @@
 (defthm eff-addrs-okp-of-1
   (equal (eff-addrs-okp 1 eff-addr seg-reg x86)
          (eff-addr-okp eff-addr seg-reg x86))
-  :hints (("Goal" :in-theory (enable fix))))
+  :hints (("Goal" :in-theory (enable fix eff-addr-okp))))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+;; rules about ea-to-la
+
+(defthm mv-nth-0-of-ea-to-la
+  (implies (and (or (equal seg-reg *cs*)
+                    (equal seg-reg *ss*)
+                    (not (< (xr :seg-visible seg-reg x86) 4)) ; avoid null segment selector (see what ea-to-la does)
+                    ))
+           (iff (mv-nth 0 (ea-to-la *compatibility-mode* eff-addr seg-reg nbytes x86))
+                (not (eff-addrs-okp nbytes eff-addr seg-reg x86))))
+  :hints (("Goal" :in-theory (enable ea-to-la segment-max-eff-addr32 segment-base-and-bounds segment-min-eff-addr32 seg-visiblei))))
+
+;move to different file
+; no check on bytes beyond the first (nbytes is ignored in this mode)
+(defthm mv-nth-0-of-ea-to-la-in-64-bit-mode-not-fs/gs
+  (implies (and (not (equal seg-reg *fs*))
+                (not (equal seg-reg *gs*)))
+           (iff (mv-nth 0 (ea-to-la *64-bit-mode* eff-addr seg-reg nbytes x86))
+                (not (canonical-address-p eff-addr))))
+  :hints (("Goal" :in-theory (enable ea-to-la segment-max-eff-addr32 segment-base-and-bounds segment-min-eff-addr32))))
+
+;; Converting a valid effective address in the code segment to a linear address returns no error:
+(defthm not-mv-nth-0-of-ea-to-la-of-cs
+  (implies (and (not (64-bit-modep x86))
+                (code-segment-assumptions32-for-code code offset x86) ;code is a free var and usually will be a constant
+                (< eff-addr (+ offset (len code)))
+                (<= offset eff-addr)
+                (integerp eff-addr)
+                (natp offset))
+           (not (mv-nth 0 (ea-to-la *compatibility-mode* eff-addr *cs* 1 x86))))
+  :hints (("Goal" :in-theory (enable ea-to-la code-segment-assumptions32-for-code
+                                     segment-base-and-bounds
+                                     acl2::bvchop-identity))))
+
+;; I wonder if this fact would let us drop some checks from the model
+;rename
+(defthm canonical-address-p-of-mv-nth-1-of-ea-to-la
+  (canonical-address-p (mv-nth 1 (ea-to-la *compatibility-mode* eff-addr seg-reg nbytes x86)))
+  :hints (("Goal" :in-theory (enable ea-to-la))))
+
+(defthm fix-of-mv-nth-1-of-ea-to-la
+  (equal (fix (mv-nth 1 (ea-to-la proc-mode eff-addr seg-reg nbytes x86)))
+         (mv-nth 1 (ea-to-la proc-mode eff-addr seg-reg nbytes x86)))
+  :hints (("Goal" :in-theory (enable ea-to-la canonical-address-p))))
+
+;; I wonder if this fact would let us drop come checks from the model
+;rename
+(defthm canonical-address-p-of-+-of-mv-nth-1-of-ea-to-la
+  (implies (and (signed-byte-p 47 k) ;gen?
+                ;; (equal seg-reg *ss*)
+                )
+           (canonical-address-p (+ k (mv-nth 1 (ea-to-la *compatibility-mode* eff-addr seg-reg nbytes x86)))))
+  :hints (("Goal" :in-theory (enable ea-to-la SIGNED-BYTE-P CANONICAL-ADDRESS-P))))
+
+(defthm canonical-address-p-of-+-of-ea-to-la-last-address
+  (implies (and (eff-addrs-okp nbytes eff-addr seg-reg x86)
+                (natp eff-addr)
+                (<= (+ nbytes eff-addr) (expt 2 32))
+                (natp nbytes)
+                )
+           (canonical-address-p (+ -1 nbytes (mv-nth 1 (ea-to-la 1 eff-addr seg-reg nbytes x86)))))
+  :hints (("Goal" :in-theory (enable canonical-address-p
+                                     signed-byte-p
+                                     (:e expt)
+                                     ifix
+                                     bvplus
+                                     ea-to-la))))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
   ;; (if (equal (segment-expand-down-bit seg-reg x86) 0)
   ;;     ;;expand-up segment:
@@ -1342,7 +764,9 @@
                                                           32-bit-segment-start
                                                           SEGMENT-MIN-EFF-ADDR32
                                                           SEGMENT-MAX-EFF-ADDR32
-                                                          acl2::bvchop-identity)
+                                                          acl2::bvchop-identity
+                                                          eff-addr-okp
+                                                          seg-hidden-limiti)
                                   ( ;acl2::bvchop-+-cancel-seconds
                                    ;x86isa::msri$inline
                                    ;acl2::bvminus-becomes-bvplus-of-bvuminus
@@ -1377,7 +801,8 @@
                             write-to-segment
                             write-to-segment-of-write-byte-to-segment
                             SEGMENT-MIN-EFF-ADDR32
-                            SEGMENT-Max-EFF-ADDR32)
+                            SEGMENT-Max-EFF-ADDR32
+                            eff-addr-okp)
                            (READ-BYTE-FROM-SEGMENT)))))
 
 (local (in-theory (disable well-formed-32-bit-segmentp)))
@@ -1398,7 +823,8 @@
                   (bvchop 32 (xr :seg-hidden-limit seg-reg x86))))
   :hints (("Goal" :in-theory (e/d (segment-max-eff-addr32
                                    segment-base-and-bounds
-                                   well-formed-32-bit-segmentp)
+                                   well-formed-32-bit-segmentp
+                                   seg-hidden-limiti)
                                   (;; x86isa::seg-hidden-basei-is-n64p
                                    ;; x86isa::seg-hidden-limiti-is-n32p
                                    ;; x86isa::seg-hidden-attri-is-n16p
@@ -1429,7 +855,7 @@
                 (not (equal fld :msr)))
            (equal (well-formed-32-bit-segmentp seg-reg1 (xw fld index val x86))
                   (well-formed-32-bit-segmentp seg-reg1 x86)))
-  :hints (("Goal" :in-theory (enable well-formed-32-bit-segmentp))))
+  :hints (("Goal" :in-theory (enable well-formed-32-bit-segmentp seg-hidden-limiti seg-visiblei seg-hidden-basei))))
 
 (defthm bvchop-32-of-xr-seg-hidden-limit
   (implies (x86p x86)
@@ -1437,41 +863,7 @@
                   (xr :seg-hidden-limit seg-reg x86)))
   :hints (("Goal" :in-theory (enable acl2::bvchop-identity))))
 
-(defthm mv-nth-1-of-rme08-of-ss-becomes-read-byte-from-segment
-  (implies (and (stack-segment-assumptions32 stack-slots-needed x86) ;code is a free var and usually will be a constant
-                (not (64-bit-modep x86))
-                (app-view x86)
-                (< (bvuminus 32 (* 4 stack-slots-needed)) eff-addr)
-;                (<= 0 eff-addr)
-                (unsigned-byte-p 32 eff-addr) ;; (integerp eff-addr)
-                (x86p x86) ;drop?
-                (natp stack-slots-needed)
-                (< 0 stack-slots-needed) ;todo think
-;                (< stack-slots-needed 100) ;gen
-;                (equal stack-slots-needed 20) ;drop
-                )
-           (equal (mv-nth 1 (x86isa::rme08 *compatibility-mode* eff-addr *ss* r-x x86))
-                  (read-byte-from-segment eff-addr *ss* x86)))
-  :hints (("Goal"
-           :expand ((rb 1
-                        (+ -4294967296
-                           eff-addr (xr :seg-hidden-base 2 x86))
-                        r-x x86)
-                    (rb-1 1
-                          (mv-nth 1 (ea-to-la 1 eff-addr 2 1 x86))
-                          r-x x86))
-           :in-theory (e/d (x86isa::rme08 segment-base-and-bounds rb rb-1 rvm08 n48 read-byte-from-segment unsigned-byte-p
-                                          rml08
-                                          bvuminus
-                                          bvplus
-                                          BVMINUS
-                                          acl2::bvchop-of-sum-cases
-                                          ea-to-la
-                                          ACL2::ASH-0 ; why?
-                                          acl2::bvchop-identity
-                                          )
-                           (;ACL2::BVMINUS-BECOMES-BVPLUS-OF-BVUMINUS
-                            )))))
+
 
 (defthm segment-is-32-bitsp-when-stack-segment-assumptions32
   (implies (stack-segment-assumptions32 stack-slots-needed x86)
@@ -1486,7 +878,7 @@
                 (integerp k)
                 (x86p x86))
            (natp (+ k (esp x86))))
-  :hints (("Goal" :in-theory (enable esp))))
+  :hints (("Goal" :in-theory (enable esp seg-hidden-limiti seg-visiblei seg-hidden-basei))))
 
 (defthm not-<-of-32-bit-segment-size
   (implies (and (code-segment-assumptions32-for-code code offset x86)
@@ -1494,7 +886,7 @@
                 (<= k (+ offset (len code)))
                 (x86p x86))
            (not (< (32-bit-segment-size *cs* x86) k)))
-  :hints (("Goal" :in-theory (enable code-segment-assumptions32-for-code))))
+  :hints (("Goal" :in-theory (enable code-segment-assumptions32-for-code seg-hidden-limiti seg-visiblei seg-hidden-basei))))
 
 (defthm <-of-32-bit-segment-size-helper
   (implies (and (stack-segment-assumptions32 stack-slots-needed x86)
@@ -1508,7 +900,8 @@
                                    bvuminus
                                    bvminus
                                    bvplus
-                                   acl2::bvchop-of-sum-cases)
+                                   acl2::bvchop-of-sum-cases
+                                   seg-hidden-limiti seg-visiblei seg-hidden-basei)
                                   (;acl2::bvminus-becomes-bvplus-of-bvuminus
                                    )))))
 
@@ -1537,7 +930,8 @@
                                    bvminus
                                    bvplus
                                    acl2::bvchop-of-sum-cases
-                                   esp)
+                                   esp
+                                   seg-hidden-limiti seg-visiblei seg-hidden-basei)
                                   (;acl2::bvminus-becomes-bvplus-of-bvuminus
                                    )))))
 
@@ -1589,19 +983,6 @@
                                segment-max-eff-addr32-bound-when-stack-segment-assumptions32
                                STACK-SEGMENT-ASSUMPTIONS32))))
 
-;slow
-(defthm eip-of-xw-irrel
-  (implies (not (equal fld :rip))
-           (equal (eip (xw fld index value x86))
-                  (eip x86)))
-  :hints (("Goal" :in-theory (enable eip))))
-
-;drop? move?
-(defthm eip-of-xw-of-rip
-  (equal (eip (xw :rip nil value x86))
-         (bvchop 32 value))
-  :hints (("Goal" :in-theory (enable eip))))
-
 (defthm eff-addr-okp-when-code-segment-assumptions32-for-code
   (implies (and (code-segment-assumptions32-for-code code offset x86-2) ;binds the free var
                 (code-segment-assumptions32-for-code code offset x86)
@@ -1612,7 +993,7 @@
                 (natp offset)
                 (x86p x86))
            (eff-addr-okp eff-addr *cs* x86))
-  :hints (("Goal" :in-theory (enable code-segment-assumptions32-for-code))))
+  :hints (("Goal" :in-theory (enable code-segment-assumptions32-for-code eff-addr-okp seg-hidden-limiti seg-visiblei seg-hidden-basei))))
 
 (defthm eff-addrs-okp-when-code-segment-assumptions32-for-code
   (implies (and (code-segment-assumptions32-for-code code offset x86-2) ;binds the free var
@@ -1625,7 +1006,7 @@
                 (natp offset)
                 (x86p x86))
            (eff-addrs-okp n eff-addr *cs* x86))
-  :hints (("Goal" :in-theory (enable code-segment-assumptions32-for-code))))
+  :hints (("Goal" :in-theory (enable code-segment-assumptions32-for-code seg-hidden-limiti seg-visiblei seg-hidden-basei))))
 
 ;could widen these ranges
 (defthm SIGNED-BYTE-P-of-+-of-esp
@@ -1704,21 +1085,6 @@
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 
-;; I wonder if this fact would let us drop come checks from the model
-(defthm canonical-address-p-of-mv-nth-1-of-ea-to-la-of-cs
-  (canonical-address-p (mv-nth 1 (ea-to-la *compatibility-mode* eff-addr *cs* nbytes x86)))
-  :hints (("Goal" :in-theory (enable ea-to-la))))
-
-;; I wonder if this fact would let us drop come checks from the model
-(defthm canonical-address-p-of-mv-nth-1-of-ea-to-la-of-ss
-  (canonical-address-p (mv-nth 1 (ea-to-la *compatibility-mode* eff-addr *ss* nbytes x86)))
-  :hints (("Goal" :in-theory (enable ea-to-la))))
-
-(defthm fix-of-mv-nth-1-of-ea-to-la
-  (equal (fix (mv-nth '1 (ea-to-la proc-mode eff-addr seg-reg nbytes x86)))
-         (mv-nth '1 (ea-to-la proc-mode eff-addr seg-reg nbytes x86)))
-  :hints (("Goal" :in-theory (enable ea-to-la))))
-
 ;; (defthm read-of-ea-to-la-becomes-read-byte-from-segment
 ;;   (implies (and (eff-addrs-okp nbytes eff-addr seg-reg x86)
 ;;                 (equal (ea-to-la *compatibility-mode* eff-addr seg-reg nbytes x86-2)
@@ -1741,21 +1107,9 @@
 ;;                                      segment-min-eff-addr32
 ;;                                      segment-max-eff-addr32))))
 
-(defthm mv-nth-0-of-ea-to-la
-  (implies (and (or (equal seg-reg *cs*)
-                    (equal seg-reg *ss*)
-                    (not (< (xr :seg-visible seg-reg x86) 4)))
-                (x86p x86))
-           (iff (mv-nth 0 (ea-to-la *compatibility-mode* eff-addr seg-reg nbytes x86))
-                (not (eff-addrs-okp nbytes eff-addr seg-reg x86))))
-  :hints (("Goal" :in-theory (enable ea-to-la segment-max-eff-addr32 segment-base-and-bounds segment-min-eff-addr32))))
 
-;; I wonder if this fact would let us drop come checks from the model
-(defthm canonical-address-p-of-+-of-mv-nth-1-of-ea-to-la-of-ss
-  (implies (and (signed-byte-p 33 k) ;gen?
-                )
-           (canonical-address-p (+ k (mv-nth 1 (ea-to-la *compatibility-mode* eff-addr *ss* nbytes x86)))))
-  :hints (("Goal" :in-theory (enable ea-to-la SIGNED-BYTE-P CANONICAL-ADDRESS-P))))
+
+
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -1817,15 +1171,15 @@
   (implies (not (equal *rsp* reg))
            (equal (stack-segment-assumptions32 stack-slots-needed (xw :rgf reg val x86))
                   (stack-segment-assumptions32 stack-slots-needed x86)))
-  :hints (("Goal" :in-theory (e/d (stack-segment-assumptions32)
+  :hints (("Goal" :in-theory (e/d (stack-segment-assumptions32 seg-hidden-limiti seg-visiblei seg-hidden-basei)
                                   (;; x86isa::rgfi-is-i64p
                                    ;; x86isa::seg-hidden-basei-is-n64p
                                    ;; x86isa::seg-hidden-limiti-is-n32p
                                    ;; x86isa::seg-hidden-attri-is-n16p
-                                   )))))
+                                    )))))
 
 ;slow
-;mixed normal forms
+;mixes normal forms
 (defthmd esp-of-xw-irrel
   (implies (not (and (equal :rgf fld)
                      (equal *rsp* index)))
@@ -1834,7 +1188,8 @@
   :hints (("Goal" :in-theory (enable esp))))
 
 ;move?
-;mixed normal forms
+;mixes normal forms
+;combine with the above?
 (defthmd esp-of-xw-of-rgf-and-rsp
   (equal (esp (xw :rgf *rsp* val x86))
          (bvchop 32 val))
@@ -1850,7 +1205,8 @@
                 (<= (* -4 stack-slots-needed) off)
                 (x86p x86))
            (eff-addr-okp (+ off (esp x86)) *ss* x86-2))
-  :hints (("Goal" :in-theory (enable esp segment-max-eff-addr32 segment-min-eff-addr32 SEGMENT-BASE-AND-BOUNDS))))
+  :hints (("Goal" :in-theory (enable esp segment-max-eff-addr32 segment-min-eff-addr32 SEGMENT-BASE-AND-BOUNDS eff-addr-okp
+                                     seg-hidden-limiti seg-visiblei seg-hidden-basei))))
 
 (defthm eff-addr-okp-of-esp
   (implies (and (stack-segment-assumptions32 stack-slots-needed x86) ;binds stack-slots-needed
@@ -1862,7 +1218,8 @@
 ;                (x86p x86-2)
                 )
            (eff-addr-okp (esp x86) *ss* x86-2))
-  :hints (("Goal" :in-theory (enable esp segment-max-eff-addr32 segment-min-eff-addr32 SEGMENT-BASE-AND-BOUNDS))))
+  :hints (("Goal" :in-theory (enable esp segment-max-eff-addr32 segment-min-eff-addr32
+                                     seg-hidden-limiti seg-visiblei seg-hidden-basei SEGMENT-BASE-AND-BOUNDS eff-addr-okp))))
 
 (defthm eff-addr-okp-of-+-of-esp-positive-offset
   (implies (and (natp off)
@@ -1875,7 +1232,8 @@
 ;                (x86p x86-2)
                 )
            (eff-addr-okp (+ off (esp x86)) *ss* x86-2))
-  :hints (("Goal" :in-theory (enable esp segment-max-eff-addr32 segment-min-eff-addr32 SEGMENT-BASE-AND-BOUNDS))))
+  :hints (("Goal" :in-theory (enable esp segment-max-eff-addr32 segment-min-eff-addr32 SEGMENT-BASE-AND-BOUNDS eff-addr-okp
+                                     seg-hidden-limiti seg-visiblei seg-hidden-basei))))
 
 
 
@@ -1950,7 +1308,8 @@
                                      esp
                                      segment-base-and-bounds
                                      ;;segment-is-32-bitsp-intro-2
-                                     acl2::bvchop-identity))))
+                                     acl2::bvchop-identity
+                                     seg-hidden-limiti seg-visiblei seg-hidden-basei))))
 
 
 ;; ;todo: don't go via read (that should be for 64-bit only)
@@ -2040,7 +1399,8 @@
            (eff-addrs-okp n (+ k (esp x86)) *ss* x86))
   :hints (("Goal" :in-theory (enable esp SEGMENT-MAX-EFF-ADDR32
                                      SEGMENT-MIN-EFF-ADDR32
-                                     SEGMENT-BASE-AND-BOUNDS))))
+                                     SEGMENT-BASE-AND-BOUNDS
+                                     seg-hidden-limiti seg-visiblei seg-hidden-basei))))
 
 (defthm esp-bound
   (implies (and (stack-segment-assumptions32 stack-slots-needed x86-orig) ;binds the free var stack-slots-needed
@@ -2063,106 +1423,11 @@
                               stack-segment-assumptions32
                               segment-max-eff-addr32
                               segment-base-and-bounds
-                              segment-min-eff-addr32))))
+                              segment-min-eff-addr32
+                              seg-hidden-limiti seg-visiblei seg-hidden-basei))))
 
 
 
-;or have this chop
-;; (defun sep-eff-addr-ranges (eff-addr1 n1 eff-addr2 n2)
-;;   (or (<= (+ n1 eff-addr1) eff-addr2)
-;;       (<= (+ n2 eff-addr2) eff-addr1)))
-
-;(local (in-theory (disable acl2::bvminus-becomes-bvplus-of-bvuminus)))
-
-;; Check whether the ranges of effective addresses (which may wrap around mod 2^32) are disjoint.
-;uses cyclic ranges
-(defun sep-eff-addr-ranges (eff-addr1 n1 eff-addr2 n2)
-  (declare (xargs :guard (and (unsigned-byte-p 32 eff-addr1)
-                              (unsigned-byte-p 32 eff-addr2)
-                              (unsigned-byte-p 32 n2)
-                              (unsigned-byte-p 32 n1))))
-  (or (zp n1)
-      (zp n2)
-      (and (bvle 32 n1 (bvminus 32 eff-addr2 eff-addr1))
-           (bvle 32 n2 (bvminus 32 eff-addr1 eff-addr2)))))
-
-(defthm sep-eff-addr-ranges-of-0-arg2
-  (sep-eff-addr-ranges eff-addr1 0 eff-addr2 n2))
-
-(defthm sep-eff-addr-ranges-of-0-arg4
-  (sep-eff-addr-ranges eff-addr1 n1 eff-addr2 0))
-
-(defthm sep-eff-addr-ranges-of-all-but-first
-  (implies (and (sep-eff-addr-ranges eff-addr1 n1 eff-addr2 n2)
-                (integerp eff-addr1)
-                (integerp eff-addr2)
-                (unsigned-byte-p 32 n2) ;gen?
-                (unsigned-byte-p 32 n1) ;gen?
-                )
-           (sep-eff-addr-ranges (+ 1 eff-addr1) (+ -1 n1) eff-addr2 n2))
-  :hints (("Goal" :in-theory (enable bvlt
-                                     bvplus
-                                     bvuminus
-                                     bvminus
-                                     acl2::bvchop-of-sum-cases))))
-
-(defthm sep-eff-addr-ranges-of-all-but-first-alt
-  (implies (and (sep-eff-addr-ranges eff-addr1 n1 eff-addr2 n2)
-                (integerp eff-addr1)
-                (integerp eff-addr2)
-                (unsigned-byte-p 32 n2)
-                (unsigned-byte-p 32 n1))
-           (sep-eff-addr-ranges eff-addr1 n1 (+ 1 eff-addr2) (+ -1 n2)))
-  :hints (("Goal"
-           :in-theory (enable bvlt
-                              bvplus
-                              bvuminus
-                              bvminus
-                              acl2::bvchop-of-sum-cases))))
-
-(defthm sep-eff-addr-ranges-of-all-but-first-alt-alt
-  (implies (and (sep-eff-addr-ranges eff-addr2 n2 eff-addr1 n1)
-                (integerp eff-addr1)
-                (integerp eff-addr2)
-                (unsigned-byte-p 32 n2)
-                (unsigned-byte-p 32 n1))
-           (sep-eff-addr-ranges (+ 1 eff-addr1) (+ -1 n1) eff-addr2 n2))
-  :hints (("Goal" :in-theory (enable bvlt
-                                     bvplus
-                                     bvuminus
-                                     bvminus
-                                     acl2::bvchop-of-sum-cases))))
-
-;; potentially could mess things up
-(defthmd sep-eff-addr-ranges-swap
-  (implies (syntaxp (acl2::smaller-termp eff-addr2 eff-addr1))
-           (equal (sep-eff-addr-ranges eff-addr1 n1 eff-addr2 n2)
-                  (sep-eff-addr-ranges eff-addr2 n2 eff-addr1 n1)))
-  :hints (("Goal" :in-theory (enable sep-eff-addr-ranges))))
-
-(defthm sep-eff-addr-ranges-monotone-arg2
-  (implies (and (sep-eff-addr-ranges eff-addr1 n1+ eff-addr2 n2)
-                (<= n1 n1+)
-                (unsigned-byte-p 32 n1)
-                (unsigned-byte-p 32 n1+))
-           (sep-eff-addr-ranges eff-addr1 n1 eff-addr2 n2))
-  :hints (("Goal"
-           :in-theory (enable sep-eff-addr-ranges
-                              bvlt
-                              bvplus
-                              bvuminus
-                              bvminus
-                              acl2::bvchop-of-sum-cases))))
-
-(defthm sep-eff-addr-ranges-of-1-arg2-adjacent
-  (implies (and (integerp eff-addr)
-                (unsigned-byte-p 32 n))
-           (sep-eff-addr-ranges eff-addr 1 (+ 1 eff-addr) n))
-  :hints (("Goal" :in-theory (enable bvlt
-                                     bvplus
-                                     bvuminus
-                                     bvminus
-                                     acl2::bvchop-of-sum-cases))))
 
 (local (acl2::limit-expt)) ;prevent crashes
 
@@ -2612,79 +1877,66 @@
                                      segment-base-and-bounds
                                      ;;segment-is-32-bitsp-intro-2
                                      acl2::bvchop-identity
-                                     ))))
+                                     seg-hidden-limiti seg-visiblei seg-hidden-basei))))
 
 (defthm segments-separate-of-code-and-stack
   (implies (code-and-stack-segments-separate x86)
            (segments-separate *cs* *ss* x86))
   :hints (("Goal" :in-theory (enable code-and-stack-segments-separate))))
 
-; not strictly necessary since not-mv-nth-0-of-rme-size$inline should fire, but this can get rid of irrelevant stuff
-(defthm x86isa::mv-nth-0-of-rme-size-of-xw-when-app-view
-  (implies (and (not (equal fld :mem))
-                (not (equal fld :app-view))
-                (not (equal fld :seg-hidden-attr))
-                (not (equal fld :seg-hidden-base))
-                (not (equal fld :seg-hidden-limit))
-                (not (equal fld :seg-visible))
-                (not (equal fld :msr))
-                (app-view x86))
-           (equal (mv-nth 0 (x86isa::rme-size$inline proc-mode nbytes eff-addr seg-reg r-x check-alignment? (xw fld index val x86) mem-ptr?))
-                  (mv-nth 0 (x86isa::rme-size$inline proc-mode nbytes eff-addr seg-reg r-x check-alignment? x86 mem-ptr?))))
-  :hints (("Goal" :in-theory (e/d (x86isa::rme-size) (ea-to-la
-                                                      x86isa::rml-size$inline
-                                                      x86isa::ea-to-la-is-i48p-when-no-error)))))
-
 (defthm not-mv-nth-0-of-rme-size$inline
   (implies (and (eff-addrs-okp nbytes eff-addr seg-reg x86)
-                (<= nbytes (expt 2 32))
-                (natp nbytes)
+                (integerp eff-addr)
+                (member-equal nbytes '(1 2 4 6 8 10 16 32 64)) ; more generous than the guard (allows 64)
+                ;(<= nbytes (expt 2 32))
+                ;(posp nbytes)
                 (implies (and (equal seg-reg *cs*)
                               (equal r-x :r))
                          (equal 1 (code-segment-readable-bit x86)))
-                 (or (equal seg-reg *cs*)
-                     (equal seg-reg *ss*)
-                     (not (< (xr :seg-visible seg-reg x86) 4)))
+                (or (equal seg-reg *cs*)
+                    (equal seg-reg *ss*)
+                    (not (< (xr :seg-visible seg-reg x86) 4)))
                 (app-view x86)
-                (x86p x86))
+                ;(x86p x86)
+                (or (not check-alignment?)
+                    (and (address-aligned-p eff-addr nbytes mem-ptr?)
+                         (address-aligned-p (mv-nth 0 (segment-base-and-bounds *compatibility-mode* seg-reg x86)) ;(32-bit-segment-start seg-reg x86)
+                                            nbytes mem-ptr?))))
            (not (mv-nth 0 (x86isa::rme-size$inline *compatibility-mode*
                                                    nbytes
                                                    eff-addr
                                                    seg-reg
                                                    r-x
-                                                   nil ;check-alignment?
+                                                   check-alignment?
                                                    x86
-                                                   nil ;gross keyword param
-                                                   ))))
-  :hints (("Goal" :in-theory (enable ;code-segment-readable-bit
-                                     x86isa::rme-size$inline segment-base-and-bounds
-                                     segment-min-eff-addr32
-                                     segment-max-eff-addr32
-                                     rb
-                                     ;rb-1
-                                     ;x86isa::rml-size
-                                     ea-to-la
-                                     (:e expt)
-                                     canonical-address-p
-                                     SIGNED-BYTE-P))))
+                                                   mem-ptr?))))
+  :hints (("Goal"
+           :use (:instance canonical-address-p-of-+-of-mv-nth-1-of-ea-to-la (k (+ -1 nbytes)))
+           :in-theory (e/d (x86isa::rme-size$inline
+                            x86isa::rml-size-becomes-rb ;x86isa::rml-size
+                            eff-addr-okp)
+                           (canonical-address-p-of-+-of-mv-nth-1-of-ea-to-la
+                            acl2::member-of-cons)))))
 
-(defthm mv-nth-2-of-rme-size$inline
+;move to different file
+;; See also x86isa::rme-size-when-64-bit-modep-and-not-fs/gs-strong
+(defthm mv-nth-0-of-rme-size-in-64-bit-mode-not-fs/gs
+  (implies (and (and (not (equal seg-reg *fs*))
+                     (not (equal seg-reg *gs*)))
+                (member-equal nbytes '(1 2 4 6 8 10 16 32)) ; from the guard ; allow 64?
+                (or (not check-alignment?)
+                    (and (address-aligned-p eff-addr nbytes mem-ptr?)))
+                (app-view x86))
+           (iff (mv-nth 0 (rme-size$inline *64-bit-mode* nbytes eff-addr seg-reg r-x check-alignment? x86 mem-ptr?))
+                (not (and (canonical-address-p eff-addr)
+                          (canonical-address-p (+ -1 nbytes eff-addr))))))
+  :hints (("Goal" :in-theory (enable x86isa::rme-size$inline))))
+
+(defthm mv-nth-2-of-rme-size$inline-when-app-view
   (implies (app-view x86)
-           (equal (mv-nth 2 (x86isa::rme-size$inline proc-mode ;*compatibility-mode*
-                                                     nbytes
-                                                     eff-addr
-                                                     seg-reg
-                                                     r-x
-                                                     CHECK-ALIGNMENT? ;nil ;check-alignment?
-                                                     x86
-                                                     mem-ptr? ;nil ;gross keyword param
-                                                     ))
+           (equal (mv-nth 2 (rme-size$inline proc-mode nbytes eff-addr seg-reg r-x CHECK-ALIGNMENT? x86 mem-ptr?))
                   x86))
-  :hints (("Goal" :in-theory (e/d (x86isa::rme-size$inline segment-base-and-bounds
-                                                           segment-min-eff-addr32
-                                                           segment-max-eff-addr32
-                                                           rb)
-                                  (x86isa::segment-base-and-bounds)))))
+  :hints (("Goal" :in-theory (enable x86isa::rme-size$inline))))
 
 (defthm eff-addr-okp-of-xw-irrel
   (implies (and (not (equal :seg-hidden-attr fld))
@@ -2808,7 +2060,9 @@
                             (:e expt)
                             ifix
                             rb-1
-                            acl2::bvchop-identity)
+                            acl2::bvchop-identity
+                            seg-hidden-limiti seg-visiblei seg-hidden-basei ; todo: reduce enables of these
+                            )
                            (;;ea-to-la
                             ;mv-nth-1-of-rb-becomes-read
                             ;mv-nth-1-of-rb-1-becomes-read
@@ -2855,7 +2109,7 @@
                                    rb-1
                                    acl2::ash-0 ; why?
                                    acl2::bvchop-identity
-                                   )
+                                   eff-addr-okp)
                                   (;;ea-to-la
 ;;mv-nth-1-of-rb-becomes-read
 ;;mv-nth-1-of-rb-1-becomes-read
@@ -2922,7 +2176,9 @@
                             ifix
                             rb-1
                             acl2::ash-0 ; why?
-                            acl2::bvchop-identity)
+                            acl2::bvchop-identity
+                            eff-addr-okp
+                            seg-hidden-limiti seg-visiblei seg-hidden-basei)
                            ( ;;ea-to-la
                             ;;mv-nth-1-of-rb-becomes-read
                             ;;mv-nth-1-of-rb-1-becomes-read
@@ -2952,24 +2208,6 @@
 ;;                   (set-eip (bvchop 32 eip) x86)))
 ;;   :hints (("Goal" :in-theory (enable x86isa::write-*ip$inline))))
 
-(defthm x86p-of-set-eip
-  (implies (and (x86p x86)
-                (signed-byte-p 48 eip))
-           (x86p (set-eip eip x86)))
-  :hints (("Goal" :in-theory (enable set-eip))))
-
-;;;
-
-(local (in-theory (disable ea-to-la)))
-
-;move
-(defthm set-flag-of-set-eip-irrel
-  (equal (set-flag flg val (set-eip eip x86))
-         (set-eip eip (set-flag flg val x86)))
-  :hints (("Goal" :in-theory (enable set-flag))))
-
-;todo: commute set-eip with other writers (e.g., write-byte-to-segment)
-
 (defthm not-mv-nth-0-of-rime-size$inline
   (implies (and (eff-addrs-okp n eff-addr seg-reg x86)
                 (member-equal n '(1 2 4 8))
@@ -2992,50 +2230,15 @@
                                                     nil ;gross keyword param
                                                     ))))
   :hints (("Goal" :in-theory (enable x86isa::rime-size$inline
-                                     x86isa::riml-size
-                                     x86isa::riml08
-                                     x86isa::riml16
-                                     x86isa::riml32
-                                     x86isa::riml64
-                                     x86isa::rml08
-                                     x86isa::rml16
-                                     x86isa::rml32
-                                     x86isa::rml64
-                                     segment-base-and-bounds
                                      segment-min-eff-addr32
                                      segment-max-eff-addr32
-                                     rb
-                                     ea-to-la
-                                     fix))))
+                                     eff-addr-okp))))
 
 (defthm mv-nth-2-of-rime-size$inline
   (implies (app-view x86)
-           (equal (mv-nth 2 (x86isa::rime-size$inline proc-mode ;*compatibility-mode*
-                                                      nbytes
-                                                      eff-addr
-                                                      seg-reg
-                                                      r-x
-                                                      check-alignment? ;nil ;check-alignment?
-                                                      x86
-                                                      mem-ptr? ;nil ;gross keyword param
-                                                      ))
+           (equal (mv-nth 2 (x86isa::rime-size$inline proc-mode nbytes eff-addr seg-reg r-x check-alignment? x86 mem-ptr?))
                   x86))
-  :hints (("Goal" :in-theory (e/d (x86isa::rime-size$inline
-                                   x86isa::riml-size
-                                   x86isa::riml08
-                                   x86isa::riml16
-                                   x86isa::riml32
-                                   x86isa::riml64
-                                   rb)
-                                  (x86isa::segment-base-and-bounds)))))
-
-
-
-(defthm read-from-segment-of-1
-  (implies (x86p x86)
-           (equal (read-from-segment 1 eff-addr seg-reg x86)
-                  (read-byte-from-segment eff-addr seg-reg x86)))
-  :hints (("Goal" :in-theory (enable read-from-segment))))
+  :hints (("Goal" :in-theory (enable x86isa::rime-size$inline))))
 
 ;; calling rme08 to read from a valid effective address in a segment returns no error.
 (defthm not-mv-nth-0-of-rme08
@@ -3079,7 +2282,9 @@
                                      segment-min-eff-addr32
                                      segment-max-eff-addr32 rb (:e expt)
                                      canonical-address-p signed-byte-p
-                                     ea-to-la))))
+                                     ea-to-la
+                                     eff-addr-okp
+                                     seg-hidden-limiti seg-visiblei seg-hidden-basei))))
 
 (defthm mv-nth-1-of-rime-size$inline-becomes-read-from-segment-1
   (implies (and (segment-is-32-bitsp seg-reg x86)
@@ -3138,7 +2343,8 @@
                             (:e expt)
                             acl2::ash-0 ; why?
                             acl2::bvchop-identity
-                            ea-to-la)
+                            ea-to-la
+                            eff-addr-okp)
                            (;;ea-to-la
 ;                            mv-nth-1-of-rb-becomes-read
  ;                           mv-nth-1-of-rb-1-becomes-read
@@ -3199,7 +2405,8 @@
                             ;signed-byte-p
                             (:e expt)
                             ea-to-la
-                            acl2::bvchop-identity)
+                            acl2::bvchop-identity
+                            seg-hidden-limiti seg-visiblei seg-hidden-basei)
                            (;acl2::bvcat-equal-rewrite
                             ;acl2::bvcat-equal-rewrite-alt
                             ACL2::LOGEXT-OF-LOGIOR)))))
@@ -3258,7 +2465,8 @@
                             ;SIGNED-BYTE-P
                             (:e expt)
                             ea-to-la
-                            acl2::bvchop-identity)
+                            acl2::bvchop-identity
+                            seg-hidden-limiti seg-visiblei seg-hidden-basei)
                            (ACL2::LOGEXT-OF-LOGIOR)))))
 
 (defthm mv-nth-1-of-rime-size$inline-becomes-read-from-segment-8
@@ -3315,7 +2523,8 @@
                             ;SIGNED-BYTE-P
                             (:e expt)
                             ea-to-la
-                            acl2::bvchop-identity)
+                            acl2::bvchop-identity
+                            seg-hidden-limiti seg-visiblei seg-hidden-basei)
                            (;for speed:
                             ACL2::LOGEXT-OF-LOGIOR
                             ACL2::UNSIGNED-BYTE-P-LOGIOR
@@ -3325,41 +2534,35 @@
 
 (defthm not-mv-nth-0-of-wme-size
   (implies (and (eff-addrs-okp nbytes eff-addr seg-reg x86)
-                (<= nbytes (expt 2 32))
-                (natp nbytes)
+                (integerp eff-addr)
+                (member-equal nbytes '(1 2 4 6 8 10 16 32)) ; from the guard ; allow 64?
                 (app-view x86)
-                (equal seg-reg *ss*)
-                ;; (or (equal seg-reg *cs*)
-                ;;     (equal seg-reg *ss*)
-                ;;     (not (< (xr :seg-visible seg-reg x86) 4)))
-                (x86p x86)
-                ;; (not (equal seg-reg *cs*))
-                (equal 1 (data-segment-writeable-bit seg-reg x86)))
-           (not (mv-nth 0 (x86isa::wme-size$inline *compatibility-mode*
-                                                   nbytes
-                                                   eff-addr
-                                                   seg-reg
-                                                   val
-                                                   nil
-                                                   x86
-                                                   nil))))
-  :hints (("Goal" :in-theory (enable x86isa::wme-size$inline
-                                     segment-base-and-bounds
-                                     segment-min-eff-addr32
-                                     segment-max-eff-addr32
-                                     wml-size
-                                     x86isa::wml08
-                                     x86isa::wml16
-                                     x86isa::wml32
-                                     x86isa::wml64
-                                     x86isa::wml48
-                                     x86isa::wml80
-                                     x86isa::wml128
-                                     x86isa::wml256
-                                     (:e expt)
-                                     canonical-address-p
-                                     signed-byte-p
-                                     ea-to-la))))
+                (not (= seg-reg *cs*))
+                (= (data-segment-writeable-bit seg-reg x86) 1)
+                ;; for ea-to-la:
+                (or ; (equal seg-reg *cs*) ; not ok for wme-size
+                  (equal seg-reg *ss*)
+                  (<= 4 (xr :seg-visible seg-reg x86)))
+                (or (not check-alignment?)
+                    (and (address-aligned-p eff-addr nbytes mem-ptr?)
+                         (address-aligned-p (mv-nth 0 (segment-base-and-bounds *compatibility-mode* seg-reg x86)) ;(32-bit-segment-start seg-reg x86)
+                                            nbytes mem-ptr?))))
+           (not (mv-nth 0 (x86isa::wme-size$inline *compatibility-mode* nbytes eff-addr seg-reg val check-alignment? x86 mem-ptr?))))
+  :hints (("Goal" :in-theory (enable x86isa::wme-size$inline eff-addr-okp))))
+
+;move to different file
+;; See also x86isa::wme-size-when-64-bit-modep-and-not-fs/gs-strong
+(defthm mv-nth-0-of-wme-size-in-64-bit-mode-not-fs/gs
+  (implies (and (and (not (equal seg-reg *fs*))
+                     (not (equal seg-reg *gs*)))
+                (member-equal nbytes '(1 2 4 6 8 10 16 32)) ; from the guard ; allow 64?
+                (or (not check-alignment?)
+                    (and (address-aligned-p eff-addr nbytes mem-ptr?)))
+                (app-view x86))
+           (iff (mv-nth 0 (wme-size$inline *64-bit-mode* nbytes eff-addr seg-reg val check-alignment? x86 mem-ptr?))
+                (not (and (canonical-address-p eff-addr)
+                          (canonical-address-p (+ -1 nbytes eff-addr))))))
+  :hints (("Goal" :in-theory (enable x86isa::wme-size$inline))))
 
 (acl2::defopeners write-to-segment)
 (in-theory (disable write-to-segment-unroll))
@@ -3398,7 +2601,8 @@
                                      (:e expt)
                                      ifix
                                      ea-to-la
-                                     acl2::bvchop-identity))))
+                                     acl2::bvchop-identity
+                                     eff-addr-okp))))
 
 (defthm mv-nth-1-of-wml16-of-mv-nth-1-of-ea-to-la
   (implies (and (segment-is-32-bitsp seg-reg x86)
@@ -3432,7 +2636,8 @@
                                      (:e expt)
                                      ifix
                                      ea-to-la
-                                     acl2::bvchop-identity))))
+                                     acl2::bvchop-identity
+                                     seg-hidden-limiti seg-visiblei seg-hidden-basei))))
 
 (defthm mv-nth-1-of-wml32-of-mv-nth-1-of-ea-to-la
   (implies (and (segment-is-32-bitsp seg-reg x86)
@@ -3466,7 +2671,8 @@
                                      (:e expt)
                                      ifix
                                      ea-to-la
-                                     acl2::bvchop-identity))))
+                                     acl2::bvchop-identity
+                                     seg-hidden-limiti seg-visiblei seg-hidden-basei))))
 
 (defthm mv-nth-1-of-wml48-of-mv-nth-1-of-ea-to-la
   (implies (and (segment-is-32-bitsp seg-reg x86)
@@ -3500,7 +2706,8 @@
                                      (:e expt)
                                      ifix
                                      ea-to-la
-                                     acl2::bvchop-identity))))
+                                     acl2::bvchop-identity
+                                     seg-hidden-limiti seg-visiblei seg-hidden-basei))))
 
 (defthm mv-nth-1-of-wml64-of-mv-nth-1-of-ea-to-la
   (implies (and (segment-is-32-bitsp seg-reg x86)
@@ -3534,7 +2741,8 @@
                                      (:e expt)
                                      ifix
                                      ea-to-la
-                                     acl2::bvchop-identity))))
+                                     acl2::bvchop-identity
+                                     seg-hidden-limiti seg-visiblei seg-hidden-basei))))
 
 (defthm mv-nth-1-of-wml80-of-mv-nth-1-of-ea-to-la
   (implies (and (segment-is-32-bitsp seg-reg x86)
@@ -3568,7 +2776,8 @@
                                    (:e expt)
                                    ifix
                                    ea-to-la
-                                   acl2::bvchop-identity)
+                                   acl2::bvchop-identity
+                                   seg-hidden-limiti seg-visiblei seg-hidden-basei)
                                   (;x86isa::xw-of-xw-both
                                    )))))
 
@@ -3604,7 +2813,8 @@
                                    (:e expt)
                                    ifix
                                    ea-to-la
-                                   acl2::bvchop-identity)
+                                   acl2::bvchop-identity
+                                   seg-hidden-limiti seg-visiblei seg-hidden-basei)
                                   (;x86isa::xw-of-xw-both
                                    )))))
 
@@ -3640,7 +2850,8 @@
                                    (:e expt)
                                    ifix
                                    ea-to-la
-                                   acl2::bvchop-identity)
+                                   acl2::bvchop-identity
+                                   seg-hidden-limiti seg-visiblei seg-hidden-basei)
                                   (;x86isa::xw-of-xw-both
                                    )))))
 
@@ -3677,24 +2888,8 @@
                         (:e expt)
                         ifix
                         ea-to-la
-                        acl2::bvchop-identity))))
-
-(defthm canonical-address-p-of-+-of-ea-to-la-last-address
-  (implies (and (eff-addrs-okp nbytes eff-addr seg-reg x86)
-                (natp eff-addr)
-                (<= (+ nbytes eff-addr) (expt 2 32))
-                (natp nbytes)
-                )
-           (canonical-address-p
-            (+ -1 nbytes
-               (mv-nth 1
-                       (ea-to-la 1 eff-addr seg-reg nbytes x86)))))
-  :hints (("Goal" :in-theory (enable canonical-address-p
-                                     signed-byte-p
-                                     (:e expt)
-                                     ifix
-                                     bvplus
-                                     ea-to-la))))
+                        acl2::bvchop-identity
+                        seg-hidden-limiti seg-visiblei seg-hidden-basei))))
 
 (defthm mv-nth-1-of-wml-size-of-mv-nth-1-of-ea-to-la
   (implies (and (segment-is-32-bitsp seg-reg x86)
@@ -3707,7 +2902,7 @@
                 (well-formed-32-bit-segmentp seg-reg x86))
            (equal (mv-nth 1 (x86isa::wml-size nbytes (mv-nth 1 (ea-to-la 1 eff-addr seg-reg nbytes x86)) val x86))
                   (write-to-segment nbytes eff-addr seg-reg val x86)))
-  :hints (("Goal" :in-theory (e/d (wml-size)
+  :hints (("Goal" :in-theory (e/d (wml-size eff-addr-okp)
                                   (x86isa::wml08
                                    x86isa::wml16
                                    x86isa::wml32
@@ -3771,7 +2966,7 @@
                             signed-byte-p
                             (:e expt)
                             ifix
-                            )
+                            seg-hidden-limiti seg-visiblei seg-hidden-basei)
                            (ea-to-la
                             x86isa::wml-size
                             x86isa::wml08
@@ -3805,13 +3000,14 @@
                   (+ *ip delta)))
   :hints (("Goal" :in-theory (enable x86isa::add-to-*ip
                                      segment-max-eff-addr32
-                                     segment-base-and-bounds))))
+                                     segment-base-and-bounds
+                                     eff-addr-okp))))
 
 (defthm 32-bit-segment-start-and-size-of-xw-irrel
   (implies (not (member-equal fld '(:seg-hidden-limit :seg-hidden-base :seg-hidden-attr)))
            (equal (32-bit-segment-start-and-size seg-reg (xw fld index val x86))
                   (32-bit-segment-start-and-size seg-reg x86)))
-  :hints (("Goal" :in-theory (enable 32-bit-segment-start-and-size))))
+  :hints (("Goal" :in-theory (enable 32-bit-segment-start-and-size seg-hidden-limiti seg-visiblei seg-hidden-basei))))
 
 (defthm segments-separate-of-xw-irrel
   (implies (not (member-equal fld '(:seg-hidden-limit :seg-hidden-base :seg-hidden-attr)))
@@ -3846,19 +3042,18 @@
                 (<= n (- off))
                 (x86p x86))
            (eff-addrs-okp n (+ off (esp x86)) *ss* x86-2))
-  :hints (("Goal" :in-theory (e/d (esp segment-max-eff-addr32 segment-min-eff-addr32 segment-base-and-bounds
-                                       bvuminus
-                                       32-bit-segment-size
-                                       32-bit-segment-start
-                                       32-bit-segment-start-and-size
-                                     )
-                                  ()))))
+  :hints (("Goal" :in-theory (enable esp segment-max-eff-addr32 segment-min-eff-addr32 segment-base-and-bounds
+                                     bvuminus
+                                     32-bit-segment-size
+                                     32-bit-segment-start
+                                     32-bit-segment-start-and-size
+                                     seg-hidden-limiti seg-visiblei seg-hidden-basei))))
 
-
-;move, localize!
-(defthm nthcdr-of-1
-  (equal (nthcdr 1 code)
-         (cdr code)))
+;move
+(local
+  (defthm nthcdr-of-1
+    (equal (nthcdr 1 code)
+           (cdr code))))
 
 (defthm read-from-segment-when-code-segment-assumptions32-for-code
   (implies (and (code-segment-assumptions32-for-code code offset x86)
@@ -3926,7 +3121,8 @@
                 (natp offset))
            (not (< (xr :seg-hidden-limit 1 x86) k)))
   :hints (("Goal" :in-theory (enable code-segment-assumptions32-for-code
-                                     32-bit-segment-start))))
+                                     32-bit-segment-start
+                                     seg-hidden-limiti seg-visiblei seg-hidden-basei))))
 
 ;; this next batch is not strictly necessary since not-mv-nth-0-of-rme-size$inline should fire, but this can get rid of irrelevant stuff
 ;move these?
@@ -4203,10 +3399,3 @@
                   (+ (- (- (expt 2 32) k)) ;gets computed
                      (esp x86))))
   :hints (("Goal" :use (:instance acl2::bvplus-of-constant-when-overflow (x (esp x86))))))
-
-;; where should this go?
-(defthm x86isa::mv-nth-2-of-rme-size-when-app-view
-  (implies (app-view x86)
-           (equal (mv-nth 2 (rme-size p n e s r c x86))
-                  x86))
-  :hints (("Goal" :in-theory (enable rme-size))))
