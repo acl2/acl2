@@ -245,8 +245,7 @@
                                     (frac-width1 posp)
                                     (exp-width2 posp)
                                     (frac-width2 posp))
-  :short "Check whether the operand is SNaN or QNaN and then return
-  corresponding result. Also handle the infinities."
+  :short "Handle NaNs, infinities, and signed zeros in floating-point conversions."
   ;; Return (mv flag sign exp implicit frac invalid).
   (let ((invalid (eq kind 'snan)))
     (cond
@@ -262,10 +261,12 @@
       (let ((exp-width exp-width2)
             (frac (ash frac (- frac-width2 frac-width1))))
         (mv t sign (fp-max-exp exp-width) implicit frac invalid)))
-     ((eq kind 'inf)
+     ;; RTL::SSE-POST-COMP requires a nonzero input, so handle zeros here,
+     ;; including those produced by SSE-DAZ.
+     ((or (eq kind 'inf) (eq kind 'zero))
       (let ((exp-width exp-width2)
             (frac-width frac-width2))
-        (flag-make-special-bp 'inf 0 sign invalid)))
+        (flag-make-special-bp kind 0 sign invalid)))
      (t (mv nil 0 0 0 0 invalid))))
 
   ///
