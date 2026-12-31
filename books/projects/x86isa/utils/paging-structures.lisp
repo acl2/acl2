@@ -205,8 +205,9 @@
     "The field @('reference-addr') refers to
      the 40 bits in a paging structure entry
      that contain the address of the inferior paging structure.
-     If this paging entry maps a page (PS = 1)
-     instead of referencing an inferior structure (PS = 0),
+     If this paging entry maps a page
+     (a PDPTE or PDE with PS = 1, or any PTE)
+     instead of referencing an inferior structure,
      do not use the @('reference-addr') field to access the address of the page.
      Use dedicated operations
      (e.g. those defined from the bitstruct @(tsee ia32e-pdpte-1GB-pageBits))
