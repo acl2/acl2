@@ -459,7 +459,7 @@
    (g bitp)      ;; Global translation
    (res1 2bits)  ;; Ignored (bits 10:9)
    (r bitp)      ;; Ignored for ordinary paging; restart for HLAT paging
-   (page 40bits) ;; Address of 4K page (bits 51:12)
+   (page 40bits) ;; Address of 4KB page (bits 51:12)
    (res3 7bits)  ;; Ignored (bits 58:52)
    (pkey 4bits)  ;; Protection key (bits 62:59)
    (xd bitp))    ;; If IA32_EFER.NXE = 1, execute-disable; otherwise reserved
