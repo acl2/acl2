@@ -60,13 +60,13 @@
 
 (defun corrected (atoms ver)
   (mv-let (error new needs-mark)
-      (corrected-plain-text-conversion-of-atoms atoms #xA nil ver)
+      (corrected-plain-text-conversion-of-atoms atoms #xA nil nil ver)
     (declare (ignore needs-mark))
     (list error new)))
 
 (defun corrected-line (atoms ver)
   (mv-let (error new needs-mark)
-      (corrected-plain-text-conversion-of-line atoms #xA nil ver)
+      (corrected-plain-text-conversion-of-line atoms #xA nil nil ver)
     (declare (ignore needs-mark))
     (list error new)))
 
@@ -301,7 +301,7 @@
                    (make-conversion-line :atoms (list (other t '(#x62)))
                                          :terminator #xA)))
       ((mv errors new-lines)
-       (corrected-plain-text-conversion-of-lines lines nil ver))
+       (corrected-plain-text-conversion-of-lines lines nil nil ver))
       ((mv published-errors published-lines)
        (plain-text-conversion-of-lines lines nil ver)))
    (and (equal errors '(nil nil))

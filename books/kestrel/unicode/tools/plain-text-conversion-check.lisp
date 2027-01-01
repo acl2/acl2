@@ -317,7 +317,7 @@
 
 (defun plain-text-conversion-check-convert (variant atoms terminator ver)
   (if variant
-      (corrected-plain-text-conversion-of-atoms atoms terminator nil ver)
+      (corrected-plain-text-conversion-of-atoms atoms terminator nil nil ver)
     (plain-text-conversion-of-atoms atoms terminator nil ver)))
 
 ;;;;;;;;;;;;;;;;;;;; one case

@@ -912,8 +912,8 @@
                    (cpl            :type (unsigned-byte  2))
                    x86)
   :short "Determining access rights and detecting page faults"
-  :long "<p>Source for determining the access rights: Section 4.6 in
-  the Intel Manuals, Vol. 3A.</p>
+  :long "<p>See [Intel 3, Sep 2026, Sections 5.6 and 5.7] for access
+  rights and page-fault exceptions.</p>
 
   <p>It is important to differentiate between:</p>
 
@@ -1139,23 +1139,13 @@
                         nxe)))
           (page-fault-exception lin-addr err-no x86)))
 
-       ;; From this point onwards, we know that the page is present.
+       ;; We know that this entry is present.  A lower-level entry
+       ;; may still be non-present.
 
-       ;; We now extract the rest of the relevant bit fields from the
-       ;; entry.  Note that we ignore those fields having to do with
-       ;; the cache or TLB, since we are not modeling caches yet.
-       (read-write      (mbe :logic (page-read-write entry)
-                             :exec (ia32e-page-tablesBits->r/w entry)))
-       (r/w-all         (the (unsigned-byte 1) (logand read-write r/w-acc)))
-       (user-supervisor (mbe :logic (page-user-supervisor entry)
-                             :exec (ia32e-page-tablesBits->u/s entry)))
-       (u/s-all         (the (unsigned-byte 1) (logand user-supervisor u/s-acc)))
-       ;; Unlike R/W and U/S, XD is combined with LOGIOR: instruction
-       ;; fetches are not allowed if XD is 1 in any paging-structure
-       ;; entry controlling the translation.
+       ;; We need XD even for a table reference, since bit 63 is
+       ;; reserved when NXE = 0.
        (execute-disable (mbe :logic (page-execute-disable entry)
                              :exec (ia32e-page-tablesBits->xd  entry)))
-       (x/d-all         (the (unsigned-byte 1) (logior execute-disable x/d-acc)))
 
        (page-size       (mbe :logic (page-size entry)
                              :exec (ia32e-page-tablesBits->ps  entry)))
@@ -1205,6 +1195,37 @@
                         1 ;; pae
                         nxe)))
           (page-fault-exception lin-addr err-no x86)))
+
+       ;; Check access rights only at the entry that maps the page.
+       ;; An access-rights violation presupposes a translation
+       ;; [Intel 3, Sep 2026, Sections 5.5.4, 5.6, and 5.7].
+       ;; A non-present entry or a reserved-bit violation lower in the
+       ;; walk prevents translation even if an earlier entry already
+       ;; disallows the access.  The page-fault error code has (P, RSVD)
+       ;; = (0, 0) for a non-present entry, (1, 1) for a reserved-bit
+       ;; violation, and (1, 0) for an ordinary access-rights violation
+       ;; [Intel 3, Sep 2026, Section 5.7, Figure 5-12 and the description
+       ;; of the RSVD flag on page 5-38].  AMD calls RSVD "RSV"
+       ;; [AMD 2, Oct 2026, Section 8.4.2].
+       ;;
+       ;; Also, SMEP and SMAP depend on the final U/S value.  A lower
+       ;; entry with U/S = 0 can still make this a supervisor-mode address.
+       ;;
+       ;; A PTE always maps a page (bit 7 is PAT).  At the other levels
+       ;; only a PDE or PDPTE with PS = 1 maps a page.  We have already
+       ;; checked that bit 7 is 0 in a PML4E.
+       ((unless (or (equal structure-type 0) (equal page-size 1)))
+        (mv nil 0 x86))
+
+       (read-write      (mbe :logic (page-read-write entry)
+                             :exec (ia32e-page-tablesBits->r/w entry)))
+       (r/w-all         (the (unsigned-byte 1) (logand read-write r/w-acc)))
+       (user-supervisor (mbe :logic (page-user-supervisor entry)
+                             :exec (ia32e-page-tablesBits->u/s entry)))
+       (u/s-all         (the (unsigned-byte 1) (logand user-supervisor u/s-acc)))
+       ;; We combine XD with LOGIOR because XD = 1 in any entry
+       ;; controlling the translation prevents instruction fetches.
+       (x/d-all         (the (unsigned-byte 1) (logior execute-disable x/d-acc)))
 
        ((when (paging-entry-no-page-fault-p-did-fault? u/s-all r/w-all x/d-all wp smep smap
                                                        ac nxe implicit-supervisor-access r-w-x cpl))
