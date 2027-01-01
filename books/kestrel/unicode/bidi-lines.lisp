@@ -84,17 +84,21 @@
      The steps are those of @(tsee bidi-paragraph-levels)
      without the last one, rule L1.
      The result has, for each character, its level,
-     or @('nil') if rule X9 removes the character."))
+     or @('nil') if rule X9 removes the character.")
+   (xdoc::p
+    "For rule X10, the function that is executed
+     is @(tsee bidi-resolve-sequences)."))
   (b* ((originals (bidi-char-list-classes chars))
        ((mv explicit-levels classes)
         (bidi-explicit-levels originals paragraph-level))
        (lchars (bidi-remove-by-x9
                 (bidi-leveled-chars chars explicit-levels classes)))
-       (levels (bidi-resolve-sequences-from
-                0
-                lchars
-                paragraph-level
-                (bidi-leveled-char-list-levels lchars))))
+       (levels (mbe :logic (bidi-resolve-sequences-from
+                            0
+                            lchars
+                            paragraph-level
+                            (bidi-leveled-char-list-levels lchars))
+                    :exec (bidi-resolve-sequences lchars paragraph-level))))
     (bidi-expand-levels originals levels))
   :hooks (:fix)
 

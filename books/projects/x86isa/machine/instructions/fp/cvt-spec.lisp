@@ -34,7 +34,9 @@
 ; OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ; Original Author(s):
-; Cuong Chau          <ckcuong@cs.utexas.edu>
+; Cuong Chau <ckcuong@cs.utexas.edu>
+; Contributing Author(s):
+; Alessandro Coglio (www.alessandrocoglio.info)
 
 ;; Specifications of FP Converts
 
@@ -189,9 +191,18 @@
                 :exec  (logand #b11 (ash mxcsr (- #.*mxcsr-rc*)))))
        (bias (nfix (ec-call (RTL::bias (list nil (1+ frac-width) exp-width)))))
        (int-to-rat (rat-round op rc bias exp-width frac-width))
-       (sign (cond ((> int-to-rat 0) 0)
-                   ((< int-to-rat 0) 1)
-                   (t (if (int= rc #.*rc-rd*) 1 0))))
+       ;; The integer 0 is converted to +0.0, whatever the rounding mode.
+       ;; The rounding mode applies only when the conversion is inexact
+       ;; [Intel 2A, Sep 2026, pages 3-236 and 3-238]
+       ;; [AMD 4, Oct 2026, pages 127 and 131],
+       ;; and the conversion of 0 is exact.
+       ;; IEEE Standard 754-2008, Section 5.4.1, specifies that
+       ;; an integer zero without a sign is converted to +0.
+       ;; [Intel 1, Sep 2026, Section D.4] states that SSE and SSE2 meet
+       ;; the mandatory requirements of IEEE 754 (edition unspecified)
+       ;; when both FTZ and DAZ are disabled. Neither mode affects
+       ;; the conversion of integer 0.
+       (sign (if (< int-to-rat 0) 1 0))
 
        ;; Check precision
        (pe (not (= op int-to-rat)))
@@ -243,8 +254,7 @@
                                     (frac-width1 posp)
                                     (exp-width2 posp)
                                     (frac-width2 posp))
-  :short "Check whether the operand is SNaN or QNaN and then return
-  corresponding result. Also handle the infinities."
+  :short "Handle NaNs, infinities, and signed zeros in floating-point conversions."
   ;; Return (mv flag sign exp implicit frac invalid).
   (let ((invalid (eq kind 'snan)))
     (cond
@@ -260,10 +270,12 @@
       (let ((exp-width exp-width2)
             (frac (ash frac (- frac-width2 frac-width1))))
         (mv t sign (fp-max-exp exp-width) implicit frac invalid)))
-     ((eq kind 'inf)
+     ;; RTL::SSE-POST-COMP requires a nonzero input, so handle zeros here,
+     ;; including those produced by SSE-DAZ.
+     ((or (eq kind 'inf) (eq kind 'zero))
       (let ((exp-width exp-width2)
             (frac-width frac-width2))
-        (flag-make-special-bp 'inf 0 sign invalid)))
+        (flag-make-special-bp kind 0 sign invalid)))
      (t (mv nil 0 0 0 0 invalid))))
 
   ///
@@ -349,18 +361,21 @@
             (result (loghead (+ 1 frac-width2 exp-width2) (ifix result)))
             (mxcsr (loghead 32 (logior (ifix flags) mxcsr)))
 
-            ;; Post-computation Exceptions
+            ;; Post-computation Exceptions.
+            ;; These are read from the flags of this conversion,
+            ;; not from MXCSR, whose flags are sticky
+            ;; [Intel 1, Sep 2026, Section 10.2.3.1].
             ;; Check overflow
-            (overflowp (equal (mxcsrBits->oe mxcsr) 1))
+            (overflowp (logbitp #.*mxcsr-oe* (ifix flags)))
             ((when (and overflowp
                         (equal (mxcsrBits->om mxcsr) 0)))
              (mv 'overflow-exception-is-not-masked result mxcsr))
             ;; Check underflow
-            ((when (and (equal (mxcsrBits->ue mxcsr) 1)
+            ((when (and (logbitp #.*mxcsr-ue* (ifix flags))
                         (equal (mxcsrBits->um mxcsr) 0)))
              (mv 'underflow-exception-is-not-masked result mxcsr))
             ;; Check precision
-            ((when (and (equal (mxcsrBits->pe mxcsr) 1)
+            ((when (and (logbitp #.*mxcsr-pe* (ifix flags))
                         (equal (mxcsrBits->pm mxcsr) 0)))
              (mv 'precision-exception-is-not-masked result mxcsr))
 

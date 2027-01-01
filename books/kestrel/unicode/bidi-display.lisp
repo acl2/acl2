@@ -446,6 +446,47 @@
   :induct t
   :enable (bidi-level-option-listp nat-listp acl2::maybe-natp))
 
+; The characters at all the positions of a list are the list.
+; The guards of BIDI-ARRANGE-WITH-LEVELS need this.
+
+(defrulel bidi-shown-chars-at-of-bidi-positions-with-level-when-posp
+  (implies (and (posp position)
+                (nat-listp levels)
+                (consp shown))
+           (equal (bidi-shown-chars-at
+                   (bidi-positions-with-level levels position)
+                   shown)
+                  (bidi-shown-chars-at
+                   (bidi-positions-with-level levels (- position 1))
+                   (cdr shown))))
+  :induct (bidi-positions-with-level levels position)
+  :enable (bidi-positions-with-level
+           bidi-shown-chars-at
+           bidi-shown-char-at
+           nfix
+           posp))
+
+(local
+ (defun two-lists-induction (x y)
+   (if (or (atom x)
+           (atom y))
+       nil
+     (two-lists-induction (cdr x) (cdr y)))))
+
+(defruled bidi-shown-chars-at-of-bidi-positions-with-level
+  (implies (and (nat-listp levels)
+                (equal (len levels) (len shown)))
+           (equal (bidi-shown-chars-at (bidi-positions-with-level levels 0)
+                                       shown)
+                  (bidi-shown-char-list-fix shown)))
+  :induct (two-lists-induction levels shown)
+  :enable (bidi-shown-chars-at
+           bidi-shown-char-at
+           bidi-shown-char-list-fix
+           len
+           fix)
+  :expand ((bidi-positions-with-level levels 0)))
+
 (define bidi-arrange-with-levels ((cps code-point-listp)
                                   (levels nat-listp)
                                   (ver versionp))
@@ -466,11 +507,32 @@
      So this function says what the display of a paragraph is
      once its levels are known,
      and theorems about the levels become theorems about the display:
-     see @(see bidi-clean-cut-display)."))
+     see @(see bidi-clean-cut-display).")
+   (xdoc::p
+    "When no level is odd, rule L2 reverses nothing,
+     and the order of display is the order of the text.
+     The function that is executed
+     then leaves the characters where they are.
+     Otherwise it takes each character from its position in the list,
+     in a time that grows with the square
+     of the length of the paragraph."))
   (b* ((levels (nat-list-fix levels))
-       (order (bidi-order-of-levels levels))
-       (shown (bidi-shown-chars-at order (bidi-shown-chars cps levels))))
+       (shown (bidi-shown-chars cps levels))
+       (shown (mbe :logic (bidi-shown-chars-at (bidi-order-of-levels levels)
+                                               shown)
+                   :exec (if (and (not (bidi-lowest-odd-level
+                                        (bidi-display-items levels 0)))
+                                  (equal (len levels) (len cps)))
+                             shown
+                           (bidi-shown-chars-at (bidi-order-of-levels levels)
+                                                shown)))))
     (bidi-move-marks shown nil ver))
+  :guard-hints (("Goal"
+                 :in-theory
+                 (enable
+                  bidi-order-of-levels
+                  bidi-display-item-list-positions-of-bidi-display-items
+                  bidi-shown-chars-at-of-bidi-positions-with-level)))
   :hooks (:fix))
 
 ;;;;;;;;;;;;;;;;;;;;
@@ -506,6 +568,38 @@
          (consp cps))
   :expand ((code-points-to-bidi-chars cps ver)))
 
+(define code-points-paragraph-length ((cps code-point-listp) (ver versionp))
+  :returns (length natp :rule-classes (:rewrite :type-prescription))
+  :short "The number of code points of the first paragraph of a text,
+          in a version of Unicode."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "This is @(tsee bidi-paragraph-length)
+     of the characters of the code points.
+     It reads the code points up to the first paragraph separator,
+     and does not turn the code points after it into characters.
+     It is executed in @(tsee bidi-arrange),
+     once for each paragraph."))
+  (cond ((endp cps) 0)
+        ((equal (bidi-class-kind (code-point-bidi-class (car cps) ver))
+                :paragraph-separator)
+         1)
+        (t (+ 1 (code-points-paragraph-length (cdr cps) ver))))
+  :hooks (:fix)
+
+  ///
+
+  (defruled code-points-paragraph-length-is-bidi-paragraph-length
+    (equal (code-points-paragraph-length cps ver)
+           (bidi-paragraph-length (code-points-to-bidi-chars cps ver)))
+    :induct t
+    :enable (bidi-paragraph-length
+             code-points-to-bidi-chars
+             code-point-bidi-char)))
+
+;;;;;;;;;;;;;;;;;;;;
+
 (define bidi-arrange ((cps code-point-listp)
                       (direction paragraph-direction-p)
                       (ver versionp))
@@ -524,7 +618,9 @@
      (see @(see bidi-display-theorems))."))
   (b* (((when (endp cps)) nil)
        (cps (code-point-list-fix cps))
-       (length (bidi-paragraph-length (code-points-to-bidi-chars cps ver))))
+       (length (mbe :logic (bidi-paragraph-length
+                            (code-points-to-bidi-chars cps ver))
+                    :exec (code-points-paragraph-length cps ver))))
     (append (bidi-arrange-paragraph (take length cps) direction ver)
             (bidi-arrange (nthcdr length cps) direction ver)))
   :measure (len cps)
@@ -535,7 +631,10 @@
                                    (code-point-list-fix cps)
                                    ver)))))
   :guard-hints (("Goal"
-                 :in-theory (enable nfix)
+                 :in-theory
+                 (enable
+                  nfix
+                  code-points-paragraph-length-is-bidi-paragraph-length)
                  :use (:instance bidi-paragraph-length-upper-bound
                                  (chars (code-points-to-bidi-chars
                                          (code-point-list-fix cps)
@@ -595,45 +694,8 @@
      Here every character has a level,
      so those are all the positions of the paragraph."))
 
-  ;; The characters at all the positions of a list are the list.
-
-  (defrulel bidi-shown-chars-at-of-bidi-positions-with-level-when-posp
-    (implies (and (posp position)
-                  (nat-listp levels)
-                  (consp shown))
-             (equal (bidi-shown-chars-at
-                     (bidi-positions-with-level levels position)
-                     shown)
-                    (bidi-shown-chars-at
-                     (bidi-positions-with-level levels (- position 1))
-                     (cdr shown))))
-    :induct (bidi-positions-with-level levels position)
-    :enable (bidi-positions-with-level
-             bidi-shown-chars-at
-             bidi-shown-char-at
-             nfix
-             posp))
-
-  (local
-   (defun two-lists-induction (x y)
-     (if (or (atom x)
-             (atom y))
-         nil
-       (two-lists-induction (cdr x) (cdr y)))))
-
-  (defruled bidi-shown-chars-at-of-bidi-positions-with-level
-    (implies (and (nat-listp levels)
-                  (equal (len levels) (len shown)))
-             (equal (bidi-shown-chars-at (bidi-positions-with-level levels 0)
-                                         shown)
-                    (bidi-shown-char-list-fix shown)))
-    :induct (two-lists-induction levels shown)
-    :enable (bidi-shown-chars-at
-             bidi-shown-char-at
-             bidi-shown-char-list-fix
-             len
-             fix)
-    :expand ((bidi-positions-with-level levels 0)))
+  ;; The characters at the first positions of a list
+  ;; are the first characters of the list.
 
   (defruled bidi-shown-chars-at-of-bidi-positions-with-level-when-shorter
     (implies (and (nat-listp levels)

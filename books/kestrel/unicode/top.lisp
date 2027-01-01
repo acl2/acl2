@@ -114,6 +114,7 @@
 (include-book "source-code-plain-text-brackets")
 (include-book "source-code-plain-text-corrected")
 (include-book "source-code-plain-text-corrected-theorem")
+(include-book "source-code-plain-text-marks-only")
 (include-book "multiple-visual-forms")
 (include-book "name-tables")
 (include-book "jamo-short-names")
@@ -1223,6 +1224,9 @@
       which loads @('source-code-plain-text-corrected'),
       @('source-code-plain-text-theorem')
       and @('bidi-self-contained');
+      @('kestrel/unicode/source-code-plain-text-marks-only')
+      for @(tsee marks-only-plain-text-conversion-of-lines),
+      which loads @('source-code-plain-text-corrected-theorem');
       @('kestrel/unicode/multiple-visual-forms')
       for @(tsee multiple-visual-forms-p),
       which loads @('normalization').")

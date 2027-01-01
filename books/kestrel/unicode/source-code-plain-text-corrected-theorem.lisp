@@ -87,6 +87,40 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
+(define conversion-atom-list-comments-as-other ((atoms conversion-atom-listp))
+  :returns (new-atoms conversion-atom-listp)
+  :parents (corrected-plain-text-conversion-display)
+  :short "A list of atoms for the conversion
+          with each comment content atom as an atom of the kind other."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "The basic ordering of [UTS #55, Section 4.1.2] displays
+     a comment content atom in the direction
+     of its first character with a strong direction,
+     and an atom of the kind other from left to right
+     when the atoms go from left to right
+     (see @(tsee source-atom-direction)).
+     So the basic ordering of the result is the basic ordering
+     of the atoms but for the comments,
+     which are displayed from left to right.
+     [UTS #55, Section 4.1.2] says of two editors
+     that they display comments in that way.
+     This function is this library's own."))
+  (b* (((when (endp atoms)) nil)
+       ((conversion-atom catom) (car atoms))
+       ((source-atom atom) catom.atom))
+    (cons (if (equal (source-atom-kind-kind atom.kind) :comment-content)
+              (change-conversion-atom
+               catom
+               :atom (change-source-atom atom
+                                         :kind (source-atom-kind-other)))
+            (conversion-atom-fix catom))
+          (conversion-atom-list-comments-as-other (cdr atoms))))
+  :hooks (:fix))
+
+;;;;;;;;;;;;;;;;;;;;
+
 (define conversion-atoms-end-right-to-left-p ((atoms conversion-atom-listp)
                                               (ver versionp))
   :returns (yes/no booleanp)
@@ -336,6 +370,45 @@
            bidi-display-of-each-segment-of-conversion-atom-list-segments)
   :disable flatten-of-conversion-atom-list-segments)
 
+; The same with each comment as an atom of the kind other:
+; no condition on the comments is needed.
+
+(defruledl bidi-display-of-each-segment-with-comments-as-other
+  (equal (bidi-display-of-each-segment
+          (conversion-atom-list-segments atoms)
+          '(:left-to-right)
+          ver)
+         (basic-ordering-display
+          (conversion-atom-list-atoms
+           (conversion-atom-list-comments-as-other atoms))
+          '(:left-to-right)
+          ver))
+  :induct (len atoms)
+  :enable (len
+           bidi-display-of-each-segment
+           conversion-atom-list-segments
+           conversion-atom-list-atoms
+           conversion-atom-list-comments-as-other
+           basic-ordering-display
+           source-atom-display))
+
+(defruledl plain-text-display-with-comments-as-other-lemma
+  (implies (and (bidi-plain-p (conversion-atom-list-code-points atoms) ver)
+                (bidi-self-contained-segments-p
+                 (conversion-atom-list-segments atoms)
+                 ver))
+           (equal (bidi-display (conversion-atom-list-code-points atoms)
+                                '(:left-to-right)
+                                ver)
+                  (basic-ordering-display
+                   (conversion-atom-list-atoms
+                    (conversion-atom-list-comments-as-other atoms))
+                   '(:left-to-right)
+                   ver)))
+  :enable (conversion-atom-list-code-points-as-flatten
+           bidi-display-of-each-segment-with-comments-as-other)
+  :disable flatten-of-conversion-atom-list-segments)
+
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 ; The classes of the characters that the conversion inserts, in every version.
@@ -500,6 +573,7 @@
            (equal (corrected-plain-text-conversion-of-atoms atoms
                                                             terminator
                                                             needs-mark
+                                                            marks-only
                                                             ver)
                   (mv nil nil (and needs-mark t))))
   :enable corrected-plain-text-conversion-of-atoms)
@@ -531,6 +605,7 @@
         (corrected-plain-text-conversion-of-atoms atoms
                                                   terminator
                                                   needs-mark
+                                                  marks-only
                                                   ver))
        (cps (conversion-atom-list-code-points new-atoms)))
     (implies (and (conversion-atoms-regular-p atoms ver)
@@ -544,11 +619,13 @@
   :induct (corrected-plain-text-conversion-of-atoms atoms
                                                     terminator
                                                     needs-mark
+                                                    marks-only
                                                     ver)
   :expand ((:free (needs-mark)
             (corrected-plain-text-conversion-of-atoms atoms
                                                       terminator
                                                       needs-mark
+                                                      marks-only
                                                       ver)))
   :enable (corrected-plain-text-conversion-of-atoms
            conversion-atoms-regular-p
@@ -999,11 +1076,27 @@
                      ver)))
     :enable plain-text-display-when-self-contained-atoms-lemma)
 
+  (defruled plain-text-display-when-self-contained-atoms-as-other
+    (implies (and (bidi-plain-p (conversion-atom-list-code-points atoms) ver)
+                  (bidi-self-contained-segments-p
+                   (conversion-atom-list-segments atoms)
+                   ver))
+             (equal (bidi-display (conversion-atom-list-code-points atoms)
+                                  (paragraph-direction-left-to-right)
+                                  ver)
+                    (basic-ordering-display
+                     (conversion-atom-list-atoms
+                      (conversion-atom-list-comments-as-other atoms))
+                     (atom-order-left-to-right)
+                     ver)))
+    :enable plain-text-display-with-comments-as-other-lemma)
+
   (defrule corrected-plain-text-conversion-gives-self-contained-atoms
     (b* (((mv error new-atoms &)
           (corrected-plain-text-conversion-of-atoms atoms
                                                     terminator
                                                     needs-mark
+                                                    marks-only
                                                     ver)))
       (implies (and (conversion-atoms-regular-p atoms ver)
                     (not error)
@@ -1022,6 +1115,7 @@
           (corrected-plain-text-conversion-of-atoms atoms
                                                     terminator
                                                     needs-mark
+                                                    marks-only
                                                     ver)))
       (implies (and (conversion-atoms-regular-p atoms ver)
                     (not error)
@@ -1057,6 +1151,7 @@
           (corrected-plain-text-conversion-of-line atoms
                                                    terminator
                                                    needs-mark
+                                                   marks-only
                                                    ver)))
       (implies (and (conversion-atoms-regular-p atoms ver)
                     (not error)

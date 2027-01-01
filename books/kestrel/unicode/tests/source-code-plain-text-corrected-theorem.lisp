@@ -52,7 +52,7 @@
 
 (defun conditions (atoms ver)
   (b* (((mv error new &)
-        (corrected-plain-text-conversion-of-atoms atoms #xA nil ver)))
+        (corrected-plain-text-conversion-of-atoms atoms #xA nil nil ver)))
     (list (conversion-atoms-regular-p atoms ver)
           (not error)
           (bidi-plain-p (conversion-atom-list-code-points new) ver)
@@ -65,7 +65,7 @@
 
 (defun displayed-in-basic-ordering-p (atoms ver)
   (b* (((mv & new &)
-        (corrected-plain-text-conversion-of-atoms atoms #xA nil ver)))
+        (corrected-plain-text-conversion-of-atoms atoms #xA nil nil ver)))
     (equal (bidi-display (conversion-atom-list-code-points new)
                          (paragraph-direction-left-to-right)
                          ver)
@@ -145,7 +145,7 @@
 
 (defun line-conditions (atoms ver)
   (b* (((mv error new &)
-        (corrected-plain-text-conversion-of-line atoms #xA nil ver)))
+        (corrected-plain-text-conversion-of-line atoms #xA nil nil ver)))
     (list (conversion-atoms-regular-p atoms ver)
           (not error)
           (bidi-plain-p (conversion-atom-list-code-points new) ver)
@@ -178,7 +178,7 @@
 
 (defun count-line (atoms ver totals)
   (b* (((mv error new &)
-        (corrected-plain-text-conversion-of-atoms atoms #xA nil ver))
+        (corrected-plain-text-conversion-of-atoms atoms #xA nil nil ver))
        ((list lines converted plain agree meeting displayed) totals)
        (lines (1+ lines))
        ((when error) (list lines converted plain agree meeting displayed))

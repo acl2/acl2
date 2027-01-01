@@ -20,6 +20,7 @@
 (include-book "mir/top")
 (include-book "import/top")
 (include-book "crates/regex/top")
+(include-book "display/top")
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 

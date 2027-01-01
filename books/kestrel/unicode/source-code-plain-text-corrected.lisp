@@ -222,6 +222,7 @@
                                                   (terminator
                                                    code-point-option-p)
                                                   (needs-mark booleanp)
+                                                  (marks-only booleanp)
                                                   (ver versionp))
   :returns (mv (error booleanp)
                (new-atoms conversion-atom-listp)
@@ -254,6 +255,17 @@
       of one of six classes is not of the class @('L')
       (see @(tsee atom-needs-mark-after-p))."))
    (xdoc::p
+    "With the flag @('marks-only'), the conversion puts nothing
+     but marks into the text
+     (see @(see marks-only-plain-text-conversion)):")
+   (xdoc::ul
+    (xdoc::li
+     "A comment content atom stays as it is.
+      It is gone through as any other atom is.")
+    (xdoc::li
+     "A whitespace atom that has only marks becomes one U+200E,
+      where without the flag it becomes empty."))
+   (xdoc::p
     "This function does not look at the bracket pairs of the line:
      see @(tsee corrected-plain-text-conversion-of-line).
      It is this library's own."))
@@ -276,7 +288,7 @@
                       (not (equal (bidi-class-kind
                                    (code-point-bidi-class next? ver))
                                   :paragraph-separator))))
-       (cps (if comment
+       (cps (if (and comment (not marks-only))
                 (plain-text-conversion-of-comment cps followed ver)
               cps))
        (error2 (and followed
@@ -289,10 +301,16 @@
         (corrected-plain-text-conversion-of-atoms (cdr atoms)
                                                   terminator
                                                   needs-mark
+                                                  marks-only
                                                   ver))
+       (lone-mark (and marks-only
+                       whitespace
+                       (endp cps)
+                       (consp atom.code-points)))
        (new-atom (make-conversion-atom
                   :atom (make-source-atom
-                         :code-points (if (and insert whitespace)
+                         :code-points (if (or (and insert whitespace)
+                                              lone-mark)
                                           (cons #x200E cps)
                                         cps)
                          :kind atom.kind)
@@ -437,6 +455,7 @@
                                                  (terminator
                                                   code-point-option-p)
                                                  (needs-mark booleanp)
+                                                 (marks-only booleanp)
                                                  (ver versionp))
   :returns (mv (error booleanp)
                (new-atoms conversion-atom-listp)
@@ -458,6 +477,7 @@
         (corrected-plain-text-conversion-of-atoms atoms
                                                   terminator
                                                   needs-mark
+                                                  marks-only
                                                   ver)))
     (mv (or error (plain-text-bracket-error-p new-atoms ver))
         new-atoms
@@ -469,6 +489,7 @@
 (define corrected-plain-text-conversion-of-lines ((lines
                                                    conversion-line-listp)
                                                   (needs-mark booleanp)
+                                                  (marks-only booleanp)
                                                   (ver versionp))
   :returns (mv (errors boolean-listp)
                (new-lines conversion-line-listp))
@@ -489,6 +510,7 @@
         (corrected-plain-text-conversion-of-line line.atoms
                                                  line.terminator
                                                  needs-mark
+                                                 marks-only
                                                  ver))
        (needs-mark
         (and needs-mark
@@ -499,6 +521,7 @@
        ((mv errors-rest lines-rest)
         (corrected-plain-text-conversion-of-lines (cdr lines)
                                                   needs-mark
+                                                  marks-only
                                                   ver)))
     (mv (cons error errors-rest)
         (cons (make-conversion-line :atoms atoms

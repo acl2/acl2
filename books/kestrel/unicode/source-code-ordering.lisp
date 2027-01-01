@@ -12,7 +12,9 @@
 
 (include-book "bidi-display")
 (include-book "line-boundaries")
+(include-book "right-to-left-free")
 
+(local (include-book "bidi-left-to-right"))
 (local (include-book "std/lists/top" :dir :system))
 (local (include-book "arithmetic/top" :dir :system))
 
@@ -273,10 +275,27 @@
      applies at the end of the atom.
      [UTS #55, Section 4.1.2] gives the direction
      of the paragraph of each atom,
-     and does not say where rule L1 applies."))
-  (bidi-display (source-atom->code-points atom)
-                (source-atom-direction atom order)
-                ver)
+     and does not say where rule L1 applies.")
+   (xdoc::p
+    "The function that is executed does not run the algorithm
+     on an atom that has no right-to-left character
+     (see @(tsee right-to-left-free-p))
+     when the direction is not from right to left:
+     it returns the code points of the atom as they are,
+     after one pass over them.
+     The theorem @('bidi-display-when-right-to-left-free-p')
+     says that this is the display of the atom.
+     A long run of spaces is such an atom."))
+  (mbe :logic (bidi-display (source-atom->code-points atom)
+                            (source-atom-direction atom order)
+                            ver)
+       :exec (b* ((cps (source-atom->code-points atom))
+                  (direction (source-atom-direction atom order)))
+               (if (and (not (equal (paragraph-direction-kind direction)
+                                    :right-to-left))
+                        (right-to-left-free-p cps ver))
+                   cps
+                 (bidi-display cps direction ver))))
   :hooks (:fix))
 
 ;;;;;;;;;;;;;;;;;;;;
