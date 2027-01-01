@@ -570,6 +570,48 @@
 
 ;;;;;;;;;;;;;;;;;;;;
 
+(define bidi-n1-n2-exec ((classes bidi-class-listp)
+                         (previous? bidi-class-option-p)
+                         (next? bidi-class-option-p)
+                         (eos bidi-class-p)
+                         (embedding bidi-class-p))
+  :returns (new-classes bidi-class-listp)
+  :short "Rules N1 and N2, with the direction after a sequence
+          of neutral and isolate formatting characters looked for once."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "This function is executed in place of @(tsee bidi-n1-n2),
+     which looks for the direction after the sequence
+     (see @(tsee bidi-neutral-run-end))
+     at each character of the sequence,
+     in a time that grows with the square of the length of the sequence.
+     This function looks for it at the first character of the sequence
+     and passes it on as the third argument,
+     which is @('nil') when it is not known.
+     The two functions give the same classes:
+     this is the theorem @('bidi-n1-n2-exec-is-bidi-n1-n2')."))
+  (b* (((when (endp classes)) nil)
+       (class (bidi-class-fix (car classes)))
+       (previous? (bidi-class-option-fix previous?))
+       ((unless (bidi-class-neutral-or-isolate-p class))
+        (cons class
+              (bidi-n1-n2-exec (cdr classes)
+                               (bidi-class-direction class)
+                               nil
+                               eos
+                               embedding)))
+       (next? (or (bidi-class-option-fix next?)
+                  (bidi-neutral-run-end classes eos))))
+    (cons (if (and previous?
+                   (equal previous? next?))
+              previous?
+            (bidi-class-fix embedding))
+          (bidi-n1-n2-exec (cdr classes) previous? next? eos embedding)))
+  :hooks (:fix))
+
+;;;;;;;;;;;;;;;;;;;;
+
 (define bidi-n1-n2 ((classes bidi-class-listp)
                     (previous? bidi-class-option-p)
                     (eos bidi-class-p)
@@ -592,22 +634,28 @@
      of the character before the list
      that is not neutral or isolate formatting,
      or @('sos') if there is none;
-     at first it is @('sos')."))
-  (b* (((when (endp classes)) nil)
-       (class (bidi-class-fix (car classes)))
-       (previous? (bidi-class-option-fix previous?))
-       ((unless (bidi-class-neutral-or-isolate-p class))
-        (cons class
-              (bidi-n1-n2 (cdr classes)
-                          (bidi-class-direction class)
-                          eos
-                          embedding)))
-       (next? (bidi-neutral-run-end classes eos)))
-    (cons (if (and previous?
-                   (equal previous? next?))
-              previous?
-            (bidi-class-fix embedding))
-          (bidi-n1-n2 (cdr classes) previous? eos embedding)))
+     at first it is @('sos').")
+   (xdoc::p
+    "The function that is executed is @(tsee bidi-n1-n2-exec),
+     which takes a time that grows with the length of the list."))
+  (mbe :logic
+       (b* (((when (endp classes)) nil)
+            (class (bidi-class-fix (car classes)))
+            (previous? (bidi-class-option-fix previous?))
+            ((unless (bidi-class-neutral-or-isolate-p class))
+             (cons class
+                   (bidi-n1-n2 (cdr classes)
+                               (bidi-class-direction class)
+                               eos
+                               embedding)))
+            (next? (bidi-neutral-run-end classes eos)))
+         (cons (if (and previous?
+                        (equal previous? next?))
+                   previous?
+                 (bidi-class-fix embedding))
+               (bidi-n1-n2 (cdr classes) previous? eos embedding)))
+       :exec (bidi-n1-n2-exec classes previous? nil eos embedding))
+  :verify-guards nil ; done below
   :hooks (:fix)
 
   ///
@@ -615,7 +663,23 @@
   (defret len-of-bidi-n1-n2
     (equal (len new-classes)
            (len classes))
-    :hints (("Goal" :induct t :in-theory (enable len)))))
+    :hints (("Goal" :induct t :in-theory (enable len))))
+
+  (defruled bidi-n1-n2-exec-is-bidi-n1-n2
+    (implies (or (not (bidi-class-option-fix next?))
+                 (equal (bidi-class-option-fix next?)
+                        (bidi-neutral-run-end classes eos)))
+             (equal (bidi-n1-n2-exec classes previous? next? eos embedding)
+                    (bidi-n1-n2 classes previous? eos embedding)))
+    :induct (bidi-n1-n2-exec classes previous? next? eos embedding)
+    :enable bidi-n1-n2-exec
+    :expand ((bidi-n1-n2 classes previous? eos embedding)
+             (bidi-neutral-run-end classes eos)))
+
+  (verify-guards bidi-n1-n2
+    :hints (("Goal"
+             :in-theory (enable bidi-n1-n2-exec-is-bidi-n1-n2)
+             :expand (bidi-n1-n2 classes previous? eos embedding)))))
 
 ;;;;;;;;;;;;;;;;;;;;
 

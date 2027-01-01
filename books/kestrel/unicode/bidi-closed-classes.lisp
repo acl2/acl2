@@ -208,6 +208,50 @@
 
 ;;;;;;;;;;;;;;;;;;;;
 
+(define bidi-white-end-at-level-exec ((classes bidi-class-listp)
+                                      (levels nat-listp)
+                                      (level natp)
+                                      (wrong booleanp))
+  :returns (yes/no booleanp)
+  :short "The check of @(tsee bidi-white-end-at-level-p),
+          in one pass over the list."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "This function is executed
+     in place of @(tsee bidi-white-end-at-level-p),
+     which asks at each character whether the character is at the end
+     (see @(tsee bidi-classes-white-to-end-p)),
+     in a time that grows with the square
+     of the length of the white space.")
+   (xdoc::p
+    "This function goes through the list once.
+     Its last argument says whether a character with another level
+     is in the white space, the isolate formatting characters
+     and the characters that rule X9 removes
+     just before the list.
+     If these characters go on to the end of the list,
+     that character is at the end, and the check fails.
+     With @('nil') as the last argument,
+     the result is that of @(tsee bidi-white-end-at-level-p):
+     this is the theorem
+     @('bidi-white-end-at-level-exec-is-bidi-white-end-at-level-p')."))
+  (b* (((when (endp classes)) (not wrong))
+       ((unless (or (equal (bidi-class-kind (car classes)) :white-space)
+                    (bidi-class-isolate-formatting-p (car classes))
+                    (bidi-class-removed-p (car classes))))
+        (bidi-white-end-at-level-exec (cdr classes) (cdr levels) level nil)))
+    (bidi-white-end-at-level-exec
+     (cdr classes)
+     (cdr levels)
+     level
+     (or (and wrong t)
+         (not (or (bidi-class-removed-p (car classes))
+                  (equal (nfix (car levels)) (lnfix level)))))))
+  :hooks nil) ; done below
+
+;;;;;;;;;;;;;;;;;;;;
+
 (define bidi-white-end-at-level-p ((classes bidi-class-listp)
                                    (levels nat-listp)
                                    (level natp))
@@ -232,11 +276,14 @@
      and its paragraph embedding level,
      the check says that those characters
      are in no embedding, override or isolate of the paragraph."))
-  (or (endp classes)
-      (and (or (bidi-class-removed-p (car classes))
-               (not (bidi-classes-white-to-end-p classes))
-               (equal (nfix (car levels)) (lnfix level)))
-           (bidi-white-end-at-level-p (cdr classes) (cdr levels) level)))
+  (mbe :logic
+       (or (endp classes)
+           (and (or (bidi-class-removed-p (car classes))
+                    (not (bidi-classes-white-to-end-p classes))
+                    (equal (nfix (car levels)) (lnfix level)))
+                (bidi-white-end-at-level-p (cdr classes) (cdr levels) level)))
+       :exec (bidi-white-end-at-level-exec classes levels level nil))
+  :verify-guards nil ; done below
   :hooks nil ; done below
 
   ///
@@ -260,4 +307,33 @@
              :in-theory (enable bidi-white-end-at-level-p
                                 nat-list-fix
                                 default-car
-                                default-cdr)))))
+                                default-cdr))))
+
+  (defruled bidi-white-end-at-level-exec-in-terms-of-bidi-white-end-at-level-p
+    (equal (bidi-white-end-at-level-exec classes levels level wrong)
+           (and (bidi-white-end-at-level-p classes levels level)
+                (or (not wrong)
+                    (not (bidi-classes-white-to-end-p classes)))))
+    :induct (bidi-white-end-at-level-exec classes levels level wrong)
+    :enable (bidi-white-end-at-level-exec
+             bidi-classes-white-to-end-p)
+    :expand (bidi-white-end-at-level-p classes levels level))
+
+  (defruled bidi-white-end-at-level-exec-is-bidi-white-end-at-level-p
+    (equal (bidi-white-end-at-level-exec classes levels level nil)
+           (bidi-white-end-at-level-p classes levels level))
+    :enable bidi-white-end-at-level-exec-in-terms-of-bidi-white-end-at-level-p)
+
+  (verify-guards bidi-white-end-at-level-p
+    :hints
+    (("Goal"
+      :in-theory
+      (enable bidi-white-end-at-level-exec-is-bidi-white-end-at-level-p)
+      :expand (bidi-white-end-at-level-p classes levels level))))
+
+  (fty::deffixequiv bidi-white-end-at-level-exec
+    :hints
+    (("Goal"
+      :in-theory
+      (enable
+       bidi-white-end-at-level-exec-in-terms-of-bidi-white-end-at-level-p)))))
