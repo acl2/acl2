@@ -29,7 +29,8 @@
 
 (include-book "../support")
 (include-book "lifter-support")
-;(include-book "../assumptions")
+(include-book "../assumptions") ; for standard-state-assumption
+(include-book "../read-bytes-and-write-bytes")
 (include-book "symsim")
 (include-book "kestrel/utilities/progn" :dir :system)
 (include-book "kestrel/utilities/runes" :dir :system)
@@ -37,7 +38,6 @@
 (include-book "kestrel/executable-parsers/parsed-executable-tools" :dir :system)
 (include-book "kestrel/executable-parsers/parse-executable" :dir :system)
 (include-book "kestrel/x86/run-until-return" :dir :system)
-(include-book "kestrel/x86/assumptions64" :dir :system)
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
