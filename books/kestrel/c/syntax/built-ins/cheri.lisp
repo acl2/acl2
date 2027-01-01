@@ -29,7 +29,8 @@
 
 (make-event
  `(defconst *cheri-built-in-functions*
-    ',(list$
+   ',(append
+      (list$
        (built-in-fun "__builtin_cheri_address_get"
                      (type-unknown)
                      (type-params-unspecified))
@@ -255,7 +256,7 @@
                      (type-params-unspecified))
        (built-in-fun "__sync_xor_and_fetch_cap"
                      (type-unknown)
-                     (type-params-unspecified)))))
+                     (type-params-unspecified))))))
 
 (assert-event (built-in-fun-listp *cheri-built-in-functions*))
 

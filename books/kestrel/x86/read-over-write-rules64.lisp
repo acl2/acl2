@@ -1086,35 +1086,6 @@
 
 ;; todo: finish this:
 
-(defthm mv-nth-0-of-rml-size-when-app-view
-  (implies (and (not (equal :mem fld))
-                (not (equal :app-view fld))
-                (app-view x86) ; why?
-                )
-           (equal (mv-nth 0 (rml-size nbytes addr r-x (xw fld index val x86)))
-                  (mv-nth 0 (rml-size nbytes addr r-x x86))))
-  :hints (("Goal" :in-theory (enable rml-size
-                                     rb ;todo
-                                     rb-1
-                                     rml128
-                                     rml48
-                                     rml80
-                                     ))))
-
-(defthm mv-nth-1-of-rml-size-when-app-view
-  (implies (and (not (equal :mem fld))
-                (not (equal :app-view fld))
-                (app-view x86) ; why?
-                )
-           (equal (mv-nth 1 (rml-size nbytes addr r-x (xw fld index val x86)))
-                  (mv-nth 1 (rml-size nbytes addr r-x x86))))
-  :hints (("Goal" :in-theory (enable rml-size
-                                     rb ;todo
-                                     rb-1
-                                     rml128
-                                     rml48
-                                     rml80))))
-
 (encapsulate ()
   (local (in-theory (enable rml80
                             rml48

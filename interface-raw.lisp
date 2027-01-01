@@ -3620,17 +3620,34 @@
 ;   (defn g (x) (f x))
 ;   (g 3) ; Error:  The function ACL2::F is undefined.
 
-                          `(,(restore-proclaim-dfs-form name)
-                            ,@(if (not (iff (eq fn 'defmacro) macro-p))
+                          `(
 
-; Avoid errors in (at least) CCL, as in this example.
+; We originally added the following fmakunbound! call to be conditional on (not
+; (iff (eq fn 'defmacro) macro-p)), to avoid errors in (at least) CCL as in
+; this example.
 
 ; (redef!)
 ; (defun foo (x) x)
 ; (defmacro foo (x) `(quote ,x))
 ; (u)
 
-                                  `((fmakunbound! ',name)))
+; Now we add the call unconditionally, and we do it before the call of
+; restore-proclaim-dfs-form, to avoid an error in ACL2 built on SBCL 2.7.0 (but
+; not 2.6.11) with this example from
+; books/system/tests/undone-df-redefinition.acl2.
+
+;   (defun f (x)
+;     (declare (xargs :guard t))
+;     (if (rationalp x) x 0))
+;   (deflabel before-redefinition)
+;   (redef!)
+;   (defun f (x)
+;     (declare (xargs :guard t))
+;     (to-df (if (rationalp x) x 0)))
+;   (ubt! 'before-redefinition)
+
+                            (fmakunbound! ',name)
+                            ,(restore-proclaim-dfs-form name)
                             ,(cond (macro-p
                                     `(setf (macro-function ',name)
                                            ',(macro-function name)))
@@ -3645,9 +3662,24 @@
                    (get name '*undo-stack*))))
           (t (push `(progn (maybe-untrace! ',name) ; untrace new function
                            (maybe-unmemoize ',name)
-                           ,(restore-proclaim-dfs-form name)
                            (fmakunbound! ',name)
-                           (fmakunbound! ',(*1*-symbol name)))
+                           (fmakunbound! ',(*1*-symbol name))
+
+; The following example from books/demos/floating-point-input.lsp requires, in
+; SBCL 2.7.0 (not 2.6.11 or earlier), that the form (fmakunbound! ',name),
+; which is above, be placed before the call of restore-proclaim-dfs-form, which
+; is below.
+
+;   (encapsulate
+;     (((f13 :df) => *))
+;     (local (defun f13 (x)
+;              (declare (type double-float x))
+;              (from-df x)))
+;     (defthm dfp-f13
+;       (implies (dfp x)
+;                (dfp (f13 x)))))
+
+                           ,(restore-proclaim-dfs-form name))
                    (get name '*undo-stack*)))))
         (defconst
 

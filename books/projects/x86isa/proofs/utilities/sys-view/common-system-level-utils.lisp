@@ -300,7 +300,7 @@
                                          (loghead 52 base-addr)))
                                 x86))))
                             (x/d-acc
-                             (logand
+                             (logior
                               x/d-acc
                               (page-execute-disable
                                (rm-low-64
@@ -370,7 +370,7 @@
                                          (loghead 52 base-addr)))
                                 x86))))
                             (x/d-acc
-                             (logand
+                             (logior
                               x/d-acc
                               (page-execute-disable
                                (rm-low-64
@@ -577,7 +577,7 @@
                                          (loghead 52 base-addr)))
                                 x86))))
                             (x/d-acc
-                             (logand
+                             (logior
                               x/d-acc
                               (page-execute-disable
                                (rm-low-64
@@ -649,7 +649,7 @@
                                          (loghead 52 base-addr)))
                                 x86))))
                             (x/d-acc
-                             (logand
+                             (logior
                               x/d-acc
                               (page-execute-disable
                                (rm-low-64

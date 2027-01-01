@@ -172,6 +172,15 @@
        The struct type may not appear in a function return type;
        such occurrences are detected and reported as errors.")
      (xdoc::li
+      "In a function call, an argument of splittable type
+       must correspond to a parameter of splittable type, and vice versa.
+       For example, a pointer to the struct type may not be passed
+       to a @('void *') parameter, as a variadic argument,
+       or to a function without a prototype;
+       and a null pointer constant may not be passed
+       to a parameter of splittable type.
+       Such calls are detected and reported as errors.")
+     (xdoc::li
       "A member of another struct type whose type is splittable
        (the struct type itself, possibly within arrays or behind pointers)
        is supported:
