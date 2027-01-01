@@ -35,12 +35,16 @@
 
 ; Original Author(s):
 ; Shilpi Goel         <shigoel@gmail.com>
+; Contributing Author(s):
+; Alessandro Coglio (www.alessandrocoglio.info)
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 (in-package "X86ISA")
 
 (include-book "centaur/fty/bitstruct" :dir :system)
+
+(include-book "xdoc/defxdoc-plus" :dir :system)
 
 ;; We do these once, here, to avoid each defbitstruct below doing them locally.
 (local (include-book "centaur/bitops/ihsext-basics" :dir :system))
@@ -49,7 +53,16 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(local (xdoc::set-default-parents structures))
+(defxdoc+ basic-bitstructs
+  :parents (structures)
+  :short "Basic bitstructs."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "These are bitstructs without any fields, for certain given lengths.
+     They are mainly used as sub-bitstructs of larger bitstructs,
+     to represent fields consisting of multiple bits."))
+  :default-parent t)
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
