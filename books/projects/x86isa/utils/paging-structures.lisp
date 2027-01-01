@@ -397,12 +397,12 @@
    (pwt bitp)    ;; Page-level write-through
    (pcd bitp)    ;; Page-level cache disable
    (a bitp)      ;; Accessed
-   (res1 bitp)   ;; Ignored
+   (ign1 bitp)   ;; Ignored
    (ps bitp)     ;; Page size (must be 0)
-   (res2 3bits)  ;; Ignored (bits 10:8)
+   (ign2 3bits)  ;; Ignored (bits 10:8)
    (r bitp)      ;; Ignored for ordinary paging; restart for HLAT/GAAT paging
    (pd 40bits)   ;; Address of 4KB page directory (bits 51:12)
-   (res3 11bits) ;; Ignored (bits 62:52)
+   (ign3 11bits) ;; Ignored (bits 62:52)
    (xd bitp))    ;; If IA32_EFER.NXE = 1, execute-disable; otherwise reserved
   :msb-first nil
   :inline t)
