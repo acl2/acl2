@@ -327,12 +327,12 @@
    (pwt bitp)    ;; Page-level write-through
    (pcd bitp)    ;; Page-level cache disable
    (a bitp)      ;; Accessed
-   (res1 bitp)   ;; Ignored
+   (ign1 bitp)   ;; Ignored
    (ps bitp)     ;; Reserved (must be 0)
-   (res2 3bits)  ;; Ignored (bits 10:8)
+   (ign2 3bits)  ;; Ignored (bits 10:8)
    (r bitp)      ;; Ignored for ordinary paging; restart for HLAT/GAAT paging
    (pdpt 40bits) ;; Address of page-directory-pointer table (bits 51:12)
-   (res3 11bits) ;; Ignored (bits 62:52)
+   (ign3 11bits) ;; Ignored (bits 62:52)
    (xd bitp))    ;; If IA32_EFER.NXE = 1, execute-disable; otherwise reserved
   :msb-first nil
   :inline t)
@@ -362,12 +362,12 @@
    (d bitp)      ;; Dirty
    (ps bitp)     ;; Page size (must be 1)
    (g bitp)      ;; Global translation
-   (res1 2bits)  ;; Ignored (bits 10:9)
+   (ign1 2bits)  ;; Ignored (bits 10:9)
    (r bitp)      ;; Ignored for ordinary paging; restart for HLAT/GAAT paging
    (pat bitp)    ;; PAT
-   (res2 17bits) ;; Reserved (bits 29:13)
+   (res 17bits)  ;; Reserved (bits 29:13)
    (page 22bits) ;; Address of 1GB page (bits 51:30)
-   (res3 7bits)  ;; Ignored (bits 58:52)
+   (ign2 7bits)  ;; Ignored (bits 58:52)
    (pkey 4bits)  ;; Protection key (bits 62:59)
    (xd bitp))    ;; If IA32_EFER.NXE = 1, execute-disable; otherwise reserved
   :msb-first nil
@@ -397,12 +397,12 @@
    (pwt bitp)    ;; Page-level write-through
    (pcd bitp)    ;; Page-level cache disable
    (a bitp)      ;; Accessed
-   (res1 bitp)   ;; Ignored
+   (ign1 bitp)   ;; Ignored
    (ps bitp)     ;; Page size (must be 0)
-   (res2 3bits)  ;; Ignored (bits 10:8)
+   (ign2 3bits)  ;; Ignored (bits 10:8)
    (r bitp)      ;; Ignored for ordinary paging; restart for HLAT/GAAT paging
    (pd 40bits)   ;; Address of 4KB page directory (bits 51:12)
-   (res3 11bits) ;; Ignored (bits 62:52)
+   (ign3 11bits) ;; Ignored (bits 62:52)
    (xd bitp))    ;; If IA32_EFER.NXE = 1, execute-disable; otherwise reserved
   :msb-first nil
   :inline t)
@@ -431,12 +431,12 @@
    (d bitp)      ;; Dirty
    (ps bitp)     ;; Page size (must be 1)
    (g bitp)      ;; Global translation
-   (res1 2bits)  ;; Ignored (bits 10:9)
+   (ign1 2bits)  ;; Ignored (bits 10:9)
    (r bitp)      ;; Ignored for ordinary paging; restart for HLAT/GAAT paging
    (pat bitp)    ;; PAT
-   (res2 8bits)  ;; Reserved (bits 20:13)
+   (res 8bits)   ;; Reserved (bits 20:13)
    (page 31bits) ;; Address of 2MB page (bits 51:21)
-   (res3 7bits)  ;; Ignored (bits 58:52)
+   (ign2 7bits)  ;; Ignored (bits 58:52)
    (pkey 4bits)  ;; Protection key (bits 62:59)
    (xd bitp))    ;; If IA32_EFER.NXE = 1, execute-disable; otherwise reserved
   :msb-first nil
@@ -463,12 +463,12 @@
    (pwt bitp)    ;; Page-level write-through
    (pcd bitp)    ;; Page-level cache disable
    (a bitp)      ;; Accessed
-   (res1 bitp)   ;; Ignored
+   (ign1 bitp)   ;; Ignored
    (ps bitp)     ;; Page size (must be 0)
-   (res2 3bits)  ;; Ignored (bits 10:8)
+   (ign2 3bits)  ;; Ignored (bits 10:8)
    (r bitp)      ;; Ignored for ordinary paging; restart for HLAT/GAAT paging
    (pt 40bits)   ;; Address of 4KB page table (bits 51:12)
-   (res3 11bits) ;; Ignored (bits 62:52)
+   (ign3 11bits) ;; Ignored (bits 62:52)
    (xd bitp))    ;; If IA32_EFER.NXE = 1, execute-disable; otherwise reserved
   :msb-first nil
   :inline t)
@@ -497,10 +497,10 @@
    (d bitp)      ;; Dirty
    (pat bitp)    ;; PAT
    (g bitp)      ;; Global translation
-   (res1 2bits)  ;; Ignored (bits 10:9)
+   (ign1 2bits)  ;; Ignored (bits 10:9)
    (r bitp)      ;; Ignored for ordinary paging; restart for HLAT/GAAT paging
    (page 40bits) ;; Address of 4KB page (bits 51:12)
-   (res3 7bits)  ;; Ignored (bits 58:52)
+   (ign2 7bits)  ;; Ignored (bits 58:52)
    (pkey 4bits)  ;; Protection key (bits 62:59)
    (xd bitp))    ;; If IA32_EFER.NXE = 1, execute-disable; otherwise reserved
   :msb-first nil
