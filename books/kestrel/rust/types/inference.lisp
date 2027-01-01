@@ -499,7 +499,9 @@
                                                   (inode-typing->after sub))
                                  (has-type-or-error (inode-typing->type sub)
                                                     elem
-                                                    (inode-typing->after sub))))
+                                                    (istate-not-coerced
+                                                     (inode-typing->after
+                                                      sub)))))
                 ((unless okp)
                  (reterr (list :invalid span "an element of another type")))
                 (ist3 (if (< 1 length)
@@ -940,7 +942,9 @@
                             (istate-coerce (inode-typing->type typing)
                                            field
                                            (inode-typing->after typing))
-                          (mv t (inode-typing->after typing))))
+                          (mv t
+                              (istate-not-coerced
+                               (inode-typing->after typing)))))
          ((unless okp)
           (reterr (list :invalid (expression-span (car exprs))
                         "an element of another type")))
@@ -1199,7 +1203,8 @@
             ((mv okp ist2) (if explicit-ref
                                (istate-unify decl
                                              (inode-typing->type init)
-                                             (inode-typing->after init))
+                                             (istate-not-coerced
+                                              (inode-typing->after init)))
                              (istate-coerce-expression
                               scrutinee
                               read
@@ -1323,7 +1328,8 @@
             ((mv okp ist2) (if explicit-ref
                                (istate-unify decl
                                              (inode-typing->type init)
-                                             (inode-typing->after init))
+                                             (istate-not-coerced
+                                              (inode-typing->after init)))
                              (istate-coerce-expression
                               expr
                               read

@@ -83,8 +83,9 @@
     "A coercion that does not change the value stays implicit:
      from @('!'), whose value never exists,
      and from @('&mut T') to @('&T').
-     So does a reborrow of a mutable reference,
-     which matters only to borrow checking.")
+     Where rustc reborrows a mutable reference for such a coercion,
+     as in @('&mut *r'), elaboration has written it
+     (see @(tsee expression-reborrow)).")
    (xdoc::p
     "A crate is adjusted with its typings (see @(tsee crate-typing-p)),
      which have the type of each expression before its coercion

@@ -51,9 +51,11 @@
      The integer literals of an elaborated crate have suffixes,
      as in @('1u8'),
      its @('let') statements have types,
-     and its patterns bind as they are written,
+     its patterns bind as they are written,
      with @('&') patterns and @('ref') bindings
-     where rustc's default binding modes would put them.
+     where rustc's default binding modes would put them,
+     and a mutable reference is moved only where rustc moves it,
+     since its implicit reborrows are written, as in @('f(&mut *r)').
      The judgment of @(see typing) relates an elaborated crate
      to the typings of its items,
      with a rule for each construct.

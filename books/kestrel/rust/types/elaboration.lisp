@@ -14,6 +14,7 @@
 (include-book "../editions")
 (include-book "../versions")
 
+(include-book "centaur/fty/baselists" :dir :system)
 (include-book "kestrel/fty/nat-set" :dir :system)
 (include-book "std/strings/decimal" :dir :system)
 
@@ -121,6 +122,39 @@
    (next nat))
   :pred infer-statep)
 
+(fty::deftagsum reborrow
+  :short "Fixtype of the reborrows that a coercion makes."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "Where a value @('r') of a type @('&mut T')
+     is coerced to a type known to be a reference to @('T'),
+     rustc reborrows it instead of moving it:
+     it takes @('&*r') or @('&mut *r').
+     So @('r') can be used again after @('let s: &mut u8 = r;'),
+     but not after @('let s = r;'),
+     where the type of @('s') is not known when @('r') is coerced to it.
+     The other coercions make none.
+     Those that dereference more than once, as from @('&mut &mut T'),
+     also borrow the place that they get to,
+     but adjusting writes that (see @(see adjustments))."))
+  (:none ())
+  (:shared ())
+  (:mut ())
+  :pred reborrowp)
+
+(fty::defoption reborrow-option
+  reborrow
+  :short "Fixtype of optional reborrows of coercions."
+  :pred reborrow-optionp)
+
+(fty::deflist reborrow-list
+  :short "Fixtype of lists of reborrows of coercions."
+  :elt-type reborrow
+  :true-listp t
+  :elementp-of-nil nil
+  :pred reborrow-listp)
+
 (fty::deftagsum expectation
   :short "Fixtype of the expectations of the judgment of inference."
   :long
@@ -168,13 +202,16 @@
     "This is rustc's @('CoerceMany'):
      the type that the values are coerced to,
      the common type so far, if a value or a forced @('()') gave one,
-     and whether a value has been coerced:
-     the first value is coerced to the expected type,
+     whether a value has been coerced,
+     and the numbers of the coercions of the values so far
+     (see @(tsee istate)).
+     The first value is coerced to the expected type,
      and each other one to the common type so far,
      or the values before it to its type."))
   ((expected ity)
    (final ity-option)
-   (pushed bool))
+   (pushed bool)
+   (coercions acl2::nat-list))
   :pred icoercep)
 
 (fty::defoption icoerce-option
@@ -258,11 +295,20 @@
      innermost first,
      whose @('break')s coerce their values to a common type
      as they are checked,
-     and the checks that wait until after the fallback,
-     the last first."))
+     the checks that wait until after the fallback, the last first,
+     and the reborrows of the coercions made so far, the last first.")
+   (xdoc::p
+    "The number of a coercion is the number of those before it.
+     An expression whose value is coerced is coerced
+     right after it is checked,
+     so the number of its coercion is how many its state after has.
+     A value that could be coerced but is not, as in @('let ref x = e;'),
+     counts as a coercion without a reborrow.
+     Elaboration writes the reborrows (see @(tsee expression-elaborate))."))
   ((infer infer-state)
    (breakables ibreakable-list)
-   (deferred ideferred-list))
+   (deferred ideferred-list)
+   (reborrows reborrow-list))
   :pred istatep)
 
 (fty::deftypes inode-typings
@@ -352,9 +398,10 @@
      with a rule for each construct after rustc's checking,
      which inference computes (see @(see inference));
      and the elaboration of a crate:
-     what the variables after the fallback write in it,
+     what inference finds is written in it,
      namely the suffixes of integer literals, the types of @('let')s,
-     and the binding modes of patterns."))
+     the binding modes of patterns,
+     and the reborrows of mutable references."))
   :order-subtopics t
   :default-parent t)
 
@@ -944,9 +991,10 @@
       (infer-state-fix ist))))
 
 (define coerce-autoderef ((referent ityp) (target ityp) (ist infer-statep))
-  :returns (mv (okp booleanp) (new-ist infer-statep))
+  :returns (mv (okp booleanp) (directp booleanp) (new-ist infer-statep))
   :short "Find the first referent, through references,
-          that unifies with the referent of the target of a coercion."
+          that unifies with the referent of the target of a coercion,
+          and say if it is the one given."
   :long
   (xdoc::topstring
    (xdoc::p
@@ -958,18 +1006,37 @@
      The referent given here is part of a resolved type."))
   :measure (ity-count referent)
   (b* (((mv okp ist1) (unify-types referent target ist))
-       ((when okp) (mv t ist1)))
+       ((when okp) (mv t t ist1)))
     (ity-case referent
-              :reference (coerce-autoderef referent.type target ist)
-              :otherwise (mv nil (infer-state-fix ist)))))
+              :reference (b* (((mv okp & ist1)
+                               (coerce-autoderef referent.type target ist)))
+                           (mv okp nil ist1))
+              :otherwise (mv nil nil (infer-state-fix ist)))))
+
+(define reference-reborrow ((from-mut booleanp) (to-mut booleanp))
+  :returns (reborrow reborrowp)
+  :short "The reborrow of a coercion of a reference
+          to a reference type with the same referent,
+          given which of the two are mutable."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "A shared reference is copied.
+     rustc reborrows it too, which makes no difference:
+     it can be used again after either."))
+  (cond ((not from-mut) (reborrow-none))
+        (to-mut (reborrow-mut))
+        (t (reborrow-shared))))
 
 (define coerce-ity ((from ityp) (to ityp) (ist infer-statep))
-  :returns (mv (okp booleanp) (new-ist infer-statep))
+  :returns (mv (okp booleanp) (reborrow reborrowp) (new-ist infer-statep))
   :short "Coerce a type of inference to another, as rustc does."
   :long
   (xdoc::topstring
    (xdoc::p
     "The coerced value has the second type.
+     The reborrow is the one that the coercion makes
+     (see @(tsee reborrow)).
      As rustc's @('Coerce::coerce') on the types of R0:
      @('!') coerces to any type,
      and makes diverging a variable that it coerces to;
@@ -991,20 +1058,30 @@
   (b* ((vars (infer-state->vars ist))
        (from (ity-resolve from vars))
        (to (ity-resolve to vars))
-       ((when (ity-case from :never)) (mv t (mark-diverging to ist)))
-       ((when (ity-ty-var-p from ist)) (unify-types from to ist))
-       ((unless (and (ity-case to :reference)
+       ((when (ity-case from :never))
+        (mv t (reborrow-none) (mark-diverging to ist)))
+       ((unless (and (not (ity-ty-var-p from ist))
+                     (ity-case to :reference)
                      (ity-case from :reference)))
-        (unify-types from to ist))
-       ((when (and (not (ity-reference->mut from))
-                   (ity-reference->mut to)))
-        (mv nil (infer-state-fix ist))))
-    (coerce-autoderef (ity-reference->type from)
-                      (ity-reference->type to)
-                      ist)))
+        (b* (((mv okp ist1) (unify-types from to ist)))
+          (mv okp (reborrow-none) ist1)))
+       ((ity-reference from) from)
+       ((ity-reference to) to)
+       ((when (and (not from.mut) to.mut))
+        (mv nil (reborrow-none) (infer-state-fix ist)))
+       ((mv okp directp ist1) (coerce-autoderef from.type to.type ist)))
+    (mv okp
+        (if directp
+            (reference-reborrow from.mut to.mut)
+          (reborrow-none))
+        ist1)))
 
 (define coerce-lub ((prev ityp) (new ityp) (ist infer-statep))
-  :returns (mv (okp booleanp) (type ityp) (new-ist infer-statep))
+  :returns (mv (okp booleanp)
+               (type ityp)
+               (reborrow reborrowp)
+               (prev-reborrow reborrow-optionp)
+               (new-ist infer-statep))
   :short "The common type of the values so far and of a new value,
           as rustc's @('try_find_coercion_lub') finds it."
   :long
@@ -1012,16 +1089,35 @@
    (xdoc::p
     "If the two types are equal, it is that type.
      Otherwise the new value is coerced to the type so far, if it can be;
-     otherwise the values so far are coerced to the new type."))
+     otherwise the values so far are coerced to the new type.")
+   (xdoc::p
+    "The reborrows are that of the new value,
+     and that of the values so far if they are coerced now,
+     in place of what their coercions before made.
+     The types that rustc compares have lifetimes,
+     so two mutable references have different types there,
+     and the new one is reborrowed also if the types are equal here:
+     @('[q, r]') moves @('q') and reborrows @('r').
+     This differs from rustc where the two have the same lifetime.
+     For example, in rustc 1.87.0,
+     @('(p, 1u8).0 = loop { if c { break q; } break p; };')
+     moves @('p') if it is a parameter of the function."))
   (b* ((vars (infer-state->vars ist))
        (prev (ity-resolve prev vars))
        (new (ity-resolve new vars))
-       ((when (equal prev new)) (mv t prev (infer-state-fix ist)))
-       ((mv okp ist1) (coerce-ity new prev ist))
-       ((when okp) (mv t prev ist1))
-       ((mv okp ist2) (coerce-ity prev new ist))
-       ((when okp) (mv t new ist2)))
-    (mv nil prev (infer-state-fix ist))))
+       ((when (equal prev new))
+        (mv t
+            prev
+            (ity-case new
+                      :reference (reference-reborrow new.mut new.mut)
+                      :otherwise (reborrow-none))
+            nil
+            (infer-state-fix ist)))
+       ((mv okp reborrow ist1) (coerce-ity new prev ist))
+       ((when okp) (mv t prev reborrow nil ist1))
+       ((mv okp reborrow ist2) (coerce-ity prev new ist))
+       ((when okp) (mv t new (reborrow-none) reborrow ist2)))
+    (mv nil prev (reborrow-none) nil (infer-state-fix ist))))
 
 (define icoerce-merged ((coerce icoercep))
   :returns (type ityp)
@@ -1033,7 +1129,11 @@
                      :none (icoerce->expected coerce))))
 
 (define icoerce-push ((type ityp) (coerce icoercep) (ist infer-statep))
-  :returns (mv (okp booleanp) (new-coerce icoercep) (new-ist infer-statep))
+  :returns (mv (okp booleanp)
+               (new-coerce icoercep)
+               (reborrow reborrowp)
+               (prev-reborrow reborrow-optionp)
+               (new-ist infer-statep))
   :short "Coerce a value of a type in a coercion to a common type."
   :long
   (xdoc::topstring
@@ -1042,19 +1142,35 @@
      the first value is coerced to the expected type,
      which becomes the common type;
      a later one is merged with the common type so far
-     (see @(tsee coerce-lub))."))
+     (see @(tsee coerce-lub), also for the reborrows)."))
   (b* (((icoerce coerce) coerce)
        ((unless coerce.pushed)
-        (b* (((mv okp ist1) (coerce-ity type coerce.expected ist)))
+        (b* (((mv okp reborrow ist1)
+              (coerce-ity type coerce.expected ist)))
           (if okp
               (mv t
                   (change-icoerce coerce :final coerce.expected :pushed t)
+                  reborrow
+                  nil
                   ist1)
-            (mv nil (icoerce-fix coerce) (infer-state-fix ist)))))
-       ((mv okp merged ist1) (coerce-lub (icoerce-merged coerce) type ist)))
+            (mv nil
+                (icoerce-fix coerce)
+                (reborrow-none)
+                nil
+                (infer-state-fix ist)))))
+       ((mv okp merged reborrow prev-reborrow ist1)
+        (coerce-lub (icoerce-merged coerce) type ist)))
     (if okp
-        (mv t (change-icoerce coerce :final merged) ist1)
-      (mv nil (icoerce-fix coerce) (infer-state-fix ist)))))
+        (mv t
+            (change-icoerce coerce :final merged)
+            reborrow
+            prev-reborrow
+            ist1)
+      (mv nil
+          (icoerce-fix coerce)
+          (reborrow-none)
+          nil
+          (infer-state-fix ist)))))
 
 (define icoerce-forced-unit ((coerce icoercep) (ist infer-statep))
   :returns (mv (okp booleanp) (new-coerce icoercep) (new-ist infer-statep))
@@ -1343,11 +1459,23 @@
   (b* (((mv okp infer) (unify-types a b (istate->infer ist))))
     (mv okp (change-istate ist :infer infer))))
 
+(define istate-add-reborrow ((reborrow reborrowp) (ist istatep))
+  :returns (new-ist istatep)
+  :short "Record the reborrow of a coercion, in a state."
+  (change-istate ist :reborrows (cons reborrow (istate->reborrows ist))))
+
 (define istate-coerce ((from ityp) (to ityp) (ist istatep))
   :returns (mv (okp booleanp) (new-ist istatep))
-  :short "Coerce a type of inference to another, in a state."
-  (b* (((mv okp infer) (coerce-ity from to (istate->infer ist))))
-    (mv okp (change-istate ist :infer infer))))
+  :short "Coerce a type of inference to another, in a state,
+          which records the reborrow."
+  (b* (((mv okp reborrow infer) (coerce-ity from to (istate->infer ist))))
+    (mv okp
+        (istate-add-reborrow reborrow (change-istate ist :infer infer)))))
+
+(define istate-not-coerced ((ist istatep))
+  :returns (new-ist istatep)
+  :short "Record, in a state, that a value that could be coerced is not."
+  (istate-add-reborrow (reborrow-none) ist))
 
 (define istate-defer ((check ideferredp) (ist istatep))
   :returns (new-ist istatep)
@@ -2343,10 +2471,11 @@
   :returns (ist istatep)
   :short "The state at the start of a body:
           no variables, no loops or labeled blocks around,
-          and no checks that wait."
+          no checks that wait, and no coercions."
   (make-istate :infer (make-infer-state :vars nil :next 0)
                :breakables nil
-               :deferred nil))
+               :deferred nil
+               :reborrows nil))
 
 (define default-inode-typing ()
   :returns (typing inode-typingp)
@@ -2472,7 +2601,7 @@
      is not coerced: its type is unified with the other type,
      so the other type is @('!') or a variable that becomes @('!')."))
   (if (expression-unread-never-p expr read from ist)
-      (istate-unify from to ist)
+      (istate-unify from to (istate-not-coerced ist))
     (istate-coerce from to ist)))
 
 (define ibreakable-target-p ((label stringp) (breakable ibreakablep))
@@ -2638,9 +2767,37 @@
 (define istate-icoerce-push ((type ityp) (coerce icoercep) (ist istatep))
   :returns (mv (okp booleanp) (new-coerce icoercep) (new-ist istatep))
   :short "Coerce a value in a coercion to a common type, in a state
-          (see @(tsee icoerce-push))."
-  (b* (((mv okp coerce infer) (icoerce-push type coerce (istate->infer ist))))
-    (mv okp coerce (change-istate ist :infer infer))))
+          (see @(tsee icoerce-push)), which records the reborrows."
+  (b* (((istate ist) ist)
+       (coercions (icoerce->coercions coerce))
+       ((mv okp coerce reborrow prev-reborrow infer)
+        (icoerce-push type coerce ist.infer))
+       (coerce (change-icoerce coerce
+                               :coercions (cons (len ist.reborrows)
+                                                coercions)))
+       (reborrows (if prev-reborrow
+                      (reborrow-list-update coercions
+                                            prev-reborrow
+                                            ist.reborrows)
+                    ist.reborrows)))
+    (mv okp
+        coerce
+        (change-istate ist
+                       :infer infer
+                       :reborrows (cons reborrow reborrows))))
+  :prepwork
+  ((define reborrow-list-update ((coercions nat-listp)
+                                 (reborrow reborrowp)
+                                 (reborrows reborrow-listp))
+     :returns (new-reborrows reborrow-listp)
+     :short "Replace the reborrows of the coercions with some numbers
+             in a list that has the last one first."
+     (b* (((when (endp reborrows)) nil)
+          (number (len (cdr reborrows))))
+       (cons (if (member-equal number (acl2::nat-list-fix coercions))
+                 (reborrow-fix reborrow)
+               (reborrow-fix (car reborrows)))
+             (reborrow-list-update coercions reborrow (cdr reborrows)))))))
 
 (define istate-icoerce-forced-unit ((coerce icoercep) (ist istatep))
   :returns (mv (okp booleanp) (new-coerce icoercep) (new-ist istatep))
@@ -3385,7 +3542,9 @@
                                                   (inode-typing->after sub))
                                  (has-type-or-error (inode-typing->type sub)
                                                     elem
-                                                    (inode-typing->after sub))))
+                                                    (istate-not-coerced
+                                                     (inode-typing->after
+                                                      sub)))))
                 ((unless okp) nil)
                 (ist3 (if (< 1 length)
                           (istate-defer (ideferred-copy elem) ist2)
@@ -3883,7 +4042,9 @@
                             (istate-coerce (inode-typing->type typing)
                                            field
                                            (inode-typing->after typing))
-                          (mv t (inode-typing->after typing))))
+                          (mv t
+                              (istate-not-coerced
+                               (inode-typing->after typing)))))
          ((unless okp) (mv nil nil (istate-fix ist)))
          ((mv okp types ist3) (tuple-element-list-inference
                                (cdr exprs)
@@ -4189,7 +4350,8 @@
             ((mv okp ist2) (if explicit-ref
                                (istate-unify decl
                                              (inode-typing->type init)
-                                             (inode-typing->after init))
+                                             (istate-not-coerced
+                                              (inode-typing->after init)))
                              (istate-coerce-expression
                               scrutinee
                               read
@@ -4361,7 +4523,8 @@
             ((mv okp ist2) (if explicit-ref
                                (istate-unify decl
                                              (inode-typing->type init)
-                                             (inode-typing->after init))
+                                             (istate-not-coerced
+                                              (inode-typing->after init)))
                              (istate-coerce-expression
                               expr
                               read
@@ -4723,11 +4886,101 @@
              :otherwise (rust$::literal-fix literal)))
      :otherwise (rust$::literal-fix literal))))
 
-(define typing-final-type ((typing inode-typingp) (vars ivar-listp))
+(define typing-final-type ((typing inode-typingp) (ist istatep))
   :returns (type typep)
   :short "The type of a typing with variables,
-          with the variables after the fallback."
-  (ity-to-type (ity-resolve (inode-typing->type typing) vars)))
+          given the state after the fallback."
+  (ity-to-type (istate-resolve (inode-typing->type typing) ist)))
+
+(define typing-final-reborrow ((typing inode-typingp) (ist istatep))
+  :returns (reborrow reborrowp)
+  :short "The reborrow of the coercion of an expression with a typing,
+          given the state at the end of the body (see @(tsee istate))."
+  (b* ((number (len (istate->reborrows (inode-typing->after typing))))
+       (reborrows (istate->reborrows ist)))
+    (reborrow-list-nth (nfix (- (len reborrows) (1+ number)))
+                       reborrows))
+  :prepwork
+  ((define reborrow-list-nth ((index natp) (reborrows reborrow-listp))
+     :returns (reborrow reborrowp)
+     :short "The reborrow at an index of a list, or none if it has fewer."
+     (cond ((endp reborrows) (reborrow-none))
+           ((zp index) (reborrow-fix (car reborrows)))
+           (t (reborrow-list-nth (1- index) (cdr reborrows))))
+     :hooks ((:fix :hints (("Goal" :induct t :in-theory (enable nfix))))))))
+
+(define cast-reborrow ((from typep) (to typep))
+  :returns (reborrow reborrowp)
+  :short "The reborrow of a cast, which coerces its operand if it can."
+  (if (and (type-case from :reference)
+           (type-case to :reference)
+           (equal (type-reference->type from)
+                  (type-reference->type to)))
+      (reference-reborrow (type-reference->mut from)
+                          (type-reference->mut to))
+    (reborrow-none)))
+
+(define expression-borrow-of-place-p ((expr rust$::expressionp))
+  :returns (yes/no booleanp)
+  :short "Check if an expression is the borrow of an expression
+          that has the form of a place."
+  (rust$::expression-case
+   expr
+   :borrow-expression (expression-place-form-p expr.expression)
+   :grouped-expression (expression-borrow-of-place-p expr.expression)
+   :otherwise nil)
+  :measure (rust$::expression-count expr))
+
+(define expression-reborrow ((reborrow reborrowp)
+                             (argument booleanp)
+                             (expr rust$::expressionp))
+  :returns (new-expr rust$::expressionp)
+  :short "Write the reborrow of a coercion of an expression."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "It is written on an expression that has the form of a place,
+     such as @('r'), which is moved without it.
+     Any other expression has its value in a temporary.
+     Since nothing else uses that temporary,
+     whether it is moved or reborrowed makes no difference;
+     and a block is checked with the type that it is coerced to,
+     which it would not be after a @('*').")
+   (xdoc::p
+    "The argument of a function also gets a reborrow
+     if it is the borrow of a place.
+     rustc makes the implicit reborrow of an argument a two-phase borrow:
+     @('f(r, *r)') is valid, and @('f(&mut *r, *r)') is not.
+     So in an elaborated crate the outermost @('&mut') of an argument
+     is always the implicit one:
+     the two calls become @('f(&mut *r, *r)') and @('f(&mut *&mut *r, *r)').
+     As the text of a crate, the first of these is not valid,
+     so rustc rejects the elaborations of some valid crates."))
+  (if (and (not (reborrow-case reborrow :none))
+           (or (expression-place-form-p expr)
+               (and argument
+                    (expression-borrow-of-place-p expr))))
+      (rust$::make-borrow-expression
+       :info (rust$::irr-node-info)
+       :attrs nil
+       :and-and nil
+       :raw nil
+       :mut (reborrow-case reborrow :mut)
+       :expression (rust$::make-dereference-expression
+                    :info (rust$::irr-node-info)
+                    :attrs nil
+                    :expression expr))
+    (rust$::expression-fix expr)))
+
+(define expression-coercion-reborrow ((expr rust$::expressionp)
+                                      (typing inode-typingp)
+                                      (argument booleanp)
+                                      (ist istatep))
+  :returns (new-expr rust$::expressionp)
+  :short "Write the reborrow of the coercion of an expression,
+          which has been elaborated,
+          given its typing and the state at the end of the body."
+  (expression-reborrow (typing-final-reborrow typing ist) argument expr))
 
 (define type-peel-references ((type typep) (mode binding-modep))
   :returns (mv (muts boolean-listp)
@@ -5089,18 +5342,23 @@
   (xdoc::topstring
    (xdoc::p
     "Each tree is elaborated with its typing with variables
-     and the variables after the fallback:
+     and the state after the fallback:
      an integer literal without a suffix gets the suffix of its type,
      a @('let') without a type, or whose type has a placeholder @('_'),
      gets the type of its pattern,
      and patterns are elaborated (see @(tsee pattern-elaborate))
-     against the types that they were checked against."))
+     against the types that they were checked against.")
+   (xdoc::p
+    "Where a value is coerced, the reborrow of the coercion is written
+     (see @(tsee expression-reborrow)).
+     So in @('let s: &mut u8 = r;') of an elaborated crate,
+     @('r') is moved: the crate had @('let s = r;')."))
   :flag-local nil
   :ruler-extenders :all
 
   (define expression-elaborate ((expr rust$::expressionp)
                                 (typing inode-typingp)
-                                (vars ivar-listp)
+                                (ist istatep)
                                 (tenv typing-envp))
     :returns (new-expr rust$::expressionp)
     :measure (rust$::expression-count expr)
@@ -5114,52 +5372,60 @@
        (rust$::change-literal-expression
         expr
         :literal (literal-elaborate expr.literal
-                                    (typing-final-type typing vars)))
+                                    (typing-final-type typing ist)))
        :borrow-expression
        (rust$::change-borrow-expression
         expr
-        :expression (expression-elaborate expr.expression p0 vars tenv))
+        :expression (expression-elaborate expr.expression p0 ist tenv))
        :dereference-expression
        (rust$::change-dereference-expression
         expr
-        :expression (expression-elaborate expr.expression p0 vars tenv))
+        :expression (expression-elaborate expr.expression p0 ist tenv))
        :negation-expression
        (rust$::change-negation-expression
         expr
-        :expression (expression-elaborate expr.expression p0 vars tenv))
+        :expression (expression-elaborate expr.expression p0 ist tenv))
        :arithmetic-or-logical-expression
        (rust$::change-arithmetic-or-logical-expression
         expr
-        :left (expression-elaborate expr.left p0 vars tenv)
-        :right (expression-elaborate expr.right p1 vars tenv))
+        :left (expression-elaborate expr.left p0 ist tenv)
+        :right (expression-elaborate expr.right p1 ist tenv))
        :comparison-expression
        (rust$::change-comparison-expression
         expr
-        :left (expression-elaborate expr.left p0 vars tenv)
-        :right (expression-elaborate expr.right p1 vars tenv))
+        :left (expression-elaborate expr.left p0 ist tenv)
+        :right (expression-elaborate expr.right p1 ist tenv))
        :lazy-boolean-expression
        (rust$::change-lazy-boolean-expression
         expr
-        :left (expression-elaborate expr.left p0 vars tenv)
-        :right (expression-elaborate expr.right p1 vars tenv))
+        :left (expression-elaborate expr.left p0 ist tenv)
+        :right (expression-elaborate expr.right p1 ist tenv))
        :type-cast-expression
        (rust$::change-type-cast-expression
         expr
-        :expression (expression-elaborate expr.expression p0 vars tenv))
+        :expression (expression-reborrow
+                     (cast-reborrow (typing-final-type p0 ist)
+                                    (typing-final-type typing ist))
+                     nil
+                     (expression-elaborate expr.expression p0 ist tenv)))
        :assignment-expression
        (rust$::change-assignment-expression
         expr
-        :left (expression-elaborate expr.left p0 vars tenv)
-        :right (expression-elaborate expr.right p1 vars tenv))
+        :left (expression-elaborate expr.left p0 ist tenv)
+        :right (expression-coercion-reborrow
+                (expression-elaborate expr.right p1 ist tenv)
+                p1
+                nil
+                ist))
        :compound-assignment-expression
        (rust$::change-compound-assignment-expression
         expr
-        :left (expression-elaborate expr.left p0 vars tenv)
-        :right (expression-elaborate expr.right p1 vars tenv))
+        :left (expression-elaborate expr.left p0 ist tenv)
+        :right (expression-elaborate expr.right p1 ist tenv))
        :grouped-expression
        (rust$::change-grouped-expression
         expr
-        :expression (expression-elaborate expr.expression p0 vars tenv))
+        :expression (expression-elaborate expr.expression p0 ist tenv))
        :array-expression
        (rust$::array-elements-option-case
         expr.elements
@@ -5175,28 +5441,33 @@
                    elements
                    :elements (expression-list-elaborate elements.elements
                                                         parts
-                                                        vars
+                                                        nil
+                                                        ist
                                                         tenv))
             :repeat (rust$::change-array-elements-repeat
                      elements
-                     :repeat-operand (expression-elaborate
-                                      elements.repeat-operand
+                     :repeat-operand (expression-coercion-reborrow
+                                      (expression-elaborate
+                                       elements.repeat-operand
+                                       p0
+                                       ist
+                                       tenv)
                                       p0
-                                      vars
-                                      tenv))))))
+                                      nil
+                                      ist))))))
        :index-expression
        (rust$::change-index-expression
         expr
-        :expression (expression-elaborate expr.expression p0 vars tenv)
-        :index (expression-elaborate expr.index p1 vars tenv))
+        :expression (expression-elaborate expr.expression p0 ist tenv)
+        :index (expression-elaborate expr.index p1 ist tenv))
        :tuple-expression
        (rust$::change-tuple-expression
         expr
-        :elements (expression-list-elaborate expr.elements parts vars tenv))
+        :elements (expression-list-elaborate expr.elements parts nil ist tenv))
        :tuple-indexing-expression
        (rust$::change-tuple-indexing-expression
         expr
-        :expression (expression-elaborate expr.expression p0 vars tenv))
+        :expression (expression-elaborate expr.expression p0 ist tenv))
        :struct-expr-struct
        (b* ((field-typings (inode-typing-list-prefix expr.fields parts))
             (base-typing (inode-typing-list-first
@@ -5205,68 +5476,76 @@
           expr
           :fields (struct-expr-field-list-elaborate expr.fields
                                                     field-typings
-                                                    vars
+                                                    ist
                                                     tenv)
           :base (rust$::expression-option-case
                  expr.base
                  :some (expression-elaborate expr.base.val
                                              base-typing
-                                             vars
+                                             ist
                                              tenv)
                  :none nil)))
        :call-expression
        (rust$::change-call-expression
         expr
-        :arguments (expression-list-elaborate expr.arguments parts vars tenv))
+        :arguments (expression-list-elaborate expr.arguments parts t ist tenv))
        :field-expression
        (rust$::change-field-expression
         expr
-        :expression (expression-elaborate expr.expression p0 vars tenv))
+        :expression (expression-elaborate expr.expression p0 ist tenv))
        :break-expression
        (rust$::change-break-expression
         expr
         :expression (rust$::expression-option-case
                      expr.expression
-                     :some (expression-elaborate expr.expression.val
-                                                 p0
-                                                 vars
-                                                 tenv)
+                     :some (expression-coercion-reborrow
+                            (expression-elaborate expr.expression.val
+                                                  p0
+                                                  ist
+                                                  tenv)
+                            p0
+                            nil
+                            ist)
                      :none nil))
        :return-expression
        (rust$::change-return-expression
         expr
         :expression (rust$::expression-option-case
                      expr.expression
-                     :some (expression-elaborate expr.expression.val
-                                                 p0
-                                                 vars
-                                                 tenv)
+                     :some (expression-coercion-reborrow
+                            (expression-elaborate expr.expression.val
+                                                  p0
+                                                  ist
+                                                  tenv)
+                            p0
+                            nil
+                            ist)
                      :none nil))
        :block-expression
        (rust$::change-expression-block-expression
         expr
-        :block (block-elaborate expr.block p0 vars tenv))
+        :block (block-elaborate expr.block p0 ist tenv))
        :infinite-loop-expression
        (rust$::change-infinite-loop-expression
         expr
-        :block (block-elaborate expr.block p0 vars tenv))
+        :block (block-elaborate expr.block p0 ist tenv))
        :predicate-loop-expression
        (rust$::change-predicate-loop-expression
         expr
-        :conditions (conditions-elaborate expr.conditions p0 vars tenv)
-        :block (block-elaborate expr.block p1 vars tenv))
+        :conditions (conditions-elaborate expr.conditions p0 ist tenv)
+        :block (block-elaborate expr.block p1 ist tenv))
        :label-block-expression
        (rust$::change-label-block-expression
         expr
-        :block (block-elaborate expr.block p0 vars tenv))
+        :block (block-elaborate expr.block p0 ist tenv))
        :if-expression
        (rust$::change-if-expression
         expr
-        :conditions (conditions-elaborate expr.conditions p0 vars tenv)
-        :block (block-elaborate expr.block p1 vars tenv)
+        :conditions (conditions-elaborate expr.conditions p0 ist tenv)
+        :block (block-elaborate expr.block p1 ist tenv)
         :else (rust$::expression-option-case
                expr.else
-               :some (expression-elaborate expr.else.val p2 vars tenv)
+               :some (expression-elaborate expr.else.val p2 ist tenv)
                :none nil))
        :match-expression
        (b* ((rest (cdr parts))
@@ -5274,37 +5553,51 @@
             (arm-typings (inode-typing-list-suffix expr.arms rest)))
          (rust$::change-match-expression
           expr
-          :scrutinee (expression-elaborate expr.scrutinee p0 vars tenv)
+          :scrutinee (expression-elaborate expr.scrutinee p0 ist tenv)
           :arms (match-arm-list-elaborate expr.arms
                                           pattern-typings
                                           arm-typings
-                                          vars
+                                          ist
                                           tenv)))
        :otherwise (rust$::expression-fix expr))))
 
   (define expression-list-elaborate ((exprs rust$::expression-listp)
                                      (typings inode-typing-listp)
-                                     (vars ivar-listp)
+                                     (arguments booleanp)
+                                     (ist istatep)
                                      (tenv typing-envp))
     :returns (new-exprs rust$::expression-listp)
     :measure (rust$::expression-list-count exprs)
+    :short "The elaboration of the arguments of a call,
+            or of the elements of a tuple or of an array."
     (if (endp exprs)
         nil
-      (cons (expression-elaborate (car exprs)
-                                  (inode-typing-list-first typings)
-                                  vars
-                                  tenv)
+      (cons (expression-coercion-reborrow
+             (expression-elaborate (car exprs)
+                                   (inode-typing-list-first typings)
+                                   ist
+                                   tenv)
+             (inode-typing-list-first typings)
+             arguments
+             ist)
             (expression-list-elaborate (cdr exprs)
                                        (and (consp typings) (cdr typings))
-                                       vars
+                                       arguments
+                                       ist
                                        tenv))))
 
   (define struct-expr-field-elaborate ((field rust$::struct-expr-fieldp)
                                        (typing inode-typingp)
-                                       (vars ivar-listp)
+                                       (ist istatep)
                                        (tenv typing-envp))
     :returns (new-field rust$::struct-expr-fieldp)
     :measure (rust$::struct-expr-field-count field)
+    :short "The elaboration of a field of a struct expression."
+    :long
+    (xdoc::topstring
+     (xdoc::p
+      "No type of a field in R0 has a reference,
+       so its coercion makes no reborrow."))
     (rust$::struct-expr-field-case
      field
      :shorthand (rust$::struct-expr-field-fix field)
@@ -5312,19 +5605,19 @@
                   field
                   :expression (expression-elaborate field.expression
                                                     typing
-                                                    vars
+                                                    ist
                                                     tenv))
      :tuple-index (rust$::change-struct-expr-field-tuple-index
                    field
                    :expression (expression-elaborate field.expression
                                                      typing
-                                                     vars
+                                                     ist
                                                      tenv))))
 
   (define struct-expr-field-list-elaborate
     ((fields rust$::struct-expr-field-listp)
      (typings inode-typing-listp)
-     (vars ivar-listp)
+     (ist istatep)
      (tenv typing-envp))
     :returns (new-fields rust$::struct-expr-field-listp)
     :measure (rust$::struct-expr-field-list-count fields)
@@ -5332,59 +5625,63 @@
         nil
       (cons (struct-expr-field-elaborate (car fields)
                                          (inode-typing-list-first typings)
-                                         vars
+                                         ist
                                          tenv)
             (struct-expr-field-list-elaborate (cdr fields)
                                               (and (consp typings)
                                                    (cdr typings))
-                                              vars
+                                              ist
                                               tenv))))
 
   (define match-arm-elaborate ((arm rust$::match-armp)
                                (pattern-typing inode-typingp)
                                (typing inode-typingp)
-                               (vars ivar-listp)
+                               (ist istatep)
                                (tenv typing-envp))
     :returns (new-arm rust$::match-armp)
     :measure (rust$::match-arm-count arm)
     (b* (((rust$::match-arm arm) arm)
          (parts (inode-typing->parts typing))
          (pattern (pattern-elaborate arm.pattern
-                                     (typing-final-type pattern-typing vars)
+                                     (typing-final-type pattern-typing ist)
                                      (binding-mode-move)
                                      tenv)))
       (rust$::conditions-option-case
        arm.guard
-       :some (if (rust$::conditions-case arm.guard.val :expression)
-                 (rust$::change-match-arm
-                  arm
-                  :pattern pattern
-                  :guard (rust$::change-conditions-expression
-                          arm.guard.val
-                          :expression (expression-elaborate
-                                       (rust$::conditions-expression->expression
-                                        arm.guard.val)
-                                       (inode-typing-list-first parts)
-                                       vars
-                                       tenv))
-                  :body (expression-elaborate arm.body
-                                              (inode-typing-list-first
-                                               (cdr parts))
-                                              vars
-                                              tenv))
-               (rust$::change-match-arm arm :pattern pattern))
-       :none (rust$::change-match-arm
-              arm
-              :pattern pattern
-              :body (expression-elaborate arm.body
-                                          (inode-typing-list-first parts)
-                                          vars
-                                          tenv)))))
+       :some (b* (((unless (rust$::conditions-case arm.guard.val :expression))
+                   (rust$::change-match-arm arm :pattern pattern))
+                  (guard (inode-typing-list-first parts))
+                  (body (inode-typing-list-first (cdr parts))))
+               (rust$::change-match-arm
+                arm
+                :pattern pattern
+                :guard (rust$::change-conditions-expression
+                        arm.guard.val
+                        :expression (expression-elaborate
+                                     (rust$::conditions-expression->expression
+                                      arm.guard.val)
+                                     guard
+                                     ist
+                                     tenv))
+                :body (expression-coercion-reborrow
+                       (expression-elaborate arm.body body ist tenv)
+                       body
+                       nil
+                       ist)))
+       :none (b* ((body (inode-typing-list-first parts)))
+               (rust$::change-match-arm
+                arm
+                :pattern pattern
+                :body (expression-coercion-reborrow
+                       (expression-elaborate arm.body body ist tenv)
+                       body
+                       nil
+                       ist))))))
 
   (define match-arm-list-elaborate ((arms rust$::match-arm-listp)
                                     (pattern-typings inode-typing-listp)
                                     (typings inode-typing-listp)
-                                    (vars ivar-listp)
+                                    (ist istatep)
                                     (tenv typing-envp))
     :returns (new-arms rust$::match-arm-listp)
     :measure (rust$::match-arm-list-count arms)
@@ -5393,18 +5690,18 @@
       (cons (match-arm-elaborate (car arms)
                                  (inode-typing-list-first pattern-typings)
                                  (inode-typing-list-first typings)
-                                 vars
+                                 ist
                                  tenv)
             (match-arm-list-elaborate (cdr arms)
                                       (and (consp pattern-typings)
                                            (cdr pattern-typings))
                                       (and (consp typings) (cdr typings))
-                                      vars
+                                      ist
                                       tenv))))
 
   (define conditions-elaborate ((conditions rust$::conditionsp)
                                 (typing inode-typingp)
-                                (vars ivar-listp)
+                                (ist istatep)
                                 (tenv typing-envp))
     :returns (new-conditions rust$::conditionsp)
     :measure (rust$::conditions-count conditions)
@@ -5416,7 +5713,7 @@
                     :expression (expression-elaborate
                                  conditions.expression
                                  (inode-typing-list-first parts)
-                                 vars
+                                 ist
                                  tenv))
        :let-chain
        (b* ((lets conditions.conditions)
@@ -5424,7 +5721,8 @@
                           (endp (cdr lets))
                           (rust$::let-chain-condition-case (car lets) :let)))
              (rust$::conditions-fix conditions))
-            (let-condition (car lets)))
+            (let-condition (car lets))
+            (scrutinee (inode-typing-list-first parts)))
          (rust$::change-conditions-let-chain
           conditions
           :conditions
@@ -5435,19 +5733,23 @@
                             let-condition)
                            (typing-final-type (inode-typing-list-first
                                                (cdr parts))
-                                              vars)
+                                              ist)
                            (binding-mode-move)
                            tenv)
-                 :scrutinee (expression-elaborate
-                             (rust$::let-chain-condition-let->scrutinee
-                              let-condition)
-                             (inode-typing-list-first parts)
-                             vars
-                             tenv))))))))
+                 :scrutinee (expression-coercion-reborrow
+                             (expression-elaborate
+                              (rust$::let-chain-condition-let->scrutinee
+                               let-condition)
+                              scrutinee
+                              ist
+                              tenv)
+                             scrutinee
+                             nil
+                             ist))))))))
 
   (define block-elaborate ((block rust$::block-expressionp)
                            (typing inode-typingp)
-                           (vars ivar-listp)
+                           (ist istatep)
                            (tenv typing-envp))
     :returns (new-block rust$::block-expressionp)
     :measure (rust$::block-expression-count block)
@@ -5457,17 +5759,22 @@
          (new-stmts (statement-list-elaborate stmts
                                               (inode-typing-list-prefix stmts
                                                                         parts)
-                                              vars
+                                              ist
                                               tenv))
          (tail? (block-tail block))
          ((unless tail?)
           (rust$::change-block-expression block :statements new-stmts))
-         (new-tail (expression-elaborate
-                    (rust$::expression-option-some->val tail?)
-                    (inode-typing-list-first
-                     (inode-typing-list-suffix stmts parts))
-                    vars
-                    tenv)))
+         (tail (inode-typing-list-first
+                (inode-typing-list-suffix stmts parts)))
+         (new-tail (expression-coercion-reborrow
+                    (expression-elaborate
+                     (rust$::expression-option-some->val tail?)
+                     tail
+                     ist
+                     tenv)
+                    tail
+                    nil
+                    ist)))
       (if (rust$::expression-option-case block.final-operand :some)
           (rust$::change-block-expression block
                                           :statements new-stmts
@@ -5481,7 +5788,7 @@
 
   (define statement-list-elaborate ((stmts rust$::statement-listp)
                                     (typings inode-typing-listp)
-                                    (vars ivar-listp)
+                                    (ist istatep)
                                     (tenv typing-envp))
     :returns (new-stmts rust$::statement-listp)
     :measure (rust$::statement-list-count stmts)
@@ -5489,25 +5796,26 @@
         nil
       (cons (statement-elaborate (car stmts)
                                  (inode-typing-list-first typings)
-                                 vars
+                                 ist
                                  tenv)
             (statement-list-elaborate (cdr stmts)
                                       (and (consp typings) (cdr typings))
-                                      vars
+                                      ist
                                       tenv))))
 
   (define statement-elaborate ((stmt rust$::statementp)
                                (typing inode-typingp)
-                               (vars ivar-listp)
+                               (ist istatep)
                                (tenv typing-envp))
     :returns (new-stmt rust$::statementp)
     :measure (rust$::statement-count stmt)
-    (b* ((parts (inode-typing->parts typing)))
+    (b* ((parts (inode-typing->parts typing))
+         (p0 (inode-typing-list-first parts)))
       (rust$::statement-case
        stmt
        :let-statement
        (b* ((type (typing-final-type (inode-typing-list-first (cdr parts))
-                                     vars)))
+                                     ist)))
          (rust$::change-let-statement
           stmt
           :pattern (pattern-no-top-alt-elaborate stmt.pattern
@@ -5522,19 +5830,19 @@
                  :none (type-to-syntax type))
           :expression (rust$::expression-option-case
                        stmt.expression
-                       :some (expression-elaborate
-                              stmt.expression.val
-                              (inode-typing-list-first parts)
-                              vars
-                              tenv)
+                       :some (expression-coercion-reborrow
+                              (expression-elaborate stmt.expression.val
+                                                    p0
+                                                    ist
+                                                    tenv)
+                              p0
+                              nil
+                              ist)
                        :none nil)))
        :expression-statement
        (rust$::change-expression-statement
         stmt
-        :expression (expression-elaborate stmt.expression
-                                          (inode-typing-list-first parts)
-                                          vars
-                                          tenv))
+        :expression (expression-elaborate stmt.expression p0 ist tenv))
        :otherwise (rust$::statement-fix stmt))))
 
   :verify-guards :after-returns
@@ -5545,7 +5853,7 @@
 
 (define function-param-list-elaborate ((params rust$::function-param-listp)
                                        (typings inode-typing-listp)
-                                       (vars ivar-listp)
+                                       (ist istatep)
                                        (tenv typing-envp))
   :returns (new-params rust$::function-param-listp)
   :short "The elaboration of the patterns of the parameters of a function."
@@ -5558,14 +5866,14 @@
              :pattern (pattern-no-top-alt-elaborate
                        (rust$::function-param-pattern->pattern param)
                        (typing-final-type (inode-typing-list-first typings)
-                                          vars)
+                                          ist)
                        (binding-mode-move)
                        tenv))
           param)))
     (cons new-param
           (function-param-list-elaborate (cdr params)
                                          (and (consp typings) (cdr typings))
-                                         vars
+                                         ist
                                          tenv))))
 
 (define function-elaborate ((item rust$::itemp)
@@ -5575,8 +5883,9 @@
   :returns (new-item rust$::itemp)
   :short "The elaboration of a function,
           with its typing with variables, whose state after it
-          has the variables after the fallback."
-  (b* ((vars (infer-state->vars (istate->infer (inode-typing->after typing))))
+          has the variables after the fallback
+          and the reborrows of all the coercions in the body."
+  (b* ((ist (inode-typing->after typing))
        (params (rust$::function->parameters item))
        (parts (inode-typing->parts typing))
        (body? (rust$::function->body item)))
@@ -5585,14 +5894,14 @@
      :parameters (function-param-list-elaborate
                   params
                   (inode-typing-list-prefix params parts)
-                  vars
+                  ist
                   tenv)
      :body (rust$::block-expression-option-case
             body?
             :some (block-elaborate body?.val
                                    (inode-typing-list-first
                                     (inode-typing-list-suffix params parts))
-                                   vars
+                                   ist
                                    tenv)
             :none nil))))
 
@@ -5647,9 +5956,12 @@
      as in @('([], 1u8).0') where a @('[u8; 0]') is expected;
      where only a use gives the type of an expression that diverges,
      as in @('match (return) { 1u8 => {}, _ => {} }');
-     and where the type of the value of a @('break')
+     where the type of the value of a @('break')
      is used to check the value of the next one,
-     as in @('loop { if c { break (&1u8, 1u8); } break (&mut x, 1u8); };').
+     as in @('loop { if c { break (&1u8, 1u8); } break (&mut x, 1u8); };');
+     and where a mutable reference is checked with its type
+     before it is reborrowed as a shared one, as @('s') is in
+     @('[{ r }, match c { true => s, false => &1u8 }]').
      Such a crate does not elaborate to any crate, and is outside R0."))
   (exists (typings)
           (and (inode-typing-listp typings)
