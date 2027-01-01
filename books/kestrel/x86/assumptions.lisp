@@ -1,7 +1,7 @@
-; Assumptions for x86 proofs
+; Assumptions for x86 proofs (common to 32-bit and 64-bit mode)
 ;
 ; Copyright (C) 2016-2019 Kestrel Technology, LLC
-; Copyright (C) 2020-2026 Kestrel Institute
+; Copyright (C) 2020-2027 Kestrel Institute
 ;
 ; License: A 3-clause BSD license. See the file books/3BSD-mod.txt.
 ;
@@ -124,27 +124,27 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(defund make-standard-state-assumptions-fn (state-var feature-flags)
+(defund make-standard-state-assumption-fn (state-var feature-flags)
   (declare (xargs :guard (and (symbolp state-var)
                               (feature-flagsp feature-flags))))
   `(and ,@(make-standard-state-assumptions-fn-aux state-var feature-flags)))
 
-(defthm pseudo-termp-of-make-standard-state-assumptions-fn
+(defthm pseudo-termp-of-make-standard-state-assumption-fn
   (implies (symbolp state-var)
-           (pseudo-termp (make-standard-state-assumptions-fn state-var feature-flags)))
-  :hints (("Goal" :in-theory (enable make-standard-state-assumptions-fn))))
+           (pseudo-termp (make-standard-state-assumption-fn state-var feature-flags)))
+  :hints (("Goal" :in-theory (enable make-standard-state-assumption-fn))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 (make-event
- `(defmacro make-standard-state-assumptions (state-var
+ `(defmacro make-standard-state-assumption (state-var
                                              &key
                                                (feature-flags ',*default-feature-flags*))
-    (make-standard-state-assumptions-fn state-var feature-flags)))
+    (make-standard-state-assumption-fn state-var feature-flags)))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 ;; Assumptions that are common to 32-bit and 64-bit mode.
 (defun standard-state-assumption (x86)
   (declare (xargs :stobjs x86))
-  (make-standard-state-assumptions x86))
+  (make-standard-state-assumption x86))

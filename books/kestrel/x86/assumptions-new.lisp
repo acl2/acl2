@@ -1,7 +1,7 @@
 ; New method of generating assumptions for x86 lifting
 ;
 ; Copyright (C) 2016-2019 Kestrel Technology, LLC
-; Copyright (C) 2020-2026 Kestrel Institute
+; Copyright (C) 2020-2027 Kestrel Institute
 ;
 ; License: A 3-clause BSD license. See the file books/3BSD-mod.txt.
 ;
@@ -410,10 +410,10 @@
               `((64-bit-modep ,state-var) ; can we call make-standard-state-assumptions-64-fn?
                 ;; Alignment checking is turned off:
                 (not (alignment-checking-enabled-p ,state-var))
-                ;; The RSP is 8-byte aligned (TODO: check with Shilpi):
-                ;; This may not be respected by malware.
-                ;; TODO: Try without this
-                (equal '0 (bvchop '3 (rsp ,state-var)))
+                ;; Usually the RSP is at an odd multiple of 8, because it was
+                ;; 16-byte aligned before the call pushed the 8-byte return
+                ;; address.  TODO: Option to weaken this:
+                (equal '8 (bvchop '4 (rsp ,state-var)))
                 ;; The program counter is at the start of the code to lift:
                 (equal (rip ,state-var) ,target-address-term)
                 )

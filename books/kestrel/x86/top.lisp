@@ -1,6 +1,6 @@
 ; Top-level book for Kestrel x86 library
 ;
-; Copyright (C) 2021-2026 Kestrel Institute
+; Copyright (C) 2021-2027 Kestrel Institute
 ;
 ; License: A 3-clause BSD license. See the file books/3BSD-mod.txt.
 ;
@@ -48,7 +48,6 @@
 
 (include-book "assumptions")
 (include-book "assumptions32")
-(include-book "assumptions64")
 (include-book "assumptions-new")
 
 (include-book "run-until-return") ; drop?
