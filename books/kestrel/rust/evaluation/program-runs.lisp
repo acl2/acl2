@@ -53,7 +53,11 @@
      which is one of the three above,
      or its run does not end
      (see @(tsee evaluation-of-well-typed-crate)
-     and @(tsee evaluation-of-prepare-crate))."))
+     and @(tsee evaluation-of-prepare-crate)).")
+   (xdoc::p
+    "That a program has no undefined behavior
+     is a property that can be stated and proved
+     (see @(tsee program-has-undefined-behavior-p))."))
   :order-subtopics t
   :default-parent t)
 
@@ -322,3 +326,105 @@
                                                   edition
                                                   overflow-checks))))))
   :rule-classes nil)
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+; Undefined behavior.
+
+(define outcome-undefined-p ((outcome expression-outcomep))
+  :returns (yes/no booleanp)
+  :short "Check if an outcome is undefined behavior."
+  (expression-outcome-case outcome
+                           :value nil
+                           :stop (stop-case outcome.stop :undefined)))
+
+(define-sk program-has-undefined-behavior-p ((bytes acl2::byte-listp)
+                                             (version versionp)
+                                             (edition editionp)
+                                             (overflow-checks booleanp))
+  :returns (yes/no booleanp)
+  :short "Check if the program in a source file has undefined behavior."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "Its run ends with undefined behavior, for some amount of fuel.
+     A program of R0 has no input, so it has one run.")
+   (xdoc::p
+    "What is undefined behavior is what the rules of evaluation say:
+     a read or a write through a reference
+     to a place whose storage has ended,
+     or to a field of a variant that the value there no longer has
+     (see @(tsee undefined-reason)).
+     Rust has more kinds of undefined behavior.
+     Most of them need @('unsafe') code, which R0 does not have;
+     but the rules on aliasing are also about references,
+     and the rules of evaluation do not have them.")
+   (xdoc::p
+    "A panic is not undefined behavior, nor is a run that does not end.
+     A program that a step before the run rejects
+     does not have undefined behavior, since it is not run.
+     The borrow checker of rustc is not one of these steps.
+     So these steps can accept a program that rustc rejects,
+     and that program can have undefined behavior."))
+  (exists (fuel)
+          (and (natp fuel)
+               (b* (((mv erp outcome)
+                     (run-program bytes version edition overflow-checks fuel)))
+                 (and (not erp)
+                      (outcome-undefined-p outcome))))))
+
+(defrulel run-program-with-enough-fuel
+  (b* (((mv erp1 outcome1)
+        (run-program bytes version edition overflow-checks fuel1))
+       ((mv erp2 outcome2)
+        (run-program bytes version edition overflow-checks fuel2))
+       (out-of-fuel (expression-outcome-stop (stop-out-of-fuel))))
+    (implies (and (natp fuel1)
+                  (natp fuel2))
+             (and (equal erp1 erp2)
+                  (implies (and (not (equal outcome1 out-of-fuel))
+                                (not (equal outcome2 out-of-fuel)))
+                           (equal outcome1 outcome2)))))
+  :rule-classes nil
+  :enable run-program
+  :disable ((:e expression-outcome-stop)
+            (:e stop-out-of-fuel))
+  :use (:instance interpret-crate-with-enough-fuel
+                  (crate (mv-nth 1 (prepare-crate
+                                    (rust$::parsed-unit->crate
+                                     (rust$::parse-bytes bytes
+                                                         edition
+                                                         version
+                                                         "program"))
+                                    version
+                                    edition)))))
+
+(defrule program-has-undefined-behavior-p-in-terms-of-run
+  :short "A run of a program that is not out of fuel,
+          or the error of a step before it,
+          says whether the program has undefined behavior."
+  (b* (((mv erp outcome)
+        (run-program bytes version edition overflow-checks fuel)))
+    (implies (and (natp fuel)
+                  (or erp
+                      (not (equal outcome
+                                  (expression-outcome-stop
+                                   (stop-out-of-fuel))))))
+             (equal (program-has-undefined-behavior-p bytes
+                                                      version
+                                                      edition
+                                                      overflow-checks)
+                    (and (not erp)
+                         (outcome-undefined-p outcome)))))
+  :rule-classes nil
+  :enable (program-has-undefined-behavior-p outcome-undefined-p)
+  :disable ((:e expression-outcome-stop)
+            (:e stop-out-of-fuel))
+  :use (program-has-undefined-behavior-p-suff
+        (:instance run-program-with-enough-fuel
+                   (fuel1 fuel)
+                   (fuel2 (program-has-undefined-behavior-p-witness
+                           bytes
+                           version
+                           edition
+                           overflow-checks)))))
