@@ -272,6 +272,52 @@
 
 ;;;;;;;;;;;;;;;;;;;;
 
+(define bidi-reset-by-rule-l1-exec ((cps code-point-listp)
+                                    (after booleanp)
+                                    (pending booleanp)
+                                    (ver versionp))
+  :returns (yes/no booleanp)
+  :short "The check of @(tsee bidi-reset-by-rule-l1-p),
+          in one pass over the list."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "This function is executed
+     in place of @(tsee bidi-reset-by-rule-l1-p),
+     which makes the check of @(tsee bidi-white-to-separator-p)
+     on the text after each character that is white space
+     or an isolate formatting character,
+     in a time that grows with the square
+     of the length of a sequence of such characters.")
+   (xdoc::p
+    "This function goes through the list once.
+     Its third argument says whether a character
+     that is white space or an isolate formatting character
+     is in the white space, the isolate formatting characters
+     and the characters that rule X9 removes
+     just before the list.
+     If these characters go on to a separator,
+     or to the end of the list when @('after') is true,
+     rule L1 gives the paragraph embedding level to that character.
+     With @('nil') as the third argument,
+     the result is that of @(tsee bidi-reset-by-rule-l1-p):
+     this is the theorem
+     @('bidi-reset-by-rule-l1-exec-is-bidi-reset-by-rule-l1-p')."))
+  (b* (((when (endp cps)) (and after pending t))
+       (class (code-point-bidi-class (car cps) ver)))
+    (cond ((or (equal (bidi-class-kind class) :segment-separator)
+               (equal (bidi-class-kind class) :paragraph-separator))
+           t)
+          ((or (equal (bidi-class-kind class) :white-space)
+               (bidi-class-isolate-formatting-p class))
+           (bidi-reset-by-rule-l1-exec (cdr cps) after t ver))
+          ((bidi-class-removed-p class)
+           (bidi-reset-by-rule-l1-exec (cdr cps) after pending ver))
+          (t (bidi-reset-by-rule-l1-exec (cdr cps) after nil ver))))
+  :hooks nil) ; done below
+
+;;;;;;;;;;;;;;;;;;;;
+
 (define bidi-reset-by-rule-l1-p ((cps code-point-listp)
                                  (after booleanp)
                                  (ver versionp))
@@ -298,16 +344,19 @@
      The result is true if the list has a character
      to which the rule gives that level,
      also when the character had that level before the rule."))
-  (b* (((when (endp cps)) nil)
-       (class (code-point-bidi-class (car cps) ver)))
-    (cond ((or (equal (bidi-class-kind class) :segment-separator)
-               (equal (bidi-class-kind class) :paragraph-separator))
-           t)
-          ((or (equal (bidi-class-kind class) :white-space)
-               (bidi-class-isolate-formatting-p class))
-           (or (bidi-white-to-separator-p (cdr cps) after ver)
-               (bidi-reset-by-rule-l1-p (cdr cps) after ver)))
-          (t (bidi-reset-by-rule-l1-p (cdr cps) after ver))))
+  (mbe :logic
+       (b* (((when (endp cps)) nil)
+            (class (code-point-bidi-class (car cps) ver)))
+         (cond ((or (equal (bidi-class-kind class) :segment-separator)
+                    (equal (bidi-class-kind class) :paragraph-separator))
+                t)
+               ((or (equal (bidi-class-kind class) :white-space)
+                    (bidi-class-isolate-formatting-p class))
+                (or (bidi-white-to-separator-p (cdr cps) after ver)
+                    (bidi-reset-by-rule-l1-p (cdr cps) after ver)))
+               (t (bidi-reset-by-rule-l1-p (cdr cps) after ver))))
+       :exec (bidi-reset-by-rule-l1-exec cps after nil ver))
+  :verify-guards nil ; done below
   :hooks nil ; done below
 
   ///
@@ -319,7 +368,110 @@
                        (bidi-reset-by-rule-l1-p (code-point-list-fix cps)
                                                 after
                                                 ver)))
-             :in-theory (enable bidi-reset-by-rule-l1-p)))))
+             :in-theory (enable bidi-reset-by-rule-l1-p))))
+
+  (defruled bidi-reset-by-rule-l1-exec-in-terms-of-bidi-reset-by-rule-l1-p
+    (equal (bidi-reset-by-rule-l1-exec cps after pending ver)
+           (or (bidi-reset-by-rule-l1-p cps after ver)
+               (and pending
+                    (bidi-white-to-separator-p cps after ver))))
+    :induct (bidi-reset-by-rule-l1-exec cps after pending ver)
+    :enable (bidi-reset-by-rule-l1-exec
+             bidi-class-removed-p
+             bidi-class-isolate-formatting-p)
+    :expand ((:free (after) (bidi-reset-by-rule-l1-p cps after ver))
+             (:free (after) (bidi-white-to-separator-p cps after ver))))
+
+  (defruled bidi-reset-by-rule-l1-exec-is-bidi-reset-by-rule-l1-p
+    (equal (bidi-reset-by-rule-l1-exec cps after nil ver)
+           (bidi-reset-by-rule-l1-p cps after ver))
+    :enable bidi-reset-by-rule-l1-exec-in-terms-of-bidi-reset-by-rule-l1-p)
+
+  (verify-guards bidi-reset-by-rule-l1-p
+    :hints
+    (("Goal"
+      :in-theory
+      (enable bidi-reset-by-rule-l1-exec-is-bidi-reset-by-rule-l1-p)
+      :expand (bidi-reset-by-rule-l1-p cps after ver))))
+
+  (fty::deffixequiv bidi-reset-by-rule-l1-exec
+    :hints
+    (("Goal"
+      :in-theory
+      (enable
+       bidi-reset-by-rule-l1-exec-in-terms-of-bidi-reset-by-rule-l1-p)))))
+
+;;;;;;;;;;;;;;;;;;;;
+
+(defruledl bidi-white-to-separator-p-of-append
+  (equal (bidi-white-to-separator-p (append x y) after ver)
+         (bidi-white-to-separator-p
+          x
+          (bidi-white-to-separator-p y after ver)
+          ver))
+  :induct (len x)
+  :enable (len append bidi-white-to-separator-p))
+
+(define source-atoms-white-to-separator-p ((atoms source-atom-listp)
+                                           (ver versionp))
+  :returns (yes/no booleanp)
+  :short "The check of @(tsee bidi-white-to-separator-p)
+          on the code points of a list of atoms,
+          in a version of Unicode."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "The text is followed by the end of the line:
+     the second argument of @(tsee bidi-white-to-separator-p) is true.
+     This function does not put the code points of the atoms in one list,
+     and it does not go further than the atom that decides the check.
+     It is executed for the text after each atom of a line.
+     The theorem
+     @('source-atoms-white-to-separator-p-is-bidi-white-to-separator-p')
+     says that it makes that check."))
+  (b* (((when (endp atoms)) t)
+       (cps (source-atom->code-points (car atoms))))
+    (if (bidi-white-to-separator-p cps nil ver)
+        t
+      (and (bidi-white-to-separator-p cps t ver)
+           (source-atoms-white-to-separator-p (cdr atoms) ver))))
+  :hooks nil ; done below
+
+  ///
+
+  (defrulel bidi-white-to-separator-p-of-t-when-of-nil
+    (implies (bidi-white-to-separator-p cps nil ver)
+             (bidi-white-to-separator-p cps t ver))
+    :induct (len cps)
+    :enable (bidi-white-to-separator-p
+             len))
+
+  (defruledl bidi-white-to-separator-p-of-boolean
+    (implies (and (syntaxp (not (quotep after)))
+                  (booleanp after))
+             (equal (bidi-white-to-separator-p cps after ver)
+                    (if after
+                        (bidi-white-to-separator-p cps t ver)
+                      (bidi-white-to-separator-p cps nil ver))))
+    :enable booleanp)
+
+  (defruled source-atoms-white-to-separator-p-is-bidi-white-to-separator-p
+    (equal (source-atoms-white-to-separator-p atoms ver)
+           (bidi-white-to-separator-p (source-atom-list-code-points atoms)
+                                      t
+                                      ver))
+    :induct t
+    :enable (source-atom-list-code-points
+             bidi-white-to-separator-p-of-append
+             bidi-white-to-separator-p-of-boolean)
+    :expand (bidi-white-to-separator-p nil t ver))
+
+  (fty::deffixequiv source-atoms-white-to-separator-p
+    :hints
+    (("Goal"
+      :in-theory
+      (enable
+       source-atoms-white-to-separator-p-is-bidi-white-to-separator-p)))))
 
 ;;;;;;;;;;;;;;;;;;;;
 
@@ -487,10 +639,11 @@
      which rule L1 treats like white space."))
   (b* (((when (endp atoms)) t)
        (cps (source-atom->code-points (car atoms)))
-       (after (bidi-white-to-separator-p
-               (source-atom-list-code-points (cdr atoms))
-               t
-               ver))
+       (after (mbe :logic (bidi-white-to-separator-p
+                           (source-atom-list-code-points (cdr atoms))
+                           t
+                           ver)
+                   :exec (source-atoms-white-to-separator-p (cdr atoms) ver)))
        (level (isolate-insertion-paragraph-level direction))
        (atom-level (source-atom-paragraph-level (car atoms) order ver)))
     (and (bidi-closed-code-points-p cps atom-level ver)
@@ -499,6 +652,11 @@
              (and (equal atom-level level)
                   (equal (atom-order-level order) level)))
          (isolate-insertion-conditions-p (cdr atoms) order direction ver)))
+  :guard-hints
+  (("Goal"
+    :in-theory
+    (enable
+     source-atoms-white-to-separator-p-is-bidi-white-to-separator-p)))
   :hooks nil ; done below
 
   ///
@@ -545,10 +703,11 @@
      (see @(tsee isolate-insertion-unformatted-theorems))."))
   (b* (((when (endp atoms)) t)
        (cps (source-atom->code-points (car atoms)))
-       (after (bidi-white-to-separator-p
-               (source-atom-list-code-points (cdr atoms))
-               t
-               ver))
+       (after (mbe :logic (bidi-white-to-separator-p
+                           (source-atom-list-code-points (cdr atoms))
+                           t
+                           ver)
+                   :exec (source-atoms-white-to-separator-p (cdr atoms) ver)))
        (level (isolate-insertion-paragraph-level direction))
        (atom-level (source-atom-paragraph-level (car atoms) order ver)))
     (and (or (not (bidi-reset-by-rule-l1-p cps after ver))
@@ -558,6 +717,11 @@
                                               order
                                               direction
                                               ver)))
+  :guard-hints
+  (("Goal"
+    :in-theory
+    (enable
+     source-atoms-white-to-separator-p-is-bidi-white-to-separator-p)))
   :hooks nil ; done below
 
   ///
@@ -991,14 +1155,7 @@
 
 ;;;;;;;;;;;;;;;;;;;; the third condition
 
-(defrulel bidi-white-to-separator-p-of-append
-  (equal (bidi-white-to-separator-p (append x y) after ver)
-         (bidi-white-to-separator-p
-          x
-          (bidi-white-to-separator-p y after ver)
-          ver))
-  :induct (len x)
-  :enable (len append bidi-white-to-separator-p))
+(local (in-theory (enable bidi-white-to-separator-p-of-append)))
 
 (defrulel cdr-of-bidi-block-seg-local
   (equal (cdr (bidi-block-seg block))

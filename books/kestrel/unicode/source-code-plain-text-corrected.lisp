@@ -169,6 +169,48 @@
 
 ;;;;;;;;;;;;;;;;;;;;
 
+(define atom-needs-mark-after-exec ((cps code-point-listp)
+                                    (before booleanp)
+                                    (ver versionp))
+  :returns (yes/no booleanp)
+  :short "The check of @(tsee atom-needs-mark-after-p),
+          in one pass over the list."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "This function is executed
+     in place of @(tsee atom-needs-mark-after-p),
+     which asks at each character whether a character after it
+     has one of the six classes,
+     in a time that grows with the square of the length
+     of a list that has no such character.")
+   (xdoc::p
+    "This function goes through the list once.
+     Its second argument is the result for the characters before the list:
+     whether the last of them that has one of the six classes
+     has another class than @('L').
+     With @('nil') as the second argument,
+     the result is that of @(tsee atom-needs-mark-after-p):
+     this is the theorem
+     @('atom-needs-mark-after-exec-is-atom-needs-mark-after-p').
+     This function is this library's own."))
+  (b* (((when (endp cps)) (and before t))
+       (class (code-point-bidi-class (car cps) ver)))
+    (atom-needs-mark-after-exec
+     (cdr cps)
+     (bidi-class-case class
+                      :left-to-right nil
+                      :right-to-left t
+                      :arabic-letter t
+                      :arabic-number t
+                      :pop-directional-format t
+                      :pop-directional-isolate t
+                      :otherwise (and before t))
+     ver))
+  :hooks nil) ; done below
+
+;;;;;;;;;;;;;;;;;;;;
+
 (define atom-needs-mark-after-p ((cps code-point-listp) (ver versionp))
   :returns (yes/no booleanp)
   :short "Check if the last character of a list of code points
@@ -183,18 +225,20 @@
      and the class @('AN').
      The result is @('nil') if no character has one of the classes.
      This function is this library's own."))
-  (b* (((when (endp cps)) nil)
-       (class (code-point-bidi-class (car cps) ver))
-       (rest (atom-needs-mark-after-p (cdr cps) ver)))
-    (if (atom-has-mark-class-p (cdr cps) ver)
-        rest
-      (bidi-class-case class
-                       :right-to-left t
-                       :arabic-letter t
-                       :arabic-number t
-                       :pop-directional-format t
-                       :pop-directional-isolate t
-                       :otherwise nil)))
+  (mbe :logic
+       (b* (((when (endp cps)) nil)
+            (class (code-point-bidi-class (car cps) ver))
+            (rest (atom-needs-mark-after-p (cdr cps) ver)))
+         (if (atom-has-mark-class-p (cdr cps) ver)
+             rest
+           (bidi-class-case class
+                            :right-to-left t
+                            :arabic-letter t
+                            :arabic-number t
+                            :pop-directional-format t
+                            :pop-directional-isolate t
+                            :otherwise nil)))
+       :exec (atom-needs-mark-after-exec cps nil ver))
   :prepwork
   ((define atom-has-mark-class-p ((cps code-point-listp) (ver versionp))
      :returns (yes/no booleanp)
@@ -213,7 +257,45 @@
                         :pop-directional-isolate t
                         :otherwise (atom-has-mark-class-p (cdr cps) ver)))
      :hooks (:fix)))
-  :hooks (:fix))
+  :verify-guards nil ; done below
+  :hooks (:fix)
+
+  ///
+
+  (defruled atom-needs-mark-after-exec-in-terms-of-atom-needs-mark-after-p
+    (equal (atom-needs-mark-after-exec cps before ver)
+           (if (atom-has-mark-class-p cps ver)
+               (atom-needs-mark-after-p cps ver)
+             (and before t)))
+    :induct (atom-needs-mark-after-exec cps before ver)
+    :enable (atom-needs-mark-after-exec
+             atom-has-mark-class-p)
+    :expand (atom-needs-mark-after-p cps ver))
+
+  (defrule not-atom-needs-mark-after-p-when-not-atom-has-mark-class-p
+    (implies (not (atom-has-mark-class-p cps ver))
+             (not (atom-needs-mark-after-p cps ver)))
+    :induct t
+    :enable atom-has-mark-class-p)
+
+  (defruled atom-needs-mark-after-exec-is-atom-needs-mark-after-p
+    (equal (atom-needs-mark-after-exec cps nil ver)
+           (atom-needs-mark-after-p cps ver))
+    :enable atom-needs-mark-after-exec-in-terms-of-atom-needs-mark-after-p)
+
+  (verify-guards atom-needs-mark-after-p
+    :hints
+    (("Goal"
+      :in-theory
+      (enable atom-needs-mark-after-exec-is-atom-needs-mark-after-p)
+      :expand (atom-needs-mark-after-p cps ver)))))
+
+(fty::deffixequiv atom-needs-mark-after-exec
+  :hints
+  (("Goal"
+    :in-theory
+    (enable
+     atom-needs-mark-after-exec-in-terms-of-atom-needs-mark-after-p))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 

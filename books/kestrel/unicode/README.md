@@ -2465,7 +2465,10 @@ theorems are about what the algorithm does:
   they are one isolating run sequence, and rule X10 gives the levels that
   one call of `bidi-resolve-sequence` gives on all of them, with `sos` and
   `eos` in the direction of the higher of that level and the paragraph
-  embedding level.
+  embedding level.  The bracket pairs of the paragraph are then those of
+  that sequence, and so is the check that the search for them gives up
+  (`bidi-directed-pairs-from-when-one-level`,
+  `bidi-bracket-overflow-from-p-when-one-level`).
 - `perm-of-take-of-bidi-arrange-paragraph-when-bidi-clean-cut-p`: in a
   paragraph from left to right, if the character before a place of the
   text or the character after it has level 0 (a clean cut,
@@ -9786,19 +9789,25 @@ versions.  For a list of twenty code points that is Moderately
 Restrictive in 18.0.0, with that profile, `detect-restriction-level`
 takes about 90 microseconds, and `detect-restriction-level-by-process`,
 which goes through the list fewer times, about 20.
-The functions of the bidirectional algorithm are written to be read next
-to UAX #9, not for speed: they find a character by its position by going
-through the list, which takes time quadratic in the number *n* of
-characters of a paragraph, and they are not tail recursive.  The 770,241
-tests of `BidiTest.txt`, on sequences of a few characters, run in about a
-second and a half.
-Six of these functions are executed in another form, which is proved to
+The functions of the bidirectional algorithm, and those of the display
+and of the conversion of source code (UTS #55), are written to be read
+next to the specifications, not for speed: they find a character by its
+position by going through the list, or look at the rest of a list at each
+of its elements, which takes time quadratic in the number *n* of
+characters of a paragraph or of a line, and they are not tail recursive.
+The 770,241 tests of `BidiTest.txt`, on sequences of a few characters, run
+in about a second and a half.
+Some of these functions are executed in another form, which is proved to
 give the same result (with `mbe`, so the definitions and their theorems
-are as they were), and which takes time linear in *n*:
+are as they were), and which takes time linear in *n*, but for the bracket
+pairs (the third case below).
+In the algorithm:
 rule X10 on a paragraph whose characters all have the same explicit level
 after rule X9 is one call of `bidi-resolve-sequence`
 (`bidi-resolve-sequences`, by the theorem
-`bidi-resolve-sequences-from-when-one-level`);
+`bidi-resolve-sequences-from-when-one-level`), and the bracket pairs of
+such a paragraph, and the check that the search for them gives up, are
+those of one sequence (`bidi-directed-pairs`, `bidi-bracket-overflow-p`);
 rules N1 and N2 look for the character after a sequence of neutral
 characters once, not at each character of the sequence
 (`bidi-n1-n2-exec`);
@@ -9806,22 +9815,56 @@ when no level is odd, `bidi-arrange-with-levels` leaves the characters in
 their order;
 `bidi-arrange` finds the end of each paragraph without turning the rest
 of the text into characters (`code-points-paragraph-length`);
-`bidi-white-end-at-level-p` goes through its list once
-(`bidi-white-end-at-level-exec`);
-and `source-atom-display` returns an atom as it is if the atom satisfies
-`right-to-left-free-p` and its direction is not from right to left.
+and `bidi-white-end-at-level-p` goes through its list once
+(`bidi-white-end-at-level-exec`).
+For source code:
+`source-atom-display` returns an atom as it is if the atom satisfies
+`right-to-left-free-p` and its direction is not from right to left;
+`atom-ends-right-to-left-p`, `atom-needs-mark-after-p` and
+`bidi-reset-by-rule-l1-p` go through their lists once
+(`atom-ends-right-to-left-exec`, `atom-needs-mark-after-exec`,
+`bidi-reset-by-rule-l1-exec`);
+and `isolate-insertion-conditions-p` and
+`isolate-insertion-reset-condition-p` look at the text after each atom
+without putting the code points of the rest of the line in one list
+(`source-atoms-white-to-separator-p`).
 With these, `bidi-display` takes 0.4 seconds for 400,000 Latin letters,
 0.01 seconds for 16,000 spaces, and 0.02 seconds for 32,000 code points in
 8,000 lines; without them, 16,000 Latin letters took 3.5 seconds and those
 lines 13 seconds.
-Three cases still take time quadratic in *n*:
-a paragraph whose characters have more than one explicit level, because of
-embeddings, overrides or isolates (one second for 8,000 code points with
-2,000 isolates);
-a paragraph with an odd level, in which rule L2 takes each character by
-its position (0.2 seconds for 16,000 Hebrew letters);
-and bracket pairs, since rule N0 goes through the list for each pair (one
-second for 16,000 code points with 4,000 pairs).
+The three conversions of source code to plain text
+(`plain-text-conversion-of-lines`,
+`corrected-plain-text-conversion-of-lines`,
+`marks-only-plain-text-conversion-of-lines`) take 0.01 seconds or less for
+a line with an indentation of 8,000 spaces, and for a line of 4,000
+identifiers of one letter, each followed by a space; without them, the
+corrected conversion took 2.6 seconds for the first line and 1.5 seconds
+for the other.
+Three cases still take time quadratic in *n*, in what is executed as in
+the definitions:
+
+- A paragraph whose characters have more than one explicit level, because
+  of embeddings, overrides or isolates.  Rule X10, and the search for the
+  bracket pairs, then find each isolating run sequence by positions in the
+  list: 8,000 code points with 2,000 isolates take one second.  A line of
+  source code after the equivalent isolate insertion is such a paragraph:
+  `basic-ordering-with-isolates-order` takes one second for a line with an
+  indentation of 8,000 spaces, and about 12 seconds for the line of 4,000
+  identifiers.  For a line that satisfies the conditions of the theorems
+  `basic-ordering-with-isolates-order-when-conditions` and
+  `basic-ordering-with-isolates-order-when-unformatted`, that order is
+  `basic-ordering-order`, which runs the algorithm on each atom alone.  A
+  line in which a conversion has put an isolate initiator before a comment
+  is such a paragraph too: the corrected conversion takes 2 seconds for a
+  comment of 8,000 Hebrew letters, in its check of the bracket pairs
+  (`plain-text-bracket-error-p`).
+- A paragraph with an odd level, in which rule L2 takes each character by
+  its position: 0.2 seconds for 16,000 Hebrew letters.
+- Bracket pairs.  Rule N0, and the functions that give the bracket pairs
+  of a paragraph or of a line, go through the list for each pair: one
+  second for 16,000 code points with 4,000 pairs, and 0.6 seconds for the
+  corrected conversion of a line of 2,000 calls `f ( )`.
+
 The rule for a position between two grapheme clusters looks back over
 the code points before it only as far as rules GB9c, GB11, GB12 and GB13
 need, which is to the first code point that does not fit their patterns,
@@ -9841,6 +9884,18 @@ in a run of regional indicators, to the start of the run, as rules WB15
 and WB16 require: the words of 20,000 regional indicators take 40
 seconds, and those of 92,000 code points of ordinary text 0.07 seconds.
 `to-titlecase` of the same text takes 0.10 seconds.
+`sentences` goes back, at each position, over the spaces and the closing
+punctuation before it (`Sp*` and `Close*` on the left side of rules SB8 to
+SB11), so a run of *m* such characters takes time quadratic in *m*: the
+sentences of 26,000 spaces take 51 seconds, and those of 6,000 closing
+parentheses 3 seconds; those of 26,000 code points of ordinary text take
+0.03 seconds.
+`line-break-decisions`, and so `line-break-opportunities` and
+`mandatory-line-breaks`, turn all the text before a position and all the
+text after it into the units of rules LB9 and LB10, at each position where
+none of the rules LB4 to LB9 decides, so they take time quadratic in the
+length of the text: 7 seconds for 6,500 code points of ordinary text, 40
+seconds for 13,000, and 169 seconds for 26,000.
 Whether a list of code points is an RGI emoji, or an assigned variation
 sequence, is a search in lists of up to 1,614 sequences (the RGI emoji
 ZWJ sequences), in time linear in their length.  The predicates of the
@@ -9862,6 +9917,18 @@ its simple case folding and a lookup in a tree map.  The closure of a
 set under case tests each of the about 3,000 code points that match
 another one against the ranges of the set: for `print` of 18.0.0, which
 has 737 ranges, `simple-case-closed-p` takes about a tenth of a second.
+
+In short, these are the known cases in which a function takes time
+quadratic in the length of its input; each is described above:
+
+- the bidirectional algorithm on a paragraph with more than one explicit
+  level, with an odd level, or with many bracket pairs, and the functions
+  for source code that run it on such a paragraph;
+- the line breaking functions, on any text;
+- `sentences`, in a run of spaces or of closing punctuation;
+- `grapheme-clusters` and `words`, in a run of regional indicators
+  (`grapheme-clusters-from-state` takes linear time);
+- the normalization functions, in a run of combining marks.
 
 The tables of the later versions that are written as changes (see "The
 data") are computed when their books are included: computing the 135
