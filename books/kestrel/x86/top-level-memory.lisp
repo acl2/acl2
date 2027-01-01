@@ -131,7 +131,7 @@
   :hints (("Goal" :in-theory (e/d (segment-expand-down-bit)
                                   (segment-expand-down-bit-intro)))))
 
-
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 ;;;
 ;;; segment-min-eff-addr32
@@ -193,6 +193,8 @@
   :rule-classes (:rewrite :type-prescription)
   :hints (("Goal" :in-theory (enable segment-min-eff-addr32))))
 
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
 ;;;
 ;;; segment-max-eff-addr32
 ;;;
@@ -221,7 +223,6 @@
            (natp (segment-max-eff-addr32 seg-reg x86)))
   :rule-classes (:rewrite :type-prescription)
   :hints (("Goal" :in-theory (enable segment-max-eff-addr32))))
-
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -520,44 +521,6 @@
                            (read-byte-from-segment-when-equal-of-read-byte-list-from-segment)))))
 
 
-;; ;; Under suitable assumptions, we turn rme08 into a call of read-byte-from-segment, which is a much simpler function
-;; (defthm mv-nth-1-of-rme08-of-cs-becomes-read-byte-from-segment
-;;   (implies (and (not (64-bit-modep x86))
-;;                 (app-view x86)
-;;                 (code-segment-assumptions32 code x86) ;code is a free var and usually will be a constant
-;;                 (< eff-addr (len code))
-;;                 (<= 0 eff-addr)
-;;                 (integerp eff-addr)
-;;                 (X86P X86) ;drop?
-;;                 )
-;;            (equal (mv-nth 1 (x86isa::rme08 *compatibility-mode* eff-addr *cs* r-x x86))
-;;                   (read-byte-from-segment eff-addr *cs* x86)))
-;;   :hints (("Goal" :expand (RB-1 1
-;;                                 (BVCHOP 32
-;;                                          (+ EFF-ADDR (XR :SEG-HIDDEN-BASE 1 X86)))
-;;                                 R-X X86)
-;;            :in-theory (enable x86isa::rme08 segment-base-and-bounds rb rb-1 rvm08 n48 read-byte-from-segment))))
-
-;; (defthm mv-nth-1-of-rme08-of-cs-becomes-read-byte-from-segment-gen
-;;   (implies (and (not (64-bit-modep x86))
-;;                 (app-view x86)
-;;                 (code-segment-assumptions32 code x86-2) ;code is a free var and usually will be a constant
-;;                 (code-segment-assumptions32 code x86) ;code is a free var and usually will be a constant
-;;                 (< eff-addr (len code))
-;;                 (<= 0 eff-addr)
-;;                 (integerp eff-addr)
-;;                 (X86P X86) ;drop?
-;;                 )
-;;            (equal (mv-nth 1 (x86isa::rme08 *compatibility-mode* eff-addr *cs* r-x x86))
-;;                   (read-byte-from-segment eff-addr *cs* x86)))
-;;   :hints (("Goal" :expand (RB-1 1
-;;                                 (BVPLUS 32 EFF-ADDR (XR :SEG-HIDDEN-base *cs* X86))
-;;                                 R-X X86)
-;;            :in-theory (e/d (x86isa::rme08 segment-base-and-bounds rb rb-1 rvm08 n48 read-byte-from-segment)
-;;                            (X86ISA::SEG-HIDDEN-LIMITI-IS-N32P
-;;                             X86ISA::SEG-HIDDEN-BASEI-IS-N64P
-;;                             X86ISA::SEG-HIDDEN-ATTRI-IS-N16P)))))
-
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 ;; Check whether a data segment is writeable.
@@ -696,6 +659,44 @@
           (stack-segment-assumptions32-helper stack-segment-base stack-segment-limit esp stack-slots-needed)))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+;; ;; Under suitable assumptions, we turn rme08 into a call of read-byte-from-segment, which is a much simpler function
+;; (defthm mv-nth-1-of-rme08-of-cs-becomes-read-byte-from-segment
+;;   (implies (and (not (64-bit-modep x86))
+;;                 (app-view x86)
+;;                 (code-segment-assumptions32 code x86) ;code is a free var and usually will be a constant
+;;                 (< eff-addr (len code))
+;;                 (<= 0 eff-addr)
+;;                 (integerp eff-addr)
+;;                 (X86P X86) ;drop?
+;;                 )
+;;            (equal (mv-nth 1 (x86isa::rme08 *compatibility-mode* eff-addr *cs* r-x x86))
+;;                   (read-byte-from-segment eff-addr *cs* x86)))
+;;   :hints (("Goal" :expand (RB-1 1
+;;                                 (BVCHOP 32
+;;                                          (+ EFF-ADDR (XR :SEG-HIDDEN-BASE 1 X86)))
+;;                                 R-X X86)
+;;            :in-theory (enable x86isa::rme08 segment-base-and-bounds rb rb-1 rvm08 n48 read-byte-from-segment))))
+
+;; (defthm mv-nth-1-of-rme08-of-cs-becomes-read-byte-from-segment-gen
+;;   (implies (and (not (64-bit-modep x86))
+;;                 (app-view x86)
+;;                 (code-segment-assumptions32 code x86-2) ;code is a free var and usually will be a constant
+;;                 (code-segment-assumptions32 code x86) ;code is a free var and usually will be a constant
+;;                 (< eff-addr (len code))
+;;                 (<= 0 eff-addr)
+;;                 (integerp eff-addr)
+;;                 (X86P X86) ;drop?
+;;                 )
+;;            (equal (mv-nth 1 (x86isa::rme08 *compatibility-mode* eff-addr *cs* r-x x86))
+;;                   (read-byte-from-segment eff-addr *cs* x86)))
+;;   :hints (("Goal" :expand (RB-1 1
+;;                                 (BVPLUS 32 EFF-ADDR (XR :SEG-HIDDEN-base *cs* X86))
+;;                                 R-X X86)
+;;            :in-theory (e/d (x86isa::rme08 segment-base-and-bounds rb rb-1 rvm08 n48 read-byte-from-segment)
+;;                            (X86ISA::SEG-HIDDEN-LIMITI-IS-N32P
+;;                             X86ISA::SEG-HIDDEN-BASEI-IS-N64P
+;;                             X86ISA::SEG-HIDDEN-ATTRI-IS-N16P)))))
 
 (defthm mv-nth-1-of-rme08-of-ss-becomes-read-byte-from-segment
   (implies (and (stack-segment-assumptions32 stack-slots-needed x86)
