@@ -18,7 +18,7 @@
 
 ;; TODO: Make sure there are non-axe versions of all of these.
 
-(include-book "kestrel/x86/assumptions64" :dir :system) ;for ADDRESSES-OF-SUBSEQUENT-STACK-SLOTS-AUX
+;(include-book "kestrel/x86/assumptions64" :dir :system) ;for ADDRESSES-OF-SUBSEQUENT-STACK-SLOTS-AUX
 (include-book "kestrel/x86/assumptions32" :dir :system) ; for return-address-okp
 (include-book "kestrel/x86/conditions" :dir :system) ; for jnl-condition
 (include-book "kestrel/x86/write-over-write-rules64" :dir :system)
@@ -419,7 +419,7 @@
 (defopeners acl2::get-all-sections-from-mach-o-load-commands)
 (defopeners acl2::get-section-number-mach-o-aux)
 
-(defopeners addresses-of-subsequent-stack-slots-aux)
+;(defopeners addresses-of-subsequent-stack-slots-aux)
 
 (defopeners acl2::get-pe-section-info-aux)
 (defopeners acl2::lookup-pe-symbol)

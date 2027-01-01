@@ -5647,10 +5647,10 @@
      x86isa::fix-of-xr-rgf-4 ; drop if we are not using this normal form?
 
      x86isa::canonical-address-p$inline-constant-opener
-     addresses-of-subsequent-stack-slots
+     ;; addresses-of-subsequent-stack-slots
      ;; addresses-of-subsequent-stack-slots-aux-base
      ;; addresses-of-subsequent-stack-slots-aux-unroll
-     canonical-address-listp-of-addresses-of-subsequent-stack-slots-aux ; seems needed, for assumption simplification
+     ;; canonical-address-listp-of-addresses-of-subsequent-stack-slots-aux ; seems needed, for assumption simplification
      x86isa::canonical-address-listp-of-cons
      x86isa::canonical-address-p-between-special1
      x86isa::canonical-address-p-between-special2
