@@ -9884,18 +9884,31 @@ in a run of regional indicators, to the start of the run, as rules WB15
 and WB16 require: the words of 20,000 regional indicators take 40
 seconds, and those of 92,000 code points of ordinary text 0.07 seconds.
 `to-titlecase` of the same text takes 0.10 seconds.
-`sentences` goes back, at each position, over the spaces and the closing
-punctuation before it (`Sp*` and `Close*` on the left side of rules SB8 to
-SB11), so a run of *m* such characters takes time quadratic in *m*: the
-sentences of 26,000 spaces take 51 seconds, and those of 6,000 closing
-parentheses 3 seconds; those of 26,000 code points of ordinary text take
-0.03 seconds.
+The rules SB8 to SB11 of the sentence boundaries have `Close*` and `Sp*`
+on their left side, and rule SB8 looks ahead for a lowercase letter:
+`sentence-boundary-rule-at` goes back over the spaces and the closing
+punctuation before a position, and forward from it, so `sentences-from`
+and `sentence-boundary-rules-from` take time quadratic in the length of a
+run of such characters.
+`sentences` and `sentence-boundary-rules` are executed in another form,
+which is proved to give the same result, and which keeps what those rules
+look for from each position to the next (`sentences-exec`,
+`sentence-boundary-rules-exec`): the sentences of 26,000 spaces take 0.02
+seconds, and 51 seconds with the definition; those of 26,000 code points
+of ordinary text take 0.02 seconds.  They are not tail recursive.
+`line-break-decision-at` turns all the text before a position and all the
+text after it into the units of rules LB9 and LB10, where none of the
+rules LB4 to LB9 decides, so `line-break-decisions-from` takes time
+quadratic in the length of the text.
 `line-break-decisions`, and so `line-break-opportunities` and
-`mandatory-line-breaks`, turn all the text before a position and all the
-text after it into the units of rules LB9 and LB10, at each position where
-none of the rules LB4 to LB9 decides, so they take time quadratic in the
-length of the text: 7 seconds for 6,500 code points of ordinary text, 40
-seconds for 13,000, and 169 seconds for 26,000.
+`mandatory-line-breaks`, are executed in another form, which is proved to
+give the same result, and which makes the units of each position from
+those of the positions next to it (`line-break-decisions-exec`): 26,000
+code points of ordinary text take 0.09 seconds, and 169 seconds with the
+definition.  They are not tail recursive.
+In a run of regional indicators, rule LB30a counts them back from each
+position, and that still takes time quadratic in the length of the run:
+26,000 regional indicators take 38 seconds.
 Whether a list of code points is an RGI emoji, or an assigned variation
 sequence, is a search in lists of up to 1,614 sequences (the RGI emoji
 ZWJ sequences), in time linear in their length.  The predicates of the
@@ -9924,10 +9937,9 @@ quadratic in the length of its input; each is described above:
 - the bidirectional algorithm on a paragraph with more than one explicit
   level, with an odd level, or with many bracket pairs, and the functions
   for source code that run it on such a paragraph;
-- the line breaking functions, on any text;
-- `sentences`, in a run of spaces or of closing punctuation;
-- `grapheme-clusters` and `words`, in a run of regional indicators
-  (`grapheme-clusters-from-state` takes linear time);
+- `grapheme-clusters`, `words` and the line breaking functions, in a run
+  of regional indicators (`grapheme-clusters-from-state` takes linear
+  time);
 - the normalization functions, in a run of combining marks.
 
 The tables of the later versions that are written as changes (see "The

@@ -1680,6 +1680,245 @@
 
 ;;;;;;;;;;;;;;;;;;;;
 
+; The decisions at all the positions, with the units of each position
+; made from those of the position before it and of the position after it.
+; This is what is executed for LINE-BREAK-DECISIONS.
+
+(define line-break-units-before-next ((cp code-point-p)
+                                      (before code-point-listp)
+                                      (units code-point-listp)
+                                      (ver versionp))
+  :returns (new-units code-point-listp)
+  :short "The units before the next position in a list of code points,
+          from the units before a position, in a version of Unicode."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "The first argument is the code point just after the position,
+     the second one has the code points before the position,
+     in reverse order,
+     and the third one has the units before the position
+     (see @(tsee line-break-units-before)).
+     A code point that is not a mark is one more unit.
+     A mark is a part of the unit before it;
+     it is a unit like a letter when no code point is before it,
+     or when the code point before it has one of the classes
+     after which a mark does not combine
+     (see @(tsee line-break-non-base-p)) [UAX #14, rules LB9 and LB10].
+     The theorem
+     @('line-break-units-before-next-of-line-break-units-before')
+     says that these are the units before the next position."))
+  (b* ((cp (code-point-fix cp))
+       (units (code-point-list-fix units))
+       ((unless (line-break-mark-p cp ver)) (cons cp units))
+       ((when (or (endp before)
+                  (and (not (line-break-mark-p (car before) ver))
+                       (line-break-non-base-p (car before) ver))))
+        (cons #x0041 units)))
+    units)
+  :hooks (:fix)
+
+  ///
+
+  (defruled line-break-units-before-next-of-line-break-units-before
+    (equal (line-break-units-before-next
+            cp
+            before
+            (line-break-units-before before ver)
+            ver)
+           (line-break-units-before (cons cp before) ver))
+    :enable (line-break-skip-marks-when-not-mark)
+    :expand ((line-break-units-before (cons cp before) ver)
+             (line-break-units-before before ver)
+             (line-break-skip-marks before ver))))
+
+;;;;;;;;;;;;;;;;;;;;
+
+(define line-break-units-after-all ((after code-point-listp) (ver versionp))
+  :returns (all code-point-list-listp)
+  :short "The units of a list of code points,
+          of the list without its first code point, and so on
+          to the list of its last code point,
+          in a version of Unicode."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "These are the units after each position of a text
+     (see @(tsee line-break-units-after)), from left to right.
+     They are made from the end of the text,
+     and each list of units shares the units of the lists after it,
+     so that all of them take a time and a space
+     that grow with the length of the text.
+     The units of a list are a unit for its first code point
+     and the units of the rest,
+     without the first of them when it is the unit of marks
+     that combine with the first code point
+     [UAX #14, rules LB9 and LB10].")
+   (xdoc::p
+    "The theorems @('car-of-line-break-units-after-all')
+     and @('cdr-of-line-break-units-after-all')
+     say that the result has those lists of units."))
+  (b* (((when (endp after)) nil)
+       (rest (line-break-units-after-all (cdr after) ver))
+       (units-rest (car rest))
+       (units-skip (if (and (consp (cdr after))
+                            (line-break-mark-p (cadr after) ver))
+                       (cdr units-rest)
+                     units-rest))
+       (cp (code-point-fix (car after)))
+       (units (cond ((line-break-mark-p cp ver) (cons #x0041 units-skip))
+                    ((line-break-non-base-p cp ver) (cons cp units-rest))
+                    (t (cons cp units-skip)))))
+    (cons units rest))
+  :verify-guards :after-returns
+  :hooks (:fix)
+
+  ///
+
+  (defruled line-break-units-after-of-line-break-skip-marks
+    (equal (line-break-units-after (line-break-skip-marks cps ver) ver)
+           (if (and (consp cps)
+                    (line-break-mark-p (car cps) ver))
+               (cdr (line-break-units-after cps ver))
+             (line-break-units-after cps ver)))
+    :expand ((line-break-units-after cps ver)
+             (line-break-skip-marks cps ver)
+             (line-break-units-after nil ver)))
+
+  (defrule cdr-of-line-break-units-after-all
+    (equal (cdr (line-break-units-after-all after ver))
+           (line-break-units-after-all (cdr after) ver))
+    :expand ((line-break-units-after-all after ver)
+             (line-break-units-after-all (cdr after) ver)))
+
+  (defrule car-of-line-break-units-after-all
+    (equal (car (line-break-units-after-all after ver))
+           (line-break-units-after after ver))
+    :induct t
+    :enable line-break-units-after-of-line-break-skip-marks
+    :expand ((line-break-units-after after ver)
+             (line-break-units-after nil ver))))
+
+;;;;;;;;;;;;;;;;;;;;
+
+(define line-break-decision-with-units ((before code-point-listp)
+                                        (after code-point-listp)
+                                        (units-before code-point-listp)
+                                        (units-after code-point-listp)
+                                        (ver versionp))
+  :guard (and (consp before)
+              (consp after)
+              (equal units-before (line-break-units-before before ver))
+              (equal units-after (line-break-units-after after ver)))
+  :returns (decision line-break-decision-p)
+  :short "The decision of @(tsee line-break-decision-at),
+          given the units before the position and after it."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "This function is @(tsee line-break-decision-at):
+     its guard says that the last two arguments are the units
+     that @(tsee line-break-decision-at) makes,
+     and what is executed uses them."))
+  (mbe :logic (line-break-decision-at before after ver)
+       :exec
+       (b* ((k1 (line-break-first-kind before ver))
+            (k2 (line-break-first-kind after ver))
+            ((when (eq k1 :bk))
+             (line-break-mandatory (line-break-rule-lb4)))
+            ((when (and (eq k1 :cr) (eq k2 :lf)))
+             (line-break-no-break (line-break-rule-lb5)))
+            ((when (member-eq k1 '(:cr :lf :nl)))
+             (line-break-mandatory (line-break-rule-lb5)))
+            ((when (member-eq k2 '(:bk :cr :lf :nl)))
+             (line-break-no-break (line-break-rule-lb6)))
+            ((when (member-eq k2 '(:sp :zw)))
+             (line-break-no-break (line-break-rule-lb7)))
+            ((when (eq (line-break-first-kind
+                        (line-break-skip-spaces before ver) ver)
+                       :zw))
+             (line-break-allowed (line-break-rule-lb8)))
+            ((when (eq k1 :zwj))
+             (line-break-no-break (line-break-rule-lb8a)))
+            ((when (and (member-eq k2 '(:cm :zwj))
+                        (not (member-eq k1 '(:bk :cr :lf :nl :sp :zw)))))
+             (line-break-no-break (line-break-rule-lb9))))
+         (line-break-decision-of-units units-before units-after ver)))
+  :guard-hints (("Goal" :in-theory (enable line-break-decision-at)))
+  :hooks (:fix))
+
+;;;;;;;;;;;;;;;;;;;;
+
+(define line-break-decisions-exec ((before code-point-listp)
+                                   (after code-point-listp)
+                                   (units-before code-point-listp)
+                                   (units-after-all code-point-list-listp)
+                                   (ver versionp))
+  :guard (and (equal units-before (line-break-units-before before ver))
+              (equal units-after-all
+                     (line-break-units-after-all after ver)))
+  :returns (decisions line-break-decision-listp)
+  :short "The decisions of @(tsee line-break-decisions-from),
+          given the units before the position
+          and the units after each position."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "This function is executed
+     in place of @(tsee line-break-decisions-from),
+     which turns all the text before a position
+     and all the text after it into units, at each position,
+     in a time that grows with the square of the length of the text.
+     This function makes the units before a position
+     from those before the position to its left
+     (see @(tsee line-break-units-before-next)),
+     and it is given the units after each position
+     (see @(tsee line-break-units-after-all)):
+     its guard says that the last two arguments are those units.
+     The theorem
+     @('line-break-decisions-exec-is-line-break-decisions-from')
+     says that the two functions give the same decisions."))
+  (b* (((when (or (endp before) (endp after))) nil))
+    (cons (line-break-decision-with-units before
+                                          after
+                                          units-before
+                                          (car units-after-all)
+                                          ver)
+          (line-break-decisions-exec
+           (cons (car after) before)
+           (cdr after)
+           (line-break-units-before-next (car after) before units-before ver)
+           (cdr units-after-all)
+           ver)))
+  :measure (len after)
+  :hints (("Goal" :in-theory (enable len o-p o-finp o<)))
+  :guard-hints
+  (("Goal"
+    :in-theory
+    (enable line-break-units-before-next-of-line-break-units-before)))
+  :hooks nil ; done below
+
+  ///
+
+  (defruled line-break-decisions-exec-is-line-break-decisions-from
+    (equal (line-break-decisions-exec before
+                                      after
+                                      units-before
+                                      units-after-all
+                                      ver)
+           (line-break-decisions-from before after ver))
+    :induct t
+    :enable (line-break-decision-with-units
+             line-break-decisions-from))
+
+  (fty::deffixequiv line-break-decisions-exec
+    :hints
+    (("Goal"
+      :in-theory
+      (enable line-break-decisions-exec-is-line-break-decisions-from)))))
+
+;;;;;;;;;;;;;;;;;;;;
+
 (define line-break-decisions ((cps code-point-listp) (ver versionp))
   :returns (decisions line-break-decision-listp)
   :short "The decisions of the line breaking rules
@@ -1695,7 +1934,17 @@
      the file @('LineBreakTest.txt') give."))
   (if (endp cps)
       nil
-    (line-break-decisions-from (list (car cps)) (cdr cps) ver))
+    (mbe :logic (line-break-decisions-from (list (car cps)) (cdr cps) ver)
+         :exec (line-break-decisions-exec
+                (list (car cps))
+                (cdr cps)
+                (line-break-units-before (list (car cps)) ver)
+                (line-break-units-after-all (cdr cps) ver)
+                ver)))
+  :guard-hints
+  (("Goal"
+    :in-theory
+    (enable line-break-decisions-exec-is-line-break-decisions-from)))
   :hooks (:fix)
 
   ///
