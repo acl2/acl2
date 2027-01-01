@@ -362,12 +362,12 @@
    (d bitp)      ;; Dirty
    (ps bitp)     ;; Page size (must be 1)
    (g bitp)      ;; Global translation
-   (res1 2bits)  ;; Ignored (bits 10:9)
+   (ign1 2bits)  ;; Ignored (bits 10:9)
    (r bitp)      ;; Ignored for ordinary paging; restart for HLAT/GAAT paging
    (pat bitp)    ;; PAT
-   (res2 17bits) ;; Reserved (bits 29:13)
+   (res 17bits)  ;; Reserved (bits 29:13)
    (page 22bits) ;; Address of 1GB page (bits 51:30)
-   (res3 7bits)  ;; Ignored (bits 58:52)
+   (ign2 7bits)  ;; Ignored (bits 58:52)
    (pkey 4bits)  ;; Protection key (bits 62:59)
    (xd bitp))    ;; If IA32_EFER.NXE = 1, execute-disable; otherwise reserved
   :msb-first nil
