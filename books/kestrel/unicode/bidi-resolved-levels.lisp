@@ -672,6 +672,430 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
+; Characters that are all at one level are one isolating run sequence.
+; The function that is executed for rule X10 resolves them with one call.
+
+(define bidi-leveled-chars-one-level-p ((lchars bidi-leveled-char-listp))
+  :returns (yes/no booleanp)
+  :short "Check that the characters of a list
+          all have the same explicit level."
+  (or (endp lchars)
+      (endp (cdr lchars))
+      (and (equal (bidi-leveled-char->level (car lchars))
+                  (bidi-leveled-char->level (cadr lchars)))
+           (bidi-leveled-chars-one-level-p (cdr lchars))))
+  :hooks (:fix))
+
+;;;;;;;;;;;;;;;;;;;;
+
+; With one level, the sequence that starts at position 0
+; has every position, and no other sequence starts.
+
+(local
+ (define position-range ((start natp) (end natp))
+   :returns (positions nat-listp)
+   (b* ((start (lnfix start))
+        (end (lnfix end)))
+     (if (>= start end)
+         nil
+       (cons start
+             (position-range (+ 1 start) end))))
+   :measure (nfix (- (nfix end) (nfix start)))
+   :hints (("Goal" :in-theory (enable nfix fix natp o-p o-finp o<)))
+   :hooks nil))
+
+(local
+ (define list-induction (x)
+   (if (consp x)
+       (list-induction (cdr x))
+     nil)
+   :hooks nil))
+
+(local
+ (define two-lists-induction (x y)
+   (if (and (consp x)
+            (consp y))
+       (two-lists-induction (cdr x) (cdr y))
+     nil)
+   :hooks nil))
+
+(local
+ (define char-at-induction (position chars)
+   (if (or (zp position)
+           (atom chars))
+       nil
+     (char-at-induction (- position 1) (cdr chars)))
+   :verify-guards nil
+   :hooks nil))
+
+(local
+ (define up-to-induction (position n)
+   (if (< (nfix position) (nfix n))
+       (up-to-induction (+ 1 (nfix position)) n)
+     nil)
+   :measure (nfix (- (nfix n) (nfix position)))
+   :hints (("Goal" :in-theory (enable nfix fix natp o-p o-finp o<)))
+   :verify-guards nil
+   :hooks nil))
+
+(local
+ (define set-range-induction ((start natp) (end natp) values levels)
+   (b* ((start (nfix start))
+        (end (nfix end)))
+     (if (or (>= start end)
+             (not (consp values)))
+         nil
+       (set-range-induction (+ 1 start)
+                            end
+                            (cdr values)
+                            (cons (nfix (car levels))
+                                  (nat-list-set start
+                                                (car values)
+                                                (cdr levels))))))
+   :measure (nfix (- (nfix end) (nfix start)))
+   :hints (("Goal" :in-theory (enable nfix fix natp o-p o-finp o<)))
+   :irrelevant-formals-ok t
+   :verify-guards nil
+   :hooks nil))
+
+(defrulel fix-of-len
+  (equal (fix (len x))
+         (len x))
+  :enable fix)
+
+(defrulel nfix-of-+-of-1-and-len
+  (equal (nfix (+ 1 (len x)))
+         (+ 1 (len x)))
+  :enable nfix)
+
+(defrulel level-of-bidi-leveled-char-at-when-one-level
+  (implies (and (bidi-leveled-chars-one-level-p lchars)
+                (< (nfix position) (len lchars)))
+           (equal (bidi-leveled-char->level
+                   (bidi-leveled-char-at position lchars))
+                  (bidi-leveled-char->level (car lchars))))
+  :induct (char-at-induction position lchars)
+  :enable (char-at-induction
+           bidi-leveled-chars-one-level-p
+           bidi-leveled-char-at
+           len
+           nfix))
+
+(defrulel nthcdr-when-len-at-most
+  (implies (and (true-listp x)
+                (<= (len x) (nfix n)))
+           (equal (nthcdr n x)
+                  nil))
+  :induct (nthcdr n x)
+  :enable (nthcdr
+           len
+           nfix))
+
+(defrulel bidi-matching-pdi-when-not-consp
+  (implies (not (consp lchars))
+           (equal (bidi-matching-pdi lchars depth)
+                  nil))
+  :enable bidi-matching-pdi)
+
+(defrulel bidi-sequence-successor-when-one-level
+  (implies (bidi-leveled-chars-one-level-p lchars)
+           (equal (bidi-sequence-successor position lchars)
+                  (and (< (+ 1 (nfix position)) (len lchars))
+                       (+ 1 (nfix position)))))
+  :enable (bidi-sequence-successor
+           len
+           nfix
+           natp))
+
+(defrulel position-range-when-not-below
+  (implies (<= (nfix end) (nfix start))
+           (equal (position-range start end)
+                  nil))
+  :expand (position-range start end)
+  :enable nfix)
+
+(defrulel bidi-sequence-from-when-one-level
+  (implies (and (bidi-leveled-chars-one-level-p lchars)
+                (equal n (len lchars)))
+           (equal (bidi-sequence-from position lchars)
+                  (position-range position n)))
+  :induct (up-to-induction position n)
+  :enable (up-to-induction
+           nfix
+           natp)
+  :expand ((bidi-sequence-from position lchars)
+           (:free (m) (position-range position m))))
+
+(defrulel bidi-sequence-start-p-when-one-level
+  (implies (bidi-leveled-chars-one-level-p lchars)
+           (equal (bidi-sequence-start-p position lchars)
+                  (and (< (nfix position) (len lchars))
+                       (equal (nfix position) 0))))
+  :enable (bidi-sequence-start-p
+           nfix
+           natp)
+  :expand (bidi-open-isolates lchars 0 0))
+
+; The characters at all the positions are all the characters.
+
+(defruledl bidi-leveled-chars-at-of-position-range-of-next
+  (implies (and (natp start)
+                (natp end)
+                (consp lchars))
+           (equal (bidi-leveled-chars-at (position-range (+ 1 start)
+                                                         (+ 1 end))
+                                         lchars)
+                  (bidi-leveled-chars-at (position-range start end)
+                                         (cdr lchars))))
+  :induct (position-range start end)
+  :expand (position-range (+ 1 start) (+ 1 end))
+  :enable (position-range
+           bidi-leveled-chars-at
+           bidi-leveled-char-at
+           nfix
+           fix
+           natp))
+
+(defrulel bidi-leveled-chars-at-of-position-range-of-1
+  (implies (and (natp end)
+                (consp lchars))
+           (equal (bidi-leveled-chars-at (position-range 1 (+ 1 end)) lchars)
+                  (bidi-leveled-chars-at (position-range 0 end)
+                                         (cdr lchars))))
+  :enable bidi-leveled-chars-at-of-position-range-of-next)
+
+(defrulel bidi-leveled-chars-at-of-position-range-of-all
+  (equal (bidi-leveled-chars-at (position-range 0 (len lchars)) lchars)
+         (bidi-leveled-char-list-fix lchars))
+  :induct (list-induction lchars)
+  :enable (list-induction
+           len
+           bidi-leveled-chars-at
+           bidi-leveled-char-at)
+  :expand (position-range 0 (+ 1 (len (cdr lchars)))))
+
+; The levels put at all the positions are all the new levels.
+
+(defruledl nat-list-set-list-of-position-range-of-next
+  (implies (and (natp start)
+                (natp end)
+                (consp levels))
+           (equal (nat-list-set-list (position-range (+ 1 start) (+ 1 end))
+                                     values
+                                     levels)
+                  (cons (nfix (car levels))
+                        (nat-list-set-list (position-range start end)
+                                           values
+                                           (cdr levels)))))
+  :induct (set-range-induction start end values levels)
+  :expand (position-range (+ 1 start) (+ 1 end))
+  :enable (set-range-induction
+           position-range
+           nat-list-set-list
+           nat-list-set
+           nfix
+           fix
+           natp))
+
+(defrulel nat-list-set-list-of-position-range-of-1
+  (implies (and (natp end)
+                (consp levels))
+           (equal (nat-list-set-list (position-range 1 (+ 1 end))
+                                     values
+                                     levels)
+                  (cons (nfix (car levels))
+                        (nat-list-set-list (position-range 0 end)
+                                           values
+                                           (cdr levels)))))
+  :enable nat-list-set-list-of-position-range-of-next)
+
+(defruledl nat-list-set-list-of-position-range-of-all-lemma
+  (implies (equal (len values) (len levels))
+           (equal (nat-list-set-list (position-range 0 (len levels))
+                                     values
+                                     levels)
+                  (nat-list-fix values)))
+  :induct (two-lists-induction values levels)
+  :enable (two-lists-induction
+           len
+           nat-list-fix
+           nat-list-set-list
+           nat-list-set)
+  :expand (position-range 0 (+ 1 (len (cdr levels)))))
+
+(defrulel nat-list-set-list-of-position-range-of-all
+  (implies (and (equal (len values) end)
+                (equal (len levels) end))
+           (equal (nat-list-set-list (position-range 0 end) values levels)
+                  (nat-list-fix values)))
+  :enable nat-list-set-list-of-position-range-of-all-lemma)
+
+; The sequence is resolved by one call of BIDI-RESOLVE-SEQUENCE.
+
+(defrulel consp-of-position-range-of-0
+  (implies (consp x)
+           (consp (position-range 0 (len x))))
+  :expand ((len x)
+           (position-range 0 (+ 1 (len (cdr x))))))
+
+(defrulel car-of-position-range-of-0
+  (implies (consp x)
+           (equal (car (position-range 0 (len x)))
+                  0))
+  :expand ((len x)
+           (position-range 0 (+ 1 (len (cdr x))))))
+
+(defrulel nat-list-last-of-position-range
+  (implies (and (natp start)
+                (natp end)
+                (< start end))
+           (equal (nat-list-last (position-range start end))
+                  (- end 1)))
+  :induct (position-range start end)
+  :enable (position-range
+           nat-list-last
+           nfix))
+
+(defrulel level-of-last-bidi-leveled-char-when-one-level
+  (implies (and (bidi-leveled-chars-one-level-p lchars)
+                (consp lchars))
+           (equal (bidi-leveled-char->level
+                   (bidi-leveled-char-at (+ -1 (len lchars)) lchars))
+                  (bidi-leveled-char->level (car lchars))))
+  :enable (len
+           nfix))
+
+(defrulel bidi-resolve-sequence-at-of-all-when-one-level
+  (implies (and (bidi-leveled-chars-one-level-p lchars)
+                (consp lchars))
+           (equal (bidi-resolve-sequence-at (position-range 0 (len lchars))
+                                            lchars
+                                            paragraph-level)
+                  (b* ((level (bidi-leveled-char->level (car lchars)))
+                       (direction (bidi-level-direction
+                                   (max level (nfix paragraph-level)))))
+                    (bidi-resolve-sequence
+                     (bidi-leveled-char-list-classes lchars)
+                     (bidi-leveled-char-list-brackets lchars)
+                     direction
+                     direction
+                     level))))
+  :enable (bidi-resolve-sequence-at
+           bidi-level-at
+           max
+           len))
+
+(defrulel bidi-resolve-sequences-from-when-one-level-and-not-first
+  (implies (and (bidi-leveled-chars-one-level-p lchars)
+                (equal n (len lchars))
+                (natp position)
+                (< 0 position))
+           (equal (bidi-resolve-sequences-from position
+                                               lchars
+                                               paragraph-level
+                                               levels)
+                  (nat-list-fix levels)))
+  :induct (up-to-induction position n)
+  :enable (up-to-induction
+           nfix
+           natp)
+  :expand (bidi-resolve-sequences-from position
+                                       lchars
+                                       paragraph-level
+                                       levels))
+
+(defsection bidi-resolve-sequences-from-when-one-level
+  :short "Theorem that characters at one level
+          are one isolating run sequence."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "When the characters that are left after rule X9
+     all have the same explicit level,
+     they are one level run [UAX #9, BD7],
+     and so one isolating run sequence [UAX #9, BD13].
+     No character of the paragraph is before it or after it,
+     so its @('sos') and its @('eos') both have the direction
+     of the higher of that level
+     and the paragraph embedding level [UAX #9, rule X10].
+     Then @(tsee bidi-resolve-sequences-from),
+     which finds the sequences by positions in the list,
+     gives the levels that one call
+     of @(tsee bidi-resolve-sequence) gives."))
+
+  (defruled bidi-resolve-sequences-from-when-one-level
+    (implies (and (bidi-leveled-chars-one-level-p lchars)
+                  (consp lchars)
+                  (equal (len levels) (len lchars)))
+             (equal (bidi-resolve-sequences-from 0
+                                                 lchars
+                                                 paragraph-level
+                                                 levels)
+                    (b* ((level (bidi-leveled-char->level (car lchars)))
+                         (direction (bidi-level-direction
+                                     (max level (nfix paragraph-level)))))
+                      (bidi-resolve-sequence
+                       (bidi-leveled-char-list-classes lchars)
+                       (bidi-leveled-char-list-brackets lchars)
+                       direction
+                       direction
+                       level))))
+    :expand (bidi-resolve-sequences-from 0 lchars paragraph-level levels)
+    :enable len))
+
+;;;;;;;;;;;;;;;;;;;;
+
+(define bidi-resolve-sequences ((lchars bidi-leveled-char-listp)
+                                (paragraph-level natp))
+  :returns (levels nat-listp)
+  :short "Resolve the levels of the isolating run sequences of a paragraph,
+          in one pass when its characters are all at one level."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "This function is executed
+     in place of @(tsee bidi-resolve-sequences-from),
+     which finds the sequences by positions in the list,
+     in a time that grows with the square of the length of the paragraph.
+     The two give the same levels:
+     this is the theorem
+     @('bidi-resolve-sequences-is-bidi-resolve-sequences-from').")
+   (xdoc::p
+    "When the characters that are left after rule X9
+     all have the same explicit level,
+     one call of @(tsee bidi-resolve-sequence) gives the levels
+     (see @(see bidi-resolve-sequences-from-when-one-level)),
+     and this function does not look for the sequences.
+     When the characters have more than one level,
+     this function calls @(tsee bidi-resolve-sequences-from)."))
+  (b* (((unless (and (consp lchars)
+                     (bidi-leveled-chars-one-level-p lchars)))
+        (bidi-resolve-sequences-from 0
+                                     lchars
+                                     paragraph-level
+                                     (bidi-leveled-char-list-levels lchars)))
+       (level (bidi-leveled-char->level (car lchars)))
+       (direction (bidi-level-direction (max level (lnfix paragraph-level)))))
+    (bidi-resolve-sequence (bidi-leveled-char-list-classes lchars)
+                           (bidi-leveled-char-list-brackets lchars)
+                           direction
+                           direction
+                           level))
+  :hooks (:fix)
+
+  ///
+
+  (defrule bidi-resolve-sequences-is-bidi-resolve-sequences-from
+    (equal (bidi-resolve-sequences lchars paragraph-level)
+           (bidi-resolve-sequences-from
+            0
+            lchars
+            paragraph-level
+            (bidi-leveled-char-list-levels lchars)))
+    :enable bidi-resolve-sequences-from-when-one-level))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
 (define bidi-reset-levels ((lchars bidi-leveled-char-listp)
                            (levels nat-listp)
                            (paragraph-level natp))
@@ -766,17 +1190,21 @@
      the removal of some characters (rule X9);
      the resolution of each isolating run sequence
      (rule X10, with rules W1 to W7, N0 to N2, I1 and I2);
-     and rule L1."))
+     and rule L1.")
+   (xdoc::p
+    "For rule X10, the function that is executed
+     is @(tsee bidi-resolve-sequences)."))
   (b* ((originals (bidi-char-list-classes chars))
        ((mv explicit-levels classes)
         (bidi-explicit-levels originals paragraph-level))
        (lchars (bidi-remove-by-x9
                 (bidi-leveled-chars chars explicit-levels classes)))
-       (levels (bidi-resolve-sequences-from
-                0
-                lchars
-                paragraph-level
-                (bidi-leveled-char-list-levels lchars)))
+       (levels (mbe :logic (bidi-resolve-sequences-from
+                            0
+                            lchars
+                            paragraph-level
+                            (bidi-leveled-char-list-levels lchars))
+                    :exec (bidi-resolve-sequences lchars paragraph-level)))
        ((mv levels &) (bidi-reset-levels lchars levels paragraph-level)))
     (bidi-expand-levels originals levels))
   :hooks (:fix)

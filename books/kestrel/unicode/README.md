@@ -2460,6 +2460,12 @@ theorems are about what the algorithm does:
   The condition looks only at the `Bidi_Class` of each code point.  A list
   of code points below U+0590, where the Hebrew block starts, satisfies
   it (`right-to-left-free-p-when-all-below-590`).
+- `bidi-resolve-sequences-from-when-one-level`: when the characters of a
+  paragraph that are left after rule X9 all have the same explicit level,
+  they are one isolating run sequence, and rule X10 gives the levels that
+  one call of `bidi-resolve-sequence` gives on all of them, with `sos` and
+  `eos` in the direction of the higher of that level and the paragraph
+  embedding level.
 - `perm-of-take-of-bidi-arrange-paragraph-when-bidi-clean-cut-p`: in a
   paragraph from left to right, if the character before a place of the
   text or the character after it has level 0 (a clean cut,
@@ -3034,7 +3040,7 @@ supported version, and nothing else of this library.
 | `chunk-scripts-blocked-p`, `allowed-decomposition-listp`, `script-with-writing-system-p` | `visibly-mixed-script-chunks` | `confusing-chunks`, and the books that it loads | the tables of those books |
 | `source-code-allowed-p`, `security-profile-with-join-controls-p`, `source-code-security-profile-p` | `source-code-security-profile` | `visibly-mixed-script-chunks`, `joining-control-contexts`, `join-controls`, and the books that those load | the tables of those books |
 | `block-comment-warning-p`, `block-comment-atom-warning-p` | `block-comments` | `bidi-skeleton`, `line-boundaries`, `line-break`, and the books that those load | the tables of those books |
-| `basic-ordering-display`, `basic-ordering-order`, `basic-ordering-with-isolates`, `basic-ordering-with-isolates-order`; the types `source-atom`, `source-atom-kind`, `atom-order` | `source-code-ordering` | `bidi-display`, `line-boundaries`, and the books that those load | the tables of those books |
+| `basic-ordering-display`, `basic-ordering-order`, `basic-ordering-with-isolates`, `basic-ordering-with-isolates-order`; the types `source-atom`, `source-atom-kind`, `atom-order` | `source-code-ordering` | `bidi-display`, `line-boundaries`, `right-to-left-free`, and the books that those load | the tables of those books |
 | `isolate-insertion-conditions-p`, `isolate-insertion-closed-atoms-p`, `bidi-closed-code-points-p`, `bidi-white-end-at-paragraph-level-p`, `bidi-reset-by-rule-l1-p`; the theorems `basic-ordering-with-isolates-order-when-conditions` and `basic-ordering-with-isolates-levels-when-conditions` | `source-code-ordering-theorem` | `source-code-ordering`, `bidi-closed-classes`, and the books that those load | the tables of those books |
 | `plain-text-conversion-of-lines`, `plain-text-conversion-of-atoms`, `plain-text-conversion-of-comment`, `atom-starts-right-to-left-p`, `atom-ends-right-to-left-p`, `unmatched-embedding-initiators`, `directional-formatting-warning-p`; the types `conversion-atom` and `conversion-line` | `source-code-plain-text` | `source-code-ordering`, and the books that it loads | the tables of those books |
 | `conversion-atom-regular-p`, `conversion-atoms-regular-p`, `conversion-lines-regular-p`; the theorems `plain-text-conversion-of-atoms-idempotent`, `plain-text-conversion-of-lines-idempotent` and `no-directional-formatting-warning-after-conversion` | `source-code-plain-text-theorem` | `source-code-plain-text`, and the books that it loads | the tables of those books |
@@ -9782,9 +9788,40 @@ takes about 90 microseconds, and `detect-restriction-level-by-process`,
 which goes through the list fewer times, about 20.
 The functions of the bidirectional algorithm are written to be read next
 to UAX #9, not for speed: they find a character by its position by going
-through the list, so a paragraph of *n* characters takes time quadratic in
-*n*, and they are not tail recursive.  The 770,241 tests of `BidiTest.txt`,
-on sequences of a few characters, run in about a second and a half.
+through the list, which takes time quadratic in the number *n* of
+characters of a paragraph, and they are not tail recursive.  The 770,241
+tests of `BidiTest.txt`, on sequences of a few characters, run in about a
+second and a half.
+Six of these functions are executed in another form, which is proved to
+give the same result (with `mbe`, so the definitions and their theorems
+are as they were), and which takes time linear in *n*:
+rule X10 on a paragraph whose characters all have the same explicit level
+after rule X9 is one call of `bidi-resolve-sequence`
+(`bidi-resolve-sequences`, by the theorem
+`bidi-resolve-sequences-from-when-one-level`);
+rules N1 and N2 look for the character after a sequence of neutral
+characters once, not at each character of the sequence
+(`bidi-n1-n2-exec`);
+when no level is odd, `bidi-arrange-with-levels` leaves the characters in
+their order;
+`bidi-arrange` finds the end of each paragraph without turning the rest
+of the text into characters (`code-points-paragraph-length`);
+`bidi-white-end-at-level-p` goes through its list once
+(`bidi-white-end-at-level-exec`);
+and `source-atom-display` returns an atom as it is if the atom satisfies
+`right-to-left-free-p` and its direction is not from right to left.
+With these, `bidi-display` takes 0.4 seconds for 400,000 Latin letters,
+0.01 seconds for 16,000 spaces, and 0.02 seconds for 32,000 code points in
+8,000 lines; without them, 16,000 Latin letters took 3.5 seconds and those
+lines 13 seconds.
+Three cases still take time quadratic in *n*:
+a paragraph whose characters have more than one explicit level, because of
+embeddings, overrides or isolates (one second for 8,000 code points with
+2,000 isolates);
+a paragraph with an odd level, in which rule L2 takes each character by
+its position (0.2 seconds for 16,000 Hebrew letters);
+and bracket pairs, since rule N0 goes through the list for each pair (one
+second for 16,000 code points with 4,000 pairs).
 The rule for a position between two grapheme clusters looks back over
 the code points before it only as far as rules GB9c, GB11, GB12 and GB13
 need, which is to the first code point that does not fit their patterns,
@@ -9830,10 +9867,10 @@ The tables of the later versions that are written as changes (see "The
 data") are computed when their books are included: computing the 135
 constants of 17.0.0 and 18.0.0 that are written that way takes 0.09
 seconds and allocates 61 MB.  Including `top` takes about 10 seconds, of
-which about 4 go to the data books, and the certificates of the 501 books
+which about 4 go to the data books, and the certificates of the 503 books
 of the library, the tests included, take about 82 MB.
 
-Certifying all the 501 books from scratch, the tests and the generated
+Certifying all the 503 books from scratch, the tests and the generated
 tables included, takes about seventeen minutes with two jobs
 (`cert.pl -j 2`, SBCL).  The slowest books, apart from the tests, take
 about fifteen to thirty seconds each: `nfkc-case-folding` (which checks
