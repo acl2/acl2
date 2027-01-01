@@ -289,8 +289,8 @@
 
     ;; Rules about writes:
 
-    x86isa::wme-size-when-64-bit-modep-and-not-fs/gs-strong ; puts in wml-size
-    x86isa::wime-size-when-64-bit-modep-and-not-fs/gs
+    x86isa::wme-size-when-64-bit-modep-and-not-fs/gs-strong ; introduces wml-size
+    x86isa::wime-size-when-64-bit-modep-and-not-fs/gs ; introduces wiml-size
 
     ;; Rules about wimlXX (there are only 4 of these):
     ;; We open these to expose WML08, etc (handled below)::
