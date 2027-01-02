@@ -12,6 +12,7 @@
 
 (include-book "../source-code-plain-text")
 (include-book "../source-code-plain-text-corrected")
+(include-book "../source-code-plain-text-marks-only")
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -238,13 +239,40 @@
 ;   (unicode::plain-text-conversion-check-classes-of-three
 ;    t (unicode::version-v18.0.0))
 ;
+; The fourth check has a third way, with :marks-only in place of nil or t:
+; the conversion that puts only marks into the text
+; (book ../source-code-plain-text-marks-only), which is not in UTS #55
+; and leaves each comment as it is.
+;
+;   (unicode::plain-text-conversion-check-classes
+;    :marks-only (unicode::version-v18.0.0))
+;   (unicode::plain-text-conversion-check-classes-of-three
+;    :marks-only (unicode::version-v18.0.0))
+;
+; The converted line as plain text is then compared with the two displays
+; of the converted line in which each comment content atom is taken
+; as another atom, which is displayed from left to right:
+; these are the counts from :plain-isolates to :plain-alone-other.
+; The count :appearance-other is taken with the comments as they are.
+; There are two more counts, and up to four lines counted under the second
+; are under :examples:
+;
+;   :notes             Of the lines without an error, those with a note:
+;                      a comment content atom of the converted line
+;                      is a paragraph from right to left
+;                      when it is displayed alone.
+;   :plain-both-unnoted  Of the lines without an error and without a note,
+;                      those in which the converted line as plain text
+;                      differs from both displays of the converted line
+;                      with its comments as they are.
+;
 ; The counts for each supported version are in the section "Validation"
 ; of ../README.md.  When this book is certified, the first check runs
 ; on the lines whose atoms have one character, 3,072 cases,
 ; the second on the lines of two atoms, 841 cases, both ways,
 ; the third on the 13,924 lines whose atoms have U+05D0
 ; and the parentheses only, and the fourth on the 4,761 lines
-; whose atoms have one character, both ways.
+; whose atoms have one character, in the three ways.
 
 (program)
 
@@ -316,9 +344,15 @@
 ; or the loop over the atoms of the conversion with the changes.
 
 (defun plain-text-conversion-check-convert (variant atoms terminator ver)
-  (if variant
-      (corrected-plain-text-conversion-of-atoms atoms terminator nil nil ver)
-    (plain-text-conversion-of-atoms atoms terminator nil ver)))
+  (cond ((eq variant :marks-only)
+         (corrected-plain-text-conversion-of-atoms atoms terminator nil t ver))
+        (variant
+         (corrected-plain-text-conversion-of-atoms atoms
+                                                   terminator
+                                                   nil
+                                                   nil
+                                                   ver))
+        (t (plain-text-conversion-of-atoms atoms terminator nil ver))))
 
 ;;;;;;;;;;;;;;;;;;;; one case
 
@@ -864,7 +898,12 @@
                                                   nil
                                                   counts)))
        ((when error) (plain-text-conversion-check-add :errors nil counts))
-       (new-atoms (conversion-atom-list-atoms new))
+       (marks-only (eq variant :marks-only))
+       (actual-atoms (conversion-atom-list-atoms new))
+       (new-atoms (if marks-only
+                      (conversion-atom-list-atoms
+                       (conversion-atom-list-comments-as-other new))
+                    actual-atoms))
        (isolates (plain-text-conversion-check-with-isolates new-atoms ver))
        (plain (plain-text-conversion-check-plain
                (conversion-atom-list-code-points new)
@@ -873,6 +912,27 @@
        (differs-alone
         (not (equal plain
                     (plain-text-conversion-check-alone new-atoms ver))))
+       (actual-isolates
+        (if marks-only
+            (plain-text-conversion-check-with-isolates actual-atoms ver)
+          isolates))
+       (note (and marks-only
+                  (not (comment-atoms-left-to-right-p new ver))))
+       (counts (if note
+                   (plain-text-conversion-check-add :notes nil counts)
+                 counts))
+       (counts (if (and marks-only
+                        (not note)
+                        (not (equal plain actual-isolates))
+                        (not (equal plain
+                                    (plain-text-conversion-check-alone
+                                     actual-atoms
+                                     ver))))
+                   (plain-text-conversion-check-add
+                    :plain-both-unnoted
+                    (list (plain-text-conversion-check-show atoms) #x000A)
+                    counts)
+                 counts))
        (stray (plain-text-conversion-check-line-stray-p atoms ver))
        (white (plain-text-conversion-check-comment-ends-white-p atoms ver))
        (counts (if differs-isolates
@@ -901,7 +961,7 @@
                  counts)))
     (if (and (not stray)
              (not white)
-             (not (equal isolates
+             (not (equal actual-isolates
                          (plain-text-conversion-check-with-isolates
                           (conversion-atom-list-atoms atoms)
                           ver))))
@@ -918,6 +978,8 @@
     (:plain-isolates-other . 0)
     (:plain-alone-other . 0)
     (:appearance-other . 0)
+    (:notes . 0)
+    (:plain-both-unnoted . 0)
     (:examples . nil)))
 
 ; A character of each bidirectional class but B:
@@ -1116,6 +1178,10 @@
 ; in the newest version: the algorithm of UTS #55 converts 20 of them
 ; without an error that are displayed in another order as plain text,
 ; and the conversion with the changes none.
+; The conversion that puts only marks converts none either
+; that is displayed in another order than with each comment
+; from left to right; 152 lines have a note, and none without a note
+; is displayed in another order than the basic ordering.
 
 (assert-event
  (b* ((ver (version-v18.0.0))
@@ -1128,4 +1194,8 @@
         (equal (plain-text-conversion-check-numbers
                 keys
                 (plain-text-conversion-check-classes-with t 1 ver))
-               '(4761 1538 0 0 0 0 0)))))
+               '(4761 1538 0 0 0 0 0))
+        (equal (plain-text-conversion-check-numbers
+                (append keys '(:notes :plain-both-unnoted))
+                (plain-text-conversion-check-classes-with :marks-only 1 ver))
+               '(4761 1839 0 0 0 0 0 152 0)))))

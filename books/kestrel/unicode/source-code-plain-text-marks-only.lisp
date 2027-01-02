@@ -100,6 +100,10 @@
      and the theorem
      @('code-points-of-marks-only-plain-text-conversion-of-lines')
      says that the result is the converted text.
+     So the converted text and the text are the same
+     apart from U+200E and U+200F, whatever the lines are:
+     this is the theorem
+     @('remove-implicit-marks-of-marks-only-plain-text-conversion-of-lines').
      For a computer language, this is the ground for a proof
      that the conversion changes nothing but white space."))
   :order-subtopics t
@@ -562,3 +566,63 @@
            conversion-line-list-code-points-with-marks
            conversion-atom-list-code-points-with-marks-of-append
            nthcdr-of-len-and-append))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+; The converted text and the text are the same
+; apart from U+200E and U+200F.
+
+(defrulel remove-implicit-marks-of-append
+  (equal (remove-implicit-marks (append x y))
+         (append (remove-implicit-marks x)
+                 (remove-implicit-marks y)))
+  :induct (remove-implicit-marks x)
+  :enable (remove-implicit-marks append))
+
+(defrulel remove-implicit-marks-of-remove-implicit-marks
+  (equal (remove-implicit-marks (remove-implicit-marks x))
+         (remove-implicit-marks x))
+  :induct (remove-implicit-marks x)
+  :enable remove-implicit-marks)
+
+(defrulel remove-implicit-marks-of-cons
+  (equal (remove-implicit-marks (cons cp x))
+         (if (member (code-point-fix cp) '(#x200E #x200F))
+             (remove-implicit-marks x)
+           (cons (code-point-fix cp)
+                 (remove-implicit-marks x))))
+  :expand (remove-implicit-marks (cons cp x)))
+
+(defrule remove-implicit-marks-of-conversion-atom-code-points-with-mark
+  (equal (remove-implicit-marks
+          (conversion-atom-code-points-with-mark atom mark))
+         (remove-implicit-marks
+          (source-atom->code-points (conversion-atom->atom atom))))
+  :enable conversion-atom-code-points-with-mark)
+
+(defrule remove-implicit-marks-of-conversion-atom-list-code-points-with-marks
+  (equal (remove-implicit-marks
+          (conversion-atom-list-code-points-with-marks atoms marks))
+         (remove-implicit-marks (conversion-atom-list-code-points atoms)))
+  :induct (conversion-atom-list-code-points-with-marks atoms marks)
+  :enable (conversion-atom-list-code-points-with-marks
+           conversion-atom-list-code-points))
+
+(defrule remove-implicit-marks-of-conversion-line-list-code-points-with-marks
+  (equal (remove-implicit-marks
+          (conversion-line-list-code-points-with-marks lines marks))
+         (remove-implicit-marks (conversion-line-list-code-points lines)))
+  :induct (conversion-line-list-code-points-with-marks lines marks)
+  :enable (conversion-line-list-code-points-with-marks
+           conversion-line-list-code-points))
+
+(defrule remove-implicit-marks-of-marks-only-plain-text-conversion-of-lines
+  :short "The lines after the conversion that puts only marks
+          and the lines before it have the same code points,
+          apart from U+200E and U+200F."
+  (b* (((mv & & new-lines)
+        (marks-only-plain-text-conversion-of-lines lines needs-mark ver)))
+    (equal (remove-implicit-marks
+            (conversion-line-list-code-points new-lines))
+           (remove-implicit-marks
+            (conversion-line-list-code-points lines)))))
