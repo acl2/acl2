@@ -9772,12 +9772,37 @@ once more for each non-starter that follows, up to the next starter.  The
 conformance test computes the sort keys of its 1,296,209 lines three
 times, for the comparison and its two variants, in about eight seconds
 with the reading of its files from the archive.
+The collation elements of 32,000 code points of ordinary text take 0.02
+seconds: what is executed counts the code points after a code point only
+up to the longest mapping (`collation-length-up-to`), where the definition
+takes the length of the rest of the text, which took 1.3 seconds.
+In a run of *m* non-starters, each of them starts a match that looks at
+all the non-starters after it, and checks each against those between, so
+the run takes time cubic in *m*: a letter with 1,000 combining acute
+accents takes 0.8 seconds, and with 2,000 of them 6 seconds.
 The operations on lists of ranges take time proportional to the product of
 the lengths of the two lists; `general-category-changes`, which uses them
 on the ranges of each of the thirty values, takes well under a second.
 The normalization functions are meant for identifiers and the like: they are
 not tail recursive, and reordering a run of *n* combining marks takes time
-quadratic in *n*.
+quadratic in *n*: 12,000 marks that alternate between two combining
+classes take 2 seconds.
+`to-uppercase-greek` takes time quadratic in the length of a run of
+combining marks after a Greek letter: 0.6 seconds for 12,000 marks.
+`punycode-decode` puts each code point that it decodes at its position in
+the output by going through the output [RFC 3492, Section 6.2], so it
+takes time quadratic in the length of a label: 1.3 seconds for 12,000
+code points.
+`identifier-chunks` is executed in another form, which is proved to give
+the same result, and which keeps the code points beyond the marks from
+each position to the next (`identifier-chunks-exec`): the chunks of
+24,000 code points take 0.02 seconds; with the definition, those of a
+letter with 3,000 combining marks took 0.8 seconds.
+The matchers of regular expressions take a code point by its position in
+the text (`character-class-at-p`), and a search tries each position as a
+start, so `regular-expression-search` takes time quadratic in the length
+of the text: 0.8 seconds for 8,000 code points, for a literal of six code
+points that is not in the text.
 The quick check of a list goes through the list once, and it is tail
 recursive: for each code point it looks up the combining class in a map
 and one or two search trees of ranges.
@@ -9932,7 +9957,7 @@ another one against the ranges of the set: for `print` of 18.0.0, which
 has 737 ranges, `simple-case-closed-p` takes about a tenth of a second.
 
 In short, these are the known cases in which a function takes time
-quadratic in the length of its input; each is described above:
+quadratic in the length of its input, or more; each is described above:
 
 - the bidirectional algorithm on a paragraph with more than one explicit
   level, with an odd level, or with many bracket pairs, and the functions
@@ -9940,7 +9965,17 @@ quadratic in the length of its input; each is described above:
 - `grapheme-clusters`, `words` and the line breaking functions, in a run
   of regional indicators (`grapheme-clusters-from-state` takes linear
   time);
-- the normalization functions, in a run of combining marks.
+- the normalization functions and `to-uppercase-greek`, in a run of
+  combining marks;
+- the collation elements of a text, and so its sort key, in a run of
+  non-starters (cubic);
+- `punycode-decode`, in the length of a label;
+- the search for a match of a regular expression, in the length of the
+  text.
+
+This list comes from timing: each of the 207 functions that take a list
+of code points, or a list and a version, on seventeen kinds of text at two
+lengths, and the other main functions on a few kinds at three lengths.
 
 The tables of the later versions that are written as changes (see "The
 data") are computed when their books are included: computing the 135
