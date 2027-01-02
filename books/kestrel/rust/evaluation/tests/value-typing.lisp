@@ -341,7 +341,8 @@
 ; these are s.b, (*r.0)[1], *r.1, s.x, and *s.b.
 
 (defun place-is-p (allocation steps type)
-  (place-of-type-p (make-deferred-place :allocation allocation :steps steps)
+  (place-of-type-p (make-deferred-place :start (pointer allocation nil)
+                                        :steps steps)
                    type
                    *types*
                    *declarations*))

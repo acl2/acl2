@@ -154,14 +154,11 @@
                          (alloc-types type-listp)
                          (sigs signaturesp))
   :returns (yes/no booleanp)
-  :short "Check if a local is in scope, with an allocation of a type."
+  :short "Check if a local is in scope, with a place of a type."
   (b* ((name (acl2::str-fix name))
        (map (local-map-fix map)))
     (and (consp (omap::assoc name map))
-         (pointer-of-type-p (pointer (omap::lookup name map) nil)
-                            type
-                            alloc-types
-                            sigs)))
+         (pointer-of-type-p (omap::lookup name map) type alloc-types sigs)))
   :guard-hints (("Goal" :in-theory (enable omap::assoc-to-in-of-keys))))
 
 (define local-map-of-types-p ((map local-mapp)
@@ -2502,7 +2499,7 @@
      (bindings-allocate-induction (cdr bindings)
                                   scope
                                   (omap::update binding.name
-                                                allocation
+                                                (pointer allocation nil)
                                                 (local-map-fix map))
                                   st
                                   locals
@@ -2554,7 +2551,9 @@
 
 (defruledl local-of-type-p-of-new-allocation
   (b* ((new-alloc-types (alloc-types-add type alloc-types))
-       (new-map (omap::update name (len alloc-types) (local-map-fix map))))
+       (new-map (omap::update name
+                              (pointer (len alloc-types) nil)
+                              (local-map-fix map))))
     (implies (and (stringp name)
                   (type-with-values-p type sigs)
                   (alloc-types-extend-p later-alloc-types new-alloc-types))
@@ -2687,6 +2686,365 @@
               (:induction len))
      :hints ('(:use (:instance bindings-allocate-any-local-of-type
                                (name (car names))))))))
+
+;;;;;;;;;;;;;;;;;;;;
+
+; The locals of an arm with a guard:
+; those bound by reference are made before the guard,
+; and the others after it.
+
+(defruledl pattern-binding-list-by-ref-of-types
+  (implies (pattern-binding-list-of-types-p bindings locals alloc-types sigs)
+           (pattern-binding-list-of-types-p
+            (pattern-binding-list-by-ref ref bindings)
+            locals
+            alloc-types
+            sigs))
+  :induct (len bindings)
+  :enable (pattern-binding-list-of-types-p
+           pattern-binding-list-by-ref
+           (:induction len)))
+
+(defruledl bound-name-by-ref-or-not
+  (b* ((names (pattern-binding-list-names bindings))
+       (ref-names (pattern-binding-list-names
+                   (pattern-binding-list-by-ref t bindings)))
+       (value-names (pattern-binding-list-names
+                     (pattern-binding-list-by-ref nil bindings))))
+    (iff (member-equal name names)
+         (or (member-equal name ref-names)
+             (member-equal name value-names))))
+  :induct (len bindings)
+  :enable (pattern-binding-list-by-ref
+           pattern-binding-list-names
+           (:induction len)))
+
+(defrulel bindings-places-when-not-bound
+  (implies (and (stringp name)
+                (not (member-equal name
+                                   (pattern-binding-list-names bindings))))
+           (equal (omap::assoc name (bindings-places bindings map))
+                  (omap::assoc name (local-map-fix map))))
+  :induct (bindings-places bindings map)
+  :enable (bindings-places pattern-binding-list-names))
+
+(defruledl bindings-places-local-of-type
+  (b* ((values (pattern-binding-list-by-ref nil bindings)))
+    (implies (and (pattern-binding-list-of-types-p bindings
+                                                   locals
+                                                   alloc-types
+                                                   sigs)
+                  (stringp name)
+                  (member-equal name (pattern-binding-list-names values)))
+             (local-of-type-p name
+                              (typed-local-list-lookup name locals)
+                              (bindings-places values map)
+                              alloc-types
+                              sigs)))
+  :induct (values-induct bindings map)
+  :enable (bindings-places
+           pattern-binding-list-by-ref
+           pattern-binding-list-names
+           pattern-binding-list-of-types-p
+           pattern-binding-of-type-p
+           local-of-type-p
+           omap::lookup)
+  :prep-lemmas
+  ((defun values-induct (bindings map)
+     (b* (((when (endp bindings)) map)
+          ((pattern-binding binding) (car bindings)))
+       (values-induct (cdr bindings)
+                      (if binding.ref
+                          map
+                        (omap::update binding.name
+                                      binding.pointer
+                                      (local-map-fix map))))))))
+
+; The locals of an environment have their types in a run
+; if this is so for each name.
+
+(local
+ (defun-sk each-local-of-type-p (map locals alloc-types sigs)
+   (forall (name)
+           (implies (and (stringp name)
+                         (member-equal name (typed-local-list-names locals)))
+                    (local-of-type-p name
+                                     (typed-local-list-lookup name locals)
+                                     map
+                                     alloc-types
+                                     sigs)))
+   :rewrite :direct))
+
+(local (in-theory (disable each-local-of-type-p)))
+
+(defruledl local-map-of-types-p-when-each-local-of-type-p
+  (implies (and (each-local-of-type-p map locals alloc-types sigs)
+                (not (omap::assoc "" (local-map-fix map))))
+           (local-map-of-types-p map locals alloc-types sigs))
+  :use (:instance lemma (names (typed-local-list-names locals)))
+  :enable local-map-of-types-p
+  :prep-lemmas
+  ((defruled lemma
+     (implies (and (each-local-of-type-p map locals alloc-types sigs)
+                   (string-listp names)
+                   (subsetp-equal names (typed-local-list-names locals)))
+              (local-names-of-types-p names map locals alloc-types sigs))
+     :induct (len names)
+     :enable (local-names-of-types-p
+              subsetp-equal
+              string-listp
+              (:induction len)))))
+
+; The locals in the guard.
+
+(defruledl guard-local-of-type
+  (b* ((refs (pattern-binding-list-by-ref t way))
+       (values (pattern-binding-list-by-ref nil way))
+       ((mv stop? new-map &) (bindings-allocate refs scope map st))
+       (new-alloc-types (bindings-alloc-types refs locals alloc-types))
+       (all-locals (append locals outer-locals)))
+    (implies (and (pattern-way-of-types-p way locals alloc-types sigs)
+                  (eval-state-of-types-p st alloc-types sigs)
+                  (local-map-of-types-p map outer-locals alloc-types sigs)
+                  (not stop?)
+                  (stringp name)
+                  (member-equal name (typed-local-list-names all-locals)))
+             (local-of-type-p name
+                              (typed-local-list-lookup name all-locals)
+                              (bindings-places values new-map)
+                              new-alloc-types
+                              sigs)))
+  :use ((:instance bindings-allocate-local-of-type
+                   (bindings (pattern-binding-list-by-ref t way)))
+        (:instance pattern-binding-list-by-ref-of-types
+                   (bindings way)
+                   (ref t))
+        (:instance bindings-places-local-of-type
+                   (bindings way)
+                   (map (mv-nth 1
+                                (bindings-allocate
+                                 (pattern-binding-list-by-ref t way)
+                                 scope
+                                 map
+                                 st)))
+                   (alloc-types (bindings-alloc-types
+                                 (pattern-binding-list-by-ref t way)
+                                 locals
+                                 alloc-types)))
+        (:instance bound-name-by-ref-or-not (bindings way))
+        (:instance bound-name-when-pattern-binding-list-of-types-p
+                   (bindings way))
+        (:instance local-of-type-p-when-local-map-of-types-p
+                   (locals outer-locals)))
+  :enable (pattern-way-of-types-p local-of-type-p omap::lookup))
+
+(defrule guard-locals-of-types
+  :short "The locals in the guard of an arm of a @('match'):
+          those bound by reference, and the places bound by value."
+  (b* ((refs (pattern-binding-list-by-ref t way))
+       (values (pattern-binding-list-by-ref nil way))
+       ((mv stop? new-map new-st) (bindings-allocate refs scope map st))
+       (new-alloc-types (bindings-alloc-types refs locals alloc-types)))
+    (implies (and (pattern-way-of-types-p way locals alloc-types sigs)
+                  (typed-local-list-names-valid-p locals)
+                  (eval-state-of-types-p st alloc-types sigs)
+                  (local-map-of-types-p map outer-locals alloc-types sigs))
+             (and (implies stop?
+                           (stop-ends-run-p stop?))
+                  (implies (not stop?)
+                           (and (eval-state-of-types-p new-st
+                                                       new-alloc-types
+                                                       sigs)
+                                (local-map-of-types-p
+                                 (bindings-places values new-map)
+                                 (append locals outer-locals)
+                                 new-alloc-types
+                                 sigs))))))
+  :use (lemma
+        (:instance bindings-allocate-state-of-types
+                   (bindings (pattern-binding-list-by-ref t way)))
+        (:instance pattern-binding-list-by-ref-of-types
+                   (bindings way)
+                   (ref t))
+        (:instance bound-name-by-ref-or-not (name "") (bindings way))
+        (:instance bound-name-when-pattern-binding-list-of-types-p
+                   (name "")
+                   (bindings way)))
+  :enable (local-map-of-types-p-when-each-local-of-type-p
+           pattern-way-of-types-p
+           typed-local-list-names-valid-p)
+  :prep-lemmas
+  ((defruled lemma
+     (b* ((refs (pattern-binding-list-by-ref t way))
+          (values (pattern-binding-list-by-ref nil way))
+          ((mv stop? new-map &) (bindings-allocate refs scope map st))
+          (new-alloc-types (bindings-alloc-types refs locals alloc-types)))
+       (implies (and (pattern-way-of-types-p way locals alloc-types sigs)
+                     (eval-state-of-types-p st alloc-types sigs)
+                     (local-map-of-types-p map outer-locals alloc-types sigs)
+                     (not stop?))
+                (each-local-of-type-p (bindings-places values new-map)
+                                      (append locals outer-locals)
+                                      new-alloc-types
+                                      sigs)))
+     :expand (:free (map locals alloc-types)
+                    (each-local-of-type-p map locals alloc-types sigs))
+     :enable guard-local-of-type
+     :disable (typed-local-list-names-of-append
+               typed-local-list-lookup-of-append))))
+
+; The locals in the body, when the guard has succeeded.
+
+(defruledl body-local-of-type
+  (b* ((refs (pattern-binding-list-by-ref t way))
+       (values (pattern-binding-list-by-ref nil way))
+       ((mv refs-stop? refs-map &) (bindings-allocate refs scope map st))
+       (refs-alloc-types (bindings-alloc-types refs locals alloc-types))
+       ((mv stop? new-map &)
+        (bindings-allocate values scope1 refs-map later-st))
+       (new-alloc-types (bindings-alloc-types values
+                                              locals
+                                              later-alloc-types))
+       (all-locals (append locals outer-locals)))
+    (implies (and (pattern-way-of-types-p way locals alloc-types sigs)
+                  (eval-state-of-types-p st alloc-types sigs)
+                  (local-map-of-types-p map outer-locals alloc-types sigs)
+                  (not refs-stop?)
+                  (alloc-types-extend-p later-alloc-types refs-alloc-types)
+                  (eval-state-of-types-p later-st later-alloc-types sigs)
+                  (not stop?)
+                  (stringp name)
+                  (member-equal name (typed-local-list-names all-locals)))
+             (local-of-type-p name
+                              (typed-local-list-lookup name all-locals)
+                              new-map
+                              new-alloc-types
+                              sigs)))
+  :use ((:instance bindings-allocate-local-of-type
+                   (bindings (pattern-binding-list-by-ref t way)))
+        (:instance bindings-allocate-local-of-type
+                   (bindings (pattern-binding-list-by-ref nil way))
+                   (scope scope1)
+                   (map (mv-nth 1
+                                (bindings-allocate
+                                 (pattern-binding-list-by-ref t way)
+                                 scope
+                                 map
+                                 st)))
+                   (st later-st)
+                   (alloc-types later-alloc-types))
+        (:instance pattern-binding-list-by-ref-of-types
+                   (bindings way)
+                   (ref t))
+        (:instance pattern-binding-list-by-ref-of-types
+                   (bindings way)
+                   (ref nil))
+        (:instance bound-name-by-ref-or-not (bindings way))
+        (:instance bound-name-when-pattern-binding-list-of-types-p
+                   (bindings way))
+        (:instance local-of-type-p-when-local-map-of-types-p
+                   (locals outer-locals))
+        (:instance alloc-types-extend-p-transitive-from-new
+                   (types3 (bindings-alloc-types
+                            (pattern-binding-list-by-ref nil way)
+                            locals
+                            later-alloc-types))
+                   (types2 later-alloc-types)
+                   (types1 (bindings-alloc-types
+                            (pattern-binding-list-by-ref t way)
+                            locals
+                            alloc-types)))
+        (:instance alloc-types-extend-p-transitive-from-new
+                   (types3 (bindings-alloc-types
+                            (pattern-binding-list-by-ref nil way)
+                            locals
+                            later-alloc-types))
+                   (types2 (bindings-alloc-types
+                            (pattern-binding-list-by-ref t way)
+                            locals
+                            alloc-types))
+                   (types1 alloc-types)))
+  :enable pattern-way-of-types-p)
+
+(defrule body-locals-of-types
+  :short "The locals in the body of an arm of a @('match') with a guard:
+          those bound by value are made when the guard has succeeded."
+  (b* ((refs (pattern-binding-list-by-ref t way))
+       (values (pattern-binding-list-by-ref nil way))
+       ((mv refs-stop? refs-map &) (bindings-allocate refs scope map st))
+       (refs-alloc-types (bindings-alloc-types refs locals alloc-types))
+       ((mv stop? new-map new-st)
+        (bindings-allocate values scope1 refs-map later-st))
+       (new-alloc-types (bindings-alloc-types values
+                                              locals
+                                              later-alloc-types)))
+    (implies (and (pattern-way-of-types-p way locals alloc-types sigs)
+                  (typed-local-list-names-valid-p locals)
+                  (eval-state-of-types-p st alloc-types sigs)
+                  (local-map-of-types-p map outer-locals alloc-types sigs)
+                  (not refs-stop?)
+                  (alloc-types-extend-p later-alloc-types refs-alloc-types)
+                  (eval-state-of-types-p later-st later-alloc-types sigs))
+             (and (implies stop?
+                           (stop-ends-run-p stop?))
+                  (implies (not stop?)
+                           (and (eval-state-of-types-p new-st
+                                                       new-alloc-types
+                                                       sigs)
+                                (local-map-of-types-p
+                                 new-map
+                                 (append locals outer-locals)
+                                 new-alloc-types
+                                 sigs))))))
+  :use (lemma
+        (:instance bindings-allocate-state-of-types
+                   (bindings (pattern-binding-list-by-ref nil way))
+                   (scope scope1)
+                   (map (mv-nth 1
+                                (bindings-allocate
+                                 (pattern-binding-list-by-ref t way)
+                                 scope
+                                 map
+                                 st)))
+                   (st later-st)
+                   (alloc-types later-alloc-types))
+        (:instance pattern-binding-list-by-ref-of-types
+                   (bindings way)
+                   (ref nil))
+        (:instance bound-name-by-ref-or-not (name "") (bindings way))
+        (:instance bound-name-when-pattern-binding-list-of-types-p
+                   (name "")
+                   (bindings way)))
+  :enable (local-map-of-types-p-when-each-local-of-type-p
+           pattern-way-of-types-p
+           typed-local-list-names-valid-p)
+  :prep-lemmas
+  ((defruled lemma
+     (b* ((refs (pattern-binding-list-by-ref t way))
+          (values (pattern-binding-list-by-ref nil way))
+          ((mv refs-stop? refs-map &) (bindings-allocate refs scope map st))
+          (refs-alloc-types (bindings-alloc-types refs locals alloc-types))
+          ((mv stop? new-map &)
+           (bindings-allocate values scope1 refs-map later-st))
+          (new-alloc-types (bindings-alloc-types values
+                                                 locals
+                                                 later-alloc-types)))
+       (implies (and (pattern-way-of-types-p way locals alloc-types sigs)
+                     (eval-state-of-types-p st alloc-types sigs)
+                     (local-map-of-types-p map outer-locals alloc-types sigs)
+                     (not refs-stop?)
+                     (alloc-types-extend-p later-alloc-types refs-alloc-types)
+                     (eval-state-of-types-p later-st later-alloc-types sigs)
+                     (not stop?))
+                (each-local-of-type-p new-map
+                                      (append locals outer-locals)
+                                      new-alloc-types
+                                      sigs)))
+     :expand (:free (map locals alloc-types)
+                    (each-local-of-type-p map locals alloc-types sigs))
+     :enable body-local-of-type
+     :disable (typed-local-list-names-of-append
+               typed-local-list-lookup-of-append))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 

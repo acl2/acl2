@@ -72,7 +72,8 @@
   (xdoc::topstring
    (xdoc::p
     "This is what an expression in a place context gives:
-     an allocation and the steps from it, the innermost first,
+     a pointer to the local or the temporary where it starts,
+     and the steps from there, the innermost first,
      as in a @(tsee pointer).
      Unlike a pointer, it can go through pointers in the memory,
      which are read when the place is used:
@@ -83,15 +84,22 @@
      since the struct has to be read for that:
      in @('p.x[{ p = &b; 0 }]') nothing is read through @('p')
      before the assignment."))
-  ((allocation nat)
+  ((start pointer)
    (steps place-step-list))
   :pred deferred-placep)
 
 (fty::defomap local-map
   :short "Fixtype of maps from the names of the locals in scope
-          to their allocations."
+          to pointers to their places."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "The place of a local is an allocation,
+     but in the guard of an arm of a @('match'),
+     a name that the pattern binds by value is the place that it matches
+     (see @(tsee bindings-places))."))
   :key-type string
-  :val-type nat
+  :val-type pointer
   :pred local-mapp)
 
 (fty::defprod eval-env
@@ -712,19 +720,19 @@
   :returns (mv (stop? stop-optionp) (pointer pointerp))
   :short "The pointer to a place, by reading the pointers on the way to it."
   (place-steps-pointer (deferred-place->steps place)
-                       (deferred-place->allocation place)
+                       (deferred-place->start place)
                        st
                        declarations)
   :prepwork
   ((define place-steps-pointer ((steps place-step-listp)
-                                (allocation natp)
+                                (start pointerp)
                                 (st eval-statep)
                                 (declarations typing-envp))
      :returns (mv (stop? stop-optionp) (pointer pointerp))
-     :short "The pointer to where some steps lead from an allocation."
-     (b* (((when (endp steps)) (mv nil (pointer allocation nil)))
+     :short "The pointer to where some steps lead from a pointer."
+     (b* (((when (endp steps)) (mv nil (pointer-fix start)))
           ((mv stop? pointer)
-           (place-steps-pointer (cdr steps) allocation st declarations))
+           (place-steps-pointer (cdr steps) start st declarations))
           ((when stop?) (mv stop? pointer))
           (step (car steps)))
        (place-step-case step
@@ -1009,8 +1017,44 @@
        ((mv allocation st) (eval-state-allocate val (lnfix scope) st)))
     (bindings-allocate (cdr bindings)
                        scope
-                       (omap::update binding.name allocation locals)
+                       (omap::update binding.name
+                                     (pointer allocation nil)
+                                     locals)
                        st)))
+
+(define pattern-binding-list-by-ref ((ref booleanp)
+                                     (bindings pattern-binding-listp))
+  :returns (new-bindings pattern-binding-listp)
+  :short "The bindings by @('ref') among some bindings,
+          or the others, as @('ref') says."
+  (b* (((when (endp bindings)) nil)
+       (binding (pattern-binding-fix (car bindings)))
+       (rest (pattern-binding-list-by-ref ref (cdr bindings))))
+    (if (iff (pattern-binding->ref binding) ref)
+        (cons binding rest)
+      rest)))
+
+(define bindings-places ((bindings pattern-binding-listp) (locals local-mapp))
+  :returns (new-locals local-mapp)
+  :short "Let the names of some bindings by value
+          be the places that they bind, for a guard."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "The value is copied or moved only after the guard has succeeded.
+     Until then the name is used through a shared reference to the place,
+     so @('&x') in the guard is a reference to what @('x') matches ["
+    (xdoc::ahref
+     "https://doc.rust-lang.org/1.100.0/reference/expressions/match-expr.html"
+     "Reference: Match expressions, Match guards")
+    "].
+     It can be used after the guard,
+     as in @('match a { x if { r = &x; true } => *r, _ => 0 }')."))
+  (b* ((locals (local-map-fix locals))
+       ((when (endp bindings)) locals)
+       ((pattern-binding binding) (car bindings)))
+    (bindings-places (cdr bindings)
+                     (omap::update binding.name binding.pointer locals))))
 
 (define pattern-ways-first ((ways pattern-way-listp))
   :returns (way pattern-binding-listp)
@@ -1070,7 +1114,7 @@
   (xdoc::topstring
    (xdoc::p
     "All arms are matched here, before a guard is evaluated:
-     a guard cannot change the scrutinee,
+     a guard cannot change what the patterns test,
      which the borrow checker of rustc makes sure of."))
   (b* (((when (endp arms)) (mv nil nil))
        (arm (car arms))
@@ -2385,14 +2429,13 @@
        (rust$::expression-case
         expr
         :path-expression
-        (b* ((name+allocation (omap::assoc (path-local-name expr.path)
-                                           env.locals)))
-          (and (consp name+allocation)
+        (b* ((name+pointer (omap::assoc (path-local-name expr.path)
+                                        env.locals)))
+          (and (consp name+pointer)
                (place-derivation-gives-p
                 deriv
                 (place-outcome-place
-                 (make-deferred-place :allocation (cdr name+allocation)
-                                      :steps nil))
+                 (make-deferred-place :start (cdr name+pointer) :steps nil))
                 st)))
         :otherwise nil)
 
@@ -2545,8 +2588,8 @@
                                      sub.state-after)))
             (place-derivation-gives-p
              deriv
-             (place-outcome-place (make-deferred-place :allocation allocation
-                                                       :steps nil))
+             (place-outcome-place
+              (make-deferred-place :start (pointer allocation nil) :steps nil))
              st)))))))
 
   ;;;;;;;;;;;;;;;;;;;;
@@ -2644,31 +2687,40 @@
     :long
     (xdoc::topstring
      (xdoc::p
-      "The bindings are made for the guard, and again for the body:
-       a binding by value is copied when the guard has succeeded."))
+      "The locals of an arm are in a scope that ends with the arm.
+       If there is a guard, the bindings by @('ref') are made before it.
+       In the guard, the names that are bound by value
+       are the places that they bind (see @(tsee bindings-places));
+       their locals are made when the guard has succeeded."))
     (b* (((eval-env env) env)
          ((when (or (endp candidates) (endp derivs))) nil)
          ((match-candidate candidate) (car candidates))
          ((rust$::match-arm arm) candidate.arm)
-         ((match-candidate-derivation deriv) (car derivs)))
+         ((match-candidate-derivation deriv) (car derivs))
+         ((mv scope st) (eval-state-enter-scope st)))
       (rust$::conditions-option-case
        arm.guard
-       :none (and (not deriv.guard)
-                  (endp (cdr derivs))
-                  (match-body-evaluation-p candidate.way
-                                           arm.body
-                                           ext
-                                           env
-                                           st
-                                           deriv.body
-                                           outcome
-                                           new-st))
+       :none (b* (((mv stop? locals st)
+                   (bindings-allocate candidate.way scope env.locals st)))
+               (and (not deriv.guard)
+                    (endp (cdr derivs))
+                    (match-body-evaluation-p stop?
+                                             arm.body
+                                             ext
+                                             (change-eval-env env
+                                                              :locals locals
+                                                              :scope scope)
+                                             st
+                                             deriv.body
+                                             outcome
+                                             new-st)))
        :some
        (b* (((unless (rust$::conditions-case arm.guard.val :expression)) nil)
             (guard (rust$::conditions-expression->expression arm.guard.val))
-            ((mv scope st) (eval-state-enter-scope st))
+            (refs (pattern-binding-list-by-ref t candidate.way))
+            (values (pattern-binding-list-by-ref nil candidate.way))
             ((mv stop? locals st)
-             (bindings-allocate candidate.way scope env.locals st))
+             (bindings-allocate refs scope env.locals st))
             ((when stop?)
              (and (not deriv.guard)
                   (not deriv.body)
@@ -2676,7 +2728,9 @@
                   (equal (expression-outcome-fix outcome)
                          (expression-outcome-stop stop?))
                   (equal (eval-state-fix new-st)
-                         (eval-state-exit-scope st)))))
+                         (eval-state-exit-scope st))))
+            (guard-locals (bindings-places values locals))
+            ((mv guard-scope st) (eval-state-enter-scope st)))
          (expression-derivation-option-case
           deriv.guard
           :none nil
@@ -2684,7 +2738,9 @@
           (b* (((unless (expression-evaluation-p
                          guard
                          nil
-                         (change-eval-env env :locals locals :scope scope)
+                         (change-eval-env env
+                                          :locals guard-locals
+                                          :scope guard-scope)
                          st
                          deriv.guard.val))
                 nil)
@@ -2695,29 +2751,34 @@
              :stop (and (not deriv.body)
                         (endp (cdr derivs))
                         (equal (expression-outcome-fix outcome) sub.outcome)
-                        (equal (eval-state-fix new-st) st))
+                        (equal (eval-state-fix new-st)
+                               (eval-state-exit-scope st)))
              :value
              (b* (((unless (val-case sub.outcome.value :bool)) nil)
                   ((when (val-bool->value sub.outcome.value))
-                   (and (endp (cdr derivs))
-                        (match-body-evaluation-p candidate.way
-                                                 arm.body
-                                                 ext
-                                                 env
-                                                 st
-                                                 deriv.body
-                                                 outcome
-                                                 new-st))))
+                   (b* (((mv stop? locals st)
+                         (bindings-allocate values scope locals st)))
+                     (and (endp (cdr derivs))
+                          (match-body-evaluation-p
+                           stop?
+                           arm.body
+                           ext
+                           (change-eval-env env :locals locals :scope scope)
+                           st
+                           deriv.body
+                           outcome
+                           new-st)))))
                (and (not deriv.body)
-                    (match-candidate-list-evaluation-p (cdr candidates)
-                                                       ext
-                                                       env
-                                                       st
-                                                       (cdr derivs)
-                                                       outcome
-                                                       new-st))))))))))
+                    (match-candidate-list-evaluation-p
+                     (cdr candidates)
+                     ext
+                     env
+                     (eval-state-exit-scope st)
+                     (cdr derivs)
+                     outcome
+                     new-st))))))))))
 
-  (define match-body-evaluation-p ((way pattern-binding-listp)
+  (define match-body-evaluation-p ((stop? stop-optionp)
                                    (body rust$::expressionp)
                                    (ext extension-optionp)
                                    (env eval-envp)
@@ -2727,11 +2788,10 @@
                                    (new-st eval-statep))
     :returns (yes/no booleanp)
     :measure (expression-derivation-option-count deriv?)
-    :short "The judgment that the body of an arm of a @('match'),
-            with the bindings of a way, ends with an outcome and a state."
-    (b* (((eval-env env) env)
-         ((mv scope st) (eval-state-enter-scope st))
-         ((mv stop? locals st) (bindings-allocate way scope env.locals st))
+    :short "The judgment that the body of an arm of a @('match')
+            ends with an outcome, and the scope of the arm with a state,
+            given how making the bindings stopped, if it did."
+    (b* ((stop? (stop-option-fix stop?))
          ((when stop?)
           (and (not deriv?)
                (equal (expression-outcome-fix outcome)
@@ -2742,12 +2802,7 @@
        deriv?
        :none nil
        :some
-       (b* (((unless (expression-evaluation-p
-                      body
-                      ext
-                      (change-eval-env env :locals locals :scope scope)
-                      st
-                      deriv?.val))
+       (b* (((unless (expression-evaluation-p body ext env st deriv?.val))
              nil)
             ((expression-derivation deriv) deriv?.val))
          (and (equal (expression-outcome-fix outcome) deriv.outcome)

@@ -354,6 +354,64 @@
           "let a = [1u8, 2]; let mut i = 0;
            match a[i] { x if { i = 1; true } => (x, i), _ => (0, 0) }"
           "(1, 1)")
+; In the guard, its name is the place that it matches.
+; So a reference to it can be used in the body, in the next arm,
+; and after the match.
+
+(test-run "u8"
+          "let a = 1u8; let b = 2u8; let mut r = &b;
+           match a { x if { r = &x; true } => *r, _ => 0 }"
+          "1")
+(test-run "u8"
+          "let a = 1u8; let b = 2u8; let mut r = &b;
+           match a { x if { r = &x; false } => 0, _ => *r }"
+          "1")
+(test-run "u8"
+          "let a = (1u8, 2u8); let mut r = &a.1;
+           match a { (x, 2) if { r = &x; true } => {} _ => {} } *r"
+          "1")
+(test-run "u8"
+          "let a = 1u8; let b = 2u8; let mut r = &b;
+           match a {
+             x if match x { z if { r = &z; true } => true, _ => false } => *r,
+             _ => 0
+           }"
+          "1")
+(test-run "u8"
+          "let a = (1u8, 2u8); let mut r = &a.0;
+           match a { (x, _) | (_, x) if { r = &x; x == 2 } => *r, _ => 0 }"
+          "2")
+(test-run "(u8, u8)"
+          "let e = E::B(3); let b = 2u8; let mut r = &b;
+           match e { E::B(x) if { r = &x; *r == 3 } => (x, *r), _ => (0, 0) }"
+          "(3, 3)")
+
+; A binding by ref is made before the guard, and lives as long as the arm.
+
+(test-run "u8"
+          "let a = 1u8; let b = 2u8; let p = &b; let mut rr = &p;
+           match a { ref x if { rr = &x; true } => **rr, _ => 0 }"
+          "1")
+(test-run "u8"
+          "let a = 1u8; let b = 2u8; let p = &b; let mut rr = &p;
+           match a { ref x if { rr = &x; false } => 0, _ => **rr }"
+          "undefined behavior")
+(test-run "(u8, u8)"
+          "let mut a = 1u8; let b = 2u8; let mut r = &b;
+           let c = match a {
+             ref mut x if { r = &*x; true } => { let y = *r; *x = 5; y }
+             _ => 0
+           };
+           (c, a)"
+          "(1, 5)")
+
+; The temporaries of a guard end with it.
+
+(test-run "u8"
+          "let a = 1u8; let b = 2u8; let mut r = &b;
+           match a { _ if { r = id(&f()); true } => *r, _ => 0 }"
+          "undefined behavior")
+
 (test-run "(u8, u8)"
           "let mut x = 1u8; match x { a => { x = 5; (a, x) } }"
           "(1, 5)")

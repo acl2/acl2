@@ -723,19 +723,19 @@
                                         (temporary-scope promoted ext env)
                                         st)))
                (mv (place-outcome-place
-                    (make-deferred-place :allocation allocation :steps nil))
+                    (make-deferred-place :start (pointer allocation nil)
+                                         :steps nil))
                    st))))))
       (rust$::expression-case
        expr
 
        :path-expression
-       (b* ((name+allocation (omap::assoc (path-local-name expr.path)
-                                          env.locals))
-            ((unless (consp name+allocation))
+       (b* ((name+pointer (omap::assoc (path-local-name expr.path)
+                                       env.locals))
+            ((unless (consp name+pointer))
              (mv (place-outcome-stop (stop-stuck "a local out of scope")) st)))
          (mv (place-outcome-place
-              (make-deferred-place :allocation (cdr name+allocation)
-                                   :steps nil))
+              (make-deferred-place :start (cdr name+pointer) :steps nil))
              st))
 
        :grouped-expression
@@ -896,46 +896,70 @@
                (stop-stuck "a match in which no arm matches"))
               st))
          ((match-candidate candidate) (car candidates))
-         ((rust$::match-arm arm) candidate.arm))
+         ((rust$::match-arm arm) candidate.arm)
+         (outer-st st)
+         ((mv scope st) (eval-state-enter-scope st)))
       (rust$::conditions-option-case
        arm.guard
-       :none (interpret-match-body candidate.way arm.body ext env st fuel)
+       :none (b* (((mv stop? locals st)
+                   (bindings-allocate candidate.way scope env.locals st)))
+               (interpret-match-body stop?
+                                     arm.body
+                                     ext
+                                     (change-eval-env env
+                                                      :locals locals
+                                                      :scope scope)
+                                     st
+                                     fuel))
        :some
        (b* (((unless (rust$::conditions-case arm.guard.val :expression))
              (mv (expression-outcome-stop (stop-stuck "a guard with a let"))
-                 st))
+                 outer-st))
             (guard (rust$::conditions-expression->expression arm.guard.val))
-            ((mv scope st) (eval-state-enter-scope st))
+            (refs (pattern-binding-list-by-ref t candidate.way))
+            (values (pattern-binding-list-by-ref nil candidate.way))
             ((mv stop? locals st)
-             (bindings-allocate candidate.way scope env.locals st))
+             (bindings-allocate refs scope env.locals st))
             ((when stop?)
              (mv (expression-outcome-stop stop?) (eval-state-exit-scope st)))
+            (guard-locals (bindings-places values locals))
+            ((mv guard-scope st) (eval-state-enter-scope st))
             ((mv outcome st)
              (interpret-expression guard
                                    nil
                                    (change-eval-env env
-                                                    :locals locals
-                                                    :scope scope)
+                                                    :locals guard-locals
+                                                    :scope guard-scope)
                                    st
                                    fuel))
             (st (eval-state-exit-scope st)))
          (expression-outcome-case
           outcome
-          :stop (mv (expression-outcome-fix outcome) st)
+          :stop (mv (expression-outcome-fix outcome)
+                    (eval-state-exit-scope st))
           :value
           (b* (((unless (val-case outcome.value :bool))
                 (mv (expression-outcome-stop
                      (stop-stuck "a guard that is no boolean"))
-                    st))
+                    (eval-state-exit-scope st)))
                ((when (val-bool->value outcome.value))
-                (interpret-match-body candidate.way arm.body ext env st fuel)))
+                (b* (((mv stop? locals st)
+                      (bindings-allocate values scope locals st)))
+                  (interpret-match-body stop?
+                                        arm.body
+                                        ext
+                                        (change-eval-env env
+                                                         :locals locals
+                                                         :scope scope)
+                                        st
+                                        fuel))))
             (interpret-match-candidate-list (cdr candidates)
                                             ext
                                             env
-                                            st
+                                            (eval-state-exit-scope st)
                                             fuel)))))))
 
-  (define interpret-match-body ((way pattern-binding-listp)
+  (define interpret-match-body ((stop? stop-optionp)
                                 (body rust$::expressionp)
                                 (ext extension-optionp)
                                 (env eval-envp)
@@ -944,20 +968,11 @@
     :returns (mv (outcome expression-outcomep) (new-st eval-statep))
     :measure (interpreter-measure fuel (expression-parts-size body) 2)
     :short "Evaluate the body of an arm of a @('match'),
-            with the bindings of a way."
-    (b* (((eval-env env) env)
-         ((mv scope st) (eval-state-enter-scope st))
-         ((mv stop? locals st) (bindings-allocate way scope env.locals st))
+            unless making its bindings stopped, and end the scope of the arm."
+    (b* ((stop? (stop-option-fix stop?))
          ((when stop?)
           (mv (expression-outcome-stop stop?) (eval-state-exit-scope st)))
-         ((mv outcome st)
-          (interpret-expression body
-                                ext
-                                (change-eval-env env
-                                                 :locals locals
-                                                 :scope scope)
-                                st
-                                fuel)))
+         ((mv outcome st) (interpret-expression body ext env st fuel)))
       (mv outcome (eval-state-exit-scope st))))
 
   ;;;;;;;;;;;;;;;;;;;;

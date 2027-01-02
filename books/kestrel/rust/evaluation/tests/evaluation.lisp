@@ -73,7 +73,7 @@
   (derivation (value val) st (expression-rule-literal)))
 
 (defun place-of (allocation steps)
-  (place-outcome-place (make-deferred-place :allocation allocation
+  (place-outcome-place (make-deferred-place :start (pointer allocation nil)
                                             :steps steps)))
 
 (defun place-derivation-of (outcome st rule)
@@ -275,11 +275,13 @@
 (assert! (derives-in-p "{ let x = 1u8; x }"
                        (edition-2021)
                        t
-                       (let-derivation (omap::update "x" 1 nil))))
+                       (let-derivation
+                        (omap::update "x" (pointer 1 nil) nil))))
 (assert! (not (derives-in-p "{ let x = 1u8; x }"
                             (edition-2021)
                             t
-                            (let-derivation (omap::update "x" 0 nil)))))
+                            (let-derivation
+                             (omap::update "x" (pointer 0 nil) nil)))))
 
 ; Both allocations have been freed after the block.
 
@@ -361,14 +363,16 @@
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 ; A match: the first candidate has a guard that gives false.
+; The arm has a scope, and the guard has one in it.
 
 (defconst *match-states*
   (b* (((mv & st1) (eval-state-allocate (u8 1) 0 *st0*))
-       ((mv & st2) (eval-state-enter-scope st1)))
-    (list st1 st2)))
+       ((mv & st2) (eval-state-enter-scope st1))
+       ((mv & st3) (eval-state-enter-scope st2)))
+    (list st1 st2 st3)))
 
 (defun match-derivation (n candidates)
-  (b* (((list st1 &) *match-states*))
+  (b* (((list st1 & &) *match-states*))
     (derivation (value (u8 n))
                 st1
                 (make-expression-rule-match
@@ -379,9 +383,9 @@
                  :candidates candidates))))
 
 (defun candidate (guard? body?)
-  (b* (((list & st2) *match-states*))
+  (b* (((list & st2 st3) *match-states*))
     (make-match-candidate-derivation
-     :guard (and guard? (literal (val-bool nil) st2))
+     :guard (and guard? (literal (val-bool nil) st3))
      :body (and body? (literal (u8 body?) st2)))))
 
 (defconst *match* "match 1u8 { 1u8 if false => 5u8, _ => 6u8 }")
