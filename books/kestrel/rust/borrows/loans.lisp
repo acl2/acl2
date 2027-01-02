@@ -38,9 +38,9 @@
     "let mut a = 1u8;"
     "let b = 2u8;"
     "let mut p = &a;      // p: a loan of a"
-    "let q = p;           // q: what p has; p flows into q"
+    "let q = p;           // q: what p has; in Polonius, p flows into q"
     "let r = &mut p;      // r: a loan of p; *r and p flow into each other"
-    "*r = &b;             // *r, p, and q: also a loan of b"
+    "*r = &b;             // *r, p, and in Polonius q: also a loan of b"
     "a = 3;               // p, q, and r are lost"
     "p = &b;              // p: a loan of b; p is not lost any more"
     "let x = *p;          // allowed"
@@ -54,12 +54,13 @@
      rustc reports the access instead, if the variable is used after it.
      This is the same, and it needs no knowledge of what comes after.")
    (xdoc::p
-    "What flows into what is recorded as in Polonius,
+    "There are two sets of rules (see @(tsee borrow-rules)).
+     One is that of Polonius,
      the successor of the borrow checker of rustc ["
     (xdoc::ahref "https://github.com/rust-lang/polonius" "Polonius")
     "].
      In the example, @('q') is lost since it may come from @('a').
-     It also counts as coming from @('b'),
+     In Polonius it also counts as coming from @('b'),
      although its value was copied from @('p') before @('b') was borrowed.
      Under a @('&mut') the flow is in both directions,
      since @('p') can be changed through @('r'), and @('r') sees
@@ -189,13 +190,74 @@
   :elementp-of-nil nil
   :pred origin-flow-setp)
 
-(fty::deflist origin-flow-list
-  :short "Fixtype of lists of pairs of an origin
-          and another one that it flows into."
-  :elt-type origin-flow
+(fty::deflist origin-list
+  :short "Fixtype of lists of origins."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "These are for the references in a type, in their order.
+     The same origin may be there more than once:
+     all the references in the type of the result of a function
+     have that of the caller that the signature gives them."))
+  :elt-type origin
   :true-listp t
   :elementp-of-nil nil
-  :pred origin-flow-listp)
+  :pred origin-listp)
+
+(fty::defprod type-flow
+  :short "Fixtype of the flows from a value into a place of its type,
+          for one of the references in the type."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "The flow is in both directions if the reference can be changed
+     through the value as well as through the place:
+     if it is behind a @('&mut')."))
+  ((from origin)
+   (to origin)
+   (mutual bool))
+  :pred type-flowp)
+
+(fty::deflist type-flow-list
+  :short "Fixtype of lists of the flows from a value
+          into a place of its type."
+  :elt-type type-flow
+  :true-listp t
+  :elementp-of-nil nil
+  :pred type-flow-listp)
+
+(fty::deftagsum borrow-rules
+  :short "Fixtype of the sets of rules for borrow checking."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "The rules differ in what they take to be possible,
+     as to which references may come from which loans.
+     The <i>essential</i> rules are those that
+     the absence of undefined behavior needs.
+     Those of <i>Polonius</i> give the verdicts of rustc
+     with the option @('-Zpolonius=legacy'),
+     which are the same in rustc 1.87.0 and 1.100.0.
+     They take more to be possible, in two ways:")
+   (xdoc::ul
+    (xdoc::li
+     "After @('let q = p;'), the variable @('q') has the loans of @('p').
+      In Polonius it also has those that @('p') gets later,
+      as in the example in @(see loans),
+      although @('q') does not change
+      (see @(tsee borrow-state-add-type-flow)).")
+    (xdoc::li
+     "After @('if c { q = &b; } else { r = q; }'),
+      the variable @('r') does not have the loan of @('b'),
+      since no run goes both ways.
+      In Polonius it does, if @('q') may be used after that
+      (see @(tsee borrow-state-combine))."))
+   (xdoc::p
+    "So a program that is accepted with the rules of Polonius
+     is also accepted with the essential ones."))
+  (:essential ())
+  (:polonius ())
+  :pred borrow-rulesp)
 
 (fty::defset stack-variable-set
   :short "Fixtype of sets of variables."
@@ -376,13 +438,7 @@
   (xdoc::topstring
    (xdoc::p
     "What may be the case after one of the ways may be the case here.
-     A flow of one way and a flow or a loan of the other
-     are not put together:
-     after @('if c { q = &b; } else { r = q; }')
-     the variable @('r') does not have the loan of @('b'),
-     since no run does both.
-     Polonius puts them together if @('q') is still used after that.
-     So it accepts a few less programs."))
+     For what the two ways give together, see @(tsee borrow-state-combine)."))
   (b* (((borrow-state st1) st1)
        ((borrow-state st2) st2))
     (make-borrow-state :loans (set::union st1.loans st2.loans)
@@ -391,20 +447,26 @@
                        :moved (set::union st1.moved st2.moved)))
   ///
 
-  (defret borrow-state-included-p-of-borrow-state-join-left
-    (borrow-state-included-p st1 st)
-    :hints (("Goal" :in-theory (enable borrow-state-included-p))))
-
-  (defret borrow-state-included-p-of-borrow-state-join-right
-    (borrow-state-included-p st2 st)
-    :hints (("Goal" :in-theory (enable borrow-state-included-p))))
+  (defret borrow-state-join-extends
+    (implies (or (borrow-state-included-p st0 st1)
+                 (borrow-state-included-p st0 st2))
+             (borrow-state-included-p st0 st))
+    :hints (("Goal" :in-theory (acl2::enable* borrow-state-included-p
+                                              set::expensive-rules))))
 
   (defrule borrow-state-included-p-of-borrow-state-join
     :short "The join is the smallest state that includes the two."
     (implies (and (borrow-state-included-p st1 st)
                   (borrow-state-included-p st2 st))
              (borrow-state-included-p (borrow-state-join st1 st2) st))
-    :enable (borrow-state-included-p set::expensive-rules)))
+    :enable (borrow-state-included-p set::expensive-rules))
+
+  (defrule borrow-state-join-monotone
+    (implies (and (borrow-state-included-p st1 st3)
+                  (borrow-state-included-p st2 st4))
+             (borrow-state-included-p (borrow-state-join st1 st2)
+                                      (borrow-state-join st3 st4)))
+    :disable borrow-state-join))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -586,8 +648,10 @@
   ///
 
   (defret borrow-state-add-loan-extends
-    (borrow-state-included-p st new-st)
-    :hints (("Goal" :in-theory (enable borrow-state-included-p))))
+    (implies (borrow-state-included-p st0 st)
+             (borrow-state-included-p st0 new-st))
+    :hints (("Goal" :in-theory (acl2::enable* borrow-state-included-p
+                                              set::expensive-rules))))
 
   (defrule borrow-state-add-loan-monotone
     (implies (borrow-state-included-p st1 st2)
@@ -599,7 +663,7 @@
                                (to originp)
                                (st borrow-statep))
   :returns (new-st borrow-statep)
-  :short "Let an origin flow into another one."
+  :short "Let an origin flow into another one, now and later."
   :long
   (xdoc::topstring
    (xdoc::p
@@ -620,8 +684,10 @@
   ///
 
   (defret borrow-state-add-flow-extends
-    (borrow-state-included-p st new-st)
-    :hints (("Goal" :in-theory (enable borrow-state-included-p))))
+    (implies (borrow-state-included-p st0 st)
+             (borrow-state-included-p st0 new-st))
+    :hints (("Goal" :in-theory (acl2::enable* borrow-state-included-p
+                                              set::expensive-rules))))
 
   (defrule borrow-state-add-flow-monotone
     (implies (borrow-state-included-p st1 st2)
@@ -629,14 +695,100 @@
                                       (borrow-state-add-flow from to st2)))
     :enable (borrow-state-included-p set::expensive-rules)))
 
-(define origin-advance ((count natp) (origin originp))
-  :returns (new-origin originp)
-  :short "The origin that comes some number of references after another one."
-  (origin-case
-   origin
-   :variable (change-origin-variable origin
-                                     :index (+ (lnfix count) origin.index))
-   :caller (origin-caller (+ (lnfix count) origin.index))))
+(define borrow-state-copy-loans ((from originp)
+                                 (to originp)
+                                 (st borrow-statep))
+  :returns (new-st borrow-statep)
+  :short "Give the loans that an origin has now to another one."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "Those into which the second flows get them too.
+     This is what @(tsee borrow-state-add-flow) does at once;
+     but the flow is not recorded,
+     so the second origin does not get what the first one gets later."))
+  (b* (((borrow-state st) st)
+       (to (origin-fix to))
+       (tos (set::insert to (origin-flow-set-from to st.flows)))
+       (loans (origin-loan-set-loans from st.loans)))
+    (change-borrow-state st
+                         :loans (set::union (origin-loan-pairs tos loans)
+                                            st.loans)))
+  ///
+
+  (defret borrow-state-copy-loans-extends
+    (implies (borrow-state-included-p st0 st)
+             (borrow-state-included-p st0 new-st))
+    :hints (("Goal" :in-theory (acl2::enable* borrow-state-included-p
+                                              set::expensive-rules))))
+
+  (defrule borrow-state-copy-loans-monotone
+    (implies (borrow-state-included-p st1 st2)
+             (borrow-state-included-p (borrow-state-copy-loans from to st1)
+                                      (borrow-state-copy-loans from to st2)))
+    :enable (borrow-state-included-p set::expensive-rules))
+
+  (defrule borrow-state-copy-loans-included-in-add-flow
+    (implies (borrow-state-included-p st1 st2)
+             (borrow-state-included-p (borrow-state-copy-loans from to st1)
+                                      (borrow-state-add-flow from to st2)))
+    :enable (borrow-state-add-flow
+             borrow-state-included-p
+             set::expensive-rules)))
+
+(define borrow-state-add-type-flow ((flow type-flowp)
+                                    (rules borrow-rulesp)
+                                    (st borrow-statep))
+  :returns (new-st borrow-statep)
+  :short "The state after a value is put at a place,
+          as to one of the references in its type."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "Flows in both directions are recorded,
+     since each of the two references can then be changed through the other.
+     A flow in one direction is a copy of the reference.
+     It is recorded only in Polonius."))
+  (b* (((type-flow flow) flow))
+    (cond (flow.mutual
+           (borrow-state-add-flow flow.to
+                                  flow.from
+                                  (borrow-state-add-flow flow.from
+                                                         flow.to
+                                                         st)))
+          ((borrow-rules-case rules :polonius)
+           (borrow-state-add-flow flow.from flow.to st))
+          (t (borrow-state-copy-loans flow.from flow.to st))))
+  ///
+
+  (defret borrow-state-add-type-flow-extends
+    (implies (borrow-state-included-p st0 st)
+             (borrow-state-included-p st0 new-st)))
+
+  (defrule borrow-state-add-type-flow-monotone
+    (implies (borrow-state-included-p st1 st2)
+             (borrow-state-included-p
+              (borrow-state-add-type-flow flow rules st1)
+              (borrow-state-add-type-flow flow rules st2))))
+
+  (defruled borrow-state-add-type-flow-essential
+    (implies (and (borrow-rules-case rules1 :essential)
+                  (borrow-state-included-p st1 st2))
+             (borrow-state-included-p
+              (borrow-state-add-type-flow flow rules1 st1)
+              (borrow-state-add-type-flow flow rules2 st2)))))
+
+(define stack-variable-origins ((var stack-variablep)
+                                (index natp)
+                                (count natp))
+  :returns (origins origin-listp)
+  :short "Some of the origins of a variable:
+          those of as many references in its type, from an index on."
+  (if (zp count)
+      nil
+    (cons (make-origin-variable :variable var :index index)
+          (stack-variable-origins var (1+ (lnfix index)) (1- count))))
+  :hooks ((:fix :hints (("Goal" :induct t :in-theory (enable nfix))))))
 
 (defines type-flows
   :short "The flows from the origins of a value
@@ -644,8 +796,8 @@
   :long
   (xdoc::topstring
    (xdoc::p
-    "The origins are those of the references in the type, in order,
-     from @('from') on for the value, and from @('to') on for the place.
+    "The origins of the value and those of the place
+     are those of the references in the type, in order.
      Each origin of the value flows into that of the place.
      What is behind a @('&mut') can be changed through both references,
      so its origins also flow in the other direction,
@@ -654,36 +806,36 @@
      then the place cannot be used to change the value."))
 
   (define type-flows ((type typep)
-                      (from originp)
-                      (to originp)
+                      (froms origin-listp)
+                      (tos origin-listp)
                       (mutual booleanp))
-    :returns (flows origin-flow-listp)
+    :returns (flows type-flow-listp)
     :measure (type-count type)
     (type-case
      type
      :reference
-     (append (list (make-origin-flow :from from :to to))
-             (and mutual (list (make-origin-flow :from to :to from)))
+     (b* (((unless (and (consp froms) (consp tos))) nil))
+       (cons (make-type-flow :from (car froms) :to (car tos) :mutual mutual)
              (type-flows type.type
-                         (origin-advance 1 from)
-                         (origin-advance 1 to)
-                         (or mutual type.mut)))
-     :tuple (type-list-flows type.elements from to mutual)
-     :array (type-flows type.type from to mutual)
+                         (cdr froms)
+                         (cdr tos)
+                         (or mutual type.mut))))
+     :tuple (type-list-flows type.elements froms tos mutual)
+     :array (type-flows type.type froms tos mutual)
      :otherwise nil))
 
   (define type-list-flows ((types type-listp)
-                           (from originp)
-                           (to originp)
+                           (froms origin-listp)
+                           (tos origin-listp)
                            (mutual booleanp))
-    :returns (flows origin-flow-listp)
+    :returns (flows type-flow-listp)
     :measure (type-list-count types)
     (b* (((when (endp types)) nil)
          (count (type-references (car types))))
-      (append (type-flows (car types) from to mutual)
+      (append (type-flows (car types) froms tos mutual)
               (type-list-flows (cdr types)
-                               (origin-advance count from)
-                               (origin-advance count to)
+                               (nthcdr count (origin-list-fix froms))
+                               (nthcdr count (origin-list-fix tos))
                                mutual))))
 
   :verify-guards :after-returns
@@ -692,27 +844,147 @@
 
   (fty::deffixequiv-mutual type-flows))
 
-(define borrow-state-add-flows ((flows origin-flow-listp) (st borrow-statep))
+(define borrow-state-add-type-flows ((flows type-flow-listp)
+                                     (rules borrow-rulesp)
+                                     (st borrow-statep))
   :returns (new-st borrow-statep)
-  :short "Let some origins flow into some others."
-  (b* (((when (endp flows)) (borrow-state-fix st))
-       ((origin-flow flow) (car flows)))
-    (borrow-state-add-flows (cdr flows)
-                            (borrow-state-add-flow flow.from flow.to st)))
+  :short "The state after a value is put at a place,
+          as to the references in its type."
+  (if (endp flows)
+      (borrow-state-fix st)
+    (borrow-state-add-type-flows
+     (cdr flows)
+     rules
+     (borrow-state-add-type-flow (car flows) rules st)))
   ///
 
-  (defret borrow-state-add-flows-extends
-    (borrow-state-included-p st new-st)
-    :hints (("Goal"
-             :induct t
-             :in-theory (enable borrow-state-included-p-transitive))))
+  (defret borrow-state-add-type-flows-extends
+    (implies (borrow-state-included-p st0 st)
+             (borrow-state-included-p st0 new-st))
+    :hints (("Goal" :induct (borrow-state-add-type-flows flows rules st))))
 
-  (defrule borrow-state-add-flows-monotone
+  (defrule borrow-state-add-type-flows-monotone
     (implies (borrow-state-included-p st1 st2)
-             (borrow-state-included-p (borrow-state-add-flows flows st1)
-                                      (borrow-state-add-flows flows st2)))
-    :induct (list (borrow-state-add-flows flows st1)
-                  (borrow-state-add-flows flows st2))))
+             (borrow-state-included-p
+              (borrow-state-add-type-flows flows rules st1)
+              (borrow-state-add-type-flows flows rules st2)))
+    :induct (list (borrow-state-add-type-flows flows rules st1)
+                  (borrow-state-add-type-flows flows rules st2)))
+
+  (defruled borrow-state-add-type-flows-essential
+    (implies (and (borrow-rules-case rules1 :essential)
+                  (borrow-state-included-p st1 st2))
+             (borrow-state-included-p
+              (borrow-state-add-type-flows flows rules1 st1)
+              (borrow-state-add-type-flows flows rules2 st2)))
+    :induct (list (borrow-state-add-type-flows flows rules1 st1)
+                  (borrow-state-add-type-flows flows rules2 st2))
+    :enable borrow-state-add-type-flow-essential))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+; What two ways through a function give together.
+
+(define borrow-state-combine-through ((origin originp) (st borrow-statep))
+  :returns (new-st borrow-statep)
+  :short "Let what flows into an origin, and the loans that it has,
+          go on to those into which it flows."
+  (b* (((borrow-state st) st)
+       (froms (origin-flow-set-into origin st.flows))
+       (tos (origin-flow-set-from origin st.flows))
+       (loans (origin-loan-set-loans origin st.loans)))
+    (change-borrow-state st
+                         :loans (set::union (origin-loan-pairs tos loans)
+                                            st.loans)
+                         :flows (set::union (origin-flow-pairs froms tos)
+                                            st.flows)))
+  ///
+
+  (defret borrow-state-combine-through-extends
+    (implies (borrow-state-included-p st0 st)
+             (borrow-state-included-p st0 new-st))
+    :hints (("Goal" :in-theory (acl2::enable* borrow-state-included-p
+                                              set::expensive-rules))))
+
+  (defrule borrow-state-combine-through-monotone
+    (implies (borrow-state-included-p st1 st2)
+             (borrow-state-included-p (borrow-state-combine-through origin st1)
+                                      (borrow-state-combine-through origin
+                                                                    st2)))
+    :enable (borrow-state-included-p set::expensive-rules)))
+
+(define borrow-state-combine-through-all ((origins origin-setp)
+                                          (st borrow-statep))
+  :returns (new-st borrow-statep)
+  :hooks ((:fix :omit (origins)))
+  :short "Do this for some origins, one after another."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "Going through them once is enough to find
+     everything that a chain of flows through these origins gives:
+     this is the algorithm of Warshall for the transitive closure."))
+  (if (set::emptyp origins)
+      (borrow-state-fix st)
+    (borrow-state-combine-through-all
+     (set::tail origins)
+     (borrow-state-combine-through (set::head origins) st)))
+  ///
+
+  (defret borrow-state-combine-through-all-extends
+    (implies (borrow-state-included-p st0 st)
+             (borrow-state-included-p st0 new-st))
+    :hints (("Goal" :induct (borrow-state-combine-through-all origins st))))
+
+  (defrule borrow-state-combine-through-all-monotone
+    (implies (borrow-state-included-p st1 st2)
+             (borrow-state-included-p
+              (borrow-state-combine-through-all origins st1)
+              (borrow-state-combine-through-all origins st2)))
+    :induct (list (borrow-state-combine-through-all origins st1)
+                  (borrow-state-combine-through-all origins st2))))
+
+(define borrow-state-combine ((live origin-setp)
+                              (rules borrow-rulesp)
+                              (st borrow-statep))
+  :returns (new-st borrow-statep)
+  :hooks ((:fix :omit (live)))
+  :short "The state at a point where ways come together,
+          given that of what each way gives,
+          and the origins of the variables that may be used later."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "A flow of one way, and a flow or a loan of another,
+     give more together only in Polonius,
+     and there only through an origin that matters after this point.
+     After @('if c { q = &b; } else { r = q; }'),
+     @('r') has the loan of @('b') if @('q') may be used later
+     with the value that it has here.
+     The origins of the caller always matter.
+     At the other points there is nothing to do,
+     since @(tsee borrow-state-add-flow) follows the flows there are."))
+  (borrow-rules-case
+   rules
+   :essential (borrow-state-fix st)
+   :polonius (borrow-state-combine-through-all live st))
+  ///
+
+  (defret borrow-state-combine-extends
+    (implies (borrow-state-included-p st0 st)
+             (borrow-state-included-p st0 new-st)))
+
+  (defrule borrow-state-combine-monotone
+    (implies (borrow-state-included-p st1 st2)
+             (borrow-state-included-p (borrow-state-combine live rules st1)
+                                      (borrow-state-combine live rules st2))))
+
+  (defruled borrow-state-combine-essential
+    (implies (and (borrow-rules-case rules1 :essential)
+                  (borrow-state-included-p st1 st2))
+             (borrow-state-included-p
+              (borrow-state-combine live1 rules1 st1)
+              (borrow-state-combine live2 rules2 st2)))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -767,8 +1039,10 @@
   ///
 
   (defret borrow-state-access-extends
-    (borrow-state-included-p st new-st)
-    :hints (("Goal" :in-theory (enable borrow-state-included-p))))
+    (implies (borrow-state-included-p st0 st)
+             (borrow-state-included-p st0 new-st))
+    :hints (("Goal" :in-theory (acl2::enable* borrow-state-included-p
+                                              set::expensive-rules))))
 
   (defrule borrow-state-access-monotone
     (implies (borrow-state-included-p st1 st2)
@@ -1187,8 +1461,10 @@
   ///
 
   (defret borrow-state-move-extends
-    (borrow-state-included-p st new-st)
-    :hints (("Goal" :in-theory (enable borrow-state-included-p))))
+    (implies (borrow-state-included-p st0 st)
+             (borrow-state-included-p st0 new-st))
+    :hints (("Goal" :in-theory (acl2::enable* borrow-state-included-p
+                                              set::expensive-rules))))
 
   (defrule borrow-state-move-monotone
     (implies (borrow-state-included-p st1 st2)
