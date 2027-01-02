@@ -255,6 +255,26 @@
 
 ;;;;;;;;;;;;;;;;;;;;
 
+(define conversion-line-list-code-points ((lines conversion-line-listp))
+  :returns (cps code-point-listp)
+  :short "The code points of a list of lines for the conversion:
+          the text that the lines make."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "Each line gives the code points of its atoms
+     and then the code point that ends it, if it has one.
+     This function is this library's own."))
+  (b* (((when (endp lines)) nil)
+       ((conversion-line line) (car lines)))
+    (append (conversion-atom-list-code-points line.atoms)
+            (and line.terminator
+                 (list (code-point-fix line.terminator)))
+            (conversion-line-list-code-points (cdr lines))))
+  :hooks (:fix))
+
+;;;;;;;;;;;;;;;;;;;;
+
 (define conversion-atom-list-atoms ((atoms conversion-atom-listp))
   :returns (source-atoms source-atom-listp)
   :short "The atoms of a list of atoms for the conversion."

@@ -12,6 +12,9 @@
 
 (include-book "source-code-plain-text-corrected-theorem")
 
+(local (include-book "kestrel/utilities/ordinals" :dir :system))
+(local (include-book "std/typed-lists/boolean-listp" :dir :system))
+
 (acl2::controlled-configuration)
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -82,7 +85,23 @@
      and there the one mark that is kept changes nothing.
      In a language in which a mark is white space
      that separates two tokens,
-     an empty atom would join the two tokens."))
+     an empty atom would join the two tokens.")
+   (xdoc::p
+    "The converted text is the text with three changes only,
+     which the last part of this book states as a theorem:
+     a whitespace atom loses its U+200E and its U+200F;
+     a whitespace atom that had nothing else becomes one U+200E;
+     and one U+200E is put before some atoms before which it is allowed,
+     as the first code point of the atom if it is white space.
+     @(tsee marks-only-conversion-marks-of-lines) says
+     before which atoms the conversion puts a mark,
+     @(tsee conversion-line-list-code-points-with-marks)
+     makes those changes in a text,
+     and the theorem
+     @('code-points-of-marks-only-plain-text-conversion-of-lines')
+     says that the result is the converted text.
+     For a computer language, this is the ground for a proof
+     that the conversion changes nothing but white space."))
   :order-subtopics t
   :default-parent t)
 
@@ -239,3 +258,307 @@
   :enable marks-only-plain-text-conversion-of-line
   :disable ((:e paragraph-direction-left-to-right)
             (:e atom-order-left-to-right)))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+; The converted text, from the text and the places of the marks.
+
+(define conversion-atom-code-points-with-mark ((atom conversion-atom-p)
+                                               (mark booleanp))
+  :returns (cps code-point-listp)
+  :short "The code points of an atom
+          after the conversion to plain text that puts only marks,
+          given whether a mark is wanted before the atom."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "A whitespace atom loses its U+200E LEFT-TO-RIGHT MARK
+     and its U+200F RIGHT-TO-LEFT MARK.
+     One U+200E is put before the code points
+     if the mark is wanted and the atom allows a mark before it,
+     and also if the atom is white space that is left
+     with no code point after it had one.
+     This function is this library's own."))
+  (b* (((conversion-atom atom))
+       ((source-atom satom) atom.atom)
+       (whitespace (equal (source-atom-kind-kind satom.kind) :whitespace))
+       (cps (if whitespace
+                (remove-implicit-marks satom.code-points)
+              satom.code-points)))
+    (if (or (and mark atom.mark-allowed)
+            (and whitespace
+                 (endp cps)
+                 (consp satom.code-points)))
+        (cons #x200E cps)
+      cps))
+  :hooks (:fix))
+
+;;;;;;;;;;;;;;;;;;;;
+
+(define conversion-atom-list-code-points-with-marks ((atoms
+                                                      conversion-atom-listp)
+                                                     (marks boolean-listp))
+  :returns (cps code-point-listp)
+  :short "The code points of a list of atoms
+          after the conversion to plain text that puts only marks,
+          given, for each atom, whether a mark is wanted before it."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "See @(tsee conversion-atom-code-points-with-mark).
+     No mark is wanted before an atom
+     for which the second list has no element.
+     This function is this library's own."))
+  (if (endp atoms)
+      nil
+    (append (conversion-atom-code-points-with-mark
+             (car atoms)
+             (and (consp marks) (car marks) t))
+            (conversion-atom-list-code-points-with-marks (cdr atoms)
+                                                         (cdr marks))))
+  :hooks nil ; done below
+
+  ///
+
+  (fty::deffixequiv conversion-atom-list-code-points-with-marks
+    :hints (("Goal"
+             :induct (conversion-atom-list-code-points-with-marks atoms
+                                                                  marks)
+             :expand ((conversion-atom-list-code-points-with-marks
+                       (conversion-atom-list-fix atoms)
+                       marks)
+                      (conversion-atom-list-code-points-with-marks
+                       atoms
+                       (acl2::boolean-list-fix marks)))
+             :in-theory
+             (enable conversion-atom-list-code-points-with-marks
+                     acl2::boolean-list-fix
+                     acl2::bool-fix
+                     default-cdr)))))
+
+;;;;;;;;;;;;;;;;;;;;
+
+(define conversion-line-list-code-points-with-marks ((lines
+                                                      conversion-line-listp)
+                                                     (marks boolean-listp))
+  :returns (cps code-point-listp)
+  :short "The code points of a list of lines
+          after the conversion to plain text that puts only marks,
+          given, for each atom of the lines,
+          whether a mark is wanted before it."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "The second list has an element for each atom of the first line,
+     then for each atom of the second line, and so on.
+     The characters that end the lines are as they are.
+     See @(tsee conversion-atom-code-points-with-mark).
+     This function is this library's own."))
+  (b* (((when (endp lines)) nil)
+       ((conversion-line line) (car lines)))
+    (append (conversion-atom-list-code-points-with-marks line.atoms marks)
+            (and line.terminator
+                 (list (code-point-fix line.terminator)))
+            (conversion-line-list-code-points-with-marks
+             (cdr lines)
+             (nthcdr (len line.atoms) marks))))
+  :hooks nil ; done below
+
+  ///
+
+  (defrulel nthcdr-of-boolean-list-fix
+    (equal (nthcdr n (acl2::boolean-list-fix x))
+           (acl2::boolean-list-fix (nthcdr n x)))
+    :induct (nthcdr n x)
+    :enable (nthcdr acl2::boolean-list-fix default-cdr))
+
+  (fty::deffixequiv conversion-line-list-code-points-with-marks
+    :hints (("Goal"
+             :induct (conversion-line-list-code-points-with-marks lines
+                                                                  marks)
+             :expand ((conversion-line-list-code-points-with-marks
+                       (conversion-line-list-fix lines)
+                       marks)
+                      (conversion-line-list-code-points-with-marks
+                       lines
+                       (acl2::boolean-list-fix marks)))
+             :in-theory
+             (enable conversion-line-list-code-points-with-marks)))))
+
+;;;;;;;;;;;;;;;;;;;;
+
+(define marks-only-conversion-marks-of-atoms ((atoms conversion-atom-listp)
+                                              (terminator
+                                               code-point-option-p)
+                                              (needs-mark booleanp)
+                                              (ver versionp))
+  :returns (mv (marks boolean-listp)
+               (new-needs-mark booleanp))
+  :short "For each atom of a line of source code, or of the rest of a line,
+          whether the conversion to plain text that puts only marks
+          puts a mark before it, in a version of Unicode."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "The arguments are those of
+     @(tsee marks-only-plain-text-conversion-of-line),
+     and the second result is its last result.
+     A mark is put before an atom when one is needed
+     and the atom allows it;
+     one is needed after an atom as
+     @(tsee corrected-plain-text-conversion-of-atoms) says,
+     whose tests these are.
+     The theorem
+     @('code-points-of-corrected-plain-text-conversion-of-atoms')
+     says that the conversion puts its marks at these places."))
+  (b* (((when (endp atoms)) (mv nil (and needs-mark t)))
+       ((conversion-atom catom) (car atoms))
+       ((source-atom atom) catom.atom)
+       (whitespace (equal (source-atom-kind-kind atom.kind) :whitespace))
+       (cps (if whitespace
+                (remove-implicit-marks atom.code-points)
+              atom.code-points))
+       (insert (and needs-mark catom.mark-allowed))
+       (needs-mark (and needs-mark (not catom.mark-allowed)))
+       (next? (conversion-atoms-next-code-point (cdr atoms) terminator))
+       (followed (and next?
+                      (not (equal (bidi-class-kind
+                                   (code-point-bidi-class next? ver))
+                                  :paragraph-separator))))
+       (needs-mark (or needs-mark
+                       (and followed
+                            (atom-needs-mark-after-p cps ver))))
+       ((mv marks-rest needs-mark)
+        (marks-only-conversion-marks-of-atoms (cdr atoms)
+                                              terminator
+                                              needs-mark
+                                              ver)))
+    (mv (cons insert marks-rest) needs-mark))
+  :hooks (:fix)
+
+  ///
+
+  (defret true-listp-of-marks-only-conversion-marks-of-atoms
+    (true-listp marks)
+    :rule-classes :type-prescription
+    :hints (("Goal" :induct t)))
+
+  (defret len-of-marks-only-conversion-marks-of-atoms
+    (equal (len marks)
+           (len atoms))
+    :hints (("Goal"
+             :induct t
+             :in-theory (enable len fix)))))
+
+;;;;;;;;;;;;;;;;;;;;
+
+(define marks-only-conversion-marks-of-lines ((lines conversion-line-listp)
+                                              (needs-mark booleanp)
+                                              (ver versionp))
+  :returns (marks boolean-listp)
+  :short "For each atom of the lines of a source code text,
+          whether the conversion to plain text that puts only marks
+          puts a mark before it, in a version of Unicode."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "The arguments are those of
+     @(tsee marks-only-plain-text-conversion-of-lines).
+     The result has an element for each atom of the first line,
+     then for each atom of the second line, and so on:
+     see @(tsee marks-only-conversion-marks-of-atoms)."))
+  (b* (((when (endp lines)) nil)
+       ((conversion-line line) (car lines))
+       ((mv marks needs-mark)
+        (marks-only-conversion-marks-of-atoms line.atoms
+                                              line.terminator
+                                              needs-mark
+                                              ver))
+       (needs-mark
+        (and needs-mark
+             (not (and line.terminator
+                       (equal (bidi-class-kind
+                               (code-point-bidi-class line.terminator ver))
+                              :paragraph-separator))))))
+    (append marks
+            (marks-only-conversion-marks-of-lines (cdr lines)
+                                                  needs-mark
+                                                  ver)))
+  :hooks (:fix))
+
+;;;;;;;;;;;;;;;;;;;;
+
+(defrule code-points-of-corrected-plain-text-conversion-of-atoms
+  :short "The atoms of a line after the conversion that puts only marks
+          have the code points of the atoms with the three changes,
+          and the marks are put where
+          @(tsee marks-only-conversion-marks-of-atoms) says."
+  (b* (((mv & new-atoms new-needs-mark)
+        (corrected-plain-text-conversion-of-atoms atoms
+                                                  terminator
+                                                  needs-mark
+                                                  t
+                                                  ver))
+       ((mv marks needs-mark-after)
+        (marks-only-conversion-marks-of-atoms atoms
+                                              terminator
+                                              needs-mark
+                                              ver)))
+    (and (equal (conversion-atom-list-code-points new-atoms)
+                (conversion-atom-list-code-points-with-marks atoms marks))
+         (equal new-needs-mark
+                needs-mark-after)))
+  :induct (marks-only-conversion-marks-of-atoms atoms
+                                                terminator
+                                                needs-mark
+                                                ver)
+  :enable (corrected-plain-text-conversion-of-atoms
+           marks-only-conversion-marks-of-atoms
+           conversion-atom-list-code-points
+           conversion-atom-list-code-points-with-marks
+           conversion-atom-code-points-with-mark))
+
+;;;;;;;;;;;;;;;;;;;;
+
+(defruledl conversion-atom-list-code-points-with-marks-of-append
+  (implies (equal (len marks1) (len atoms))
+           (equal (conversion-atom-list-code-points-with-marks
+                   atoms
+                   (append marks1 marks2))
+                  (conversion-atom-list-code-points-with-marks atoms
+                                                               marks1)))
+  :induct (conversion-atom-list-code-points-with-marks atoms marks1)
+  :enable (conversion-atom-list-code-points-with-marks len append))
+
+(defruledl nthcdr-of-len-of-append
+  (equal (nthcdr (len x) (append x y))
+         y)
+  :induct (len x)
+  :enable (nthcdr len append fix))
+
+(defruledl nthcdr-of-len-and-append
+  (implies (equal (len x) n)
+           (equal (nthcdr n (append x y))
+                  y))
+  :enable nthcdr-of-len-of-append)
+
+(defrule code-points-of-marks-only-plain-text-conversion-of-lines
+  :short "The lines after the conversion that puts only marks
+          have the code points of the lines with the three changes,
+          and the marks are put where
+          @(tsee marks-only-conversion-marks-of-lines) says."
+  (b* (((mv & & new-lines)
+        (marks-only-plain-text-conversion-of-lines lines needs-mark ver)))
+    (equal (conversion-line-list-code-points new-lines)
+           (conversion-line-list-code-points-with-marks
+            lines
+            (marks-only-conversion-marks-of-lines lines needs-mark ver))))
+  :induct (marks-only-conversion-marks-of-lines lines needs-mark ver)
+  :enable (marks-only-plain-text-conversion-of-lines
+           corrected-plain-text-conversion-of-lines
+           corrected-plain-text-conversion-of-line
+           marks-only-conversion-marks-of-lines
+           conversion-line-list-code-points
+           conversion-line-list-code-points-with-marks
+           conversion-atom-list-code-points-with-marks-of-append
+           nthcdr-of-len-and-append))

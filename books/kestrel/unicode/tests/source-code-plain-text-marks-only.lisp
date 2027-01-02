@@ -215,3 +215,70 @@
                    (comment-atom '(#x5D1))))
       ((list error & & &) (marks-only atoms ver)))
    error))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+; The places of the marks, and the converted text from them.
+; In the line of the string and of the comment above,
+; a mark is put before the fourth atom only.
+
+(assert-in-all-versions
+ (mv-let (marks needs-mark)
+     (marks-only-conversion-marks-of-atoms *string-and-comment* #xA nil ver)
+   (declare (ignore needs-mark))
+   (and (equal marks '(nil nil nil t nil nil))
+        (equal (conversion-atom-list-code-points-with-marks
+                *string-and-comment*
+                marks)
+               '(#x22 #x5D0 #x22 #x200E #x2F #x2A #x5D1 #x2A #x2F)))))
+
+; A mark that is wanted before an atom that does not allow one is not put.
+
+(assert-event
+ (equal (conversion-atom-list-code-points-with-marks *string-and-comment*
+                                                     '(t t t t t t))
+        '(#x200E #x22 #x5D0 #x22 #x200E #x2F #x2A #x5D1 #x2A #x2F)))
+
+; White space loses its marks, with or without a mark put before it;
+; white space that is only marks becomes one U+200E.
+
+(assert-event
+ (and (equal (conversion-atom-code-points-with-mark
+              (white '(#x20 #x200F #x20 #x200E))
+              nil)
+             '(#x20 #x20))
+      (equal (conversion-atom-code-points-with-mark
+              (white '(#x20 #x200F #x20 #x200E))
+              t)
+             '(#x200E #x20 #x20))
+      (equal (conversion-atom-code-points-with-mark (white '(#x200F #x200F))
+                                                    nil)
+             '(#x200E))
+      (equal (conversion-atom-code-points-with-mark (white '(#x200F #x200F))
+                                                    t)
+             '(#x200E))))
+
+; Two lines: a Hebrew letter, and a letter, with U+000B between them,
+; which is not a paragraph separator.
+; The mark that is needed after the first line is put on the second line.
+; The converted lines have the code points
+; that the places of the marks give.
+
+(defconst *two-lines*
+  (list (make-conversion-line :atoms (list (other t '(#x5D0)))
+                              :terminator #xB)
+        (make-conversion-line :atoms (list (other t '(#x61)))
+                              :terminator nil)))
+
+(assert-in-all-versions
+ (b* ((marks (marks-only-conversion-marks-of-lines *two-lines* nil ver))
+      ((mv & & new-lines)
+       (marks-only-plain-text-conversion-of-lines *two-lines* nil ver)))
+   (and (equal marks '(nil t))
+        (equal (conversion-line-list-code-points *two-lines*)
+               '(#x5D0 #xB #x61))
+        (equal (conversion-line-list-code-points new-lines)
+               '(#x5D0 #xB #x200E #x61))
+        (equal (conversion-line-list-code-points-with-marks *two-lines*
+                                                            marks)
+               '(#x5D0 #xB #x200E #x61)))))
