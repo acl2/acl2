@@ -17,6 +17,7 @@
 (include-book "resolve/top")
 (include-book "types/top")
 (include-book "evaluation/top")
+(include-book "borrows/top")
 (include-book "mir/top")
 (include-book "import/top")
 (include-book "crates/regex/top")
