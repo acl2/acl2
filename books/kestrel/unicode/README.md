@@ -9,7 +9,8 @@ It has: code points, the identifier and white space
 properties, normalization, scripts, the bidirectional classes and controls,
 the bidirectional algorithm, the properties that say which characters are
 safe in identifiers, the detection of strings that look alike or that
-mix scripts, the restriction levels of identifiers (UTS #39), the
+mix scripts, the restriction levels of identifiers and two optional
+checks for unlikely sequences of combining marks (UTS #39), the
 characters that the Rust crate `unicode-security` calls
 potential mixed-script confusables, the names of the characters with
 their aliases, the
@@ -373,6 +374,7 @@ this library only.
 | `bidi-confusable-kinds` | The three classes of confusable strings for every list of code points and each direction of the paragraph, defined with `bidi-confusable-p`.  The proof that they agree with those of `confusable-kinds` on the lists that satisfy their guard. |
 | `mixed-scripts` | Mixed-script detection: the augmented script set of a code point, the resolved script set of a list (`resolved-script-set`), and whether a list is single-script (`single-script-p`). |
 | `mixed-numbers` | Mixed-number detection: whether a list has decimal digits of more than one system (`mixed-number-systems-p`). |
+| `unlikely-mark-sequences` | Two of the three optional checks of UTS #39, Section 5.4, for unlikely sequences of combining marks, on a list of code points as it is given: the same nonspacing mark twice, which is read in two ways, as a mark directly followed by itself (`doubled-nonspacing-mark-p`) and as a mark that is there again among the nonspacing marks that directly follow it (`repeated-nonspacing-mark-p`), and more than four nonspacing marks in a row (`long-nonspacing-mark-run-p`), where a nonspacing mark has the `General_Category` `Mn` or `Me` (`nonspacing-mark-p`); with the proofs that the second reading finds whatever the first one finds, and that a check that finds something in a list finds it in every list that starts or ends with that list. |
 | `restriction-levels` | The restriction levels of UTS #39, from ASCII-Only to Unrestricted, with the identifier profile as a parameter (`detect-restriction-level`); the sets of scripts that cover a list (`scripts-cover-p`) and the Recommended scripts of UAX #31 (`recommended-scripts`), which they use; and the proof that the logical process of UTS #39 computes them (`detect-restriction-level-by-process-correct`). |
 | `potential-mixed-script-confusables` | The characters that the Rust crate `unicode-security` calls potential mixed-script confusables (`potential-mixed-script-confusable-p`), which the crate derives from the prototypes, `Identifier_Status` and `Script` by rules of its own.  The set of each version is computed from the rules when the book is certified, with the proof that it is the set that the rules give. |
 | `identifier-chunks` | The identifier word boundaries of UTS #55 (`identifier-word-boundary-p`) and the chunks of an identifier (`identifier-chunks`), with the proofs that the chunks put together are the identifier and that no chunk is empty. |
@@ -1568,6 +1570,24 @@ About confusable strings and mixed scripts (UTS #39):
 - `traditional-han-with-latin-in-resolved-script-set-when-latin`: from
   Unicode 18.0.0 on, a resolved script set that has Latin also has
   `Hntl`, so no list has the resolved script set `{Latn}`.
+
+About the unlikely sequences of combining marks (UTS #39, Section 5.4):
+
+- `repeated-nonspacing-mark-p-when-doubled-nonspacing-mark-p`: a list in
+  which a nonspacing mark is directly followed by the same mark has a
+  nonspacing mark that is there again among the nonspacing marks that
+  directly follow it, so the second reading of the check forbids
+  whatever the first one forbids.
+- `doubled-nonspacing-mark-p-of-append`,
+  `repeated-nonspacing-mark-p-of-append`,
+  `long-nonspacing-mark-run-p-of-append`: when a check finds something
+  in one of two lists, it finds it in the two lists put together.
+- `repeated-nonspacing-mark-exec-in-terms-of-repeated-nonspacing-mark-p`:
+  the pass over the list by which `repeated-nonspacing-mark-p` is
+  executed, which keeps the nonspacing marks of the sequence that it is
+  in, finds a mark that is one of the kept ones exactly when the
+  definition does or a nonspacing mark at the start of the list is one
+  of the marks that it was given.
 
 About the restriction levels (UTS #39, Section 5.2):
 
@@ -3036,6 +3056,7 @@ supported version, and nothing else of this library.
 | `bidi-single-script-confusable-p`, `bidi-mixed-script-confusable-p`, `bidi-whole-script-confusable-p` | `bidi-confusable-kinds` | `bidi-skeleton`, `confusable-kinds`, and the books that those load | the tables of those books |
 | `code-point-augmented-script-set`, `resolved-script-set`, `single-script-p`, `mixed-script-p`; the types `writing-system` and `script-set` | `mixed-scripts` | `scripts`, and the books that it loads | `scripts`, `script-extensions` |
 | `decimal-digit-zeros`, `mixed-number-systems-p` | `mixed-numbers` | `decimal-digits`, and the books that it loads | `unicode-data` |
+| `nonspacing-mark-p`, `doubled-nonspacing-mark-p`, `repeated-nonspacing-mark-p`, `long-nonspacing-mark-run-p`, `leading-nonspacing-marks` | `unlikely-mark-sequences` | `general-category`, and the books that it loads | `derived-general-category` |
 | `detect-restriction-level`, `detect-restriction-level-by-process`, `restriction-level-qualifies-p`, `scripts-cover-p`, `recommended-scripts`; the type `restriction-level` | `restriction-levels` | `mixed-scripts`, `identifier-status`, and the books that those load | the tables of those books |
 | `potential-mixed-script-confusable-p`, `potential-mixed-script-confusable-ranges` | `potential-mixed-script-confusables` | `confusables`, `identifier-status`, `scripts`, `range-operations`, and the books that those load | `confusables`, `identifier-status`, `identifier-type`, `scripts`, `script-extensions` |
 | `identifier-word-boundary-p`, `identifier-chunks` | `identifier-chunks` | `general-category`, `scripts`, `range-operations`, and the books that those load | `derived-general-category`, `scripts`, `script-extensions` |
@@ -7936,6 +7957,7 @@ UTS #55 is at revision 5, of 2024, which has no proposed update.
 UTS #18 is at revision 25, of 2025-01-16, which was the latest one on
 2026-12-24; its items were checked on 2026-12-10, and the item about
 its Annex D on 2026-12-24.
+The item about Section 5.4 of UTS #39 was checked on 2027-01-01.
 
 ### In the documents and the data of Unicode
 
@@ -8984,6 +9006,28 @@ its Annex D on 2026-12-24.
   regular expression has no quantifier on a part that can match the
   empty stretch, each of the eight engines has the list of one of the
   three (see "Comparison with independent implementations").
+- UTS #39, Section 5.4, lists among its optional checks one for unlikely
+  sequences of combining marks, which forbids sequences of the same
+  nonspacing mark and sequences of more than four nonspacing marks.  It
+  does not say in which normalization form the text is checked, and the
+  answer depends on the form.  U+00E9 U+0301 is in NFC and has one
+  nonspacing mark; its NFD, U+0065 U+0301 U+0301, has the same mark
+  twice.  U+1EAD U+0304 U+0306 U+0308 is in NFC and has three nonspacing
+  marks in a row; its NFD has five.  The other way, U+0344 U+0344 is the
+  same mark twice, and in its NFD, U+0308 U+0301 U+0308 U+0301, no mark
+  is directly followed by itself.  So a check of the text as it is given,
+  or of its NFC, lets through a doubled accent, which is what the check
+  is there to forbid; the security profile for email addresses of
+  Section 3.3 states the same two conditions for a part of an address
+  that it requires to be in NFC.  The first check can also be read in two
+  ways.  Section 3.3 words it as two of the same nonspacing marks in a
+  sequence, that is, a mark directly followed by the same mark.  The
+  words of Section 5.4 also fit a sequence of nonspacing marks in which
+  some mark is there more than once, such as U+0301 U+0300 U+0301.  The
+  library has both readings, on a list of code points as it is given
+  (`doubled-nonspacing-mark-p`, `repeated-nonspacing-mark-p`), and the
+  second check (`long-nonspacing-mark-run-p`); the examples are tests in
+  `tests/properties`.
 
 ### In RFC 5893, which UTS #46 applies
 
@@ -9102,6 +9146,23 @@ the Python Language Reference documents the language Python.
   is Mongolian, is Moderately Restrictive for ICU and Minimally
   Restrictive by the specification.  See "Comparison with independent
   implementations", above.
+- ICU and the repeated nonspacing marks.  The check `USPOOF_INVISIBLE`
+  of the spoof checker of ICU, which its header describes as finding
+  several occurrences of the same nonspacing mark, is not the check of
+  UTS #39, Section 5.4, as that section words it, in three ways: it
+  checks the NFD of the text; it counts as nonspacing marks the
+  characters whose `General_Category` is `Mn`, and not the ones of `Me`,
+  which the specification includes; and it finds a mark that is there
+  again anywhere among the nonspacing marks in a row, not only directly
+  after itself.  ICU has no check for more than four nonspacing marks in
+  a row.  With ICU 74.2, which has Unicode 15.1.0, the check finds
+  U+00E9 U+0301, U+0061 U+0301 U+0300 U+0301, U+0061 U+0301 U+0341 and
+  U+0061 U+0344 U+0344; it does not find U+0031 U+20DD U+20DD, two
+  enclosing circles, nor U+0061 followed by the twelve marks from U+0300
+  to U+030B.  The code is the same in `icu4c/source/i18n/uspoof.cpp` on
+  the main branch of ICU on 2026-12-22 (commit 37111b8).  By that code, apart
+  from the characters of `Me`, what ICU finds is what
+  `repeated-nonspacing-mark-p` finds in the NFD of the text.
 - The Python Language Reference, in the documentation of Python 3.15.2,
   Section 2.5.4.5, "Named Unicode character", says that `\N{name}` in a
   string literal denotes the character with that name, and that the
@@ -9955,6 +10016,13 @@ its simple case folding and a lookup in a tree map.  The closure of a
 set under case tests each of the about 3,000 code points that match
 another one against the ranges of the set: for `print` of 18.0.0, which
 has 737 ranges, `simple-case-closed-p` takes about a tenth of a second.
+The checks for unlikely sequences of combining marks look at each code
+point a few times at most, but for `repeated-nonspacing-mark-p`, which
+compares each nonspacing mark with the earlier ones of its sequence up to
+the first one that it finds again: these are all different, so they are
+at most the 2,072 nonspacing marks of 17.0.0.  A text of 26,949 code
+points that has the 2,072 marks, each once, after each of 13 letters
+takes 0.09 seconds.
 
 In short, these are the known cases in which a function takes time
 quadratic in the length of its input, or more; each is described above:
@@ -9973,7 +10041,7 @@ quadratic in the length of its input, or more; each is described above:
 - the search for a match of a regular expression, in the length of the
   text.
 
-This list comes from timing: each of the 207 functions that take a list
+This list comes from timing: each of the 211 functions that take a list
 of code points, or a list and a version, on seventeen kinds of text at two
 lengths, and the other main functions on a few kinds at three lengths.
 
@@ -9981,10 +10049,10 @@ The tables of the later versions that are written as changes (see "The
 data") are computed when their books are included: computing the 135
 constants of 17.0.0 and 18.0.0 that are written that way takes 0.09
 seconds and allocates 61 MB.  Including `top` takes about 10 seconds, of
-which about 4 go to the data books, and the certificates of the 503 books
+which about 4 go to the data books, and the certificates of the 504 books
 of the library, the tests included, take about 82 MB.
 
-Certifying all the 503 books from scratch, the tests and the generated
+Certifying all the 504 books from scratch, the tests and the generated
 tables included, takes about seventeen minutes with two jobs
 (`cert.pl -j 2`, SBCL).  The slowest books, apart from the tests, take
 about fifteen to thirty seconds each: `nfkc-case-folding` (which checks

@@ -1118,6 +1118,12 @@
      "Mixed-number detection [UTS #39, Section 5.3]:
       see @(see mixed-number-detection).")
     (xdoc::li
+     "Of the optional check for unlikely sequences of combining marks
+      [UTS #39, Section 5.4],
+      the same nonspacing mark twice, in two readings,
+      and more than four nonspacing marks in a row:
+      see @(see unlikely-mark-sequences).")
+    (xdoc::li
      "The conditions A1, A2 and B on the joining controls in identifiers
       [UTS #39, Section 3.1.1.1],
       with the property @('Joining_Type') that A1 uses,
@@ -1638,7 +1644,13 @@
       [UTS #39, Sections 4.1 and 4.2];
       the minimal sets of scripts that cover a string
       [UTS #39, Section 5.1];
-      the optional checks [UTS #39, Section 5.4];
+      of the optional checks [UTS #39, Section 5.4],
+      the check against the exemplar characters of the languages
+      of the Unicode Common Locale Data Repository,
+      the check for a base character with a nonspacing mark
+      that looks like the base character alone,
+      and the detection of two sequences
+      that have identical representations;
       and the intentional confusables of the file @('intentional.txt')
       [UTS #39, Section 7].")
     (xdoc::li
