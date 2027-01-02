@@ -323,6 +323,46 @@
 
 ;;;;;;;;;;;;;;;;;;;;
 
+(define atom-ends-right-to-left-exec ((cps code-point-listp)
+                                      (before booleanp)
+                                      (ver versionp))
+  :returns (yes/no booleanp)
+  :short "The check of @(tsee atom-ends-right-to-left-p),
+          in one pass over the list."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "This function is executed
+     in place of @(tsee atom-ends-right-to-left-p),
+     which asks at each character whether a character after it
+     has one of the five classes,
+     in a time that grows with the square of the length
+     of a list that has no such character.")
+   (xdoc::p
+    "This function goes through the list once.
+     Its second argument is the result for the characters before the list:
+     whether the last of them that has one of the five classes
+     has another class than @('L').
+     With @('nil') as the second argument,
+     the result is that of @(tsee atom-ends-right-to-left-p):
+     this is the theorem
+     @('atom-ends-right-to-left-exec-is-atom-ends-right-to-left-p')."))
+  (b* (((when (endp cps)) (and before t))
+       (class (code-point-bidi-class (car cps) ver)))
+    (atom-ends-right-to-left-exec
+     (cdr cps)
+     (bidi-class-case class
+                      :left-to-right nil
+                      :right-to-left t
+                      :arabic-letter t
+                      :pop-directional-format t
+                      :pop-directional-isolate t
+                      :otherwise (and before t))
+     ver))
+  :hooks nil) ; done below
+
+;;;;;;;;;;;;;;;;;;;;
+
 (define atom-ends-right-to-left-p ((cps code-point-listp) (ver versionp))
   :returns (yes/no booleanp)
   :short "Check if the last character of a list of code points
@@ -335,17 +375,19 @@
      This is the test after which [UTS #55, Section 5.2]
      asks for a U+200E LEFT-TO-RIGHT MARK after an atom.
      The result is @('nil') if no character has one of the classes."))
-  (b* (((when (endp cps)) nil)
-       (class (code-point-bidi-class (car cps) ver))
-       (rest (atom-ends-right-to-left-p (cdr cps) ver)))
-    (if (atom-has-end-class-p (cdr cps) ver)
-        rest
-      (bidi-class-case class
-                       :right-to-left t
-                       :arabic-letter t
-                       :pop-directional-format t
-                       :pop-directional-isolate t
-                       :otherwise nil)))
+  (mbe :logic
+       (b* (((when (endp cps)) nil)
+            (class (code-point-bidi-class (car cps) ver))
+            (rest (atom-ends-right-to-left-p (cdr cps) ver)))
+         (if (atom-has-end-class-p (cdr cps) ver)
+             rest
+           (bidi-class-case class
+                            :right-to-left t
+                            :arabic-letter t
+                            :pop-directional-format t
+                            :pop-directional-isolate t
+                            :otherwise nil)))
+       :exec (atom-ends-right-to-left-exec cps nil ver))
   :prepwork
   ((define atom-has-end-class-p ((cps code-point-listp) (ver versionp))
      :returns (yes/no booleanp)
@@ -363,7 +405,45 @@
                         :pop-directional-isolate t
                         :otherwise (atom-has-end-class-p (cdr cps) ver)))
      :hooks (:fix)))
-  :hooks (:fix))
+  :verify-guards nil ; done below
+  :hooks (:fix)
+
+  ///
+
+  (defruled atom-ends-right-to-left-exec-in-terms-of-atom-ends-right-to-left-p
+    (equal (atom-ends-right-to-left-exec cps before ver)
+           (if (atom-has-end-class-p cps ver)
+               (atom-ends-right-to-left-p cps ver)
+             (and before t)))
+    :induct (atom-ends-right-to-left-exec cps before ver)
+    :enable (atom-ends-right-to-left-exec
+             atom-has-end-class-p)
+    :expand (atom-ends-right-to-left-p cps ver))
+
+  (defrule not-atom-ends-right-to-left-p-when-not-atom-has-end-class-p
+    (implies (not (atom-has-end-class-p cps ver))
+             (not (atom-ends-right-to-left-p cps ver)))
+    :induct t
+    :enable atom-has-end-class-p)
+
+  (defruled atom-ends-right-to-left-exec-is-atom-ends-right-to-left-p
+    (equal (atom-ends-right-to-left-exec cps nil ver)
+           (atom-ends-right-to-left-p cps ver))
+    :enable atom-ends-right-to-left-exec-in-terms-of-atom-ends-right-to-left-p)
+
+  (verify-guards atom-ends-right-to-left-p
+    :hints
+    (("Goal"
+      :in-theory
+      (enable atom-ends-right-to-left-exec-is-atom-ends-right-to-left-p)
+      :expand (atom-ends-right-to-left-p cps ver)))))
+
+(fty::deffixequiv atom-ends-right-to-left-exec
+  :hints
+  (("Goal"
+    :in-theory
+    (enable
+     atom-ends-right-to-left-exec-in-terms-of-atom-ends-right-to-left-p))))
 
 ;;;;;;;;;;;;;;;;;;;;
 

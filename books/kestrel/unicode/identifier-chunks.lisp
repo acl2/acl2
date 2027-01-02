@@ -306,6 +306,175 @@
 
 ;;;;;;;;;;;;;;;;;;;;
 
+; The chunks, with the code points that IDENTIFIER-WORD-BOUNDARY-P
+; finds beyond the marks kept from each position to the next.
+; This is what is executed for IDENTIFIER-CHUNKS.
+
+(define chunk-skip-marks-all ((cps code-point-listp) (ver versionp))
+  :returns (all code-point-list-listp)
+  :short "The result of @(tsee chunk-skip-marks)
+          for a list of code points,
+          for the list without its first code point, and so on
+          to the list of its last code point,
+          in a version of Unicode."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "The results are made from the end of the list,
+     each from the one after it,
+     and each is a part of the list itself,
+     so that all of them take a time
+     that grows with the length of the list.
+     The theorems @('car-of-chunk-skip-marks-all')
+     and @('cdr-of-chunk-skip-marks-all')
+     say that the list has those results.
+     This function is this library's own."))
+  (b* (((when (endp cps)) nil)
+       (rest (chunk-skip-marks-all (cdr cps) ver)))
+    (cons (if (chunk-mark-p (car cps) ver)
+              (car rest)
+            (code-point-list-fix cps))
+          rest))
+  :verify-guards :after-returns
+  :hooks (:fix)
+
+  ///
+
+  (defrule cdr-of-chunk-skip-marks-all
+    (equal (cdr (chunk-skip-marks-all cps ver))
+           (chunk-skip-marks-all (cdr cps) ver))
+    :expand ((chunk-skip-marks-all cps ver)
+             (chunk-skip-marks-all (cdr cps) ver)))
+
+  (defrule car-of-chunk-skip-marks-all
+    (equal (car (chunk-skip-marks-all cps ver))
+           (chunk-skip-marks cps ver))
+    :induct t
+    :expand ((chunk-skip-marks cps ver)
+             (chunk-skip-marks nil ver))))
+
+;;;;;;;;;;;;;;;;;;;;
+
+(define identifier-word-boundary-with-context ((before code-point-listp)
+                                               (after code-point-listp)
+                                               (base? code-point-listp)
+                                               (following? code-point-listp)
+                                               (ver versionp))
+  :guard (and (equal base? (chunk-skip-marks before ver))
+              (equal following?
+                     (and (consp after)
+                          (chunk-skip-marks (cdr after) ver))))
+  :returns (yes/no booleanp)
+  :short "The check of @(tsee identifier-word-boundary-p),
+          given the code points that it finds beyond the marks."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "This function is @(tsee identifier-word-boundary-p):
+     its guard says that the third and fourth arguments
+     are the two results of @(tsee chunk-skip-marks)
+     that @(tsee identifier-word-boundary-p) makes,
+     and what is executed uses them.
+     This function is this library's own."))
+  (mbe :logic (identifier-word-boundary-p before after ver)
+       :exec
+       (b* ((camel (and (consp base?)
+                        (consp after)
+                        (or (chunk-lowercase-p (car base?) ver)
+                            (chunk-non-greek-titlecase-p (car base?) ver))
+                        (chunk-uppercase-or-titlecase-p (car after) ver)))
+            (hat (and (consp after)
+                      (or (chunk-non-greek-titlecase-p (car after) ver)
+                          (and (chunk-uppercase-or-titlecase-p (car after)
+                                                               ver)
+                               (consp following?)
+                               (chunk-lowercase-p (car following?) ver)))))
+            (snake (or (and (consp after)
+                            (chunk-punctuation-p (car after) ver))
+                       (and (consp before)
+                            (chunk-punctuation-p (car before) ver)))))
+         (or camel hat snake)))
+  :guard-hints (("Goal" :in-theory (enable identifier-word-boundary-p)))
+  :hooks (:fix))
+
+;;;;;;;;;;;;;;;;;;;;
+
+(define identifier-chunks-exec ((before code-point-listp)
+                                (after code-point-listp)
+                                (base? code-point-listp)
+                                (skips code-point-list-listp)
+                                (ver versionp))
+  :guard (and (equal base? (chunk-skip-marks before ver))
+              (equal skips (chunk-skip-marks-all after ver)))
+  :returns (chunks code-point-list-listp)
+  :short "The chunks of @(tsee identifier-chunks-from),
+          given the code points beyond the marks
+          before the position and after each position."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "This function is executed
+     in place of @(tsee identifier-chunks-from),
+     which goes over the marks before each position
+     and after the code point that follows it,
+     in a time that grows with the square of the length
+     of a sequence of marks.
+     This function keeps the code points beyond the marks
+     before a position from each position to the next,
+     and it is given those after all the positions
+     (see @(tsee chunk-skip-marks-all)):
+     its guard says that the last two arguments are those results.
+     The theorem @('identifier-chunks-exec-is-identifier-chunks-from')
+     says that the two functions give the same chunks.
+     This function is this library's own."))
+  (b* (((when (endp after)) nil)
+       (cp (code-point-fix (car after)))
+       (before (cons cp (code-point-list-fix before)))
+       (base? (if (chunk-mark-p cp ver)
+                  (code-point-list-fix base?)
+                before))
+       (chunks (identifier-chunks-exec before
+                                       (cdr after)
+                                       base?
+                                       (cdr skips)
+                                       ver))
+       ((when (or (endp chunks)
+                  (identifier-word-boundary-with-context before
+                                                         (cdr after)
+                                                         base?
+                                                         (caddr skips)
+                                                         ver)))
+        (cons (list cp) chunks)))
+    (cons (cons cp (car chunks))
+          (cdr chunks)))
+  :verify-guards nil ; done below
+  :hooks nil ; done below
+
+  ///
+
+  (defruled identifier-chunks-exec-is-identifier-chunks-from
+    (equal (identifier-chunks-exec before after base? skips ver)
+           (identifier-chunks-from before after ver))
+    :induct t
+    :enable (identifier-chunks-from
+             identifier-word-boundary-with-context))
+
+  (verify-guards identifier-chunks-exec
+    :hints
+    (("Goal"
+      :in-theory (enable identifier-chunks-exec-is-identifier-chunks-from)
+      :expand ((:free (cp x) (chunk-skip-marks (cons cp x) ver))
+               (chunk-skip-marks nil ver)
+               (:free (x) (identifier-chunks-from x nil ver))))))
+
+  (fty::deffixequiv identifier-chunks-exec
+    :hints
+    (("Goal"
+      :in-theory
+      (enable identifier-chunks-exec-is-identifier-chunks-from)))))
+
+;;;;;;;;;;;;;;;;;;;;
+
 (define identifier-chunks ((cps code-point-listp) (ver versionp))
   :returns (chunks code-point-list-listp)
   :short "The chunks of a list of code points,
@@ -321,7 +490,15 @@
      and the chunks put together are the list.
      The function is meant for an identifier
      but is defined for every list of code points."))
-  (identifier-chunks-from nil cps ver)
+  (mbe :logic (identifier-chunks-from nil cps ver)
+       :exec (identifier-chunks-exec nil
+                                     cps
+                                     (chunk-skip-marks nil ver)
+                                     (chunk-skip-marks-all cps ver)
+                                     ver))
+  :guard-hints
+  (("Goal"
+    :in-theory (enable identifier-chunks-exec-is-identifier-chunks-from)))
   :hooks (:fix)
 
   ///

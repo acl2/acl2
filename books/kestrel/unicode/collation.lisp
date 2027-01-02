@@ -392,6 +392,39 @@
   :rule-classes :linear
   :enable (nfix fix))
 
+(define collation-length-up-to ((cps code-point-listp) (n natp))
+  :returns (length natp :rule-classes :type-prescription)
+  :parents (collation-element-array)
+  :short "The length of a list of code points,
+          or a number if the list is longer than the number."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "This function does not go through the whole list.
+     It is executed in @(tsee collation-element-array-from),
+     for the number of code points after a code point
+     that a mapping of the table can take.
+     This function is this library's own."))
+  (if (or (zp n)
+          (endp cps))
+      0
+    (+ 1 (collation-length-up-to (cdr cps) (1- n))))
+  :hooks nil ; done below
+
+  ///
+
+  (defruled collation-length-up-to-is-min-of-len
+    (equal (collation-length-up-to cps n)
+           (min (nfix n) (len cps)))
+    :induct t
+    :enable (min nfix fix zp len))
+
+  (fty::deffixequiv collation-length-up-to
+    :hints
+    (("Goal" :in-theory (enable collation-length-up-to-is-min-of-len)))))
+
+;;;;;;;;;;;;;;;;;;;;
+
 (define collation-element-array-from ((cps code-point-listp)
                                       (table collation-element-tablep)
                                       (max-length natp)
@@ -416,11 +449,14 @@
   (b* (((when (endp cps)) nil)
        (first (code-point-fix (car cps)))
        (after (code-point-list-fix (cdr cps)))
-       (k (collation-longest-match first
-                                   after
-                                   (min (nfix (1- (nfix max-length)))
-                                        (len after))
-                                   table))
+       (k (collation-longest-match
+           first
+           after
+           (mbe :logic (min (nfix (1- (nfix max-length)))
+                            (len after))
+                :exec (collation-length-up-to after
+                                              (nfix (1- (nfix max-length)))))
+           table))
        ((mv key rest) (collation-discontiguous-match (cons first
                                                            (take k after))
                                                      nil
@@ -436,7 +472,11 @@
   :measure (len cps)
   :hints (("Goal" :in-theory (e/d (len o-p o-finp o<)
                                   (acl2::len-of-nthcdr))))
-  :guard-hints (("Goal" :in-theory (enable min nfix fix)))
+  :guard-hints (("Goal"
+                 :in-theory (enable min
+                                    nfix
+                                    fix
+                                    collation-length-up-to-is-min-of-len)))
   :hooks nil)
 
 ;;;;;;;;;;;;;;;;;;;;

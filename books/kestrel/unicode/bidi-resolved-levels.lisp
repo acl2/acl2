@@ -691,18 +691,27 @@
 ; With one level, the sequence that starts at position 0
 ; has every position, and no other sequence starts.
 
-(local
- (define position-range ((start natp) (end natp))
-   :returns (positions nat-listp)
-   (b* ((start (lnfix start))
-        (end (lnfix end)))
-     (if (>= start end)
-         nil
-       (cons start
-             (position-range (+ 1 start) end))))
-   :measure (nfix (- (nfix end) (nfix start)))
-   :hints (("Goal" :in-theory (enable nfix fix natp o-p o-finp o<)))
-   :hooks nil))
+(define position-range ((start natp) (end natp))
+  :returns (positions nat-listp)
+  :short "The positions from a position up to another one,
+          which is not among them."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "When the characters of a paragraph are all at one level,
+     the isolating run sequence that starts at position 0
+     has the positions from 0 up to the number of the characters:
+     see @(see bidi-resolve-sequences-from-when-one-level).
+     This function is this library's own."))
+  (b* ((start (lnfix start))
+       (end (lnfix end)))
+    (if (>= start end)
+        nil
+      (cons start
+            (position-range (+ 1 start) end))))
+  :measure (nfix (- (nfix end) (nfix start)))
+  :hints (("Goal" :in-theory (enable nfix fix natp o-p o-finp o<)))
+  :hooks (:fix))
 
 (local
  (define list-induction (x)
@@ -768,7 +777,7 @@
          (+ 1 (len x)))
   :enable nfix)
 
-(defrulel level-of-bidi-leveled-char-at-when-one-level
+(defruled level-of-bidi-leveled-char-at-when-one-level
   (implies (and (bidi-leveled-chars-one-level-p lchars)
                 (< (nfix position) (len lchars)))
            (equal (bidi-leveled-char->level
@@ -780,6 +789,8 @@
            bidi-leveled-char-at
            len
            nfix))
+
+(local (in-theory (enable level-of-bidi-leveled-char-at-when-one-level)))
 
 (defrulel nthcdr-when-len-at-most
   (implies (and (true-listp x)
@@ -814,7 +825,7 @@
   :expand (position-range start end)
   :enable nfix)
 
-(defrulel bidi-sequence-from-when-one-level
+(defruled bidi-sequence-from-when-one-level
   (implies (and (bidi-leveled-chars-one-level-p lchars)
                 (equal n (len lchars)))
            (equal (bidi-sequence-from position lchars)
@@ -826,7 +837,9 @@
   :expand ((bidi-sequence-from position lchars)
            (:free (m) (position-range position m))))
 
-(defrulel bidi-sequence-start-p-when-one-level
+(local (in-theory (enable bidi-sequence-from-when-one-level)))
+
+(defruled bidi-sequence-start-p-when-one-level
   (implies (bidi-leveled-chars-one-level-p lchars)
            (equal (bidi-sequence-start-p position lchars)
                   (and (< (nfix position) (len lchars))
@@ -835,6 +848,8 @@
            nfix
            natp)
   :expand (bidi-open-isolates lchars 0 0))
+
+(local (in-theory (enable bidi-sequence-start-p-when-one-level)))
 
 ; The characters at all the positions are all the characters.
 
@@ -864,7 +879,7 @@
                                          (cdr lchars))))
   :enable bidi-leveled-chars-at-of-position-range-of-next)
 
-(defrulel bidi-leveled-chars-at-of-position-range-of-all
+(defruled bidi-leveled-chars-at-of-position-range-of-all
   (equal (bidi-leveled-chars-at (position-range 0 (len lchars)) lchars)
          (bidi-leveled-char-list-fix lchars))
   :induct (list-induction lchars)
@@ -873,6 +888,8 @@
            bidi-leveled-chars-at
            bidi-leveled-char-at)
   :expand (position-range 0 (+ 1 (len (cdr lchars)))))
+
+(local (in-theory (enable bidi-leveled-chars-at-of-position-range-of-all)))
 
 ; The levels put at all the positions are all the new levels.
 
@@ -932,18 +949,22 @@
 
 ; The sequence is resolved by one call of BIDI-RESOLVE-SEQUENCE.
 
-(defrulel consp-of-position-range-of-0
+(defruled consp-of-position-range-of-0
   (implies (consp x)
            (consp (position-range 0 (len x))))
   :expand ((len x)
            (position-range 0 (+ 1 (len (cdr x))))))
 
-(defrulel car-of-position-range-of-0
+(local (in-theory (enable consp-of-position-range-of-0)))
+
+(defruled car-of-position-range-of-0
   (implies (consp x)
            (equal (car (position-range 0 (len x)))
                   0))
   :expand ((len x)
            (position-range 0 (+ 1 (len (cdr x))))))
+
+(local (in-theory (enable car-of-position-range-of-0)))
 
 (defrulel nat-list-last-of-position-range
   (implies (and (natp start)
@@ -1021,7 +1042,14 @@
      Then @(tsee bidi-resolve-sequences-from),
      which finds the sequences by positions in the list,
      gives the levels that one call
-     of @(tsee bidi-resolve-sequence) gives."))
+     of @(tsee bidi-resolve-sequence) gives.")
+   (xdoc::p
+    "The theorems @('bidi-sequence-start-p-when-one-level')
+     and @('bidi-sequence-from-when-one-level') say
+     that a sequence starts at position 0 and at no other position,
+     and that it has all the positions (see @(tsee position-range));
+     @('bidi-leveled-chars-at-of-position-range-of-all') says
+     that the characters at those positions are all the characters."))
 
   (defruled bidi-resolve-sequences-from-when-one-level
     (implies (and (bidi-leveled-chars-one-level-p lchars)

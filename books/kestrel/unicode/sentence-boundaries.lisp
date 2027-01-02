@@ -588,6 +588,288 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
+; The sentences and the rules of all the positions,
+; with what the rules SB8 to SB11 look back and ahead for
+; kept from each position to the next.
+; This is what is executed for SENTENCES and SENTENCE-BOUNDARY-RULES.
+
+(define sentence-left-context ((before code-point-listp) (ver versionp))
+  :returns (mv (sps natp :rule-classes :type-prescription)
+               (before-closes code-point-listp)
+               (before-closes-only code-point-listp))
+  :short "What the rules SB8 to SB11 look back for
+          from a position in a list of code points,
+          in a version of Unicode."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "The left sides of those rules are @('SATerm Close* Sp*'),
+     or a part of it.
+     The first result is the number of the code points
+     whose @('Sentence_Break') is @('Sp') just before the position,
+     and the second one has the code points
+     before them and before the @('Close') ones that precede them,
+     as @(tsee sentence-boundary-rule-at) finds them
+     (see @(tsee sentence-break-run-before)).
+     The third result has the code points before the @('Close') ones
+     that are just before the position:
+     it is what the second result becomes
+     after one more @('Close').")
+   (xdoc::p
+    "The three results at the next position
+     come from those at a position
+     without going back over the text:
+     see @(tsee sentence-left-context-next)."))
+  (b* (((mv sps before-sps)
+        (sentence-break-run-before (sentence-break-sp) before ver))
+       ((mv & before-closes)
+        (sentence-break-run-before (sentence-break-close) before-sps ver))
+       ((mv & before-closes-only)
+        (sentence-break-run-before (sentence-break-close) before ver)))
+    (mv sps before-closes before-closes-only))
+  :hooks (:fix))
+
+;;;;;;;;;;;;;;;;;;;;
+
+(define sentence-left-context-next ((cp code-point-p)
+                                    (before code-point-listp)
+                                    (sps natp)
+                                    (before-closes code-point-listp)
+                                    (before-closes-only code-point-listp)
+                                    (ver versionp))
+  :returns (mv (new-sps natp :rule-classes :type-prescription)
+               (new-before-closes code-point-listp)
+               (new-before-closes-only code-point-listp))
+  :short "The results of @(tsee sentence-left-context)
+          at the next position, from those at a position,
+          in a version of Unicode."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "The first argument is the code point just after the position,
+     the second one has the code points before the position,
+     in reverse order,
+     and the next three are the results
+     of @(tsee sentence-left-context) at the position.
+     A code point that rule SB5 ignores changes nothing
+     (see @(tsee sb5-skip-before)).
+     One more @('Sp') is counted.
+     A @('Close') starts again with no @('Sp'),
+     and the code points before the @('Close') ones are those
+     of the third result.
+     After any other code point,
+     no @('Sp') and no @('Close') is just before the next position.")
+   (xdoc::p
+    "The theorem
+     @('sentence-left-context-next-of-sentence-left-context')
+     says that these are the results at the next position."))
+  (b* ((cp (code-point-fix cp))
+       (before (code-point-list-fix before))
+       (sps (lnfix sps))
+       (before-closes (code-point-list-fix before-closes))
+       (before-closes-only (code-point-list-fix before-closes-only))
+       ((when (and (sb5-ignorable-p cp ver)
+                   (consp before)
+                   (not (sentence-break-parasep-p
+                         (code-point-sentence-break (car before) ver)))))
+        (mv sps before-closes before-closes-only))
+       (value (code-point-sentence-break cp ver))
+       (new-before (cons cp before)))
+    (cond ((equal value (sentence-break-sp))
+           (mv (+ 1 sps) before-closes new-before))
+          ((equal value (sentence-break-close))
+           (mv 0 before-closes-only before-closes-only))
+          (t (mv 0 new-before new-before))))
+  :hooks (:fix)
+
+  ///
+
+  (defruledl sentence-break-run-before-of-cons-when-ignored
+    (implies (and (sb5-ignorable-p cp ver)
+                  (consp before)
+                  (not (sentence-break-parasep-p
+                        (code-point-sentence-break (car before) ver))))
+             (equal (sentence-break-run-before value (cons cp before) ver)
+                    (sentence-break-run-before value before ver)))
+    :expand ((sentence-break-run-before value (cons cp before) ver)
+             (sentence-break-run-before value before ver)
+             (sb5-skip-before (cons cp before) ver)))
+
+  (defruledl sb5-skip-before-of-cons-when-not-ignored
+    (implies (not (and (sb5-ignorable-p cp ver)
+                       (consp before)
+                       (not (sentence-break-parasep-p
+                             (code-point-sentence-break (car before) ver)))))
+             (equal (sb5-skip-before (cons cp before) ver)
+                    (cons (code-point-fix cp)
+                          (code-point-list-fix before))))
+    :expand (sb5-skip-before (cons cp before) ver))
+
+  (defruledl sentence-break-run-before-of-cons-when-not-ignored
+    (implies (not (and (sb5-ignorable-p cp ver)
+                       (consp before)
+                       (not (sentence-break-parasep-p
+                             (code-point-sentence-break (car before) ver)))))
+             (equal (sentence-break-run-before value (cons cp before) ver)
+                    (if (equal (code-point-sentence-break cp ver)
+                               (sentence-break-fix value))
+                        (mv (+ 1 (mv-nth 0 (sentence-break-run-before
+                                            value before ver)))
+                            (mv-nth 1 (sentence-break-run-before
+                                       value before ver)))
+                      (mv 0 (cons (code-point-fix cp)
+                                  (code-point-list-fix before))))))
+    :enable sb5-skip-before-of-cons-when-not-ignored
+    :expand (sentence-break-run-before value (cons cp before) ver))
+
+  (defruled sentence-left-context-next-of-sentence-left-context
+    (equal (sentence-left-context-next
+            cp
+            before
+            (mv-nth 0 (sentence-left-context before ver))
+            (mv-nth 1 (sentence-left-context before ver))
+            (mv-nth 2 (sentence-left-context before ver))
+            ver)
+           (sentence-left-context (cons cp before) ver))
+    :enable (sentence-left-context
+             sentence-break-run-before-of-cons-when-ignored
+             sentence-break-run-before-of-cons-when-not-ignored
+             (:e sentence-break-sp)
+             (:e sentence-break-close)
+             (:e sentence-break-fix)
+             nfix)))
+
+;;;;;;;;;;;;;;;;;;;;
+
+(define sb8-lower-ahead-all ((after code-point-listp) (ver versionp))
+  :returns (all boolean-listp)
+  :short "The result of @(tsee sb8-lower-ahead-p)
+          for a list of code points,
+          for the list without its first code point, and so on
+          to the list of its last code point,
+          in a version of Unicode."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "These are the results after each position of a text,
+     from left to right.
+     They are made from the end of the text,
+     each from the one after it,
+     in a time that grows with the length of the text.
+     The theorems @('car-of-sb8-lower-ahead-all')
+     and @('cdr-of-sb8-lower-ahead-all')
+     say that the list has those results."))
+  (b* (((when (endp after)) nil)
+       (rest (sb8-lower-ahead-all (cdr after) ver))
+       (value (code-point-sentence-break (car after) ver)))
+    (cons (sentence-break-case value
+                               :lower t
+                               :oletter nil
+                               :upper nil
+                               :sep nil
+                               :cr nil
+                               :lf nil
+                               :sterm nil
+                               :aterm nil
+                               :otherwise (and (car rest) t))
+          rest))
+  :verify-guards :after-returns
+  :hooks (:fix)
+
+  ///
+
+  (defrule cdr-of-sb8-lower-ahead-all
+    (equal (cdr (sb8-lower-ahead-all after ver))
+           (sb8-lower-ahead-all (cdr after) ver))
+    :expand ((sb8-lower-ahead-all after ver)
+             (sb8-lower-ahead-all (cdr after) ver)))
+
+  (defrule car-of-sb8-lower-ahead-all
+    (equal (car (sb8-lower-ahead-all after ver))
+           (sb8-lower-ahead-p after ver))
+    :induct t
+    :expand (sb8-lower-ahead-p after ver)))
+
+;;;;;;;;;;;;;;;;;;;;
+
+(define sentence-boundary-rule-with-context ((before code-point-listp)
+                                             (after code-point-listp)
+                                             (sps natp)
+                                             (before-closes code-point-listp)
+                                             (lower-ahead booleanp)
+                                             (ver versionp))
+  :guard (and (consp before)
+              (consp after)
+              (b* (((mv sps1 before-closes1 &)
+                    (sentence-left-context before ver)))
+                (and (equal sps sps1)
+                     (equal before-closes before-closes1)))
+              (equal lower-ahead (sb8-lower-ahead-p after ver)))
+  :returns (rule sentence-boundary-rule-p)
+  :short "The rule of @(tsee sentence-boundary-rule-at),
+          given what the rules SB8 to SB11 look back and ahead for."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "This function is @(tsee sentence-boundary-rule-at):
+     its guard says that the third and fourth arguments
+     are the first two results of @(tsee sentence-left-context),
+     and the fifth one the result of @(tsee sb8-lower-ahead-p),
+     and what is executed uses them."))
+  (mbe :logic (sentence-boundary-rule-at before after ver)
+       :exec
+       (b* ((a (car before))
+            (b (car after))
+            (sb-a (code-point-sentence-break a ver))
+            (sb-b (code-point-sentence-break b ver))
+            ((when (and (sentence-break-case sb-a :cr)
+                        (sentence-break-case sb-b :lf)))
+             (sentence-boundary-rule-sb3))
+            ((when (sentence-break-parasep-p sb-a))
+             (sentence-boundary-rule-sb4))
+            ((when (or (sentence-break-case sb-b :extend)
+                       (sentence-break-case sb-b :format)))
+             (sentence-boundary-rule-sb5))
+            (x-and-before (sb5-skip-before before ver))
+            (sb-x (code-point-sentence-break (car x-and-before) ver))
+            (w-and-before (sb5-skip-before (cdr x-and-before) ver))
+            (sb-w (and (consp w-and-before)
+                       (code-point-sentence-break (car w-and-before) ver)))
+            ((when (and (sentence-break-case sb-x :aterm)
+                        (sentence-break-case sb-b :numeric)))
+             (sentence-boundary-rule-sb6))
+            ((when (and sb-w
+                        (or (sentence-break-case sb-w :upper)
+                            (sentence-break-case sb-w :lower))
+                        (sentence-break-case sb-x :aterm)
+                        (sentence-break-case sb-b :upper)))
+             (sentence-boundary-rule-sb7))
+            ((unless (consp before-closes))
+             (sentence-boundary-rule-sb998))
+            (sb-term (code-point-sentence-break (car before-closes) ver))
+            ((unless (sentence-break-saterm-p sb-term))
+             (sentence-boundary-rule-sb998))
+            ((when (and (sentence-break-case sb-term :aterm)
+                        lower-ahead))
+             (sentence-boundary-rule-sb8))
+            ((when (or (sentence-break-case sb-b :scontinue)
+                       (sentence-break-saterm-p sb-b)))
+             (sentence-boundary-rule-sb8a))
+            ((when (and (equal sps 0)
+                        (or (sentence-break-case sb-b :close)
+                            (sentence-break-case sb-b :sp)
+                            (sentence-break-parasep-p sb-b))))
+             (sentence-boundary-rule-sb9))
+            ((when (or (sentence-break-case sb-b :sp)
+                       (sentence-break-parasep-p sb-b)))
+             (sentence-boundary-rule-sb10)))
+         (sentence-boundary-rule-sb11)))
+  :guard-hints (("Goal" :in-theory (enable sentence-boundary-rule-at
+                                           sentence-left-context)))
+  :hooks (:fix))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
 (define sentences-from ((before code-point-listp)
                         (after code-point-listp)
                         (ver versionp))
@@ -640,6 +922,98 @@
 
 ;;;;;;;;;;;;;;;;;;;;
 
+(define sentences-exec ((before code-point-listp)
+                        (after code-point-listp)
+                        (sps natp)
+                        (before-closes code-point-listp)
+                        (before-closes-only code-point-listp)
+                        (lower-ahead-all boolean-listp)
+                        (ver versionp))
+  :guard (and (b* (((mv sps1 before-closes1 before-closes-only1)
+                    (sentence-left-context before ver)))
+                (and (equal sps sps1)
+                     (equal before-closes before-closes1)
+                     (equal before-closes-only before-closes-only1)))
+              (equal lower-ahead-all (sb8-lower-ahead-all after ver)))
+  :returns (sentences code-point-list-listp)
+  :short "The sentences of @(tsee sentences-from),
+          given what the rules SB8 to SB11 look back and ahead for."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "This function is executed in place of @(tsee sentences-from),
+     which goes back over the @('Sp') and the @('Close') code points
+     before each position, and forward from it for rule SB8,
+     in a time that grows with the square of the length
+     of a sequence of such code points.
+     This function keeps the results of @(tsee sentence-left-context)
+     from each position to the next
+     (see @(tsee sentence-left-context-next)),
+     and it is given the results of @(tsee sb8-lower-ahead-p)
+     for all the positions (see @(tsee sb8-lower-ahead-all)):
+     its guard says that its arguments are those results.
+     The theorem @('sentences-exec-is-sentences-from')
+     says that the two functions give the same sentences."))
+  (b* (((when (endp after)) nil)
+       (cp (code-point-fix (car after)))
+       ((mv sps before-closes before-closes-only)
+        (sentence-left-context-next cp
+                                    before
+                                    sps
+                                    before-closes
+                                    before-closes-only
+                                    ver))
+       (before (cons cp (code-point-list-fix before)))
+       (sentences (sentences-exec before
+                                  (cdr after)
+                                  sps
+                                  before-closes
+                                  before-closes-only
+                                  (cdr lower-ahead-all)
+                                  ver))
+       ((when (or (endp sentences)
+                  (sentence-boundary-rule-breaks-p
+                   (sentence-boundary-rule-with-context
+                    before
+                    (cdr after)
+                    sps
+                    before-closes
+                    (cadr lower-ahead-all)
+                    ver))))
+        (cons (list cp) sentences)))
+    (cons (cons cp (car sentences))
+          (cdr sentences)))
+  :verify-guards nil ; done below
+  :hooks nil ; done below
+
+  ///
+
+  (defruled sentences-exec-is-sentences-from
+    (equal (sentences-exec before
+                           after
+                           sps
+                           before-closes
+                           before-closes-only
+                           lower-ahead-all
+                           ver)
+           (sentences-from before after ver))
+    :induct t
+    :enable (sentences-from
+             sentence-boundary-p
+             sentence-boundary-rule-with-context))
+
+  (verify-guards sentences-exec
+    :hints
+    (("Goal"
+      :in-theory
+      (enable sentences-exec-is-sentences-from
+              sentence-left-context-next-of-sentence-left-context))))
+
+  (fty::deffixequiv sentences-exec
+    :hints (("Goal" :in-theory (enable sentences-exec-is-sentences-from)))))
+
+;;;;;;;;;;;;;;;;;;;;
+
 (define sentences ((cps code-point-listp) (ver versionp))
   :returns (sentences code-point-list-listp)
   :short "The sentences of a list of code points,
@@ -652,7 +1026,18 @@
      see @(tsee sentence-boundary-p).
      No sentence is empty,
      and the sentences put together are the list."))
-  (sentences-from nil cps ver)
+  (mbe :logic (sentences-from nil cps ver)
+       :exec (b* (((mv sps before-closes before-closes-only)
+                   (sentence-left-context nil ver)))
+               (sentences-exec nil
+                               cps
+                               sps
+                               before-closes
+                               before-closes-only
+                               (sb8-lower-ahead-all cps ver)
+                               ver)))
+  :guard-hints
+  (("Goal" :in-theory (enable sentences-exec-is-sentences-from)))
   :hooks (:fix)
 
   ///
@@ -696,6 +1081,84 @@
 
 ;;;;;;;;;;;;;;;;;;;;
 
+(define sentence-boundary-rules-exec ((before code-point-listp)
+                                      (after code-point-listp)
+                                      (sps natp)
+                                      (before-closes code-point-listp)
+                                      (before-closes-only code-point-listp)
+                                      (lower-ahead-all boolean-listp)
+                                      (ver versionp))
+  :guard (and (b* (((mv sps1 before-closes1 before-closes-only1)
+                    (sentence-left-context before ver)))
+                (and (equal sps sps1)
+                     (equal before-closes before-closes1)
+                     (equal before-closes-only before-closes-only1)))
+              (equal lower-ahead-all (sb8-lower-ahead-all after ver)))
+  :returns (rules sentence-boundary-rule-listp)
+  :short "The rules of @(tsee sentence-boundary-rules-from),
+          given what the rules SB8 to SB11 look back and ahead for."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "This function is executed
+     in place of @(tsee sentence-boundary-rules-from),
+     as @(tsee sentences-exec) is in place of @(tsee sentences-from).
+     The theorem
+     @('sentence-boundary-rules-exec-is-sentence-boundary-rules-from')
+     says that the two functions give the same rules."))
+  (b* (((when (or (endp after) (endp (cdr after)))) nil)
+       (cp (code-point-fix (car after)))
+       ((mv sps before-closes before-closes-only)
+        (sentence-left-context-next cp
+                                    before
+                                    sps
+                                    before-closes
+                                    before-closes-only
+                                    ver))
+       (before (cons cp (code-point-list-fix before))))
+    (cons (sentence-boundary-rule-with-context before
+                                               (cdr after)
+                                               sps
+                                               before-closes
+                                               (cadr lower-ahead-all)
+                                               ver)
+          (sentence-boundary-rules-exec before
+                                        (cdr after)
+                                        sps
+                                        before-closes
+                                        before-closes-only
+                                        (cdr lower-ahead-all)
+                                        ver)))
+  :guard-hints
+  (("Goal"
+    :in-theory
+    (enable sentence-left-context-next-of-sentence-left-context)))
+  :hooks nil ; done below
+
+  ///
+
+  (defruled sentence-boundary-rules-exec-is-sentence-boundary-rules-from
+    (equal (sentence-boundary-rules-exec before
+                                         after
+                                         sps
+                                         before-closes
+                                         before-closes-only
+                                         lower-ahead-all
+                                         ver)
+           (sentence-boundary-rules-from before after ver))
+    :induct t
+    :enable (sentence-boundary-rules-from
+             sentence-boundary-rule-with-context))
+
+  (fty::deffixequiv sentence-boundary-rules-exec
+    :hints
+    (("Goal"
+      :in-theory
+      (enable
+       sentence-boundary-rules-exec-is-sentence-boundary-rules-from)))))
+
+;;;;;;;;;;;;;;;;;;;;
+
 (define sentence-boundary-rules ((cps code-point-listp) (ver versionp))
   :returns (rules sentence-boundary-rule-listp)
   :short "The rules that decide the positions inside a list of code points,
@@ -709,7 +1172,20 @@
      see @(tsee sentence-boundary-rule-at).
      These are the rules that the comments of
      the file @('SentenceBreakTest.txt') give."))
-  (sentence-boundary-rules-from nil cps ver)
+  (mbe :logic (sentence-boundary-rules-from nil cps ver)
+       :exec (b* (((mv sps before-closes before-closes-only)
+                   (sentence-left-context nil ver)))
+               (sentence-boundary-rules-exec nil
+                                             cps
+                                             sps
+                                             before-closes
+                                             before-closes-only
+                                             (sb8-lower-ahead-all cps ver)
+                                             ver)))
+  :guard-hints
+  (("Goal"
+    :in-theory
+    (enable sentence-boundary-rules-exec-is-sentence-boundary-rules-from)))
   :hooks (:fix))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;

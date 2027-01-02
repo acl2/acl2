@@ -360,6 +360,117 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
+; Characters that are all at one level are one isolating run sequence:
+; see BIDI-RESOLVE-SEQUENCES-FROM-WHEN-ONE-LEVEL.
+; Its bracket pairs are found without a search for the sequences.
+
+(local
+ (define up-to-induction (position n)
+   (if (< (nfix position) (nfix n))
+       (up-to-induction (+ 1 (nfix position)) n)
+     nil)
+   :measure (nfix (- (nfix n) (nfix position)))
+   :hints (("Goal" :in-theory (enable nfix fix natp o-p o-finp o<)))
+   :verify-guards nil
+   :hooks nil))
+
+(defrulel position-range-of-0-and-len-under-iff
+  (iff (position-range 0 (len x))
+       (consp x))
+  :expand ((len x)
+           (position-range 0 0)
+           (position-range 0 (+ 1 (len (cdr x)))))
+  :enable nfix)
+
+(defrulel bidi-directed-pairs-from-when-one-level-and-not-first
+  (implies (and (bidi-leveled-chars-one-level-p lchars)
+                (equal n (len lchars))
+                (natp position)
+                (< 0 position))
+           (equal (bidi-directed-pairs-from position lchars paragraph-level)
+                  nil))
+  :induct (up-to-induction position n)
+  :enable (up-to-induction
+           bidi-sequence-start-p-when-one-level
+           nfix
+           natp)
+  :expand (bidi-directed-pairs-from position lchars paragraph-level))
+
+(defruled bidi-directed-pairs-from-when-one-level
+  (implies (and (bidi-leveled-chars-one-level-p lchars)
+                (consp lchars))
+           (equal (bidi-directed-pairs-from 0 lchars paragraph-level)
+                  (b* ((level (bidi-leveled-char->level (car lchars)))
+                       (sos (bidi-level-direction
+                             (max level (nfix paragraph-level)))))
+                    (directed-bracket-pairs-at
+                     (bidi-sequence-directed-pairs
+                      (bidi-leveled-char-list-classes lchars)
+                      (bidi-leveled-char-list-brackets lchars)
+                      sos
+                      level)
+                     (position-range 0 (len lchars))))))
+  :expand (bidi-directed-pairs-from 0 lchars paragraph-level)
+  :enable (bidi-sequence-directed-pairs-at
+           bidi-sequence-start-p-when-one-level
+           bidi-sequence-from-when-one-level
+           bidi-leveled-chars-at-of-position-range-of-all
+           level-of-bidi-leveled-char-at-when-one-level
+           consp-of-position-range-of-0
+           car-of-position-range-of-0
+           max
+           len))
+
+(define bidi-directed-pairs ((lchars bidi-leveled-char-listp)
+                             (paragraph-level natp))
+  :returns (dpairs directed-bracket-pair-listp)
+  :short "The bracket pairs of the isolating run sequences of a paragraph,
+          each with the direction that rule N0 gives it,
+          without a search for the sequences
+          when the characters are all at one level."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "This function is executed
+     in place of @(tsee bidi-directed-pairs-from),
+     which finds the sequences by positions in the list,
+     in a time that grows with the square of the length of the paragraph.
+     The two give the same pairs:
+     this is the theorem
+     @('bidi-directed-pairs-is-bidi-directed-pairs-from').")
+   (xdoc::p
+    "When the characters that are left after rule X9
+     all have the same explicit level,
+     they are one isolating run sequence
+     (see @(see bidi-resolve-sequences-from-when-one-level)),
+     and the pairs are those of that sequence
+     (theorem @('bidi-directed-pairs-from-when-one-level')).
+     When the characters have more than one level,
+     this function calls @(tsee bidi-directed-pairs-from).")
+   (xdoc::p
+    "This function is this library's own."))
+  (b* (((unless (and (consp lchars)
+                     (bidi-leveled-chars-one-level-p lchars)))
+        (bidi-directed-pairs-from 0 lchars paragraph-level))
+       (level (bidi-leveled-char->level (car lchars)))
+       (sos (bidi-level-direction (max level (lnfix paragraph-level)))))
+    (directed-bracket-pairs-at
+     (bidi-sequence-directed-pairs (bidi-leveled-char-list-classes lchars)
+                                   (bidi-leveled-char-list-brackets lchars)
+                                   sos
+                                   level)
+     (position-range 0 (len lchars))))
+  :hooks (:fix)
+
+  ///
+
+  (defrule bidi-directed-pairs-is-bidi-directed-pairs-from
+    (equal (bidi-directed-pairs lchars paragraph-level)
+           (bidi-directed-pairs-from 0 lchars paragraph-level))
+    :enable bidi-directed-pairs-from-when-one-level))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
 (define bidi-paragraph-directed-pairs ((chars bidi-char-listp)
                                        (paragraph-level natp))
   :returns (dpairs directed-bracket-pair-listp)
@@ -386,10 +497,10 @@
         (bidi-explicit-levels originals paragraph-level))
        (lchars (bidi-remove-by-x9
                 (bidi-leveled-chars chars explicit-levels classes))))
-    (directed-bracket-pairs-at (bidi-directed-pairs-from 0
-                                                         lchars
-                                                         paragraph-level)
-                               (bidi-kept-positions originals 0)))
+    (directed-bracket-pairs-at
+     (mbe :logic (bidi-directed-pairs-from 0 lchars paragraph-level)
+          :exec (bidi-directed-pairs lchars paragraph-level))
+     (bidi-kept-positions originals 0)))
   :hooks (:fix))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -456,6 +567,81 @@
 
 ;;;;;;;;;;;;;;;;;;;;
 
+(defrulel bidi-bracket-overflow-from-p-when-one-level-and-not-first
+  (implies (and (bidi-leveled-chars-one-level-p lchars)
+                (equal n (len lchars))
+                (natp position)
+                (< 0 position))
+           (not (bidi-bracket-overflow-from-p position
+                                              lchars
+                                              paragraph-level)))
+  :induct (up-to-induction position n)
+  :enable (up-to-induction
+           bidi-sequence-start-p-when-one-level
+           nfix
+           natp)
+  :expand (bidi-bracket-overflow-from-p position lchars paragraph-level))
+
+(defruled bidi-bracket-overflow-from-p-when-one-level
+  (implies (and (bidi-leveled-chars-one-level-p lchars)
+                (consp lchars))
+           (equal (bidi-bracket-overflow-from-p 0 lchars paragraph-level)
+                  (b* ((level (bidi-leveled-char->level (car lchars)))
+                       (sos (bidi-level-direction
+                             (max level (nfix paragraph-level)))))
+                    (bidi-bracket-pairs-overflow-p
+                     (bidi-resolve-weak-types
+                      (bidi-leveled-char-list-classes lchars)
+                      sos)
+                     (bidi-leveled-char-list-brackets lchars)))))
+  :expand (bidi-bracket-overflow-from-p 0 lchars paragraph-level)
+  :enable (bidi-sequence-bracket-overflow-at-p
+           bidi-sequence-start-p-when-one-level
+           bidi-sequence-from-when-one-level
+           bidi-leveled-chars-at-of-position-range-of-all
+           level-of-bidi-leveled-char-at-when-one-level
+           consp-of-position-range-of-0
+           car-of-position-range-of-0
+           max
+           len))
+
+(define bidi-bracket-overflow-p ((lchars bidi-leveled-char-listp)
+                                 (paragraph-level natp))
+  :returns (yes/no booleanp)
+  :short "Check if the search for the bracket pairs gives up
+          in an isolating run sequence of a paragraph,
+          without a search for the sequences
+          when the characters are all at one level."
+  :long
+  (xdoc::topstring
+   (xdoc::p
+    "This function is executed
+     in place of @(tsee bidi-bracket-overflow-from-p),
+     as @(tsee bidi-directed-pairs) is
+     in place of @(tsee bidi-directed-pairs-from).
+     The two give the same result:
+     this is the theorem
+     @('bidi-bracket-overflow-p-is-bidi-bracket-overflow-from-p').
+     This function is this library's own."))
+  (b* (((unless (and (consp lchars)
+                     (bidi-leveled-chars-one-level-p lchars)))
+        (bidi-bracket-overflow-from-p 0 lchars paragraph-level))
+       (level (bidi-leveled-char->level (car lchars)))
+       (sos (bidi-level-direction (max level (lnfix paragraph-level)))))
+    (bidi-bracket-pairs-overflow-p
+     (bidi-resolve-weak-types (bidi-leveled-char-list-classes lchars) sos)
+     (bidi-leveled-char-list-brackets lchars)))
+  :hooks (:fix)
+
+  ///
+
+  (defrule bidi-bracket-overflow-p-is-bidi-bracket-overflow-from-p
+    (equal (bidi-bracket-overflow-p lchars paragraph-level)
+           (bidi-bracket-overflow-from-p 0 lchars paragraph-level))
+    :enable bidi-bracket-overflow-from-p-when-one-level))
+
+;;;;;;;;;;;;;;;;;;;;
+
 (define bidi-paragraph-bracket-overflow-p ((chars bidi-char-listp)
                                            (paragraph-level natp))
   :returns (yes/no booleanp)
@@ -480,5 +666,6 @@
         (bidi-explicit-levels originals paragraph-level))
        (lchars (bidi-remove-by-x9
                 (bidi-leveled-chars chars explicit-levels classes))))
-    (bidi-bracket-overflow-from-p 0 lchars paragraph-level))
+    (mbe :logic (bidi-bracket-overflow-from-p 0 lchars paragraph-level)
+         :exec (bidi-bracket-overflow-p lchars paragraph-level)))
   :hooks (:fix))
