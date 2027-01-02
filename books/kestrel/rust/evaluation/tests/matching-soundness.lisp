@@ -145,7 +145,8 @@
 (defun map-ok-p (map locals)
   (local-map-of-types-p map locals *types* *sigs*))
 
-(defconst *map* (omap::update "b" 0 (omap::update "p" 1 nil)))
+(defconst *map*
+  (omap::update "b" (pointer 0 nil) (omap::update "p" (pointer 1 nil) nil)))
 
 (defconst *outer* (list (a-local "b" (type-bool)) (a-local "p" *pair*)))
 
@@ -153,7 +154,7 @@
 (assert! (map-ok-p *map* (append *outer* (list (a-local "b" *u8*)))))
 (assert! (not (map-ok-p *map* (cons (a-local "b" *u8*) *outer*))))
 (assert! (not (map-ok-p *map* (list (a-local "c" (type-bool))))))
-(assert! (not (map-ok-p (omap::update "" 0 nil) nil)))
+(assert! (not (map-ok-p (omap::update "" (pointer 0 nil) nil) nil)))
 (assert! (map-ok-p nil nil))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -248,7 +249,8 @@
        ((when erp) erp)
        ((mv & st) (eval-state-enter-scope (eval-state-initial)))
        (st (change-eval-state st :memory mem))
-       (place (make-deferred-place :allocation allocation :steps nil))
+       (place (make-deferred-place :start (pointer allocation nil)
+                                   :steps nil))
        ((mv stop? candidates) (match-candidates arms place st env))
        ((when stop?) (stop-kind stop?)))
     (if (match-candidate-list-of-types-p candidates arms type *types* env)

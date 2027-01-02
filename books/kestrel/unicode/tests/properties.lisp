@@ -1828,6 +1828,114 @@
 
 (test (not (mixed-number-systems-p '(#x31 #x2163) *v17*)))
 
+; The unlikely sequences of combining marks.
+; U+0301 COMBINING ACUTE ACCENT and U+20DD COMBINING ENCLOSING CIRCLE
+; are nonspacing marks; U+093E DEVANAGARI VOWEL SIGN AA is a spacing mark.
+
+(test (nonspacing-mark-p #x301 *v17*))
+(test (nonspacing-mark-p #x20DD *v17*))
+(test (not (nonspacing-mark-p #x93E *v17*)))
+(test (not (nonspacing-mark-p #x61 *v17*)))
+(test (equal (leading-nonspacing-marks '(#x301 #x20DD #x93E #x300) *v17*)
+             '(#x301 #x20DD)))
+
+; The same mark twice in a row, after a letter;
+; two enclosing marks; two spacing marks, which are not counted;
+; the same mark on two letters.
+
+(test (doubled-nonspacing-mark-p '(#x65 #x301 #x301) *v16*))
+(test (doubled-nonspacing-mark-p '(#x65 #x301 #x301) *v17*))
+(test (doubled-nonspacing-mark-p '(#x65 #x301 #x301) *v18*))
+(test (doubled-nonspacing-mark-p '(#x31 #x20DD #x20DD) *v17*))
+(test (not (doubled-nonspacing-mark-p '(#x915 #x93E #x93E) *v17*)))
+(test (not (doubled-nonspacing-mark-p '(#x61 #x301 #x62 #x301) *v17*)))
+(test (not (repeated-nonspacing-mark-p '(#x61 #x301 #x62 #x301) *v17*)))
+(test (not (doubled-nonspacing-mark-p nil *v17*)))
+(test (not (doubled-nonspacing-mark-p '(#x301) *v17*)))
+
+; An acute accent, a grave accent and an acute accent again:
+; the same mark twice among marks in a row, but not twice in a row.
+
+(test (not (doubled-nonspacing-mark-p '(#x61 #x301 #x300 #x301) *v17*)))
+(test (repeated-nonspacing-mark-p '(#x61 #x301 #x300 #x301) *v16*))
+(test (repeated-nonspacing-mark-p '(#x61 #x301 #x300 #x301) *v17*))
+(test (repeated-nonspacing-mark-p '(#x61 #x301 #x300 #x301) *v18*))
+(test (repeated-nonspacing-mark-p '(#x65 #x301 #x301) *v17*))
+(test (not (repeated-nonspacing-mark-p '(#x61 #x301 #x300 #x302) *v17*)))
+
+; The checks depend on the normalization form.
+; U+00E9 and an acute accent are in Normalization Form C,
+; with one nonspacing mark; Normalization Form D has the accent twice.
+
+(test (equal (nfc '(#x65 #x301 #x301) *v17*) '(#xE9 #x301)))
+(test (equal (nfd '(#xE9 #x301) *v17*) '(#x65 #x301 #x301)))
+(test (not (doubled-nonspacing-mark-p '(#xE9 #x301) *v16*)))
+(test (not (doubled-nonspacing-mark-p '(#xE9 #x301) *v17*)))
+(test (not (doubled-nonspacing-mark-p '(#xE9 #x301) *v18*)))
+(test (not (repeated-nonspacing-mark-p '(#xE9 #x301) *v17*)))
+(test (doubled-nonspacing-mark-p (nfd '(#xE9 #x301) *v16*) *v16*))
+(test (doubled-nonspacing-mark-p (nfd '(#xE9 #x301) *v17*) *v17*))
+(test (doubled-nonspacing-mark-p (nfd '(#xE9 #x301) *v18*) *v18*))
+
+; U+0341 COMBINING ACUTE TONE MARK is a canonical equivalent
+; of the acute accent.
+
+(test (not (doubled-nonspacing-mark-p '(#x301 #x341) *v17*)))
+(test (doubled-nonspacing-mark-p (nfd '(#x301 #x341) *v17*) *v17*))
+
+; U+0344 COMBINING GREEK DIALYTIKA TONOS twice is a doubled mark
+; whose Normalization Form D has no doubled mark, but a repeated one.
+
+(test (doubled-nonspacing-mark-p '(#x344 #x344) *v17*))
+(test (equal (nfd '(#x344 #x344) *v17*) '(#x308 #x301 #x308 #x301)))
+(test (not (doubled-nonspacing-mark-p (nfd '(#x344 #x344) *v17*) *v17*)))
+(test (repeated-nonspacing-mark-p (nfd '(#x344 #x344) *v17*) *v17*))
+
+; More than four nonspacing marks in a row: five accents are,
+; and four are not.
+
+(test (long-nonspacing-mark-run-p '(#x61 #x300 #x301 #x302 #x303 #x304)
+                                  *v17*))
+(test (not (long-nonspacing-mark-run-p '(#x61 #x300 #x301 #x302 #x303)
+                                       *v17*)))
+(test (not (long-nonspacing-mark-run-p nil *v17*)))
+
+; Four nonspacing marks, a spacing mark and a nonspacing mark.
+
+(test (not (long-nonspacing-mark-run-p
+            '(#x61 #x300 #x301 #x302 #x303 #x93E #x304) *v17*)))
+
+; U+1EAD, with a dot below and a circumflex, and three more marks
+; are in Normalization Form C, with three nonspacing marks;
+; Normalization Form D has five.
+
+(test (equal (nfd '(#x1EAD #x304 #x306 #x308) *v17*)
+             '(#x61 #x323 #x302 #x304 #x306 #x308)))
+(test (equal (nfc '(#x61 #x323 #x302 #x304 #x306 #x308) *v17*)
+             '(#x1EAD #x304 #x306 #x308)))
+(test (not (long-nonspacing-mark-run-p '(#x1EAD #x304 #x306 #x308) *v16*)))
+(test (not (long-nonspacing-mark-run-p '(#x1EAD #x304 #x306 #x308) *v17*)))
+(test (not (long-nonspacing-mark-run-p '(#x1EAD #x304 #x306 #x308) *v18*)))
+(test (long-nonspacing-mark-run-p (nfd '(#x1EAD #x304 #x306 #x308) *v16*)
+                                  *v16*))
+(test (long-nonspacing-mark-run-p (nfd '(#x1EAD #x304 #x306 #x308) *v17*)
+                                  *v17*))
+(test (long-nonspacing-mark-run-p (nfd '(#x1EAD #x304 #x306 #x308) *v18*)
+                                  *v18*))
+
+; A Burmese syllable with a spacing mark and four nonspacing marks,
+; and a Tibetan stack of a letter and eight nonspacing marks,
+; seven of them subjoined letters.
+
+(test (not (long-nonspacing-mark-run-p
+            '(#x101C #x103B #x103E #x102D #x102F #x1037) *v17*)))
+(test (not (repeated-nonspacing-mark-p
+            '(#x101C #x103B #x103E #x102D #x102F #x1037) *v17*)))
+(test (long-nonspacing-mark-run-p
+       '(#xF67 #xF90 #xFB5 #xFA8 #xFB3 #xFBA #xFBC #xFBB #xF82) *v17*))
+(test (not (repeated-nonspacing-mark-p
+            '(#xF67 #xF90 #xFB5 #xFA8 #xFB3 #xFBA #xFBC #xFBB #xF82) *v17*)))
+
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 ; Identifier chunks.

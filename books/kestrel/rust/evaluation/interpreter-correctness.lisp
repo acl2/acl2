@@ -589,31 +589,39 @@
     (b* (((eval-env env) env)
          ((when (endp candidates)) nil)
          ((match-candidate candidate) (car candidates))
-         ((rust$::match-arm arm) candidate.arm))
+         ((rust$::match-arm arm) candidate.arm)
+         ((mv scope st) (eval-state-enter-scope st)))
       (rust$::conditions-option-case
        arm.guard
-       :none (list (make-match-candidate-derivation
-                    :guard nil
-                    :body (derive-match-body candidate.way
-                                             arm.body
-                                             ext
-                                             env
-                                             st
-                                             fuel)))
+       :none (b* (((mv stop? locals st)
+                   (bindings-allocate candidate.way scope env.locals st)))
+               (list (make-match-candidate-derivation
+                      :guard nil
+                      :body (derive-match-body stop?
+                                               arm.body
+                                               ext
+                                               (change-eval-env env
+                                                                :locals locals
+                                                                :scope scope)
+                                               st
+                                               fuel))))
        :some
        (b* (((unless (rust$::conditions-case arm.guard.val :expression)) nil)
             (guard-expr
              (rust$::conditions-expression->expression arm.guard.val))
-            ((mv scope st) (eval-state-enter-scope st))
+            (refs (pattern-binding-list-by-ref t candidate.way))
+            (values (pattern-binding-list-by-ref nil candidate.way))
             ((mv stop? locals st)
-             (bindings-allocate candidate.way scope env.locals st))
+             (bindings-allocate refs scope env.locals st))
             ((when stop?)
              (list (make-match-candidate-derivation :guard nil :body nil)))
+            (guard-locals (bindings-places values locals))
+            ((mv guard-scope st) (eval-state-enter-scope st))
             (guard (derive-expression guard-expr
                                       nil
                                       (change-eval-env env
-                                                       :locals locals
-                                                       :scope scope)
+                                                       :locals guard-locals
+                                                       :scope guard-scope)
                                       st
                                       fuel))
             ((expression-derivation guard) guard)
@@ -624,22 +632,27 @@
           :value
           (b* (((when (and (val-case guard.outcome.value :bool)
                            (val-bool->value guard.outcome.value)))
-                (list (make-match-candidate-derivation
-                       :guard guard
-                       :body (derive-match-body candidate.way
-                                                arm.body
-                                                ext
-                                                env
-                                                st
-                                                fuel)))))
+                (b* (((mv stop? locals st)
+                      (bindings-allocate values scope locals st)))
+                  (list (make-match-candidate-derivation
+                         :guard guard
+                         :body (derive-match-body
+                                stop?
+                                arm.body
+                                ext
+                                (change-eval-env env
+                                                 :locals locals
+                                                 :scope scope)
+                                st
+                                fuel))))))
             (cons (make-match-candidate-derivation :guard guard :body nil)
                   (derive-match-candidate-list (cdr candidates)
                                                ext
                                                env
-                                               st
+                                               (eval-state-exit-scope st)
                                                fuel))))))))
 
-  (define derive-match-body ((way pattern-binding-listp)
+  (define derive-match-body ((stop? stop-optionp)
                              (body rust$::expressionp)
                              (ext extension-optionp)
                              (env eval-envp)
@@ -648,16 +661,9 @@
     :returns (deriv? expression-derivation-optionp)
     :measure (interpreter-measure fuel (expression-parts-size body) 2)
     :short "The derivation of a run for the body of an arm of a @('match'),
-            or none if the bindings stop."
-    (b* (((eval-env env) env)
-         ((mv scope st) (eval-state-enter-scope st))
-         ((mv stop? locals st) (bindings-allocate way scope env.locals st))
-         ((when stop?) nil))
-      (derive-expression body
-                         ext
-                         (change-eval-env env :locals locals :scope scope)
-                         st
-                         fuel)))
+            or none if making the bindings stopped."
+    (b* (((when (stop-option-fix stop?)) nil))
+      (derive-expression body ext env st fuel)))
 
   ;;;;;;;;;;;;;;;;;;;;
 
@@ -960,7 +966,7 @@
    (declare (xargs :mode :program))
    (if (endp fns)
        nil
-     (cons `(:free (fuel deriv deriv? derivs outcome new-st)
+     (cons `(:free (stop? fuel deriv deriv? derivs outcome new-st)
                    (,(car fns) ,@(acl2::formals (car fns) world)))
            (expand-calls (cdr fns) world)))))
 
@@ -973,6 +979,12 @@
      `(:expand ,(expand-calls fns world)))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(defrulel stop-option-fix-when-stop
+  (implies stop?
+           (equal (stop-option-fix stop?)
+                  (stop-fix stop?)))
+  :enable stop-option-fix)
 
 ; A stop that is not one of Rust is not caught:
 ; it goes through loops, labeled blocks, and functions.
@@ -1088,19 +1100,19 @@
                                                         fuel))))
       :flag interpret-match-candidate-list)
     (defthm interpret-match-body-of-more-fuel
-      (b* (((mv outcome &) (interpret-match-body way body ext env st fuel)))
+      (b* (((mv outcome &) (interpret-match-body stop? body ext env st fuel)))
         (implies (and (natp fuel)
                       (natp extra)
                       (not (equal outcome
                                   (expression-outcome-stop
                                    (stop-out-of-fuel)))))
-                 (equal (interpret-match-body way
+                 (equal (interpret-match-body stop?
                                               body
                                               ext
                                               env
                                               st
                                               (+ extra fuel))
-                        (interpret-match-body way body ext env st fuel))))
+                        (interpret-match-body stop? body ext env st fuel))))
       :flag interpret-match-body)
     (defthm interpret-infinite-loop-of-more-fuel
       (b* (((mv outcome &) (interpret-infinite-loop label block env st fuel)))
@@ -1320,10 +1332,10 @@
       :flag derive-match-candidate-list)
     (defthm interpret-match-body-sound
       (b* (((mv outcome new-st)
-            (interpret-match-body way body ext env st fuel))
-           (deriv? (derive-match-body way body ext env st fuel)))
+            (interpret-match-body stop? body ext env st fuel))
+           (deriv? (derive-match-body stop? body ext env st fuel)))
         (implies (expression-outcome-of-rust-p outcome)
-                 (match-body-evaluation-p way
+                 (match-body-evaluation-p stop?
                                           body
                                           ext
                                           env
@@ -1524,7 +1536,7 @@
      (candidates ext env st)
      expression-outcome-of-rust-p)
    (def-of-larger-fuel interpret-match-body
-     (way body ext env st)
+     (stop? body ext env st)
      expression-outcome-of-rust-p)
    (def-of-larger-fuel interpret-infinite-loop
      (label block env st)
@@ -1624,8 +1636,8 @@
     (defthm interpret-match-body-complete
       (b* ((fuel (expression-derivation-option-count deriv?))
            ((mv outcome1 new-st1)
-            (interpret-match-body way body ext env st fuel)))
-        (implies (and (match-body-evaluation-p way
+            (interpret-match-body stop? body ext env st fuel)))
+        (implies (and (match-body-evaluation-p stop?
                                                body
                                                ext
                                                env

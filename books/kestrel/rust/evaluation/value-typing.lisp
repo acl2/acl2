@@ -387,25 +387,32 @@
   :short "The type of a place, whose dereferences are not done yet,
           given the types of the allocations."
   (place-steps-target-type (deferred-place->steps place)
-                           (deferred-place->allocation place)
+                           (deferred-place->start place)
                            alloc-types
                            declarations)
   :prepwork
   ((define place-steps-target-type ((steps place-step-listp)
-                                    (allocation natp)
+                                    (start pointerp)
                                     (alloc-types type-listp)
                                     (declarations typing-envp))
      :returns (type? type-optionp)
      :short "The type of the place to which some steps lead
-             from an allocation."
+             from a pointer."
      :long
      (xdoc::topstring
       (xdoc::p
-       "A step into a variant of an enumeration has no type:
+       "The type of the place that the pointer points to must have values
+        (see @(tsee pointer-of-type-p)).
+        A step into a variant of an enumeration has no type:
         only a pattern goes there, not an expression."))
-     (b* (((when (endp steps)) (type-list-nth allocation alloc-types))
+     (b* ((sigs (typing-env->sigs declarations))
+          ((when (endp steps))
+           (b* ((type? (pointer-target-type start alloc-types sigs)))
+             (and type?
+                  (type-with-values-p type? sigs)
+                  type?)))
           (outer? (place-steps-target-type (cdr steps)
-                                           allocation
+                                           start
                                            alloc-types
                                            declarations))
           ((unless outer?) nil)
@@ -413,9 +420,7 @@
        (place-step-case
         step
         :part (and (not (pointer-step-case step.step :variant-field))
-                   (type-step outer?
-                              step.step
-                              (typing-env->sigs declarations)))
+                   (type-step outer? step.step sigs))
         :named-field (type-case
                       outer?
                       :struct (b* (((mv found fields)
@@ -1607,11 +1612,8 @@
 
 (defruledl place-steps-pointer-of-type
   (b* (((mv stop? pointer)
-        (place-steps-pointer steps allocation st declarations))
-       (type? (place-steps-target-type steps
-                                       allocation
-                                       alloc-types
-                                       declarations))
+        (place-steps-pointer steps start st declarations))
+       (type? (place-steps-target-type steps start alloc-types declarations))
        (sigs (typing-env->sigs declarations)))
     (implies (and (eval-state-of-types-p st alloc-types sigs)
                   type?)
@@ -1622,17 +1624,15 @@
                                               type?
                                               alloc-types
                                               sigs)))))
-  :induct (place-steps-pointer steps allocation st declarations)
+  :induct (place-steps-pointer steps start st declarations)
   :enable (place-steps-pointer place-steps-target-type)
   :prep-lemmas
-  ((defrule pointer-of-type-p-of-allocation-in-state
-     (implies (and (eval-state-of-types-p st alloc-types sigs)
-                   (type-list-nth allocation alloc-types))
-              (pointer-of-type-p (pointer allocation nil)
-                                 (type-list-nth allocation alloc-types)
-                                 alloc-types
-                                 sigs))
-     :enable eval-state-of-types-p)
+  ((defrule pointer-of-type-p-of-pointer-target-type
+     (b* ((type? (pointer-target-type pointer alloc-types sigs)))
+       (implies (and type?
+                     (type-with-values-p type? sigs))
+                (pointer-of-type-p pointer type? alloc-types sigs)))
+     :enable pointer-of-type-p)
    (defrule memory-read-pointer-of-type-in-state
      (b* (((mv stop? new-pointer)
            (memory-read-pointer pointer (eval-state->memory st))))
@@ -1664,7 +1664,7 @@
                                               sigs)))))
   :use ((:instance place-steps-pointer-of-type
                    (steps (deferred-place->steps place))
-                   (allocation (deferred-place->allocation place)))
+                   (start (deferred-place->start place)))
         (:instance pointer-of-type-p-when-same-type-erase-mut
                    (pointer (mv-nth 1 (place-pointer place st declarations)))
                    (type1 (place-target-type place alloc-types declarations))
@@ -1725,16 +1725,28 @@
         (:instance type-parts-of-type-erase-mut (type type2)))
   :disable (type-kind-of-type-erase-mut type-parts-of-type-erase-mut))
 
-(defrule place-of-type-p-of-allocation
-  :short "The place of an allocation has its type."
-  (implies (type-list-nth allocation alloc-types)
-           (place-of-type-p (make-deferred-place :allocation allocation
-                                                 :steps nil)
-                            (type-list-nth allocation alloc-types)
+(defrule place-of-type-p-of-pointer
+  :short "The place that a pointer points to has the type of the pointer."
+  (implies (pointer-of-type-p pointer
+                              type
+                              alloc-types
+                              (typing-env->sigs declarations))
+           (place-of-type-p (make-deferred-place :start pointer :steps nil)
+                            type
                             alloc-types
                             declarations))
-  :enable (place-of-type-p place-target-type place-steps-target-type)
-  :disable type-list-nth-under-iff)
+  :use ((:instance type-with-values-p-of-type-erase-mut
+                   (sigs (typing-env->sigs declarations)))
+        (:instance type-with-values-p-of-type-erase-mut
+                   (type (pointer-target-type pointer
+                                              alloc-types
+                                              (typing-env->sigs declarations)))
+                   (sigs (typing-env->sigs declarations))))
+  :enable (pointer-of-type-p
+           place-of-type-p
+           place-target-type
+           place-steps-target-type)
+  :disable type-with-values-p-of-type-erase-mut)
 
 (defrule place-of-type-p-of-dereference
   :short "The place that a reference refers to has the referenced type."

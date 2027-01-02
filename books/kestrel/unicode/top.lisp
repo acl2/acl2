@@ -99,6 +99,7 @@
 (include-book "confusable-kinds")
 (include-book "bidi-confusable-kinds")
 (include-book "mixed-numbers")
+(include-book "unlikely-mark-sequences")
 (include-book "restriction-levels")
 (include-book "potential-mixed-script-confusables")
 (include-book "identifier-chunks")
@@ -391,6 +392,12 @@
       and whether its digits are of one system:
       see @(see mixed-script-detection)
       and @(see mixed-number-detection).")
+    (xdoc::li
+     "Two of the optional checks of the same specification
+      for unlikely sequences of combining marks:
+      the same nonspacing mark twice,
+      and more than four nonspacing marks in a row:
+      see @(see unlikely-mark-sequences).")
     (xdoc::li
      "The restriction levels of the same specification,
       from ASCII-Only to Unrestricted,
@@ -1172,6 +1179,11 @@
       @('kestrel/unicode/mixed-numbers')
       for @(tsee mixed-number-systems-p),
       which loads @('decimal-digits');
+      @('kestrel/unicode/unlikely-mark-sequences')
+      for @(tsee doubled-nonspacing-mark-p),
+      @(tsee repeated-nonspacing-mark-p)
+      and @(tsee long-nonspacing-mark-run-p),
+      which loads @('general-category');
       @('kestrel/unicode/restriction-levels')
       for @(tsee detect-restriction-level) and @(tsee scripts-cover-p),
       which loads @('mixed-scripts') and @('identifier-status');
@@ -2101,6 +2113,7 @@
                     confusable-detection
                     mixed-script-detection
                     mixed-number-detection
+                    unlikely-mark-sequences
                     restriction-level-detection
                     potential-mixed-script-confusables
                     joining-control-contexts

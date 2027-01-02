@@ -9,7 +9,8 @@ It has: code points, the identifier and white space
 properties, normalization, scripts, the bidirectional classes and controls,
 the bidirectional algorithm, the properties that say which characters are
 safe in identifiers, the detection of strings that look alike or that
-mix scripts, the restriction levels of identifiers (UTS #39), the
+mix scripts, the restriction levels of identifiers and two optional
+checks for unlikely sequences of combining marks (UTS #39), the
 characters that the Rust crate `unicode-security` calls
 potential mixed-script confusables, the names of the characters with
 their aliases, the
@@ -373,6 +374,7 @@ this library only.
 | `bidi-confusable-kinds` | The three classes of confusable strings for every list of code points and each direction of the paragraph, defined with `bidi-confusable-p`.  The proof that they agree with those of `confusable-kinds` on the lists that satisfy their guard. |
 | `mixed-scripts` | Mixed-script detection: the augmented script set of a code point, the resolved script set of a list (`resolved-script-set`), and whether a list is single-script (`single-script-p`). |
 | `mixed-numbers` | Mixed-number detection: whether a list has decimal digits of more than one system (`mixed-number-systems-p`). |
+| `unlikely-mark-sequences` | Two of the three optional checks of UTS #39, Section 5.4, for unlikely sequences of combining marks, on a list of code points as it is given: the same nonspacing mark twice, which is read in two ways, as a mark directly followed by itself (`doubled-nonspacing-mark-p`) and as a mark that is there again among the nonspacing marks that directly follow it (`repeated-nonspacing-mark-p`), and more than four nonspacing marks in a row (`long-nonspacing-mark-run-p`), where a nonspacing mark has the `General_Category` `Mn` or `Me` (`nonspacing-mark-p`); with the proofs that the second reading finds whatever the first one finds, and that a check that finds something in a list finds it in every list that starts or ends with that list. |
 | `restriction-levels` | The restriction levels of UTS #39, from ASCII-Only to Unrestricted, with the identifier profile as a parameter (`detect-restriction-level`); the sets of scripts that cover a list (`scripts-cover-p`) and the Recommended scripts of UAX #31 (`recommended-scripts`), which they use; and the proof that the logical process of UTS #39 computes them (`detect-restriction-level-by-process-correct`). |
 | `potential-mixed-script-confusables` | The characters that the Rust crate `unicode-security` calls potential mixed-script confusables (`potential-mixed-script-confusable-p`), which the crate derives from the prototypes, `Identifier_Status` and `Script` by rules of its own.  The set of each version is computed from the rules when the book is certified, with the proof that it is the set that the rules give. |
 | `identifier-chunks` | The identifier word boundaries of UTS #55 (`identifier-word-boundary-p`) and the chunks of an identifier (`identifier-chunks`), with the proofs that the chunks put together are the identifier and that no chunk is empty. |
@@ -384,12 +386,12 @@ this library only.
 | `source-code-ordering` | The order in which a line of source code is displayed, of UTS #55, Section 4.1, for a line given as a list of atoms (`source-atom`), each with its code points and its kind (`source-atom-kind`: whitespace, comment content, numeric, other); how a computer language cuts its text into atoms is not in the library.  The basic ordering of Section 4.1.2 (`basic-ordering-display`, `basic-ordering-order`, `basic-ordering-levels`): the atoms from left to right or from right to left (`atom-order`), each displayed by the Unicode Bidirectional Algorithm as a paragraph of its own, whose direction is that of the atoms, left to right for a numeric atom, and that of the first strong character for a comment content atom (`source-atom-direction`).  The equivalent isolate insertion of Section 4.1.2.1 (`basic-ordering-with-isolates`) and the order in which the algorithm displays the line with the isolates (`basic-ordering-with-isolates-order`), with the levels that it gives (`basic-ordering-with-isolates-levels`) and the check that two lists of levels give each character the same direction (`source-levels-same-directions-p`).  The two lines that UTS #55 gives as examples, for which the two orders are the same (`basic-ordering-examples`), and seven lines for which they differ (`basic-ordering-with-isolates-differences`).  Nested languages (Section 4.1.3) and literal text with interspersed syntax (Section 4.1.4) are not modeled. |
 | `source-code-ordering-theorem` | The proofs that the Unicode Bidirectional Algorithm, after the equivalent isolate insertion of UTS #55, Section 4.1.2.1, displays the characters of a line in the order of the basic ordering, and each character in the same direction, for every line that meets three conditions (`isolate-insertion-conditions-p`, `basic-ordering-with-isolates-order-when-conditions`, `basic-ordering-with-isolates-levels-when-conditions`).  The first two are on each atom displayed alone, as a paragraph (`isolate-insertion-closed-atoms-p`).  The embeddings, the overrides and the isolates of the atom end in it (`bidi-closed-code-points-p`): an embedding or an override may end with the atom, an isolate has its `PDI` in the atom, each `PDI` of the atom closes an isolate of the atom, the atom has no character of the class `B`, and no character that starts an embedding, an override or an isolate is at an embedding level above 119.  And the white space and the isolate formatting characters at the end of the atom have its paragraph embedding level as their explicit level: they are in no embedding, override or isolate of the atom (`bidi-white-end-at-paragraph-level-p`).  The third condition: for each atom in which rule L1 gives the paragraph embedding level of the line to a character (`bidi-reset-by-rule-l1-p`), that level is the paragraph embedding level of the atom displayed alone and the level of the order of the atoms.  An atom may have characters that rule X9 removes, such as U+200C ZERO WIDTH NON-JOINER and U+200D ZERO WIDTH JOINER, of the class `BN`.  The second theorem says that each character has, in the two displays, levels that are both even or both odd, or no level in both (`source-levels-same-directions-p`): it is displayed in the same direction, and with a mirrored glyph in both or in neither.  The theorems hold for both orders of the atoms, for the three directions of the paragraph and in each version.  Another theorem gives the paragraph embedding level of the line with the isolates, for every line whose atoms meet the first two conditions (`isolate-insertion-paragraph-level`, `bidi-paragraph-embedding-level-of-basic-ordering-with-isolates`).  The two lines that UTS #55 gives as examples meet the conditions, and so do a line with U+200D in an identifier and two lines whose comment has two Hebrew letters in an embedding or in an isolate with its `PDI`; the seven lines of `basic-ordering-with-isolates-differences` do not; and a line whose comment has an isolate without its `PDI` does not meet them and has the same two orders (`isolate-insertion-conditions-of-examples`).  A check that is run by hand gives evidence on wider conditions (`tools/isolate-insertion-check`, see "Validation").  A line no atom of which has an explicit directional formatting character or a paragraph separator (`isolate-insertion-unformatted-atoms-p`) meets the first two conditions, so that for such a line the two theorems need only the third (`isolate-insertion-reset-condition-p`, `basic-ordering-with-isolates-order-when-unformatted`, `basic-ordering-with-isolates-levels-when-unformatted`); the paragraph separators are U+000A, U+000D, U+001C to U+001E, U+0085 and U+2029 in each version (`bidi-class-is-paragraph-separator`). |
 | `source-code-nested-ordering` | The display of a line of source code with nested computer languages (UTS #55, Section 4.1.3) and the ordering for literal text with interspersed syntax (Section 4.1.4), for a line given with its structure, which the library does not compute.  The text of a line, or of a part of a line, in one computer language (`nested-text`) is a list of atoms, for a language in the basic ordering, or a list of runs (`nested-run`), each literal text or a syntactic element, with the direction of the text if the language gives one; an atom (`nested-atom`) is an atom of the basic ordering or has a text in a nested language; a syntactic element is a list of atoms.  The equivalent isolate insertion of Section 4.1.2.1 with its step for an atom in a nested language, and that of Section 4.1.4.1 (`nested-text-with-isolates`); the order and the levels that the Unicode Bidirectional Algorithm then gives the characters of the line (`nested-ordering-with-isolates-order`, `nested-ordering-with-isolates-levels`); and the order described without isolates where UTS #55 does so (`nested-ordering-order`): an atom with a nested text in the basic ordering is displayed as the atoms of that text, and literal text with interspersed syntax by its isolate insertion.  For a line of atoms of the basic ordering these are the functions of `source-code-ordering`, and the insertion inserts characters and changes nothing else; both are proved.  Nothing is proved about when the two orders are the same; the tests have the examples of the two sections, which are displayed in the order in which the HTML of the specification displays them. |
-| `source-code-plain-text` | The conversion of source code to plain text of UTS #55, Section 5.2 (`plain-text-conversion-of-lines`, `plain-text-conversion-of-atoms`): the algorithm that takes U+200E LEFT-TO-RIGHT MARK and U+200F RIGHT-TO-LEFT MARK out of the whitespace atoms, puts a U+200E after an atom that ends with a character written from right to left, at the first place where it can be put, puts U+2068 FIRST STRONG ISOLATE at the start of a comment that starts with such a character, ends the isolates, the embeddings and the overrides that a comment leaves open, and reports the lines that it cannot convert.  A line is a list of atoms, each with whether a mark can be put before it without a change of the meaning of the program (`conversion-atom`), and the character that ends the line (`conversion-line`), since both depend on the computer language.  The tests of the algorithm on an atom are functions of their own (`atom-starts-right-to-left-p`, `atom-ends-right-to-left-p`, `unmatched-embedding-initiators`, `plain-text-conversion-of-comment`).  The diagnostic of Section 5.1.6 (`directional-formatting-warning-p`): whether some atom of a line that is followed by a character that is not a paragraph separator has an isolate initiator without a matching `PDI`, or an embedding initiator, in no isolate, without a matching `PDF`; this is the condition of two errors of the algorithm.  That the algorithm is idempotent is proved in `source-code-plain-text-theorem`.  What UTS #55 says of the display of the converted text is not proved; a check that is run by hand evaluates it on small lines (`tools/plain-text-conversion-check`, see "Validation"), and four kinds of lines are converted without an error and are not displayed in the basic ordering as plain text (see "Issues found in the specifications and in other software"). |
+| `source-code-plain-text` | The conversion of source code to plain text of UTS #55, Section 5.2 (`plain-text-conversion-of-lines`, `plain-text-conversion-of-atoms`): the algorithm that takes U+200E LEFT-TO-RIGHT MARK and U+200F RIGHT-TO-LEFT MARK out of the whitespace atoms, puts a U+200E after an atom that ends with a character written from right to left, at the first place where it can be put, puts U+2068 FIRST STRONG ISOLATE at the start of a comment that starts with such a character, ends the isolates, the embeddings and the overrides that a comment leaves open, and reports the lines that it cannot convert.  A line is a list of atoms, each with whether a mark can be put before it without a change of the meaning of the program (`conversion-atom`), and the character that ends the line (`conversion-line`), since both depend on the computer language.  The tests of the algorithm on an atom are functions of their own (`atom-starts-right-to-left-p`, `atom-ends-right-to-left-p`, `unmatched-embedding-initiators`, `plain-text-conversion-of-comment`).  The diagnostic of Section 5.1.6 (`directional-formatting-warning-p`): whether some atom of a line that is followed by a character that is not a paragraph separator has an isolate initiator without a matching `PDI`, or an embedding initiator, in no isolate, without a matching `PDF`; this is the condition of two errors of the algorithm.  That the algorithm is idempotent is proved in `source-code-plain-text-theorem`.  What UTS #55 says of the display of the converted text is not proved; a check that is run by hand evaluates it on small lines (`tools/plain-text-conversion-check`, see "Validation"), and four kinds of lines are converted without an error and are not displayed in the basic ordering as plain text (see "Issues found in the specifications and in other software").  The text of a list of lines, with the characters that end them, is `conversion-line-list-code-points`. |
 | `source-code-plain-text-theorem` | Three theorems about that conversion, for the lines each of whose atoms has a code point, has no paragraph separator, and, if it is a whitespace atom, can have a mark put before it (`conversion-atom-regular-p`, `conversion-atoms-regular-p`, `conversion-lines-regular-p`).  The conversion of a converted line gives the same atoms and the same value of the variable `Needs_LRM` after the line (`plain-text-conversion-of-atoms-idempotent`); the conversion of converted lines gives the same lines (`plain-text-conversion-of-lines-idempotent`); and a line that is converted without an error has, after the conversion, no atom for which the diagnostic of Section 5.1.6 warns (`no-directional-formatting-warning-after-conversion`).  The tests have, for each of the three conditions, a line that meets the two others and for which the first theorem does not hold. |
 | `source-code-plain-text-brackets` | The check of UTS #55, Section 5.2.1, for a line of source code that is displayed as plain text (`plain-text-bracket-warning-p`): whether a bracket pair that rule N0 of the Unicode Bidirectional Algorithm sets to `R`, in the line as a paragraph from left to right, has its two brackets in two atoms (`plain-text-directed-bracket-pairs`, `directed-pairs-across-atoms`, `positions-in-one-atom-p`).  The section gives the check for the lines in which a delimiter with a closing bracket, before which no mark can be put, is paired with an opening bracket of the text before it: the conversion emits no error for them, and they are displayed in another order as plain text.  Nothing is proved about the check.  A check that is run by hand counts the lines of two small atoms with brackets that are displayed in another order as plain text and that the check passes (`tools/plain-text-conversion-check`, see "Validation" and "Issues found in the specifications and in other software"). |
 | `source-code-plain-text-corrected` | A variant of that conversion with four changes, which is this library's own and is not in UTS #55 (`corrected-plain-text-conversion-of-lines`, `corrected-plain-text-conversion-of-line`, `corrected-plain-text-conversion-of-atoms`).  Each change is for a rule of the Unicode Bidirectional Algorithm that reaches from one atom into the next.  The test of the end of an atom, after which a mark is asked for, also stops at a character of the class `AN` (`atom-needs-mark-after-p`): for the characters between two numbers a number acts as a character from right to left (rule N1).  The test of the start of an atom before which no mark can be put also stops at an override (`atom-starts-other-direction-p`), which raises the level as an embedding does (rules X4 and X5).  Such an atom is also an error if it starts with a nonspacing mark or a European terminator (`atom-starts-attached-p`), which rules W1 and W5 join to the text before them.  And a converted line is an error if, as plain text, a bracket of an atom with a character from right to left is paired with a bracket of another atom, or if the search for the bracket pairs gives up (`plain-text-bracket-error-p`).  On the lines of the checks that are run by hand, a line that this conversion converts without an error is displayed as plain text in the order of the specification; the first three changes are each needed, and the check of the bracket pairs also reports lines that are displayed in that order (see "Validation").  The three functions take a flag, `marks-only`, with which a comment content atom stays as it is and a whitespace atom that has only marks becomes one U+200E (see `source-code-plain-text-marks-only`). |
 | `source-code-plain-text-corrected-theorem` | Six theorems about the display of a line after that conversion, with and without its flag, for a line without explicit directional formatting (see "Theorems").  A plain line whose atoms are self-contained segments is displayed as plain text in the basic ordering (`plain-text-display-when-self-contained-atoms`).  The atoms that the loop over the atoms gives without an error are self-contained segments, under conditions (`corrected-plain-text-conversion-gives-self-contained-atoms`).  The two together (`plain-text-display-after-corrected-conversion`).  For a plain line, the check of the bracket pairs that the conversion makes is the negation of the condition on the bracket pairs of those theorems (`plain-text-bracket-error-p-when-plain`).  And so the theorem for the conversion of a line, whose error is that of the loop or that of the check (`plain-text-display-after-corrected-conversion-of-line`).  Its conditions: the atoms are regular, the converted line is plain (`bidi-plain-p`), each converted atom with a character from right to left asks for a mark after it (`conversion-atoms-end-right-to-left-p`), and each comment content atom is a paragraph from left to right alone (`comment-atoms-left-to-right-p`).  The first three theorems have the condition on the bracket pairs as a hypothesis (`conversion-atoms-brackets-apart-p`).  A line with a comment written from right to left is not plain after the conversion without the flag, and is outside the theorems.  The sixth theorem has no condition on the comments: a plain line whose atoms are self-contained segments is displayed as plain text in the basic ordering of its atoms with each comment content atom as an atom of the kind other, which is the basic ordering with each comment from left to right (`plain-text-display-when-self-contained-atoms-as-other`, `conversion-atom-list-comments-as-other`). |
-| `source-code-plain-text-marks-only` | The conversion that puts nothing but marks into the text, which is this library's own and is not in UTS #55 (`marks-only-plain-text-conversion-of-lines`, `marks-only-plain-text-conversion-of-line`): the conversion of `source-code-plain-text-corrected` with its flag.  UTS #55 puts U+2068, U+2069 and U+202C into comments, which a compiler can reject there, and the text of a comment can be part of a token; this conversion leaves each comment as it is.  Besides the error, each line has a note, which says that a comment content atom of the line is a paragraph from right to left alone (`conversion-line-list-comment-notes`): the basic ordering displays that comment from right to left, and the converted line displays it from left to right.  Two theorems, under the conditions of the theorems of `source-code-plain-text-corrected-theorem` but for the one on the comments: a line that is converted without an error is displayed as plain text in the basic ordering with each comment from left to right (`plain-text-display-after-marks-only-conversion-of-line`); and without a note, in the basic ordering (`plain-text-display-after-marks-only-conversion-of-line-without-note`).  A whitespace atom that has only marks becomes one U+200E, where UTS #55 makes it empty: by UAX #31, Section 4.1, a mark is allowed only where two lexical elements have a boundary without it, and in a language in which a mark is white space that separates two tokens an empty atom would join them. |
+| `source-code-plain-text-marks-only` | The conversion that puts nothing but marks into the text, which is this library's own and is not in UTS #55 (`marks-only-plain-text-conversion-of-lines`, `marks-only-plain-text-conversion-of-line`): the conversion of `source-code-plain-text-corrected` with its flag.  UTS #55 puts U+2068, U+2069 and U+202C into comments, which a compiler can reject there, and the text of a comment can be part of a token; this conversion leaves each comment as it is.  Besides the error, each line has a note, which says that a comment content atom of the line is a paragraph from right to left alone (`conversion-line-list-comment-notes`): the basic ordering displays that comment from right to left, and the converted line displays it from left to right.  Two theorems, under the conditions of the theorems of `source-code-plain-text-corrected-theorem` but for the one on the comments: a line that is converted without an error is displayed as plain text in the basic ordering with each comment from left to right (`plain-text-display-after-marks-only-conversion-of-line`); and without a note, in the basic ordering (`plain-text-display-after-marks-only-conversion-of-line-without-note`).  A whitespace atom that has only marks becomes one U+200E, where UTS #55 makes it empty: by UAX #31, Section 4.1, a mark is allowed only where two lexical elements have a boundary without it, and in a language in which a mark is white space that separates two tokens an empty atom would join them. The converted text is the text with three changes only, by a theorem without conditions (`code-points-of-marks-only-plain-text-conversion-of-lines`, and `code-points-of-corrected-plain-text-conversion-of-atoms` for a line): a whitespace atom loses its U+200E and its U+200F; a whitespace atom that had nothing else becomes one U+200E; and one U+200E is put before some of the atoms that allow a mark, which `marks-only-conversion-marks-of-lines` gives (`conversion-line-list-code-points-with-marks` makes the changes in the text, from the places of the marks).  So the converted text and the text are the same apart from U+200E and U+200F, whatever the lines are (`remove-implicit-marks-of-marks-only-plain-text-conversion-of-lines`).  For a computer language, this is the ground for a proof that the conversion changes nothing but white space.  The check by enumeration of `tools/plain-text-conversion-check` takes this conversion too (see "Validation"). |
 | `bidi-trailing-classes`, `bidi-closed-explicit`, `bidi-sequence-levels`, `bidi-isolated-blocks`, `bidi-closed-blocks`, `source-code-ordering-segments`, `source-code-ordering-closed-blocks` | The steps of that proof, which `source-code-ordering-theorem` includes locally: white space and isolate formatting characters at the end of an isolating run sequence get the embedding level when eos has its direction; rules X1 to X8 give each character of a closed text inside an isolate its explicit level in the text alone plus an even number; the levels after rule X10 of the characters of a level that has only white space and isolate formatting characters, of a range of characters whose isolates are matched in it, between lower levels, and of the white space at the end of a paragraph; the definitions of a line made of an isolate initiator, blocks that are each in an isolate, and a `PDI`; the levels that the algorithm gives to such a line when the contents of the blocks are closed, in terms of the characters that rule X9 keeps; the comparison, on each pair of those characters, of the order of display of the line with the basic ordering of its blocks, and the same comparison for the levels; and the order and the levels of all the characters of the line, from those of the characters that rule X9 keeps. |
 | `grapheme-clusters` | The rules of UAX #29, Section 3.1.1, for the boundaries of grapheme clusters (`grapheme-boundary-rule-at`, `grapheme-boundary-p`), with the form of rule GB9c of each version, and the extended grapheme clusters of a list of code points (`grapheme-clusters`), with the proofs that no cluster is empty, that the clusters put together are the list, and that the clusters are the pieces between the positions whose rules make a boundary (`grapheme-pieces`).  The legacy grapheme clusters (`legacy-grapheme-boundary-p`, `legacy-grapheme-clusters`), whose rules leave out GB9a, GB9b and GB9c, with the proof that every boundary of the extended clusters is a boundary of the legacy ones. |
 | `grapheme-clusters-normalization` | The grapheme clusters of canonically equivalent lists (UAX #29, Section 3): the proof that for a list without U+21AE the clusters of its NFD form are the NFD forms of its clusters, for the extended clusters (`grapheme-clusters-of-nfd`) and the legacy ones (`legacy-grapheme-clusters-of-nfd`), so that canonical equivalents without U+21AE have clusters that are canonical equivalents one by one, and a list with U+21AE for which that fails.  The features of UAX #29, Section 6.1: no boundary between two nonspacing marks, nor between a base character and a nonspacing mark after it, in both variants. |
@@ -1568,6 +1570,24 @@ About confusable strings and mixed scripts (UTS #39):
 - `traditional-han-with-latin-in-resolved-script-set-when-latin`: from
   Unicode 18.0.0 on, a resolved script set that has Latin also has
   `Hntl`, so no list has the resolved script set `{Latn}`.
+
+About the unlikely sequences of combining marks (UTS #39, Section 5.4):
+
+- `repeated-nonspacing-mark-p-when-doubled-nonspacing-mark-p`: a list in
+  which a nonspacing mark is directly followed by the same mark has a
+  nonspacing mark that is there again among the nonspacing marks that
+  directly follow it, so the second reading of the check forbids
+  whatever the first one forbids.
+- `doubled-nonspacing-mark-p-of-append`,
+  `repeated-nonspacing-mark-p-of-append`,
+  `long-nonspacing-mark-run-p-of-append`: when a check finds something
+  in one of two lists, it finds it in the two lists put together.
+- `repeated-nonspacing-mark-exec-in-terms-of-repeated-nonspacing-mark-p`:
+  the pass over the list by which `repeated-nonspacing-mark-p` is
+  executed, which keeps the nonspacing marks of the sequence that it is
+  in, finds a mark that is one of the kept ones exactly when the
+  definition does or a nonspacing mark at the start of the list is one
+  of the marks that it was given.
 
 About the restriction levels (UTS #39, Section 5.2):
 
@@ -3036,6 +3056,7 @@ supported version, and nothing else of this library.
 | `bidi-single-script-confusable-p`, `bidi-mixed-script-confusable-p`, `bidi-whole-script-confusable-p` | `bidi-confusable-kinds` | `bidi-skeleton`, `confusable-kinds`, and the books that those load | the tables of those books |
 | `code-point-augmented-script-set`, `resolved-script-set`, `single-script-p`, `mixed-script-p`; the types `writing-system` and `script-set` | `mixed-scripts` | `scripts`, and the books that it loads | `scripts`, `script-extensions` |
 | `decimal-digit-zeros`, `mixed-number-systems-p` | `mixed-numbers` | `decimal-digits`, and the books that it loads | `unicode-data` |
+| `nonspacing-mark-p`, `doubled-nonspacing-mark-p`, `repeated-nonspacing-mark-p`, `long-nonspacing-mark-run-p`, `leading-nonspacing-marks` | `unlikely-mark-sequences` | `general-category`, and the books that it loads | `derived-general-category` |
 | `detect-restriction-level`, `detect-restriction-level-by-process`, `restriction-level-qualifies-p`, `scripts-cover-p`, `recommended-scripts`; the type `restriction-level` | `restriction-levels` | `mixed-scripts`, `identifier-status`, and the books that those load | the tables of those books |
 | `potential-mixed-script-confusable-p`, `potential-mixed-script-confusable-ranges` | `potential-mixed-script-confusables` | `confusables`, `identifier-status`, `scripts`, `range-operations`, and the books that those load | `confusables`, `identifier-status`, `identifier-type`, `scripts`, `script-extensions` |
 | `identifier-word-boundary-p`, `identifier-chunks` | `identifier-chunks` | `general-category`, `scripts`, `range-operations`, and the books that those load | `derived-general-category`, `scripts`, `script-extensions` |
@@ -3050,7 +3071,7 @@ supported version, and nothing else of this library.
 | `nested-text-with-isolates`, `nested-ordering-with-isolates-order`, `nested-ordering-with-isolates-levels`, `nested-ordering-order`, `nested-text-code-points`, `text-isolate`; the types `nested-text`, `nested-atom`, `nested-run` and `paragraph-direction-option` | `source-code-nested-ordering` | `source-code-ordering`, and the books that it loads | the tables of those books |
 | `corrected-plain-text-conversion-of-lines`, `corrected-plain-text-conversion-of-line`, `corrected-plain-text-conversion-of-atoms`, `plain-text-bracket-error-p`, `plain-text-bracket-overflow-p`, `atom-needs-mark-after-p`, `atom-starts-other-direction-p`, `atom-starts-attached-p` | `source-code-plain-text-corrected` | `source-code-plain-text-brackets`, `right-to-left-free`, and the books that those load | the tables of those books |
 | `conversion-atom-list-segments`, `conversion-atom-list-comments-as-other`, `conversion-atoms-end-right-to-left-p`, `conversion-atoms-brackets-apart-p`, `comment-atoms-left-to-right-p`, `bidi-segments-closed-from-p`; the six theorems of `corrected-plain-text-conversion-display` | `source-code-plain-text-corrected-theorem` | `source-code-plain-text-corrected`, `source-code-plain-text-theorem`, `bidi-self-contained`, and the books that those load | the tables of those books |
-| `marks-only-plain-text-conversion-of-lines`, `marks-only-plain-text-conversion-of-line`, `conversion-line-list-comment-notes`; the two theorems of `marks-only-plain-text-conversion` | `source-code-plain-text-marks-only` | `source-code-plain-text-corrected-theorem`, and the books that it loads | the tables of those books |
+| `marks-only-plain-text-conversion-of-lines`, `marks-only-plain-text-conversion-of-line`, `conversion-line-list-comment-notes`, `marks-only-conversion-marks-of-lines`, `marks-only-conversion-marks-of-atoms`, `conversion-line-list-code-points-with-marks`, `conversion-atom-list-code-points-with-marks`, `conversion-atom-code-points-with-mark`; the theorems of `marks-only-plain-text-conversion` | `source-code-plain-text-marks-only` | `source-code-plain-text-corrected-theorem`, and the books that it loads | the tables of those books |
 | `plain-text-bracket-warning-p`, `plain-text-directed-bracket-pairs`, `directed-pairs-across-atoms`, `directed-pairs-with-direction-p`, `positions-in-one-atom-p` | `source-code-plain-text-brackets` | `source-code-plain-text`, `bidi-bracket-pair-directions`, and the books that those load | the tables of those books |
 | `bidi-paragraph-directed-pairs`, `bidi-paragraph-bracket-overflow-p`, `bidi-n0-pair-direction`, `bidi-sequence-directed-pairs`, `bidi-kept-positions`, `directed-bracket-pair-list-pairs`; the type `directed-bracket-pair`; the theorem `bidi-n0-pair-in-terms-of-direction` | `bidi-bracket-pair-directions` | `bidi-resolved-levels`, and the books that it loads | the tables of those books |
 | The two theorems of `bidi-plain-bracket-pairs` | `bidi-plain-bracket-pairs` | `bidi-bracket-pair-directions`, `bidi-confinement`, and the books that those load | the tables of those books |
@@ -4523,7 +4544,12 @@ takes time quadratic in the length of the text.
   letter each, where a mark is put before the comment.  And two
   errors: a comment with an isolate that is not closed before other
   atoms, and a comment that starts with a Hebrew letter right after a
-  Hebrew letter.
+  Hebrew letter.  The places of the marks of that string and comment,
+  and the converted text from them; a mark that is wanted before an atom
+  that does not allow one, which is not put; white space with marks,
+  with and without a mark put before it; and two lines with U+000B
+  between them, where the mark that the first line needs is put on the
+  second.
 - `source-code-plain-text-brackets`: the check of UTS #55, Section 5.2.1.
   The string of that section, delimited by a quotation mark and a
   parenthesis, whose text has an opening parenthesis after a Hebrew
@@ -7723,6 +7749,10 @@ without the characters that are not seen.
  nil (unicode::version-v18.0.0))
 (unicode::plain-text-conversion-check-classes-of-three
  t (unicode::version-v18.0.0))
+(unicode::plain-text-conversion-check-classes
+ :marks-only (unicode::version-v18.0.0))
+(unicode::plain-text-conversion-check-classes-of-three
+ :marks-only (unicode::version-v18.0.0))
 ```
 
 The first check is on the 66,564 lines of two atoms among 258: whitespace
@@ -7910,6 +7940,38 @@ the check of the bracket pairs, plays no part in it.  The tests
 changes, a line that needs it.  The test of the start of a comment
 content atom is that of UTS #55 in both columns.
 
+With `:marks-only`, the fourth check takes the conversion that puts
+only marks into the text (`source-code-plain-text-marks-only`), which
+leaves each comment as it is.  The converted line as plain text is
+compared with the two descriptions of the basic ordering in which each
+comment content atom of the converted line is displayed from left to
+right, and, for the lines without a note, with the two descriptions of
+the basic ordering itself.  The counts are the same for the three
+versions:
+
+| Lines | Two atoms | Three atoms of one character |
+|-------|-----------|------------------------------|
+| All | 2,313,441 | 328,509 |
+| With an error | 1,491,489 | 203,793 |
+| Whose converted line a second conversion changes | 0 | 0 |
+| Without an error, displayed in another order as plain text than with the isolates and each comment from left to right | 144 | 0 |
+| Of those, in which no atom has a `PDI` that matches no isolate initiator of the atom | 0 | 0 |
+| Without an error, displayed in another order as plain text than with each atom alone and each comment from left to right | 0 | 0 |
+| Without an error, displayed in another order than both | 0 | 0 |
+| Without an error, with a note | 69,936 | 9,126 |
+| Without an error and without a note, displayed in another order than both descriptions of the basic ordering | 0 | 0 |
+| Without an error, without such a `PDI` or a comment that ends with white space, with a different appearance after the conversion | 0 | 0 |
+
+So the conversion that puts only marks converts none of these lines
+without an error that is displayed, as plain text, in another order
+than the basic ordering with each comment from left to right, and none
+without a note that is displayed in another order than the basic
+ordering.  The two theorems of `source-code-plain-text-marks-only`
+say this under conditions, and the check has all the lines, with
+and without those conditions.  Of the lines of two atoms, 189,837 more
+are errors than with the changes: without the isolates, nothing can be
+put into a comment.
+
 A run of the first check takes about five seconds for a version, a
 run of the second about two, a run of the third about twenty and ten
 for its two sets of lines, and a run of the fourth about forty-five
@@ -7917,8 +7979,8 @@ and fifteen.  When the book is certified, it runs the first check on
 the 3,072 cases whose atoms have one character, the second on the 841
 lines of two atoms, with `nil` and with `t`, the third on the 13,924
 lines whose atoms have U+05D0 and the parentheses only, and the fourth
-on the 4,761 lines of two atoms of one character, with `nil` and with
-`t`, in 18.0.0.
+on the 4,761 lines of two atoms of one character, with `nil`, with
+`t` and with `:marks-only`, in 18.0.0.
 
 ## Issues found in the specifications and in other software
 
@@ -7936,6 +7998,7 @@ UTS #55 is at revision 5, of 2024, which has no proposed update.
 UTS #18 is at revision 25, of 2025-01-16, which was the latest one on
 2026-12-24; its items were checked on 2026-12-10, and the item about
 its Annex D on 2026-12-24.
+The item about Section 5.4 of UTS #39 was checked on 2027-01-01.
 
 ### In the documents and the data of Unicode
 
@@ -8984,6 +9047,28 @@ its Annex D on 2026-12-24.
   regular expression has no quantifier on a part that can match the
   empty stretch, each of the eight engines has the list of one of the
   three (see "Comparison with independent implementations").
+- UTS #39, Section 5.4, lists among its optional checks one for unlikely
+  sequences of combining marks, which forbids sequences of the same
+  nonspacing mark and sequences of more than four nonspacing marks.  It
+  does not say in which normalization form the text is checked, and the
+  answer depends on the form.  U+00E9 U+0301 is in NFC and has one
+  nonspacing mark; its NFD, U+0065 U+0301 U+0301, has the same mark
+  twice.  U+1EAD U+0304 U+0306 U+0308 is in NFC and has three nonspacing
+  marks in a row; its NFD has five.  The other way, U+0344 U+0344 is the
+  same mark twice, and in its NFD, U+0308 U+0301 U+0308 U+0301, no mark
+  is directly followed by itself.  So a check of the text as it is given,
+  or of its NFC, lets through a doubled accent, which is what the check
+  is there to forbid; the security profile for email addresses of
+  Section 3.3 states the same two conditions for a part of an address
+  that it requires to be in NFC.  The first check can also be read in two
+  ways.  Section 3.3 words it as two of the same nonspacing marks in a
+  sequence, that is, a mark directly followed by the same mark.  The
+  words of Section 5.4 also fit a sequence of nonspacing marks in which
+  some mark is there more than once, such as U+0301 U+0300 U+0301.  The
+  library has both readings, on a list of code points as it is given
+  (`doubled-nonspacing-mark-p`, `repeated-nonspacing-mark-p`), and the
+  second check (`long-nonspacing-mark-run-p`); the examples are tests in
+  `tests/properties`.
 
 ### In RFC 5893, which UTS #46 applies
 
@@ -9102,6 +9187,23 @@ the Python Language Reference documents the language Python.
   is Mongolian, is Moderately Restrictive for ICU and Minimally
   Restrictive by the specification.  See "Comparison with independent
   implementations", above.
+- ICU and the repeated nonspacing marks.  The check `USPOOF_INVISIBLE`
+  of the spoof checker of ICU, which its header describes as finding
+  several occurrences of the same nonspacing mark, is not the check of
+  UTS #39, Section 5.4, as that section words it, in three ways: it
+  checks the NFD of the text; it counts as nonspacing marks the
+  characters whose `General_Category` is `Mn`, and not the ones of `Me`,
+  which the specification includes; and it finds a mark that is there
+  again anywhere among the nonspacing marks in a row, not only directly
+  after itself.  ICU has no check for more than four nonspacing marks in
+  a row.  With ICU 74.2, which has Unicode 15.1.0, the check finds
+  U+00E9 U+0301, U+0061 U+0301 U+0300 U+0301, U+0061 U+0301 U+0341 and
+  U+0061 U+0344 U+0344; it does not find U+0031 U+20DD U+20DD, two
+  enclosing circles, nor U+0061 followed by the twelve marks from U+0300
+  to U+030B.  The code is the same in `icu4c/source/i18n/uspoof.cpp` on
+  the main branch of ICU on 2026-12-22 (commit 37111b8).  By that code, apart
+  from the characters of `Me`, what ICU finds is what
+  `repeated-nonspacing-mark-p` finds in the NFD of the text.
 - The Python Language Reference, in the documentation of Python 3.15.2,
   Section 2.5.4.5, "Named Unicode character", says that `\N{name}` in a
   string literal denotes the character with that name, and that the
@@ -9955,6 +10057,13 @@ its simple case folding and a lookup in a tree map.  The closure of a
 set under case tests each of the about 3,000 code points that match
 another one against the ranges of the set: for `print` of 18.0.0, which
 has 737 ranges, `simple-case-closed-p` takes about a tenth of a second.
+The checks for unlikely sequences of combining marks look at each code
+point a few times at most, but for `repeated-nonspacing-mark-p`, which
+compares each nonspacing mark with the earlier ones of its sequence up to
+the first one that it finds again: these are all different, so they are
+at most the 2,072 nonspacing marks of 17.0.0.  A text of 26,949 code
+points that has the 2,072 marks, each once, after each of 13 letters
+takes 0.09 seconds.
 
 In short, these are the known cases in which a function takes time
 quadratic in the length of its input, or more; each is described above:
@@ -9973,7 +10082,7 @@ quadratic in the length of its input, or more; each is described above:
 - the search for a match of a regular expression, in the length of the
   text.
 
-This list comes from timing: each of the 207 functions that take a list
+This list comes from timing: each of the 211 functions that take a list
 of code points, or a list and a version, on seventeen kinds of text at two
 lengths, and the other main functions on a few kinds at three lengths.
 
@@ -9981,10 +10090,10 @@ The tables of the later versions that are written as changes (see "The
 data") are computed when their books are included: computing the 135
 constants of 17.0.0 and 18.0.0 that are written that way takes 0.09
 seconds and allocates 61 MB.  Including `top` takes about 10 seconds, of
-which about 4 go to the data books, and the certificates of the 503 books
+which about 4 go to the data books, and the certificates of the 504 books
 of the library, the tests included, take about 82 MB.
 
-Certifying all the 503 books from scratch, the tests and the generated
+Certifying all the 504 books from scratch, the tests and the generated
 tables included, takes about seventeen minutes with two jobs
 (`cert.pl -j 2`, SBCL).  The slowest books, apart from the tests, take
 about fifteen to thirty seconds each: `nfkc-case-folding` (which checks

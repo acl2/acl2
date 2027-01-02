@@ -1036,31 +1036,41 @@
           (body (adjusted-part 0 arm-parts))
           (guard-typing (adjusted-part 1 arm-parts))
           (locals (pattern-binding-types arm.pattern scrutinee-type tenv))
-          (tenv1 (env-add-locals locals tenv)))
+          (tenv1 (env-add-locals locals tenv))
+          ((mv scope st) (eval-state-enter-scope st)))
        (rust$::conditions-option-case
         arm.guard
-        :none (match-body-alloc-types candidate.way
-                                      locals
-                                      arm.body
-                                      body
-                                      tenv
-                                      tenv1
-                                      typings
-                                      ext
-                                      env
-                                      st
-                                      at
-                                      fuel)
+        :none
+        (b* (((mv stop? map st)
+              (bindings-allocate candidate.way scope env.locals st)))
+          (match-body-alloc-types stop?
+                                  arm.body
+                                  body
+                                  tenv1
+                                  typings
+                                  ext
+                                  (change-eval-env env
+                                                   :locals map
+                                                   :scope scope)
+                                  st
+                                  (bindings-alloc-types candidate.way
+                                                        locals
+                                                        at)
+                                  fuel))
         :some
         (b* (((unless (rust$::conditions-case arm.guard.val :expression))
               (type-list-fix at))
              (guard (rust$::conditions-expression->expression arm.guard.val))
-             ((mv scope st) (eval-state-enter-scope st))
-             (at (bindings-alloc-types candidate.way locals at))
+             (refs (pattern-binding-list-by-ref t candidate.way))
+             (values (pattern-binding-list-by-ref nil candidate.way))
+             (at (bindings-alloc-types refs locals at))
              ((mv stop? map st)
-              (bindings-allocate candidate.way scope env.locals st))
+              (bindings-allocate refs scope env.locals st))
              ((when stop?) at)
-             (env1 (change-eval-env env :locals map :scope scope))
+             ((mv guard-scope st) (eval-state-enter-scope st))
+             (env1 (change-eval-env env
+                                    :locals (bindings-places values map)
+                                    :scope guard-scope))
              (at (expression-alloc-types guard
                                          guard-typing
                                          tenv1
@@ -1078,18 +1088,22 @@
               at)
              ((when (val-bool->value
                      (expression-outcome-value->value outcome)))
-              (match-body-alloc-types candidate.way
-                                      locals
-                                      arm.body
-                                      body
-                                      tenv
-                                      tenv1
-                                      typings
-                                      ext
-                                      env
-                                      st
-                                      at
-                                      fuel)))
+              (b* (((mv stop? map st)
+                    (bindings-allocate values scope map st)))
+                (match-body-alloc-types stop?
+                                        arm.body
+                                        body
+                                        tenv1
+                                        typings
+                                        ext
+                                        (change-eval-env env
+                                                         :locals map
+                                                         :scope scope)
+                                        st
+                                        (bindings-alloc-types values
+                                                              locals
+                                                              at)
+                                        fuel))))
           (match-candidate-list-alloc-types (cdr candidates)
                                             arms
                                             parts
@@ -1099,15 +1113,13 @@
                                             typings
                                             ext
                                             env
-                                            st
+                                            (eval-state-exit-scope st)
                                             at
                                             fuel)))))
 
-   (define match-body-alloc-types ((way pattern-binding-listp)
-                                   (locals typed-local-listp)
+   (define match-body-alloc-types ((stop? stop-optionp)
                                    (body rust$::expressionp)
                                    (typing adjusted-typingp)
-                                   (outer-env typing-envp)
                                    (tenv typing-envp)
                                    (typings adjusted-typing-listp)
                                    (ext extension-optionp)
@@ -1117,17 +1129,13 @@
                                    (fuel natp))
      :returns (new-at type-listp)
      :measure (interpreter-measure fuel (expression-parts-size body) 2)
-     (b* (((mv scope st) (eval-state-enter-scope st))
-          (at (bindings-alloc-types way locals at))
-          ((mv stop? map st)
-           (bindings-allocate way scope (eval-env->locals env) st))
-          ((when stop?) at))
+     (b* (((when (stop-option-fix stop?)) (type-list-fix at)))
        (expression-alloc-types body
                                typing
                                tenv
                                typings
                                ext
-                               (change-eval-env env :locals map :scope scope)
+                               env
                                st
                                at
                                fuel)))
@@ -1744,14 +1752,13 @@
                             (not (adjusted-typing-list-all-no-value-p
                                   parts))))))))
 
-; Here tenv has the locals of the arm.
+; Here the environments have the locals of the arm,
+; unless making them stopped.
 
 (local
- (define match-body-claim-p ((way pattern-binding-listp)
-                             (locals typed-local-listp)
+ (define match-body-claim-p ((stop? stop-optionp)
                              (body rust$::expressionp)
                              (typing adjusted-typingp)
-                             (outer-env typing-envp)
                              (tenv typing-envp)
                              (typings adjusted-typing-listp)
                              (ext extension-optionp)
@@ -1762,12 +1769,11 @@
    :returns (yes/no booleanp)
    :hooks nil
    :verify-guards nil
-   (b* (((mv outcome new-st) (interpret-match-body way body ext env st fuel))
-        (new-at (match-body-alloc-types way
-                                        locals
+   (b* (((mv outcome new-st)
+         (interpret-match-body stop? body ext env st fuel))
+        (new-at (match-body-alloc-types stop?
                                         body
                                         typing
-                                        outer-env
                                         tenv
                                         typings
                                         ext
@@ -1775,14 +1781,9 @@
                                         st
                                         at
                                         fuel)))
-     (implies (and (run-typed-p outer-env typings env st at)
-                   (equal tenv (env-add-locals locals outer-env))
-                   (typed-local-list-names-valid-p locals)
-                   (pattern-way-of-types-p way
-                                           locals
-                                           at
-                                           (typing-env->sigs
-                                            (eval-env->declarations env)))
+     (implies (and (if (stop-option-fix stop?)
+                       (stop-ends-run-p stop?)
+                     (run-typed-p tenv typings env st at))
                    (adjusted-expression-typing-p body typing tenv))
               (and (expression-result-p outcome
                                         new-st
@@ -2161,11 +2162,9 @@
    (defthm alloc-types-extend-p-of-match-body-alloc-types
      (implies (alloc-types-extend-p at old)
               (alloc-types-extend-p
-               (match-body-alloc-types way
-                                       locals
+               (match-body-alloc-types stop?
                                        body
                                        typing
-                                       outer-env
                                        tenv
                                        typings
                                        ext
@@ -2308,18 +2307,17 @@
                                                st
                                                at
                                                fuel)
-             (match-body-alloc-types way
-                                     locals
-                                     body
-                                     typing
-                                     outer-env
-                                     tenv
-                                     typings
-                                     ext
-                                     env
-                                     st
-                                     at
-                                     fuel)
+             (:free (stop?)
+                    (match-body-alloc-types stop?
+                                            body
+                                            typing
+                                            tenv
+                                            typings
+                                            ext
+                                            env
+                                            st
+                                            at
+                                            fuel))
              (infinite-loop-alloc-types label
                                         block
                                         typing
@@ -4087,13 +4085,13 @@
 ; A value in a place context gets an allocation.
 
 (defrulel place-of-type-p-of-new-allocation
-  (place-of-type-p (deferred-place (len alloc-types) nil)
-                   type
-                   (alloc-types-add type alloc-types)
-                   declarations)
-  :use (:instance place-of-type-p-of-allocation
-                  (allocation (len alloc-types))
-                  (alloc-types (alloc-types-add type alloc-types))))
+  (implies (type-with-values-p type (typing-env->sigs declarations))
+           (place-of-type-p (deferred-place (pointer (len alloc-types) nil)
+                                            nil)
+                            type
+                            (alloc-types-add type alloc-types)
+                            declarations))
+  :enable (pointer-of-type-p pointer-target-type type-at-path))
 
 (defrulel place-claim-p-when-not-local-place
   (implies (and (not (expression-local-place-p expr (eval-env->locals env)))
@@ -4270,19 +4268,17 @@
                              :use use)))
 
 (defrulel place-steps-target-type-when-alloc-types-extend-p
-  (implies (and (place-steps-target-type steps allocation old declarations)
+  (implies (and (place-steps-target-type steps start old declarations)
                 (alloc-types-extend-p alloc-types old))
            (equal (place-steps-target-type steps
-                                           allocation
+                                           start
                                            alloc-types
                                            declarations)
-                  (place-steps-target-type steps
-                                           allocation
-                                           old
-                                           declarations)))
+                  (place-steps-target-type steps start old declarations)))
   :rule-classes nil
-  :induct (place-steps-target-type steps allocation old declarations)
-  :enable place-steps-target-type)
+  :induct (place-steps-target-type steps start old declarations)
+  :enable (place-steps-target-type pointer-target-type)
+  :disable type-list-nth-is-nth)
 
 (defrulel place-of-type-p-when-alloc-types-extend-p
   (implies (and (place-of-type-p place type old declarations)
@@ -4290,7 +4286,7 @@
            (place-of-type-p place type alloc-types declarations))
   :use (:instance place-steps-target-type-when-alloc-types-extend-p
                   (steps (deferred-place->steps place))
-                  (allocation (deferred-place->allocation place)))
+                  (start (deferred-place->start place)))
   :enable (place-of-type-p place-target-type))
 
 (defrulel place-element-of-equal-type
@@ -4361,11 +4357,10 @@
                                         alloc-types
                                         sigs))
              (and (consp (omap::assoc name (local-map-fix map)))
-                  (pointer-of-type-p
-                   (pointer (omap::lookup name (local-map-fix map)) nil)
-                   type?
-                   alloc-types
-                   sigs))))
+                  (pointer-of-type-p (omap::lookup name (local-map-fix map))
+                                     type?
+                                     alloc-types
+                                     sigs))))
   :rule-classes nil
   :use (:instance local-of-type-p-when-local-map-of-types-p
                   (name (path-local-name
@@ -4375,19 +4370,6 @@
            expression-local-place-p
            path-local-name
            local-of-type-p))
-
-(defrulel place-of-type-p-when-pointer-of-type-p
-  (implies (pointer-of-type-p (pointer allocation nil) type alloc-types sigs)
-           (place-of-type-p (deferred-place allocation nil)
-                            type
-                            alloc-types
-                            declarations))
-  :enable (pointer-of-type-p
-           pointer-target-type
-           type-at-path
-           place-of-type-p
-           place-target-type
-           place-steps-target-type))
 
 (def-place-claim :path-expression
   :use (:instance local-place-of-type
@@ -4722,51 +4704,43 @@
 ; The arms of a match.
 
 (defrulel match-body-claim-p-when-parts
-  (b* (((mv scope1 st1) (eval-state-enter-scope st))
-       (at1 (bindings-alloc-types way locals at))
-       ((mv stop? map st2)
-        (bindings-allocate way scope1 (eval-env->locals env) st1)))
-    (implies (implies (not stop?)
-                      (expression-claim-p body
-                                          typing
-                                          tenv
-                                          typings
-                                          ext
-                                          (change-eval-env env
-                                                           :locals map
-                                                           :scope scope1)
-                                          st2
-                                          at1
-                                          fuel))
-             (match-body-claim-p way
-                                 locals
-                                 body
-                                 typing
-                                 outer-env
-                                 tenv
-                                 typings
-                                 ext
-                                 env
-                                 st
-                                 at
-                                 fuel)))
+  (implies (implies (not (stop-option-fix stop?))
+                    (expression-claim-p body
+                                        typing
+                                        tenv
+                                        typings
+                                        ext
+                                        env
+                                        st
+                                        at
+                                        fuel))
+           (match-body-claim-p stop?
+                               body
+                               typing
+                               tenv
+                               typings
+                               ext
+                               env
+                               st
+                               at
+                               fuel))
   :enable (match-body-claim-p
            expression-claim-p
            expression-result-p
            run-typed-p)
-  :expand ((interpret-match-body way body ext env st fuel)
-           (match-body-alloc-types way
-                                   locals
-                                   body
-                                   typing
-                                   outer-env
-                                   tenv
-                                   typings
-                                   ext
-                                   env
-                                   st
-                                   at
-                                   fuel)))
+  :expand ((:free (stop?)
+                  (interpret-match-body stop? body ext env st fuel))
+           (:free (stop?)
+                  (match-body-alloc-types stop?
+                                          body
+                                          typing
+                                          tenv
+                                          typings
+                                          ext
+                                          env
+                                          st
+                                          at
+                                          fuel))))
 
 (defrulel adjusted-match-arm-typing-p-of-adjusted-typing-fix
   (equal (adjusted-match-arm-typing-p arm
@@ -4858,6 +4832,130 @@
                                             type
                                             env))
 
+; The environments in an arm without a guard, in a guard,
+; and in the body after the guard.
+
+(defrulel arm-without-guard-in-env
+  (b* ((locals (pattern-binding-types pattern scrutinee-type tenv))
+       ((mv scope1 st1) (eval-state-enter-scope st))
+       ((mv stop? map st2)
+        (bindings-allocate way scope1 (eval-env->locals env) st1)))
+    (implies (and (run-typed-p tenv typings env st at)
+                  (pattern-typing-p pattern scrutinee-type tenv)
+                  (pattern-way-of-types-p way
+                                          locals
+                                          at
+                                          (typing-env->sigs tenv)))
+             (and (implies stop?
+                           (stop-ends-run-p stop?))
+                  (implies (not stop?)
+                           (run-typed-p (env-add-locals locals tenv)
+                                        typings
+                                        (change-eval-env env
+                                                         :locals map
+                                                         :scope scope1)
+                                        st2
+                                        (bindings-alloc-types way
+                                                              locals
+                                                              at))))))
+  :enable (run-typed-p same-items-p))
+
+(defrulel guard-in-env
+  (b* ((locals (pattern-binding-types pattern scrutinee-type tenv))
+       (refs (pattern-binding-list-by-ref t way))
+       (values (pattern-binding-list-by-ref nil way))
+       ((mv scope1 st1) (eval-state-enter-scope st))
+       ((mv stop? map st2)
+        (bindings-allocate refs scope1 (eval-env->locals env) st1))
+       ((mv scope2 st3) (eval-state-enter-scope st2)))
+    (implies (and (run-typed-p tenv typings env st at)
+                  (pattern-typing-p pattern scrutinee-type tenv)
+                  (pattern-way-of-types-p way
+                                          locals
+                                          at
+                                          (typing-env->sigs tenv)))
+             (and (implies stop?
+                           (stop-ends-run-p stop?))
+                  (implies (not stop?)
+                           (run-typed-p (env-add-locals locals tenv)
+                                        typings
+                                        (change-eval-env
+                                         env
+                                         :locals (bindings-places values map)
+                                         :scope scope2)
+                                        st3
+                                        (bindings-alloc-types refs
+                                                              locals
+                                                              at))))))
+  :enable (run-typed-p same-items-p))
+
+(defrulel body-after-guard-in-env
+  (b* ((locals (pattern-binding-types pattern scrutinee-type tenv))
+       (refs (pattern-binding-list-by-ref t way))
+       (values (pattern-binding-list-by-ref nil way))
+       ((mv scope1 st1) (eval-state-enter-scope st))
+       ((mv refs-stop? refs-map &)
+        (bindings-allocate refs scope1 (eval-env->locals env) st1))
+       ((mv stop? map st2)
+        (bindings-allocate values
+                           scope1
+                           refs-map
+                           (eval-state-exit-scope guard-st))))
+    (implies (and (run-typed-p tenv typings env st at)
+                  (pattern-typing-p pattern scrutinee-type tenv)
+                  (pattern-way-of-types-p way
+                                          locals
+                                          at
+                                          (typing-env->sigs tenv))
+                  (not refs-stop?)
+                  (eval-state-of-types-p guard-st
+                                         guard-at
+                                         (typing-env->sigs
+                                          (eval-env->declarations env)))
+                  (alloc-types-extend-p guard-at
+                                        (bindings-alloc-types refs
+                                                              locals
+                                                              at)))
+             (and (implies stop?
+                           (stop-ends-run-p stop?))
+                  (implies (not stop?)
+                           (run-typed-p (env-add-locals locals tenv)
+                                        typings
+                                        (change-eval-env env
+                                                         :locals map
+                                                         :scope scope1)
+                                        st2
+                                        (bindings-alloc-types values
+                                                              locals
+                                                              guard-at))))))
+  :use (:instance body-locals-of-types
+                  (locals (pattern-binding-types pattern scrutinee-type tenv))
+                  (outer-locals (typing-env->locals tenv))
+                  (map (eval-env->locals env))
+                  (scope (mv-nth 0 (eval-state-enter-scope st)))
+                  (st (mv-nth 1 (eval-state-enter-scope st)))
+                  (alloc-types at)
+                  (scope1 (mv-nth 0 (eval-state-enter-scope st)))
+                  (later-st (eval-state-exit-scope guard-st))
+                  (later-alloc-types guard-at)
+                  (sigs (typing-env->sigs tenv)))
+  :enable (run-typed-p same-items-p))
+
+(defrulel next-candidate-in-env
+  (implies (and (run-typed-p tenv typings env st at)
+                (eval-state-of-types-p guard-st
+                                       guard-at
+                                       (typing-env->sigs
+                                        (eval-env->declarations env)))
+                (alloc-types-extend-p guard-at at))
+           (run-typed-p tenv
+                        typings
+                        env
+                        (eval-state-exit-scope
+                         (eval-state-exit-scope guard-st))
+                        guard-at))
+  :enable run-typed-p)
+
 (defrulel match-candidate-list-claim-p-when-parts
   (b* ((candidate (car candidates))
        (way (match-candidate->way candidate))
@@ -4871,88 +4969,98 @@
                                       scrutinee-type
                                       tenv))
        (tenv1 (env-add-locals locals tenv))
+       (outer-map (eval-env->locals env))
        ((mv scope1 st1) (eval-state-enter-scope st))
+
+       ; Without a guard.
        (at1 (bindings-alloc-types way locals at))
-       ((mv stop? map st2)
-        (bindings-allocate way scope1 (eval-env->locals env) st1))
-       (env1 (change-eval-env env :locals map :scope scope1))
-       ((mv outcome st3) (interpret-expression guard nil env1 st2 fuel))
+       ((mv stop1? map1 st2) (bindings-allocate way scope1 outer-map st1))
+
+       ; With a guard: the references, the guard, and the values.
+       (refs (pattern-binding-list-by-ref t way))
+       (values (pattern-binding-list-by-ref nil way))
+       (at2 (bindings-alloc-types refs locals at))
+       ((mv stop2? map2 st3) (bindings-allocate refs scope1 outer-map st1))
+       ((mv scope2 st4) (eval-state-enter-scope st3))
+       (env2 (change-eval-env env
+                              :locals (bindings-places values map2)
+                              :scope scope2))
+       ((mv outcome st5) (interpret-expression guard nil env2 st4 fuel))
        (val (expression-outcome-value->value outcome))
        (at3 (expression-alloc-types guard
                                     (adjusted-part 1 arm-parts)
                                     tenv1
                                     typings
                                     nil
-                                    env1
-                                    st2
-                                    at1
+                                    env2
+                                    st4
+                                    at2
                                     fuel))
-       (st4 (eval-state-exit-scope st3)))
+       (st6 (eval-state-exit-scope st5))
+       ((mv stop3? map3 st7) (bindings-allocate values scope1 map2 st6))
+       (guard-expression-p
+        (and guard?
+             (equal (rust$::conditions-kind
+                     (rust$::conditions-option-some->val guard?))
+                    :expression))))
     (implies (implies
               (consp candidates)
               (and (implies (not guard?)
-                            (match-body-claim-p way
-                                                locals
+                            (match-body-claim-p stop1?
                                                 (rust$::match-arm->body arm)
                                                 (adjusted-part 0 arm-parts)
-                                                tenv
                                                 tenv1
                                                 typings
                                                 ext
-                                                env
-                                                st
-                                                at
+                                                (change-eval-env env
+                                                                 :locals map1
+                                                                 :scope scope1)
+                                                st2
+                                                at1
                                                 fuel))
-                   (implies (and guard?
-                                 (equal (rust$::conditions-kind
-                                         (rust$::conditions-option-some->val
-                                          guard?))
-                                        :expression)
-                                 (not stop?))
+                   (implies (and guard-expression-p
+                                 (not stop2?))
                             (expression-claim-p guard
                                                 (adjusted-part 1 arm-parts)
                                                 tenv1
                                                 typings
                                                 nil
-                                                env1
-                                                st2
-                                                at1
+                                                env2
+                                                st4
+                                                at2
                                                 fuel))
-                   (implies (and guard?
-                                 (equal (rust$::conditions-kind
-                                         (rust$::conditions-option-some->val
-                                          guard?))
-                                        :expression)
-                                 (not stop?)
+                   (implies (and guard-expression-p
+                                 (not stop2?)
                                  (equal (expression-outcome-kind outcome)
                                         :value)
                                  (equal (val-kind val) :bool))
                             (if (val-bool->value val)
-                                (match-body-claim-p way
-                                                    locals
-                                                    (rust$::match-arm->body
-                                                     arm)
-                                                    (adjusted-part 0 arm-parts)
-                                                    tenv
-                                                    tenv1
-                                                    typings
-                                                    ext
-                                                    env
-                                                    st4
-                                                    at3
-                                                    fuel)
-                              (match-candidate-list-claim-p (cdr candidates)
-                                                            arms
-                                                            parts
-                                                            scrutinee-type
-                                                            type
-                                                            tenv
-                                                            typings
-                                                            ext
-                                                            env
-                                                            st4
-                                                            at3
-                                                            fuel)))))
+                                (match-body-claim-p
+                                 stop3?
+                                 (rust$::match-arm->body arm)
+                                 (adjusted-part 0 arm-parts)
+                                 tenv1
+                                 typings
+                                 ext
+                                 (change-eval-env env
+                                                  :locals map3
+                                                  :scope scope1)
+                                 st7
+                                 (bindings-alloc-types values locals at3)
+                                 fuel)
+                              (match-candidate-list-claim-p
+                               (cdr candidates)
+                               arms
+                               parts
+                               scrutinee-type
+                               type
+                               tenv
+                               typings
+                               ext
+                               env
+                               (eval-state-exit-scope st6)
+                               at3
+                               fuel)))))
              (match-candidate-list-claim-p candidates
                                            arms
                                            parts
@@ -4975,7 +5083,6 @@
            match-body-claim-p
            expression-claim-p
            expression-result-p
-           run-typed-p
            adjusted-typing-no-value-p)
   :expand ((interpret-match-candidate-list candidates ext env st fuel)
            (match-candidate-list-alloc-types candidates
@@ -5787,11 +5894,9 @@
                                    fuel)
      :flag match-candidate-list-alloc-types)
    (defthm match-body-claim-p-holds
-     (match-body-claim-p way
-                         locals
+     (match-body-claim-p stop?
                          body
                          typing
-                         outer-env
                          tenv
                          typings
                          ext

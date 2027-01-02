@@ -12,6 +12,7 @@
 
 (include-book "display-lines")
 (include-book "display-ordering")
+(include-book "display-conversion")
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -47,8 +48,14 @@
     "So far the directory has the lines and the atoms of a source unit,
      which are what UTS #55 displays
      (see @(see display-lines)),
-     and the order in which the lines are displayed,
+     the order in which the lines are displayed,
      with the findings of the display
-     (see @(see display-ordering))."))
+     (see @(see display-ordering)),
+     and the conversion of a source unit to a text
+     that a program without knowledge of source code
+     displays in the order of the code,
+     with a check that the converted text has the same tokens
+     (see @(see display-conversion))."))
   :order-subtopics (display-lines
-                    display-ordering))
+                    display-ordering
+                    display-conversion))
