@@ -44,7 +44,9 @@
 ; (:use PLACE)            let _y = PLACE;, which copies the value
 ; (:activate PLACE)       a call, for which PLACE was reserved
 ; (:end X)                the end of the storage of X
-; (:if STMTS STMTS)       if c { STMTS } else { STMTS }
+; (:if STMTS STMTS X ...) if c { STMTS } else { STMTS },
+;                         after which the locals X ... are used
+;                         with the values that they have there
 ; (:loop STMTS)           while c { STMTS }
 ;
 ; The expressions are (:int), (:shared PLACE), (:mut PLACE), (:guard PLACE),
@@ -56,8 +58,9 @@
 ;
 ; The value of an expression is put in a temporary,
 ; whose origins then flow into those of the place.
-; A variable of this checker is (X TYPE ORIGIN),
-; with the origin of its first reference.
+; A variable of this checker is (X TYPE ORIGINS),
+; with the origins of the references in its type.
+; The rules are those of Polonius.
 
 (program)
 
@@ -79,36 +82,37 @@
      (cons (test-type (car types))
            (test-type-list (cdr types))))))
 
-(defun type-and-origin-after (step type origin)
+(defun type-and-origins-after (step type origins)
   (type-case
    type
-   :reference (mv type.type (origin-advance 1 origin))
-   :array (mv type.type origin)
+   :reference (mv type.type (cdr origins))
+   :array (mv type.type origins)
    :tuple (mv (nth step type.elements)
-              (origin-advance (type-list-references (take step type.elements))
-                              origin))
-   :otherwise (mv (type-integer (integer-type-u8)) origin)))
+              (nthcdr (type-list-references (take step type.elements))
+                      origins))
+   :otherwise (mv (type-integer (integer-type-u8)) origins)))
 
-; The steps of a place, its type, the origin of its first reference,
+; The steps of a place, its type, the origins of its references,
 ; the origins of the references through which a borrow of the place goes,
 ; and whether one of these references is shared.
 ; What comes before a shared reference does not matter for the borrow.
 
-(defun walk-steps (steps type origin through sharedp)
+(defun walk-steps (steps type origins through sharedp)
   (if (endp steps)
-      (mv nil type origin through sharedp)
+      (mv nil type origins through sharedp)
     (b* ((step (car steps))
-         ((mv next-type next-origin) (type-and-origin-after step type origin))
+         ((mv next-type next-origins)
+          (type-and-origins-after step type origins))
          (derefp (eq step :deref))
          (shared-deref-p (and derefp
                               (not (type-reference->mut type))))
-         (next-through (cond (shared-deref-p (list origin))
-                             (derefp (cons origin through))
+         (next-through (cond (shared-deref-p (list (car origins)))
+                             (derefp (cons (car origins) through))
                              (t through)))
-         ((mv next-steps type origin through sharedp)
+         ((mv next-steps type origins through sharedp)
           (walk-steps (cdr steps)
                       next-type
-                      next-origin
+                      next-origins
                       next-through
                       (or sharedp shared-deref-p)))
          (static-step
@@ -116,26 +120,27 @@
                 ((eq step :index) (static-step-any-element))
                 ((natp step) (static-step-part (pointer-step-field step)))
                 (t (static-step-part (pointer-step-element (cadr step)))))))
-      (mv (cons static-step next-steps) type origin through sharedp))))
+      (mv (cons static-step next-steps) type origins through sharedp))))
 
 (defun test-variable (name)
   (make-stack-variable-local :name name :node nil))
 
 (defun walk-place (place vars)
   (b* ((var (assoc-equal (car place) vars))
-       ((mv steps type origin through sharedp)
+       ((mv steps type origins through sharedp)
         (walk-steps (cdr place) (cadr var) (caddr var) nil nil)))
     (mv (make-static-place :variable (test-variable (car place))
                            :steps steps)
         type
-        origin
+        origins
         through
         sharedp)))
 
 (defconst *temporary* (stack-variable-temporary nil))
 
-(defconst *temporary-origin*
-  (make-origin-variable :variable *temporary* :index 0))
+; No type in these tests has more references than this.
+
+(defconst *temporary-origins* (stack-variable-origins *temporary* 0 5))
 
 ; These give an error or nil, and the new state.
 
@@ -158,26 +163,24 @@
                     (borrow-state-add-flow (car origins) to st))))
 
 (defun check-borrow (place access loan mutual vars st)
-  (b* (((mv place type origin through sharedp) (walk-place place vars))
+  (b* (((mv place type origins through sharedp) (walk-place place vars))
        ((mv error st) (check-use place access st))
        ((when error) (mv error st))
        (loan (make-loan-borrow :place place :kind loan))
        (st (if sharedp
                st
-             (borrow-state-add-loan *temporary-origin* loan st)))
-       (st (add-flows-from through *temporary-origin* st))
-       (flows (type-flows type
-                          origin
-                          (origin-advance 1 *temporary-origin*)
-                          mutual)))
-    (mv nil (borrow-state-add-flows flows st))))
+             (borrow-state-add-loan (car *temporary-origins*) loan st)))
+       (st (add-flows-from through (car *temporary-origins*) st))
+       (flows (type-flows type origins (cdr *temporary-origins*) mutual)))
+    (mv nil
+        (borrow-state-add-type-flows flows (borrow-rules-polonius) st))))
 
 (defun check-value (place access vars st)
-  (b* (((mv place type origin & &) (walk-place place vars))
+  (b* (((mv place type origins & &) (walk-place place vars))
        ((mv error st) (check-use place access st))
        ((when error) (mv error st))
-       (flows (type-flows type origin *temporary-origin* nil))
-       (st (borrow-state-add-flows flows st)))
+       (flows (type-flows type origins *temporary-origins* nil))
+       (st (borrow-state-add-type-flows flows (borrow-rules-polonius) st)))
     (mv nil
         (if (access-kind-case access :move)
             (borrow-state-move place st)
@@ -201,7 +204,7 @@
   (b* (((mv error st) (check-expression expr vars st))
        ((when error) (mv error st))
        (wholep (endp (cdr place)))
-       ((mv place type origin & &) (walk-place place vars))
+       ((mv place type origins & &) (walk-place place vars))
        (var (static-place->variable place))
        ((when (and (not wholep)
                    (borrow-state-lost-p var st)))
@@ -215,11 +218,23 @@
        (st (if wholep
                (borrow-state-renew-variable var st)
              (borrow-state-renew-place place st)))
-       (flows (type-flows type *temporary-origin* origin nil))
-       (st (borrow-state-add-flows flows st))
+       (flows (type-flows type *temporary-origins* origins nil))
+       (st (borrow-state-add-type-flows flows (borrow-rules-polonius) st))
        (st (borrow-state-renew-variable *temporary* st)))
     (mv (if (borrow-state-caller-valid-p st) nil :caller)
         st)))
+
+(defun caller-origins-from (index count)
+  (if (zp count)
+      nil
+    (cons (origin-caller index)
+          (caller-origins-from (1+ index) (1- count)))))
+
+(defun local-origins (names)
+  (if (endp names)
+      nil
+    (append (stack-variable-origins (test-variable (car names)) 0 5)
+            (local-origins (cdr names)))))
 
 ; These also give the variables in scope after the statements.
 
@@ -229,13 +244,13 @@
    (case (car stmt)
      (:param
       (b* (((list name type index) (cdr stmt))
-           (var (list name (test-type type) (origin-caller index))))
+           (origins (caller-origins-from index 5))
+           (var (list name (test-type type) origins)))
         (mv nil (cons var vars) st)))
      (:let
       (b* (((list name type expr) (cdr stmt))
-           (origin (make-origin-variable :variable (test-variable name)
-                                         :index 0))
-           (vars (cons (list name (test-type type) origin) vars))
+           (origins (stack-variable-origins (test-variable name) 0 5))
+           (vars (cons (list name (test-type type) origins) vars))
            ((mv error st) (check-assignment (list name) t expr vars st)))
         (mv error vars st)))
      (:set
@@ -256,10 +271,15 @@
            ((mv error st) (check-access place (access-kind-write) t st)))
         (mv error vars (borrow-state-renew-variable var st))))
      (:if
-      (b* (((list stmts1 stmts2) (cdr stmt))
+      (b* (((list* stmts1 stmts2 names) (cdr stmt))
            ((mv error1 & st1) (check-statements stmts1 vars st))
-           ((mv error2 & st2) (check-statements stmts2 vars st)))
-        (mv (or error1 error2) vars (borrow-state-join st1 st2))))
+           ((mv error2 & st2) (check-statements stmts2 vars st))
+           (live (set::mergesort (local-origins names))))
+        (mv (or error1 error2)
+            vars
+            (borrow-state-combine live
+                                  (borrow-rules-polonius)
+                                  (borrow-state-join st1 st2)))))
      (otherwise
       (b* (((mv error st) (check-loop (cadr stmt) vars st)))
         (mv error vars st)))))
@@ -557,15 +577,53 @@
 (assert! (equal (type-flows (test-type '(:tuple (:ref :u8)
                                                 (:mut (:array (:ref :u8)))
                                                 (:ref (:ref :u8))))
-                            (p 0)
-                            (q 0)
+                            (stack-variable-origins *p* 0 5)
+                            (stack-variable-origins *q* 0 5)
                             nil)
-                (list (origin-flow (p 0) (q 0))
-                      (origin-flow (p 1) (q 1))
-                      (origin-flow (p 2) (q 2))
-                      (origin-flow (q 2) (p 2))
-                      (origin-flow (p 3) (q 3))
-                      (origin-flow (p 4) (q 4)))))
+                (list (type-flow (p 0) (q 0) nil)
+                      (type-flow (p 1) (q 1) nil)
+                      (type-flow (p 2) (q 2) t)
+                      (type-flow (p 3) (q 3) nil)
+                      (type-flow (p 4) (q 4) nil))))
+
+; With the essential rules, a flow in one direction gives the loans of now
+; and is not recorded; one in both directions is recorded in both.
+
+(assert! (b* ((loan (loan-caller 0))
+              (essential (borrow-rules-essential))
+              (st (borrow-state-add-loan (p 0) loan (borrow-state-empty)))
+              (st1 (borrow-state-add-type-flow (type-flow (p 0) (q 0) nil)
+                                               essential
+                                               st))
+              (st2 (borrow-state-add-type-flow (type-flow (p 0) (q 0) t)
+                                               essential
+                                               st)))
+           (and (set::in (origin-loan (q 0) loan) (borrow-state->loans st1))
+                (equal (borrow-state->flows st1) nil)
+                (set::in (origin-loan (q 0) loan) (borrow-state->loans st2))
+                (set::in (origin-flow (p 0) (q 0)) (borrow-state->flows st2))
+                (set::in (origin-flow (q 0) (p 0))
+                         (borrow-state->flows st2)))))
+
+; Combining goes through a chain of origins in any order:
+; the flows from q into p, from p to r, and from r into s
+; give the one from q to s if p and r are live.
+
+(assert! (b* ((r (origin-caller 1))
+              (s (origin-caller 2))
+              (flows (set::mergesort (list (origin-flow (q 0) (p 0))
+                                           (origin-flow (p 0) r)
+                                           (origin-flow r s))))
+              (st (change-borrow-state (borrow-state-empty) :flows flows))
+              (rules (borrow-rules-polonius))
+              (both (borrow-state-combine (set::mergesort (list (p 0) r))
+                                          rules
+                                          st))
+              (one (borrow-state-combine (list (p 0)) rules st)))
+           (and (set::in (origin-flow (q 0) s) (borrow-state->flows both))
+                (set::in (origin-flow (q 0) r) (borrow-state->flows one))
+                (not (set::in (origin-flow (q 0) s)
+                              (borrow-state->flows one))))))
 
 ; A loan that is given to an origin also goes to those into which it flows.
 
@@ -885,15 +943,28 @@
        (:set ("b") (:int))
        (:use ("r" :deref)))
 
-; The same with the use of q at the end is an error in Polonius,
-; but not here, since no run gives the loan of b to r.
+; if c { q = &b; } else { r = q; } b = 3; *r
 (check :ok
        (:let "a" :u8 (:int))
        (:let "b" :u8 (:int))
        (:let "q" (:ref :u8) (:shared ("a")))
        (:let "r" (:ref :u8) (:shared ("a")))
        (:if ((:set ("q") (:shared ("b"))))
-            ((:set ("r") (:copy ("q")))))
+            ((:set ("r") (:copy ("q"))))
+            "r")
+       (:set ("b") (:int))
+       (:use ("r" :deref)))
+
+; The same where q is used after the if:
+; then r has the loan of b in Polonius, although no run gives it to r.
+(check :lost
+       (:let "a" :u8 (:int))
+       (:let "b" :u8 (:int))
+       (:let "q" (:ref :u8) (:shared ("a")))
+       (:let "r" (:ref :u8) (:shared ("a")))
+       (:if ((:set ("q") (:shared ("b"))))
+            ((:set ("r") (:copy ("q"))))
+            "q" "r")
        (:use ("q" :deref))
        (:set ("b") (:int))
        (:use ("r" :deref)))
