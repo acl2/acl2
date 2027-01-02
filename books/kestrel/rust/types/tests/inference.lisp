@@ -569,7 +569,7 @@
     let g: &(u16, u8) = &mut (1u16, 2u8);
     let h: & &u8 = x;
     let i: &u8 = x;
-    let j: &mut u8 = y;
+    let j: &mut u8 = &mut *y;
     let k: &u8 = if z { &1u8 } else { &mut 2u8 };
     let l: [bool; 0] = [];
     let m: [bool; 0] = l;
@@ -670,6 +670,163 @@
     let y: [u8; 0] = z;
   }")
 
+; Reborrows: a place of type &mut T is reborrowed
+; where the type that it is coerced to is known to be a reference,
+; and moved otherwise, as the a of each group here.
+; A let, with a type or without one; also where only a part of it is known.
+
+(test-elaborates-to
+ "fn f(q: &mut u8, r: &mut u8, s: &mut u8) {
+    let b: &mut u8 = q;
+    let b: &mut _ = q;
+    let b: &u8 = q;
+    let b: &mut u8 = (q);
+    let b: (&mut _, u8) = (q, 1);
+    let b: ((&u8,), _) = ((q,), 1);
+    let b: [&mut u8; 1] = [q; 1];
+    let ref b: &mut u8 = q;
+    let a = q;
+    let a: _ = r;
+    let a: (_, u8) = (s, 1);
+  }
+  fn main() {}"
+ "fn f(q: &mut u8, r: &mut u8, s: &mut u8) {
+    let b: &mut u8 = &mut *q;
+    let b: &mut u8 = &mut *q;
+    let b: &u8 = &*q;
+    let b: &mut u8 = &mut *(q);
+    let b: (&mut u8, u8) = (&mut *q, 1u8);
+    let b: ((&u8,), i32) = ((&*q,), 1i32);
+    let b: [&mut u8; 1] = [&mut *q; 1];
+    let ref b: &mut u8 = q;
+    let a: &mut u8 = q;
+    let a: &mut u8 = r;
+    let a: (&mut u8, u8) = (s, 1u8);
+  }
+  fn main() {}")
+
+; The tail of a block, and the branches of an if and a match,
+; with the type of a let; and without one,
+; where each block moves its tail.
+
+(test-elaborates-to
+ "fn f(c: bool, q: &mut u8, r: &mut u8) {
+    let b: &mut u8 = { q };
+    let b: &mut u8 = if c { q } else { r };
+    let b: &u8 = match c { true => q, false => { r } };
+    let b: &mut u8 = 'l: { if c { break 'l q; } r };
+    let a = if c { q } else { r };
+  }
+  fn main() {}"
+ "fn f(c: bool, q: &mut u8, r: &mut u8) {
+    let b: &mut u8 = { &mut *q };
+    let b: &mut u8 = if c { &mut *q } else { &mut *r };
+    let b: &u8 = match c { true => &*q, false => { &*r } };
+    let b: &mut u8 = 'l: { if c { break 'l &mut *q; } &mut *r };
+    let a: &mut u8 = if c { q } else { r };
+  }
+  fn main() {}")
+
+; Values with a common type: the first is moved, and the later ones,
+; whose type is then known, are reborrowed.
+; A shared reference among them makes each value a shared one,
+; also those before it, but not in the blocks of an if.
+
+(test-elaborates-to
+ "fn f(c: bool, q: &mut u8, r: &mut u8, s: &mut u8, t: &mut u8) {
+    let b = [&1u8, q];
+    let b = [q, &1u8];
+    let b = [q, r, &1u8];
+    let a = [q, r];
+    let a = match c { true => r, false => s };
+    let a = loop { if c { break s; } break t; };
+  }
+  fn g(c: bool, q: &mut u8) {
+    let a = if c { q } else { &1u8 };
+  }
+  fn main() {}"
+ "fn f(c: bool, q: &mut u8, r: &mut u8, s: &mut u8, t: &mut u8) {
+    let b: [&u8; 2] = [&1u8, &*q];
+    let b: [&u8; 2] = [&*q, &1u8];
+    let b: [&u8; 3] = [&*q, &*r, &1u8];
+    let a: [&mut u8; 2] = [q, &mut *r];
+    let a: &mut u8 = match c { true => r, false => &mut *s };
+    let a: &mut u8 = loop { if c { break s; } break &mut *t; };
+  }
+  fn g(c: bool, q: &mut u8) {
+    let a: &u8 = if c { q } else { &1u8 };
+  }
+  fn main() {}")
+
+; Assignments, arguments, a return, the body of a function, and casts.
+; An argument that is the borrow of a place has a reborrow too
+; (see expression-reborrow), but not that of a value, or a call.
+; rustc rejects the elaboration (E0503), for the call f(r, *r):
+; if the reborrow of an argument is in the text, it is no two-phase borrow.
+
+(test-elaborates-to
+ "struct S { x: u8 }
+  fn f(r: &mut u8, n: u8) -> &mut u8 { r }
+  fn g(r: &mut u8) -> &u8 { return r; }
+  fn h(r: (&mut u8, &u8)) {}
+  fn main() {
+    let (mut x, mut y) = (1u8, 2u8);
+    let mut s = S { x: 3 };
+    let r = &mut x;
+    let mut t = (&mut y, 4u8);
+    f(r, *r);
+    f({ r }, 1);
+    f(&mut *r, 1);
+    f(&mut s.x, 1);
+    f(&mut 5, 1);
+    f(f(r, 1), 1);
+    g(r);
+    h((r, t.0));
+    t.0 = r;
+    t = (r, 1);
+    let b = t.0 as &mut u8;
+    let b = t.0 as &u8;
+  }"
+ "struct S { x: u8 }
+  fn f(r: &mut u8, n: u8) -> &mut u8 { &mut *r }
+  fn g(r: &mut u8) -> &u8 { return &*r; }
+  fn h(r: (&mut u8, &u8)) {}
+  fn main() {
+    let (mut x, mut y): (u8, u8) = (1u8, 2u8);
+    let mut s: crate::S = crate::S { x: 3u8 };
+    let r: &mut u8 = &mut x;
+    let mut t: (&mut u8, u8) = (&mut y, 4u8);
+    crate::f(&mut *r, *r);
+    crate::f({ &mut *r }, 1u8);
+    crate::f(&mut *&mut *r, 1u8);
+    crate::f(&mut *&mut s.x, 1u8);
+    crate::f(&mut 5u8, 1u8);
+    crate::f(crate::f(&mut *r, 1u8), 1u8);
+    crate::g(&mut *r);
+    crate::h((&mut *r, &*t.0));
+    t.0 = &mut *r;
+    t = (&mut *r, 1u8);
+    let b: &mut u8 = &mut *t.0 as &mut u8;
+    let b: &u8 = &*t.0 as &u8;
+  }")
+
+; What is not coerced: the value of a statement, and the operand of a *,
+; whose blocks move their tails, and the scrutinee of a match.
+
+(test-elaborates-to
+ "fn f(q: &mut u8, r: &mut u8, s: &mut u8) {
+    *{ q } = 1;
+    match { r } { _ => {} }
+    s;
+  }
+  fn main() {}"
+ "fn f(q: &mut u8, r: &mut u8, s: &mut u8) {
+    *{ q } = 1u8;
+    match { r } { _ => {} }
+    s;
+  }
+  fn main() {}")
+
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 ; Crates outside R0, whose elaborations are not well typed.
@@ -706,6 +863,15 @@
 
 (test-ill-typed-elaboration
  "fn main() { let mut x = 1u8; [&mut x] as [&u8; 1]; }")
+
+; An arm is checked with the type of a mutable reference,
+; and then reborrowed as a shared reference, because of the next arm.
+
+(test-ill-typed-elaboration
+ "fn f(c: bool, r: &mut u8, s: &mut u8) {
+    [{ r }, match c { true => s, false => &1u8 }];
+  }
+  fn main() {}")
 
 ; Crates outside R0: operations that the standard library defines.
 
